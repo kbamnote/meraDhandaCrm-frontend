@@ -432,6 +432,9 @@ export const accountingApi = {
   // A debit note raised by mistake. Deleting it takes its journal entry
   // with it, so the customer stops owing the amount at the same moment.
   deleteDebitNote: (id) => api.delete(`/accounting/debit-note/${id}`).then(r => r.data),
+  // A credit note raised by mistake. Deleting it takes its journal entry
+  // with it, so the customer owes the amount again at the same moment.
+  deleteCreditNote: (id) => api.delete(`/accounting/credit-note/${id}`).then(r => r.data),
   deleteInvoice: (id)       => api.delete(`/accounting/invoice/${id}`).then(r => r.data),
   // Payment links (Phase 4B-1) — status (no mint) and mint-if-missing.
   payLinkStatus: (id)       => api.get(`/accounting/invoice/${id}/pay-link`).then(r => r.data),
