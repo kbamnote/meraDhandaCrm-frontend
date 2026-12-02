@@ -39,6 +39,12 @@ const S = {
   overdues: { en: 'Overdue', hi: 'अतिदेय', hinglish: 'Overdue' },
   taxable:  { en: 'Taxable', hi: 'कर योग्य', hinglish: 'Taxable' },
   voidInv:  { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  whyCancelled: {
+    en: 'This bill is already cancelled.',
+    hi: 'यह बिल पहले ही रद्द हो चुका है।',
+    hinglish: 'Yeh bill pehle hi cancel ho chuka hai.',
+  },
+  undoReceipt: { en: '↩ Undo receipt', hi: '↩ रसीद हटाएँ', hinglish: '↩ Receipt hatao' },
   voidConfirm: {
     en: 'Cancel this invoice? It stays in the list with its number but its amount becomes ₹0, and its stock is returned.',
     hi: 'यह इनवॉइस रद्द करें? यह सूची में रहेगा पर राशि ₹0 हो जाएगी और स्टॉक वापस आ जाएगा।',
@@ -356,6 +362,23 @@ export function InvoiceRow({ inv, t }) {
   const due = round2((inv.total || 0) - (inv.paidAmount || 0));
   const cancelled = inv.status === 'void';
   const hasPayment = round2(inv.paidAmount || 0) > 0;
+  // Edit, Cancel and Delete all unwind a bill, and the server refuses all
+  // three once money has been received against it — a receipt is allocated
+  // to the old total, so changing the total would leave the payment pointing
+  // at a figure that no longer exists.
+  //
+  // They used to be HIDDEN when that was true, which reads as "this build
+  // has no Edit" rather than "not on this bill, and here is why". So they
+  // are always on the row now, disabled, each saying what is in the way —
+  // and the way out (undo the receipt) is a button beside them.
+  const blockedBy = (what) => {
+    if (hasPayment) return `${inr(inv.paidAmount)} ${t('whyNoDel')}`;
+    if (cancelled && what !== 'delete') return t('whyCancelled');
+    return null;
+  };
+  const editBlock = blockedBy('edit');
+  const voidBlock = cancelled ? t('whyCancelled') : blockedBy('void');
+  const delBlock = blockedBy('delete');
 
   const pay = async () => {
     const v = window.prompt(`${t('pay')} (${t('outstanding')}: ${inr(due)})`, String(due));
@@ -406,9 +429,9 @@ export function InvoiceRow({ inv, t }) {
                 receipt exists the server refuses the edit — a payment is
                 allocated to the old total — so the button is hidden rather than
                 offered and then rejected. */}
-            {inv.status !== 'void' && round2(inv.paidAmount || 0) === 0 && (
-              <button className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>{t('edit')}</button>
-            )}
+            <button className="btn btn-sm btn-ghost" data-testid="invoice-edit"
+              disabled={!!editBlock} title={editBlock || undefined}
+              onClick={() => setEditing(true)}>{t('edit')}</button>
             {inv.type !== 'proforma' && inv.status !== 'paid' && inv.status !== 'void' && (
               <button className="btn btn-sm btn-ghost" onClick={pay} disabled={paying}>{t('pay')}</button>
             )}
@@ -429,12 +452,14 @@ export function InvoiceRow({ inv, t }) {
             {/* Cancel and Delete both unwind the bill, which the server refuses
                 once money has been received against it — hidden, not offered
                 and then rejected. */}
-            {!cancelled && !hasPayment && (
-              <button className="btn btn-sm btn-ghost" style={{ color: 'var(--amber)' }} onClick={doVoid} disabled={voiding}>{t('voidInv')}</button>
+            {!cancelled && (
+              <button className="btn btn-sm btn-ghost" data-testid="invoice-void"
+                style={{ color: 'var(--amber)' }} onClick={doVoid}
+                disabled={voiding || !!voidBlock} title={voidBlock || undefined}>{t('voidInv')}</button>
             )}
-            {!hasPayment && (
-              <button className="btn btn-sm btn-ghost" style={{ color: 'var(--red)' }} onClick={doDelete} disabled={deleting}>{t('del')}</button>
-            )}
+            <button className="btn btn-sm btn-ghost" data-testid="invoice-delete"
+              style={{ color: 'var(--red)' }} onClick={doDelete}
+              disabled={deleting || !!delBlock} title={delBlock || undefined}>{t('del')}</button>
           </div>
         </div>
       </div>
@@ -446,8 +471,16 @@ export function InvoiceRow({ inv, t }) {
         />
       )}
       {hasPayment && (
-        <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'right', marginTop: 4 }} data-testid="why-no-delete">
-          {inr(inv.paidAmount)} {t('whyNoDel')}
+        <div className="flex items-center" style={{ gap: 8, fontSize: 11, color: 'var(--text3)', justifyContent: 'flex-end', marginTop: 4 }}
+          data-testid="why-no-delete">
+          <span>{inr(inv.paidAmount)} {t('whyNoDel')}</span>
+          {/* The only way back. Without it the row says what is blocked and
+              leaves you to work out that the receipt is undone from a button
+              three along — which is how a wrongly-ticked "fully paid" leaves
+              a bill nobody can correct. */}
+          <button type="button" className="btn btn-xs btn-ghost" data-testid="undo-receipt"
+            style={{ color: 'var(--primary, #2563EB)' }}
+            onClick={() => setShowPayments(true)}>{t('undoReceipt')}</button>
         </div>
       )}
       {showPayments && <PaymentsModal invoice={inv} t={t} onClose={() => setShowPayments(false)} />}

@@ -46,7 +46,11 @@ describe('sales invoice row', () => {
     expect(screen.getByTestId('invoice-amount').textContent).toBe('₹0');
     expect(screen.getByText('₹1,180').tagName).toBe('S');
     expect(screen.queryByText('Cancel'), 'already cancelled').toBeNull();
-    expect(screen.queryByText('Edit')).toBeNull();
+    // Edit stays on the row, disabled and saying why. Removing it read as
+    // "this build has no Edit" rather than "not on this bill".
+    const edit = screen.getByTestId('invoice-edit');
+    expect(edit.disabled).toBe(true);
+    expect(edit.title).toMatch(/whyCancelled/);
     expect(screen.queryByText('Delete'), 'a cancelled bill can still be deleted').toBeTruthy();
   });
 
@@ -57,10 +61,17 @@ describe('sales invoice row', () => {
     expect(screen.queryByText('Delete')).toBeTruthy();
   });
 
-  it('neither is offered once money has been received', () => {
+  it('neither can be used once money has been received, and both say why', () => {
     renderScreen(InvoiceRow, { props: { inv: PART_PAID, t } });
-    expect(screen.queryByText('Cancel')).toBeNull();
-    expect(screen.queryByText('Delete')).toBeNull();
+    // Present, disabled, and each carrying the reason — the server refuses
+    // all three while a receipt is allocated to the old total.
+    for (const id of ['invoice-edit', 'invoice-void', 'invoice-delete']) {
+      const btn = screen.getByTestId(id);
+      expect(btn.disabled, `${id} must be disabled`).toBe(true);
+      expect(btn.title, `${id} must say why`).toMatch(/₹500/);
+    }
+    // And the way back out is on the row, not left to be worked out.
+    expect(screen.getByTestId('undo-receipt')).toBeTruthy();
   });
 
   it('Cancel and Delete call the accounting endpoints', async () => {

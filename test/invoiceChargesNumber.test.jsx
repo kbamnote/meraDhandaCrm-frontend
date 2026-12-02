@@ -211,11 +211,17 @@ describe('a bill with a payment against it', () => {
     payments = [{ id: 'p1', amount: 1180, date: '2026-09-21', mode: 'Cash', invoiceId: 'inv1' }];
   });
 
-  it('says why Edit, Cancel and Delete are missing', async () => {
+  it('says why Edit, Cancel and Delete cannot be used', async () => {
     renderScreen(SalesInvoicesPage, { auth: OWNER });
     await waitFor(() => expect(screen.getByTestId('why-no-delete')).toBeTruthy());
     expect(screen.getByTestId('why-no-delete').textContent).toContain('₹1,180');
-    expect(screen.queryByText('Delete')).toBeNull();
+    // On the row, disabled, each carrying the reason — rather than absent,
+    // which reads as the build not having an Edit at all.
+    expect(screen.getByTestId('invoice-edit').disabled).toBe(true);
+    expect(screen.getByTestId('invoice-delete').disabled).toBe(true);
+    expect(screen.getByTestId('invoice-delete').title).toContain('₹1,180');
+    // And the way back out is right there.
+    expect(screen.getByTestId('undo-receipt')).toBeTruthy();
   });
 
   it('offers the receipts, and undoing one', async () => {

@@ -186,7 +186,13 @@ describe('raising a job card from a visit', () => {
     fireEvent.click(await screen.findByTestId('visit-make-job'));
     const name = await screen.findByDisplayValue('Agrawal Stationers');
     const form = name.closest('form');
-    fireEvent.change(within(form).getByTestId('job-amount'), { target: { value: '4500' } });
+    // The order value comes off the lines now, not a box of its own — so
+    // the visit is given one, the way a rep would.
+    fireEvent.click(within(form).getByTestId('job-add-line'));
+    await waitFor(() => expect(within(form).getAllByTestId('job-line')).toHaveLength(1));
+    fireEvent.change(within(form).getByTestId('job-line-name'), { target: { value: 'Visiting cards' } });
+    fireEvent.change(within(form).getByTestId('job-line-qty'), { target: { value: '1' } });
+    fireEvent.change(within(form).getByTestId('job-line-rate'), { target: { value: '4500' } });
     fireEvent.submit(form);
     await waitFor(() => expect(createdJobs).toHaveLength(1));
 

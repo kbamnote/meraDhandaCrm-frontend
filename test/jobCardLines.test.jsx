@@ -107,6 +107,8 @@ vi.mock('../src/services/api.js', async () => ({
     nextNumber: () => Promise.resolve({ next: 'JOB-2' }),
     searchClients: () => Promise.resolve([]),
     createProduct: vi.fn(),
+    jobCategories: () => Promise.resolve({ categories: [{ name: 'Flex Printing' }], canAdd: true }),
+    addJobCategory: (name) => Promise.resolve({ name, added: true }),
   },
   uploadApi: { upload: vi.fn() },
   productionTypesApi: { list: () => Promise.resolve([{ name: 'Flex Printing', enabled: true }]) },
@@ -153,14 +155,21 @@ describe('the job card shows its lines the way the bill does', () => {
     expect(screen.getByTestId('job-lines-total').textContent).toContain('640');
   });
 
-  it('offers the lines total for the order amount without imposing it', async () => {
+  it('shows what the job is worth, from the lines', async () => {
+    // There is no Order Amount box any more. Typing the figure a second
+    // time only gave it a way to disagree with the table above it.
     openCard(JOB);
-    await waitFor(() => expect(screen.getByTestId('job-use-lines-total')).toBeTruthy());
-    // Not written until it is asked for — what was agreed at the shop is
-    // often a round figure the lines do not add up to.
-    expect(screen.getByTestId('job-amount').value).toBe('');
-    fireEvent.click(screen.getByTestId('job-use-lines-total'));
-    expect(screen.getByTestId('job-amount').value).toBe('448');
+    await waitFor(() => expect(screen.getByTestId('job-amount')).toBeTruthy());
+    expect(screen.getByTestId('job-amount').textContent).toContain('448');
+    expect(screen.queryByTestId('job-use-lines-total'), 'nothing left to offer').toBeNull();
+  });
+
+  it('follows the lines as they are edited', async () => {
+    openCard(JOB);
+    await waitFor(() => expect(screen.getByTestId('job-line-rate')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('job-line-rate'), { target: { value: '10' } });
+    // 64 sqft at ₹10.
+    expect(screen.getByTestId('job-amount').textContent).toContain('640');
   });
 
   it('a card with no lines still shows the empty table, as the bill does', async () => {

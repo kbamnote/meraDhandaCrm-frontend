@@ -16,8 +16,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ordersApi, uploadApi, productionTypesApi } from '../../services/api';
+import { ordersApi, uploadApi } from '../../services/api';
 import { lineArea, lineGross } from '../../utils/lineSize';
+import JobCategorySelect from './JobCategorySelect';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
 import UnitSelect from './UnitSelect';
 import { useT } from '../../i18n/LanguageContext';
@@ -162,15 +163,6 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
   // One box that searches AND lists: it used to be a search field beside a
   // dropdown, so the list only narrowed if you typed BEFORE opening it — and
   // opening it first showed hundreds of products in DOM order.
-  const [jobCats, setJobCats] = useState([]);
-  useEffect(() => {
-    productionTypesApi.list()
-      .then((r) => setJobCats((Array.isArray(r) ? r : [])
-        .filter((d) => d && d.enabled !== false)
-        .map((d) => d.name)
-        .filter(Boolean)))
-      .catch(() => setJobCats([]));   // a card must still be writable offline
-  }, []);
   const [prodSearch, setProdSearch] = useState('');
   const [prodOpen, setProdOpen] = useState(false);
   const [picked, setPicked] = useState(null);   // the chosen product, if any
@@ -280,6 +272,11 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
   // the order amount was the mismatch: the table said ₹528.64 and the box
   // beside it offered ₹448.
   const linesGross = round2(linesTotal + linesTax);
+  // What the job is worth. The lines decide it once there are any; a card
+  // with none keeps whatever it was saved with, so reopening an old one —
+  // or a job raised from a shop visit before the table existed — does not
+  // quietly reset its value to zero.
+  const orderAmount = items.length ? linesGross : round2(Number(form.amount) || 0);
 
   /**
    * One line of plain words saying what the job is.
@@ -344,7 +341,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
         designerId: hasDesigner ? form.designerId : null,
         designerName: chosenDesigner ? chosenDesigner.name : null,
         creditLimit: form.creditLimit ? Number(form.creditLimit) : null,
-        amount: form.amount === '' ? null : Number(form.amount),
+        amount: orderAmount,
         advance: form.advance === '' ? null : Number(form.advance),
         // Saved as numbers, because an input hands back strings and the next
         // screen to read these — the bill, the materials picker — does
@@ -548,12 +545,6 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
           </div>
           <div className="form-group">
             <label style={lbl}>🛍 Products/Items (optional — product list se select karein)</label>
-            {/* Job categories from the shop's Production Types, so the card
-                and the bill speak the same language. Suggestions, not a
-                closed list — a one-off job is still a job. */}
-            <datalist id="job-line-cats">
-              {jobCats.map((c) => <option key={c} value={c} />)}
-            </datalist>
             <div className="flex gap-2">
               <div style={{ position: 'relative', flex: 1 }}>
                 <input
@@ -670,9 +661,8 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
                     <tr key={i} data-testid="job-line">
                       <td className="lt-c lt-muted" style={{ paddingTop: 10 }}>{i + 1}</td>
                       <td>
-                        <input className="input" data-testid="job-line-category" list="job-line-cats"
-                          placeholder="Category" value={it.jobCategory || ''}
-                          onChange={(e) => setLine(i, 'jobCategory', e.target.value)} />
+                        <JobCategorySelect testId="job-line-category"
+                          value={it.jobCategory} onChange={(v) => setLine(i, 'jobCategory', v)} />
                       </td>
                       <td>
                         <input className="input" data-testid="job-line-name"
@@ -795,20 +785,19 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
               rep's own dashboard adds up. The invoice later carries the real
               money; this is what was agreed at the shop. */}
           <div style={fieldGrid}>
+            {/* What the job is worth is the table's G Total — typing it a
+                second time here only gave the two a way to disagree. Shown,
+                not typed, because the shop visit's order value and the rep's
+                dashboard both read it and a blank would read as a ₹0 order. */}
             <div className="form-group">
               <label style={lbl}>Order Amount ₹</label>
-              <input className="input" type="number" min="0" step="0.01" placeholder="0" data-testid="job-amount"
-                value={form.amount} onChange={(e) => set('amount', e.target.value)} />
-              {/* Offered, not imposed. What was agreed at the shop is often a
-                  round figure the lines do not add up to, and overwriting it
-                  would lose the only record of what the customer was told. */}
-              {linesGross > 0 && round2(Number(form.amount) || 0) !== linesGross && (
-                <button type="button" className="btn btn-ghost btn-xs" data-testid="job-use-lines-total"
-                  style={{ padding: '2px 0', color: 'var(--primary, #2563EB)', fontSize: 11.5 }}
-                  onClick={() => set('amount', String(linesGross))}>
-                  Lines come to ₹{inrPlain(linesGross)} — use it
-                </button>
-              )}
+              <div data-testid="job-amount" className="input"
+                style={{ display: 'flex', alignItems: 'center', fontWeight: 700, background: 'var(--surface2)' }}>
+                ₹{inrPlain(orderAmount)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                {items.length ? 'From the lines above, with tax.' : 'Add a line and this fills in.'}
+              </div>
             </div>
             <div className="form-group">
               <label style={lbl}>Advance ₹</label>

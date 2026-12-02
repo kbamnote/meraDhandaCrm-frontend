@@ -145,6 +145,11 @@ export const PERMISSION_CATALOG = [
     { key: 'production', manage: true },
     { key: 'qc', manage: true }, { key: 'dispatch', manage: true },
     { key: 'designers', manage: true }, { key: 'machines', manage: true },
+    // Not a screen — a capability. Granting Manage lets somebody add a kind
+    // of work to the shop's list from the job card or the bill, which is
+    // shop-wide, so it is an admin's decision rather than open to anyone
+    // with a document in front of them.
+    { key: 'jobCategories', manage: true },
   ] },
   { group: 'salesCust', features: [
     { key: 'leads', manage: true }, { key: 'clients', manage: true },

@@ -15,7 +15,7 @@
  *   onCreated(inv) — called with the created invoice before onClose()
  */
 import { useEffect, useMemo, useState } from 'react';
-import { accountingApi, ordersApi, uploadApi, dbApi, productionTypesApi, describeError } from '../../services/api';
+import { accountingApi, ordersApi, uploadApi, dbApi, describeError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from './toast';
@@ -95,6 +95,7 @@ const blankItem = () => ({
 import { lineArea, lineGross } from '../../utils/lineSize';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
 import UnitSelect from './UnitSelect';
+import JobCategorySelect from './JobCategorySelect';
 
 export { lineArea, lineGross };
 
@@ -504,15 +505,6 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
   // the same language as the job card. Offered as suggestions, not a closed
   // list: a one-off job nobody set up a department for still has to be
   // billable, and typing its name is not an error.
-  const [jobCats, setJobCats] = useState([]);
-  useEffect(() => {
-    productionTypesApi.list()
-      .then((r) => setJobCats((Array.isArray(r) ? r : [])
-        .filter((d) => d && d.enabled !== false)
-        .map((d) => d.name)
-        .filter(Boolean)))
-      .catch(() => setJobCats([]));   // a bill must still be writable offline
-  }, []);
   // Set from the server's 409 when this invoice would breach the customer's
   // credit limit; holds { creditLimit, outstanding, invoiceTotal, projected }.
   const [creditWarning, setCreditWarning] = useState(null);
@@ -1070,10 +1062,6 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
             </div>
 
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', margin: '10px 0 6px' }}>Items / Services</div>
-            {/* Shared by every line's Job category box. */}
-            <datalist id="line-job-cats">
-              {jobCats.map((c) => <option key={c} value={c} />)}
-            </datalist>
             {/* The lines, as a ruled table — the shape a shop reads a job
                 sheet in, and the one the bill prints in. Everything a line
                 carries is in its own column, and the two fields that belong
@@ -1160,12 +1148,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
                 <tr>
                   <td className="lt-c lt-muted" style={{ paddingTop: 10 }}>{i + 1}</td>
                   <td>
-                    <input
-                      className="input" data-testid="line-category" list="line-job-cats"
-                      placeholder="Category" title="Which kind of work this line is"
-                      value={it.jobCategory}
-                      onChange={(e) => setItem(i, 'jobCategory', e.target.value)}
-                    />
+                    <JobCategorySelect testId="line-category"
+                      value={it.jobCategory} onChange={(v) => setItem(i, 'jobCategory', v)} />
                   </td>
                   <td>
                     <div className="lt-pop">

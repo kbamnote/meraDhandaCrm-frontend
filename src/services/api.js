@@ -279,6 +279,8 @@ export const uploadApi = {
 
 // Order workflow engine — job cards + 7-stage pipeline (FY job numbering server-side).
 export const ordersApi = {
+  jobCategories:  ()     => api.get('/orders/job-categories').then(r => r.data),
+  addJobCategory: (name) => api.post('/orders/job-categories', { name }).then(r => r.data),
   nextNumber:  ()           => api.get('/orders/next-number').then(r => r.data),
   searchClients: (q)        => api.get('/orders/clients/search', { params: { q } }).then(r => r.data),
   lookups:     ()           => api.get('/orders/lookups').then(r => r.data),
