@@ -215,12 +215,11 @@ describe('a bill with a payment against it', () => {
     renderScreen(SalesInvoicesPage, { auth: OWNER });
     await waitFor(() => expect(screen.getByTestId('why-no-delete')).toBeTruthy());
     expect(screen.getByTestId('why-no-delete').textContent).toContain('₹1,180');
-    // On the row, disabled, each carrying the reason — rather than absent,
-    // which reads as the build not having an Edit at all.
-    expect(screen.getByTestId('invoice-edit').disabled).toBe(true);
-    expect(screen.getByTestId('invoice-delete').disabled).toBe(true);
-    expect(screen.getByTestId('invoice-delete').title).toContain('₹1,180');
-    // And the way back out is right there.
+    // Usable, not greyed out: clicking one offers to undo the receipt
+    // standing in the way, which is the only thing that was blocking it.
+    expect(screen.getByTestId('invoice-edit').disabled).toBe(false);
+    expect(screen.getByTestId('invoice-delete').disabled).toBe(false);
+    // And the way back out is right there as well.
     expect(screen.getByTestId('undo-receipt')).toBeTruthy();
   });
 

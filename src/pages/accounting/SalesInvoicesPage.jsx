@@ -45,6 +45,21 @@ const S = {
     hinglish: 'Yeh bill pehle hi cancel ho chuka hai.',
   },
   undoReceipt: { en: '↩ Undo receipt', hi: '↩ रसीद हटाएँ', hinglish: '↩ Receipt hatao' },
+  whyEditNeedsUndo: {
+    en: 'a bill cannot be changed while money is recorded against it.',
+    hi: 'जब तक इस बिल पर पैसा दर्ज है, इसे बदला नहीं जा सकता।',
+    hinglish: 'jab tak bill par payment darj hai, use badla nahi ja sakta.',
+  },
+  whyCancelNeedsUndo: {
+    en: 'a bill cannot be cancelled while money is recorded against it.',
+    hi: 'जब तक इस बिल पर पैसा दर्ज है, इसे रद्द नहीं किया जा सकता।',
+    hinglish: 'jab tak bill par payment darj hai, use cancel nahi kar sakte.',
+  },
+  whyDeleteNeedsUndo: {
+    en: 'a bill cannot be deleted while money is recorded against it.',
+    hi: 'जब तक इस बिल पर पैसा दर्ज है, इसे हटाया नहीं जा सकता।',
+    hinglish: 'jab tak bill par payment darj hai, use delete nahi kar sakte.',
+  },
   voidConfirm: {
     en: 'Cancel this invoice? It stays in the list with its number but its amount becomes ₹0, and its stock is returned.',
     hi: 'यह इनवॉइस रद्द करें? यह सूची में रहेगा पर राशि ₹0 हो जाएगी और स्टॉक वापस आ जाएगा।',
@@ -371,14 +386,12 @@ export function InvoiceRow({ inv, t }) {
   // has no Edit" rather than "not on this bill, and here is why". So they
   // are always on the row now, disabled, each saying what is in the way —
   // and the way out (undo the receipt) is a button beside them.
-  const blockedBy = (what) => {
-    if (hasPayment) return `${inr(inv.paidAmount)} ${t('whyNoDel')}`;
-    if (cancelled && what !== 'delete') return t('whyCancelled');
-    return null;
-  };
-  const editBlock = blockedBy('edit');
-  const voidBlock = cancelled ? t('whyCancelled') : blockedBy('void');
-  const delBlock = blockedBy('delete');
+  // Only what cannot be done at all. A receipt no longer disables a button:
+  // the button offers to undo it. A cancelled bill genuinely cannot be
+  // edited or cancelled again, so those two stay off.
+  const editBlock = cancelled ? t('whyCancelled') : null;
+  const voidBlock = cancelled ? t('whyCancelled') : null;
+  const delBlock = null;
 
   const pay = async () => {
     const v = window.prompt(`${t('pay')} (${t('outstanding')}: ${inr(due)})`, String(due));
@@ -391,7 +404,54 @@ export function InvoiceRow({ inv, t }) {
     finally { setPaying(false); }
   };
 
+  /**
+   * Undo every receipt on this bill, so it can be changed or removed.
+   *
+   * The server refuses to edit, cancel or delete a bill while money is
+   * allocated to it, which is right — the receipt points at a total that
+   * would no longer exist. But the only way through was: open Payments,
+   * undo each receipt one at a time, close, then find the button again.
+   * Nothing said so, and a bill with two receipts needed six clicks and a
+   * guess. So the button that is blocked offers to clear the way itself.
+   *
+   * Each receipt still goes through the same undo endpoint, so each is
+   * reversed in the ledger exactly as it would be by hand. What changes is
+   * that it is one decision, taken knowing the whole cost.
+   *
+   * Returns true if the bill is now clear.
+   */
+  const clearReceipts = async (why, warnReenter) => {
+    let rows = [];
+    try {
+      const r = await accountingApi.invoicePayments(inv.id);
+      rows = Array.isArray(r) ? r : [];
+    } catch (e) {
+      showToast(e.response?.data?.error || t('failed'), 'error');
+      return false;
+    }
+    if (!rows.length) return true;
+    const sum = round2(rows.reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    const many = rows.length > 1;
+    const msg = `${inv.invoiceNo} — ${why}\n\n`
+      + `${rows.length} receipt${many ? 's' : ''} totalling ${inr(sum)} will be undone and reversed in the ledger.`
+      + (warnReenter ? `\n\nYou will have to record the payment again afterwards.` : '')
+      + `\n\nThis cannot be undone. Continue?`;
+    if (!window.confirm(msg)) return false;
+    for (const r of rows) {
+      // Deliberately sequential: each undo reverses a ledger entry, and a
+      // failure half-way should stop rather than fire the rest regardless.
+      try {
+        await accountingApi.undoPayment(r.id);  // eslint-disable-line no-await-in-loop
+      } catch (e) {
+        showToast(e.response?.data?.error || t('failed'), 'error');
+        return false;
+      }
+    }
+    return true;
+  };
+
   const doVoid = async () => {
+    if (hasPayment && !(await clearReceipts(t('whyCancelNeedsUndo'), false))) return;
     if (!window.confirm(t('voidConfirm'))) return;
     setVoiding(true);
     try { await accountingApi.voidInvoice(inv.id); showToast(t('cancelled'), 'success'); }
@@ -400,6 +460,7 @@ export function InvoiceRow({ inv, t }) {
   };
 
   const doDelete = async () => {
+    if (hasPayment && !(await clearReceipts(t('whyDeleteNeedsUndo'), false))) return;
     if (!window.confirm(t('delConfirm'))) return;
     setDeleting(true);
     try { await accountingApi.deleteInvoice(inv.id); showToast(t('deleted'), 'success'); }
@@ -431,7 +492,12 @@ export function InvoiceRow({ inv, t }) {
                 offered and then rejected. */}
             <button className="btn btn-sm btn-ghost" data-testid="invoice-edit"
               disabled={!!editBlock} title={editBlock || undefined}
-              onClick={() => setEditing(true)}>{t('edit')}</button>
+              onClick={async () => {
+                // A paid bill is editable — once its receipts are undone,
+                // which is offered here rather than left to be found.
+                if (hasPayment && !(await clearReceipts(t('whyEditNeedsUndo'), true))) return;
+                setEditing(true);
+              }}>{t('edit')}</button>
             {inv.type !== 'proforma' && inv.status !== 'paid' && inv.status !== 'void' && (
               <button className="btn btn-sm btn-ghost" onClick={pay} disabled={paying}>{t('pay')}</button>
             )}

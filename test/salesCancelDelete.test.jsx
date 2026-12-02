@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
-const calls = { void: [], del: [] };
+const calls = { void: [], del: [], undone: [] };
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
@@ -27,6 +27,11 @@ vi.mock('../src/services/api.js', async () => {
       ...actual.accountingApi,
       voidInvoice: vi.fn(async (id) => { calls.void.push(id); return { status: 'void' }; }),
       deleteInvoice: vi.fn(async (id) => { calls.del.push(id); return { deleted: true }; }),
+      invoicePayments: vi.fn(async () => [
+        { id: 'p1', amount: 300, date: '2026-09-01', mode: 'Cash' },
+        { id: 'p2', amount: 200, date: '2026-09-05', mode: 'Bank Transfer' },
+      ]),
+      undoPayment: vi.fn(async (id) => { calls.undone.push(id); return { deleted: true }; }),
     },
   };
 });
@@ -38,7 +43,10 @@ const LIVE = { id: 'i1', invoiceNo: 'INV-1', clientName: 'Sharma', status: 'unpa
 const CANCELLED = { ...LIVE, id: 'i2', invoiceNo: 'INV-2', status: 'void', voided: true, voidedAt: '2026-09-20' };
 const PART_PAID = { ...LIVE, id: 'i3', invoiceNo: 'INV-3', status: 'partial', paidAmount: 500 };
 
-beforeEach(() => { calls.void.length = 0; calls.del.length = 0; vi.spyOn(window, 'confirm').mockReturnValue(true); });
+beforeEach(() => {
+  calls.void.length = 0; calls.del.length = 0; calls.undone.length = 0;
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
 
 describe('sales invoice row', () => {
   it('a cancelled bill is listed at ₹0, with what it was for', () => {
@@ -61,17 +69,38 @@ describe('sales invoice row', () => {
     expect(screen.queryByText('Delete')).toBeTruthy();
   });
 
-  it('neither can be used once money has been received, and both say why', () => {
+  it('a paid bill can still be worked on — the button clears its own way', async () => {
+    // The server refuses all three while a receipt is allocated to the old
+    // total, so the button undoes the receipts first rather than being
+    // greyed out and leaving you to find the Payments panel.
     renderScreen(InvoiceRow, { props: { inv: PART_PAID, t } });
-    // Present, disabled, and each carrying the reason — the server refuses
-    // all three while a receipt is allocated to the old total.
     for (const id of ['invoice-edit', 'invoice-void', 'invoice-delete']) {
-      const btn = screen.getByTestId(id);
-      expect(btn.disabled, `${id} must be disabled`).toBe(true);
-      expect(btn.title, `${id} must say why`).toMatch(/₹500/);
+      expect(screen.getByTestId(id).disabled, `${id} must be usable`).toBe(false);
     }
-    // And the way back out is on the row, not left to be worked out.
-    expect(screen.getByTestId('undo-receipt')).toBeTruthy();
+    expect(screen.getByTestId('undo-receipt'), 'and the panel is still reachable').toBeTruthy();
+  });
+
+  it('deleting a paid bill undoes its receipts first, then deletes', async () => {
+    renderScreen(InvoiceRow, { props: { inv: PART_PAID, t } });
+    fireEvent.click(screen.getByTestId('invoice-delete'));
+    await waitFor(() => expect(calls.del).toEqual(['i3']));
+    // Both of them, in order, each through the endpoint that reverses the
+    // ledger — not a raw delete that would leave the entries behind.
+    expect(calls.undone).toEqual(['p1', 'p2']);
+  });
+
+  it('says what it is about to undo, and stops if the answer is no', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderScreen(InvoiceRow, { props: { inv: PART_PAID, t } });
+    fireEvent.click(screen.getByTestId('invoice-delete'));
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    // 2 receipts, ₹500 between them — named before anything happens.
+    const asked = ask.mock.calls[0][0];
+    expect(asked).toContain('INV-3');
+    expect(asked).toContain('2 receipts');
+    expect(asked).toContain('₹500');
+    expect(calls.undone, 'nothing undone on a no').toEqual([]);
+    expect(calls.del, 'and nothing deleted').toEqual([]);
   });
 
   it('Cancel and Delete call the accounting endpoints', async () => {
