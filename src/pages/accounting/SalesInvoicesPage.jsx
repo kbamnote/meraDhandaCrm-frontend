@@ -55,6 +55,16 @@ const S = {
     hi: 'जब तक इस बिल पर पैसा दर्ज है, इसे रद्द नहीं किया जा सकता।',
     hinglish: 'jab tak bill par payment darj hai, use cancel nahi kar sakte.',
   },
+  partOf: {
+    en: 'part of a {amt} receipt covering {n} bills — undoing it unpays them all',
+    hi: '{n} बिलों वाली {amt} की रसीद का हिस्सा — हटाने पर सभी अनपेड हो जाएंगे',
+    hinglish: '{n} bills wali {amt} receipt ka hissa — undo karne par sab unpaid ho jayenge',
+  },
+  noReceiptFound: {
+    en: 'This bill is marked paid but no receipt can be found for it. Ask for the figure to be reconciled before deleting it.',
+    hi: 'यह बिल भुगतान किया हुआ दिखता है पर कोई रसीद नहीं मिली। हटाने से पहले राशि मिलान करवाएँ।',
+    hinglish: 'Bill paid dikh raha hai par koi receipt nahi mili. Delete karne se pehle figure reconcile karwayein.',
+  },
   whyDeleteNeedsUndo: {
     en: 'a bill cannot be deleted while money is recorded against it.',
     hi: 'जब तक इस बिल पर पैसा दर्ज है, इसे हटाया नहीं जा सकता।',
@@ -429,11 +439,29 @@ export function InvoiceRow({ inv, t }) {
       showToast(e.response?.data?.error || t('failed'), 'error');
       return false;
     }
-    if (!rows.length) return true;
+    if (!rows.length) {
+      // paidAmount says money arrived but no receipt can be found for it.
+      // Nothing here can clear that, and the server will refuse whatever we
+      // try next — so say so rather than letting it fail with a message
+      // that tells the user to remove a payment they cannot see.
+      showToast(t('noReceiptFound'), 'error');
+      return false;
+    }
     const sum = round2(rows.reduce((a, r) => a + (Number(r.amount) || 0), 0));
     const many = rows.length > 1;
+    // A receipt paid against several bills at once settles all of them.
+    // Undoing it to get at ONE takes the money off the others too, and they
+    // go back to showing unpaid — easily the most expensive thing on this
+    // screen, and it used to happen with no warning at all.
+    const shared = rows.filter((r) => (Number(r.coversBills) || 1) > 1);
+    const otherBills = shared.reduce((a, r) => a + ((Number(r.coversBills) || 1) - 1), 0);
     const msg = `${inv.invoiceNo} — ${why}\n\n`
       + `${rows.length} receipt${many ? 's' : ''} totalling ${inr(sum)} will be undone and reversed in the ledger.`
+      + (otherBills > 0
+        ? `\n\n⚠ ${many ? 'One of them' : 'It'} also settles ${otherBills} other bill${otherBills > 1 ? 's' : ''}. `
+          + `Undoing it takes the money off ${otherBills > 1 ? 'those too, and they' : 'that one too, and it'} will show unpaid again.`
+          + `\n\nA credit note against this bill may be what you want instead.`
+        : '')
       + (warnReenter ? `\n\nYou will have to record the payment again afterwards.` : '')
       + `\n\nThis cannot be undone. Continue?`;
     if (!window.confirm(msg)) return false;
@@ -608,8 +636,19 @@ function PaymentsModal({ invoice, t, onClose }) {
           <div key={p.id} data-testid="payment-row" className="flex items-center justify-between"
             style={{ gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{inr(p.amount)}</div>
+              {/* What THIS bill got, which is the figure that matters here.
+                  A receipt paid against nine bills at once is shown at its
+                  own total underneath — reading ₹1,07,222 against a ₹10,195
+                  bill looks like a mistake until you know why. */}
+              <div style={{ fontWeight: 600 }}>{inr(p.appliedHere != null ? p.appliedHere : p.amount)}</div>
               <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>{p.date}{p.mode ? ` · ${p.mode}` : ''}</div>
+              {(Number(p.coversBills) || 1) > 1 && (
+                <div style={{ fontSize: 11, color: 'var(--amber, #B45309)' }} data-testid="covers-bills">
+                  {t('partOf')
+                    .replace('{amt}', inr(p.amount))
+                    .replace('{n}', String(Number(p.coversBills) || 1))}
+                </div>
+              )}
             </div>
             <button className="btn btn-sm btn-ghost" data-testid="undo-payment" style={{ color: 'var(--red)' }}
               disabled={busy === p.id} onClick={() => undo(p)}>

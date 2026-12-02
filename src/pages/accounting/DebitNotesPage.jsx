@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../../services/realtime';
-import { accountingApi } from '../../services/api';
+import { accountingApi, describeError } from '../../services/api';
+import { showToast } from '../../components/common/toast';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 
@@ -25,6 +26,14 @@ const S = {
   count:    { en: 'Notes', hi: 'नोट', hinglish: 'Notes' },
   save:     { en: 'Raise Debit Note', hi: 'डेबिट नोट जारी करें', hinglish: 'Debit Note jari karein' },
   cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  del:      { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete' },
+  delAsk:   {
+    en: 'Delete debit note {no} for {amt}?\n\nIt comes off {inv} and off the customer\u2019s balance, and its ledger entry is reversed. This cannot be undone.',
+    hi: 'डेबिट नोट {no} ({amt}) हटाएँ?\n\nयह {inv} से और ग्राहक के बैलेंस से हट जाएगा, और इसकी लेजर एंट्री भी पलट दी जाएगी। यह वापस नहीं होगा।',
+    hinglish: 'Debit note {no} ({amt}) delete karein?\n\nYeh {inv} se aur customer ke balance se hat jayega, aur ledger entry bhi reverse hogi. Wapas nahi hoga.',
+  },
+  deleted:  { en: 'Debit note deleted', hi: 'डेबिट नोट हट गया', hinglish: 'Debit note delete ho gaya' },
+  delFail:  { en: 'Could not delete that debit note', hi: 'डेबिट नोट नहीं हटा', hinglish: 'Debit note delete nahi hua' },
   noDN:     { en: 'No debit notes issued yet.', hi: 'अभी कोई डेबिट नोट नहीं।', hinglish: 'Abhi koi debit note nahi.' },
   selectInvoice: { en: 'Select Invoice', hi: 'इनवॉइस चुनें', hinglish: 'Invoice chunein' },
   debitAmount:   { en: 'Debit Amount (₹)', hi: 'डेबिट राशि (₹)', hinglish: 'Debit Amount (₹)' },
@@ -40,6 +49,33 @@ export default function DebitNotesPage() {
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ invoiceId: '', total: '', reason: '', date: today() });
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+
+  /**
+   * Undo a debit note raised by mistake.
+   *
+   * Named in full before anything happens — the number, the amount and the
+   * invoice it sits against — because the figure comes off what the
+   * customer owes the moment it goes, and the next statement they see will
+   * be different.
+   */
+  const remove = async (dn) => {
+    const ask = t('delAsk')
+      .replace('{no}', dn.debitNo || 'this note')
+      .replace('{amt}', inr(dn.total))
+      .replace('{inv}', dn.invoiceNo || 'the invoice');
+    if (!window.confirm(ask)) return;
+    setDeleting(dn.id);
+    try {
+      await accountingApi.deleteDebitNote(dn.id);
+      showToast(t('deleted'), 'success');
+      // The list is live on the socket, but a delete the user just asked
+      // for should not wait on a round trip to disappear.
+      setNotes((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== dn.id) : prev));
+    } catch (e) {
+      showToast(describeError(e, t('delFail')), 'error');
+    } finally { setDeleting(null); }
+  };
 
   useEffect(() => {
     accountingApi.debitNotes().then(setNotes).catch(() => setNotes([]));
@@ -108,6 +144,7 @@ export default function DebitNotesPage() {
                 <th>{t('client')}</th>
                 <th style={{ textAlign: 'right' }}>{t('amount')}</th>
                 <th>{t('reason')}</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -119,6 +156,18 @@ export default function DebitNotesPage() {
                   <td>{dn.clientName || '—'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--amber)' }}>+{inr(dn.total)}</td>
                   <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>{dn.reason || '—'}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    {/* A correction can itself be wrong — the wrong invoice,
+                        the wrong figure, or one raised twice. Without this
+                        the only remedy was a credit note cancelling it out,
+                        which leaves two wrong documents on the customer's
+                        statement instead of none. */}
+                    <button type="button" className="btn btn-ghost btn-xs" data-testid="dn-delete"
+                      style={{ color: 'var(--red)' }} disabled={deleting === dn.id}
+                      onClick={() => remove(dn)}>
+                      {deleting === dn.id ? '…' : t('del')}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -126,7 +175,7 @@ export default function DebitNotesPage() {
               <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
                 <td colSpan={4}>{t('total')}</td>
                 <td style={{ textAlign: 'right', color: 'var(--amber)' }}>{inr(totalAll)}</td>
-                <td></td>
+                <td colSpan={2} />
               </tr>
             </tfoot>
           </table>

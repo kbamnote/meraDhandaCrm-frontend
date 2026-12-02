@@ -36,6 +36,7 @@ vi.mock('../src/services/api.js', async () => {
   };
 });
 
+const { accountingApi } = await import('../src/services/api.js');
 const { InvoiceRow } = await import('../src/pages/accounting/SalesInvoicesPage.jsx');
 const t = (k) => ({ voidInv: 'Cancel', del: 'Delete', void: 'Cancelled', edit: 'Edit', view: 'View' }[k] || k);
 
@@ -130,5 +131,55 @@ describe('printed invoice', () => {
     unmount();
     renderScreen(InvoiceDocument, { props: { invoice: { ...LIVE, items: [] } } });
     expect(screen.queryAllByTestId('inv-cancelled')).toHaveLength(0);
+  });
+});
+
+/**
+ * A receipt paid against several bills at once.
+ *
+ * MW-25-26-010 could not be deleted: the server said ₹10,195 had been
+ * received, and the Payments panel showed nothing at all. The lookup
+ * matched only `payments.invoiceId`, which is stamped only on a receipt
+ * that settled exactly ONE bill — this one was part of a ₹1,07,222 receipt
+ * covering nine. A dead end with no way out of it.
+ *
+ * It is found now, and because undoing it would unpay the other eight, the
+ * screen says so before anything happens.
+ */
+describe('a bill paid as part of a batch', () => {
+  const BATCH = {
+    id: 'p9', amount: 107222, appliedHere: 10195, coversBills: 9,
+    date: '2026-04-09', mode: 'Bank Transfer',
+  };
+  const PAID = { ...LIVE, id: 'i9', invoiceNo: 'MW-25-26-010', status: 'paid', total: 10195, paidAmount: 10195 };
+
+  beforeEach(() => {
+    accountingApi.invoicePayments.mockResolvedValue([BATCH]);
+  });
+
+  it('warns that the other bills go unpaid too, and names how many', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderScreen(InvoiceRow, { props: { inv: PAID, t } });
+    fireEvent.click(screen.getByTestId('invoice-delete'));
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    const asked = ask.mock.calls[0][0];
+    expect(asked).toContain('₹1,07,222');
+    expect(asked, 'the other eight').toContain('8 other bills');
+    expect(asked).toMatch(/unpaid again/i);
+    // And points at the thing that does not wreck eight other bills.
+    expect(asked).toMatch(/credit note/i);
+    expect(calls.undone, 'nothing undone on a no').toEqual([]);
+  });
+
+  it('a bill marked paid with no receipt at all is refused, not half-done', async () => {
+    // paidAmount says money arrived and nothing can be found for it. The
+    // server would refuse anyway; saying so here beats an error telling you
+    // to remove a payment you cannot see.
+    accountingApi.invoicePayments.mockResolvedValue([]);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderScreen(InvoiceRow, { props: { inv: PAID, t } });
+    fireEvent.click(screen.getByTestId('invoice-delete'));
+    await waitFor(() => expect(accountingApi.invoicePayments).toHaveBeenCalled());
+    expect(calls.del, 'the delete must not be attempted').toEqual([]);
   });
 });
