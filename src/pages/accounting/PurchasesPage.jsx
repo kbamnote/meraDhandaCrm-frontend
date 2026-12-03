@@ -15,6 +15,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
+// The same period presets Sales Invoices and the report screens use, so
+// 'This Financial Year' means one thing wherever you pick it.
+import { PERIODS } from '../../components/common/ReportShell';
 import { dbApi, ledgerApi, accountingApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from '../../components/common/toast';
@@ -46,6 +49,12 @@ const S = {
   none:      { en: 'No purchase invoices yet.', hi: 'अभी कोई खरीद नहीं।', hinglish: 'Abhi koi purchase nahi.' },
   noMatch:   { en: 'Nothing matches this filter.', hi: 'कुछ नहीं मिला।', hinglish: 'Kuch nahi mila.' },
   search:    { en: 'Search bill no / supplier…', hi: 'खोजें…', hinglish: 'Search bill…' },
+  allTime:   { en: 'All Time', hi: 'सब समय', hinglish: 'All Time' },
+  custom:    { en: 'Custom…', hi: 'कस्टम…', hinglish: 'Custom…' },
+  overdueOnly: { en: 'Overdue only', hi: 'सिर्फ अतिदेय', hinglish: 'Overdue only' },
+  clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear' },
+  bills:     { en: 'bills', hi: 'बिल', hinglish: 'bills' },
+  ofTotal:   { en: 'of', hi: 'में से', hinglish: 'of' },
   taxable:   { en: 'Taxable', hi: 'कर योग्य', hinglish: 'Taxable' },
   view:      { en: 'View', hi: 'देखें', hinglish: 'View' },
   edit:      { en: 'Edit', hi: 'बदलें', hinglish: 'Edit' },
@@ -86,6 +95,14 @@ export default function PurchasesPage() {
   const [showImport, setShowImport] = useState(false);
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
+  // Period, amount band and overdue-only, as on Sales Invoices. Separate
+  // from the status chips beside them: a chip answers 'which state', these
+  // answer 'which ones'.
+  const [period, setPeriod] = useState('all');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [minAmt, setMinAmt] = useState('');
+  const [maxAmt, setMaxAmt] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [editing, setEditing] = useState(null);
   const [paying, setPaying] = useState(null);
 
@@ -118,9 +135,57 @@ export default function PurchasesPage() {
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0)),
   [pos]);
 
-  // ── KPIs, from the bills — as Sales computes its own ─────────────────────
   const today = todayStr();
-  const bills = list.filter((p) => String(p.status || '').toLowerCase() === 'received');
+
+  // The dates the chosen period covers. 'all' means no bounds at all, the
+  // only sensible default for a list you came here to browse.
+  const range = useMemo(() => {
+    if (period === 'custom') return custom;
+    if (period === 'all') return {};
+    const pr = PERIODS.find((x) => x.key === period);
+    return pr && pr.range ? pr.range() : {};
+  }, [period, custom]);
+
+  /**
+   * Everything except the status chips.
+   *
+   * Kept apart so the four cards above can summarise the period you picked
+   * while still breaking it down by status — clicking 'Paid' should not
+   * collapse the Paid card to match itself.
+   */
+  const inScope = useMemo(() => list.filter((pi) => {
+    const d = pi.date || '';
+    if (range.from && d < range.from) return false;
+    if (range.to && d > range.to) return false;
+    const total = Number(pi.total) || 0;
+    if (minAmt !== '' && total < Number(minAmt)) return false;
+    if (maxAmt !== '' && total > Number(maxAmt)) return false;
+    // Overdue means money still owed to the supplier past the due date. A
+    // settled bill that went past its date is not overdue, it is history —
+    // and a draft or unreceived order is not a debt yet at all.
+    if (overdueOnly) {
+      const due = (Number(pi.total) || 0) - (Number(pi.paidAmount) || 0);
+      const received = String(pi.status || '').toLowerCase() === 'received';
+      if (!(received && due > 0 && pi.dueDate && pi.dueDate < today)) return false;
+    }
+    if (q) {
+      const sq = q.toLowerCase();
+      if (!String(pi.poNo || '').toLowerCase().includes(sq)
+        && !String(pi.vendorName || '').toLowerCase().includes(sq)) return false;
+    }
+    return true;
+  }), [list, range.from, range.to, minAmt, maxAmt, overdueOnly, q, today]);
+
+  const anyFilter = period !== 'all' || minAmt !== '' || maxAmt !== '' || overdueOnly || !!q;
+  const clearFilters = () => {
+    setPeriod('all'); setCustom({ from: '', to: '' });
+    setMinAmt(''); setMaxAmt(''); setOverdueOnly(false); setQ('');
+  };
+
+  // ── KPIs, from the bills in scope — as Sales computes its own ────────────
+  // They follow the filters: picking October and still being shown the
+  // year's payable is the kind of number someone reads out in a meeting.
+  const bills = inScope.filter((p) => String(p.status || '').toLowerCase() === 'received');
   const purchasesTotal = round2(bills.reduce((s, p) => s + (Number(p.total) || 0), 0));
   const inputGst = round2(bills.reduce((s, p) => s + (Number(p.taxTotal) || 0), 0));
   const unpaidBills = round2(bills.reduce((s, p) => s + Math.max(0, (Number(p.total) || 0) - (Number(p.paidAmount) || 0)), 0));
@@ -138,16 +203,12 @@ export default function PurchasesPage() {
       ? `${inr(gap)} already paid to suppliers, not yet against a bill`
       : `Supplier ledger shows ${inr(ledgerPayable)}`;
 
-  const filtered = useMemo(() => list.filter((p) => {
+  const filtered = useMemo(() => inScope.filter((p) => {
     const st = purchaseStanding(p);
     if (filter === 'orders' && !['draft', 'sent'].includes(st)) return false;
     if (['unpaid', 'partial', 'paid'].includes(filter) && st !== filter) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      if (!String(p.poNo || '').toLowerCase().includes(s) && !String(p.vendorName || '').toLowerCase().includes(s)) return false;
-    }
     return true;
-  }), [list, filter, q]);
+  }), [inScope, filter]);
 
   const openEditor = async (p) => {
     try { setEditing(await accountingApi.getPurchaseInvoice(p.id)); }
@@ -209,6 +270,50 @@ export default function PurchasesPage() {
           </button>
         ))}
         <input className="input" style={{ marginLeft: 'auto', maxWidth: 240 }} placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      <div className="card" style={{ padding: '10px 12px', marginBottom: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <select className="input" style={{ width: 'auto', minWidth: 160 }} value={period}
+          data-testid="purchase-period" onChange={(e) => setPeriod(e.target.value)}>
+          <option value="all">📅 {t('allTime')}</option>
+          {PERIODS.filter((x) => x.key !== 'custom').map((x) => (
+            <option key={x.key} value={x.key}>📅 {x.label}</option>
+          ))}
+          <option value="custom">📅 {t('custom')}</option>
+        </select>
+
+        {period === 'custom' && (
+          <>
+            <input className="input" type="date" style={{ width: 150 }} value={custom.from}
+              data-testid="purchase-from" max={custom.to || undefined}
+              onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
+            <span style={{ color: 'var(--text3)' }}>→</span>
+            <input className="input" type="date" style={{ width: 150 }} value={custom.to}
+              data-testid="purchase-to" min={custom.from || undefined}
+              onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+          </>
+        )}
+
+        <input className="input" type="number" min="0" style={{ width: 120 }} placeholder="Min ₹"
+          data-testid="purchase-min" value={minAmt} onChange={(e) => setMinAmt(e.target.value)} />
+        <input className="input" type="number" min="0" style={{ width: 120 }} placeholder="Max ₹"
+          data-testid="purchase-max" value={maxAmt} onChange={(e) => setMaxAmt(e.target.value)} />
+
+        <button type="button" className="btn btn-xs" data-testid="purchase-overdue"
+          onClick={() => setOverdueOnly((v) => !v)}
+          style={{ background: overdueOnly ? 'var(--red, #DC2626)' : 'var(--surface2)', color: overdueOnly ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          ⏰ {t('overdueOnly')}
+        </button>
+
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text3)' }}>
+          {filtered.length === list.length
+            ? `${list.length} ${t('bills')}`
+            : `${filtered.length} ${t('ofTotal')} ${list.length}`}
+        </span>
+        {anyFilter && (
+          <button type="button" className="btn btn-xs btn-ghost" data-testid="purchase-clear"
+            onClick={clearFilters}>{t('clear')}</button>
+        )}
       </div>
 
       {!list.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}

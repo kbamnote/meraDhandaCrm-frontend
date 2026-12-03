@@ -3,7 +3,8 @@
  * existing GST invoices. Posts reverse ledger entries automatically.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { accountingApi } from '../../services/api';
+import { accountingApi, describeError } from '../../services/api';
+import { showToast } from '../../components/common/toast';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 
@@ -23,6 +24,14 @@ const S = {
   count:    { en: 'Notes', hinglish: 'Notes' },
   save:     { en: 'Issue Credit Note', hinglish: 'Issue Credit Note' },
   cancel:   { en: 'Cancel', hinglish: 'Cancel' },
+  del:      { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete' },
+  delAsk:   {
+    en: 'Delete credit note {no} for {amt}?\n\nThe customer will owe that amount again on {inv}, and the ledger entry is reversed. This cannot be undone.',
+    hi: 'क्रेडिट नोट {no} ({amt}) हटाएँ?\n\nग्राहक को {inv} पर यह राशि फिर से देनी होगी, और लेजर एंट्री पलट दी जाएगी। यह वापस नहीं होगा।',
+    hinglish: 'Credit note {no} ({amt}) delete karein?\n\nCustomer ko {inv} par yeh amount dobara dena hoga, aur ledger entry reverse hogi. Wapas nahi hoga.',
+  },
+  deleted:  { en: 'Credit note deleted', hi: 'क्रेडिट नोट हट गया', hinglish: 'Credit note delete ho gaya' },
+  delFail:  { en: 'Could not delete that credit note', hi: 'क्रेडिट नोट नहीं हटा', hinglish: 'Credit note delete nahi hua' },
   close:    { en: 'Close', hinglish: 'Close' },
   noCN:     { en: 'No credit notes issued yet.', hinglish: 'No credit notes yet.' },
   selectInvoice: { en: 'Select Invoice', hinglish: 'Select Invoice' },
@@ -43,6 +52,37 @@ export default function CreditNotesPage() {
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ invoiceId: '', total: '', reason: '', date: today() });
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+
+  /**
+   * Undo a credit note raised by mistake.
+   *
+   * A correction can itself be wrong — the wrong invoice, the wrong figure,
+   * or one raised twice — and the only remedy was a DEBIT note cancelling it
+   * out, which leaves two wrong documents on the customer's statement
+   * instead of none.
+   *
+   * Named in full before anything happens, because the customer owes the
+   * amount again the moment it goes and the next statement they see will be
+   * different.
+   */
+  const remove = async (cn) => {
+    const ask = t('delAsk')
+      .replace('{no}', cn.creditNo || 'this note')
+      .replace('{amt}', inr(cn.total))
+      .replace('{inv}', cn.invoiceNo || 'the invoice');
+    if (!window.confirm(ask)) return;
+    setDeleting(cn.id);
+    try {
+      await accountingApi.deleteCreditNote(cn.id);
+      showToast(t('deleted'), 'success');
+      // A delete the user just asked for should not wait on a reload to
+      // disappear from the list in front of them.
+      setNotes((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== cn.id) : prev));
+    } catch (e) {
+      showToast(describeError(e, t('delFail')), 'error');
+    } finally { setDeleting(null); }
+  };
 
   const load = () => {
     accountingApi.creditNotes().then(setNotes).catch(() => setNotes([]));
@@ -133,6 +173,7 @@ export default function CreditNotesPage() {
                 <th>{t('client')}</th>
                 <th style={{ textAlign: 'right' }}>{t('amount')}</th>
                 <th>{t('reason')}</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -144,6 +185,16 @@ export default function CreditNotesPage() {
                   <td>{cn.clientName || '—'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--amber)' }}>{inr(cn.total)}</td>
                   <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>{cn.reason || '—'}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    {/* The mirror of the debit note's: without it, undoing a
+                        credit note raised in error needed a debit note to
+                        cancel it, leaving two wrong documents behind. */}
+                    <button type="button" className="btn btn-ghost btn-xs" data-testid="cn-delete"
+                      style={{ color: 'var(--red)' }} disabled={deleting === cn.id}
+                      onClick={() => remove(cn)}>
+                      {deleting === cn.id ? '…' : t('del')}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -151,7 +202,7 @@ export default function CreditNotesPage() {
               <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
                 <td colSpan={4}>{t('total')}</td>
                 <td style={{ textAlign: 'right', color: 'var(--amber)' }}>{inr(totalAll)}</td>
-                <td></td>
+                <td colSpan={2} />
               </tr>
             </tfoot>
           </table>
