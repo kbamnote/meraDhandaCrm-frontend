@@ -85,6 +85,7 @@ const RouteHistoryPage       = lazy(() => import('./pages/RouteHistoryPage'));
 // Accounting — grouped so they share one HTTP request on first access.
 const AccountingDashboardPage = lazy(() => import('./pages/accounting/AccountingDashboardPage'));
 const SalesInvoicesPage      = lazy(() => import('./pages/accounting/SalesInvoicesPage'));
+const ProformaPage           = lazy(() => import('./pages/accounting/ProformaPage'));
 const PartiesPage            = lazy(() => import('./pages/accounting/PartiesPage'));
 const ReportsPage            = lazy(() => import('./pages/accounting/ReportsPage'));
 const GstPage                = lazy(() => import('./pages/accounting/GstPage'));
@@ -170,6 +171,7 @@ const CUSTOM_PAGES = {
   'dispatch': DispatchPage,
   'accounting': AccountingDashboardPage,
   'accounting/sales': SalesInvoicesPage,
+  'accounting/proforma': ProformaPage,
   'accounting/parties': PartiesPage,
   'accounting/reports': ReportsPage,
   'accounting/gst': GstPage,
@@ -275,6 +277,7 @@ const STUB_ROUTES = [
 
   ['accounting',      '💰 Accounting',        'page-accounting',      'mpw/invoices'],
   ['accounting/sales', '🧾 Sales Invoices',   'page-accounting-sales', 'mpw/invoices'],
+  ['accounting/proforma', '📄 Proforma Invoices', 'page-accounting-proforma', 'mpw/invoices'],
   ['accounting/items', '📦 Items',            'page-accounting-items', 'mpw/products'],
   ['accounting/parties', '🤝 Parties',        'page-accounting-parties', 'mpw/clients'],
   ['accounting/reports', '📊 Reports',        'page-accounting-reports', null],

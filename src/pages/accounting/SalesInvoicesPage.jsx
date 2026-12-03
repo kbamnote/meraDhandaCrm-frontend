@@ -23,7 +23,9 @@ import { salesInvoiceGrid, exportFileName } from '../../utils/invoiceExport';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-const S = {
+// The row's own labels, shared with the Proforma list so both screens say
+// the same words for the same buttons.
+export const INVOICE_STRINGS = {
   title:    { en: 'Sales Invoices', hi: 'सेल्स इनवॉइस', hinglish: 'Sales Invoices' },
   newInv:   { en: '+ New invoice', hi: '+ नया इनवॉइस', hinglish: '+ Naya invoice' },
   all:      { en: 'All', hi: 'सभी', hinglish: 'All' },
@@ -117,7 +119,7 @@ const S = {
 const STATUS_TONE = { paid: 'badge-green', partial: 'badge-amber', unpaid: 'badge-red', void: '' };
 
 export default function SalesInvoicesPage() {
-  const t = useT(S);
+  const t = useT(INVOICE_STRINGS);
   const [invoices, setInvoices] = useState({});
   const [showCreate, setShowCreate] = useState(false);
   const [filter, setFilter] = useState('all');

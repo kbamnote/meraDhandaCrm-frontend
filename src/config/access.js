@@ -36,6 +36,9 @@ export const PERM_OF = {
   '/sales-admin': 'salesAdmin',
   '/accounting': 'invoices', '/invoice-view': 'invoices', '/client-ledger': 'invoices',
   '/accounting/sales': 'invoices', '/accounting/purchases': 'purchases',
+  // A proforma is a sales document like any other, so whoever can see the
+  // invoices can see these — no separate permission to grant.
+  '/accounting/proforma': 'invoices',
   '/purchase-view': 'purchases',
   '/accounting/parties': 'parties', '/accounting/reports': 'reports', '/accounting/gst': 'gst',
   // The Reports directory is a list of links, not data, so either grant opens
