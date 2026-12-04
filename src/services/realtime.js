@@ -52,9 +52,26 @@ function parsePath(path) {
 // More changed records than this in one burst → reload the collection instead.
 const MAX_PATCH = 15;
 
-export function onValue(refObj, cb) {
+/**
+ * @param {object} refObj  ref(db, 'mpw/<collection>')
+ * @param {function} cb    called with a Firebase-like snapshot
+ * @param {object} [opts]
+ * @param {string[]} [opts.fields]  only these fields of each record.
+ *   A list screen draws a number, a party, a date and a total; the line
+ *   items are read only when a document is opened. On a real tenant the
+ *   invoices collection is 1.15 MB of JSON and 88% of it is items the list
+ *   never looks at — fetched again on every visit to every accounting
+ *   screen. Naming the fields makes that ~140 KB. The single-record patch
+ *   fetch asks for the same fields, so a changed row comes back in the same
+ *   shape as the rest and a list never ends up part slim, part fat.
+ *   Anything that opens or edits a document must load it by id itself.
+ */
+export function onValue(refObj, cb, opts = {}) {
   const path = refObj && refObj.path ? refObj.path : String(refObj);
   const { collection, id, clean } = parsePath(path);
+  const fieldsQ = Array.isArray(opts.fields) && opts.fields.length
+    ? `?fields=${encodeURIComponent(opts.fields.join(','))}`
+    : '';
   let current = null;
   let active = true;
   let seq = 0;          // guards against out-of-order responses
@@ -67,7 +84,7 @@ export function onValue(refObj, cb) {
     fullInFlight = true;
     let data = null;
     try {
-      const url = id ? `/db/${collection}/${id}` : `/db/${collection}`;
+      const url = (id ? `/db/${collection}/${id}` : `/db/${collection}`) + fieldsQ;
       const res = await api.get(url);
       data = res.data;
     } catch {
@@ -110,7 +127,7 @@ export function onValue(refObj, cb) {
     const mySeq = seq;
     const results = await Promise.all(ids.map(async (rid) => {
       try {
-        const res = await api.get(`/db/${collection}/${encodeURIComponent(rid)}`);
+        const res = await api.get(`/db/${collection}/${encodeURIComponent(rid)}` + fieldsQ);
         return [rid, res.data];
       } catch (e) {
         // 404 = deleted; anything else = unknown, so fall back to a reload.

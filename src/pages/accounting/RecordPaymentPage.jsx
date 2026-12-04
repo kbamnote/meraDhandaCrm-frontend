@@ -48,6 +48,10 @@ export function PaymentForm({
   const [q, setQ] = useState('');
   const [matches, setMatches] = useState([]);
   const [bills, setBills] = useState(null);
+  // Offers the party is holding — a proforma or a quotation. They are NOT
+  // bills and cannot be settled, which is why they are absent from the list
+  // above; counted here only so the empty state can say so.
+  const [offers, setOffers] = useState(0);
   const [alloc, setAlloc] = useState({});        // billId -> money typed on that row
   const [touched, setTouched] = useState(false); // has the user overridden?
   // Per-bill TDS and write-off: relief that is not money. billId -> amount.
@@ -134,7 +138,7 @@ export function PaymentForm({
     const settles = out ? lockedParty.type === 'vendor' : lockedParty.type === 'client';
     if (!settles) { setBills([]); return; }
     accountingApi.openBills(lockedParty.id, lockedParty.type)
-      .then((r) => { setBills(r.rows || []); setPicked(new Set((r.rows || []).map((b) => b.id))); })
+      .then((r) => { setBills(r.rows || []); setOffers(Number(r.offers) || 0); setPicked(new Set((r.rows || []).map((b) => b.id))); })
       .catch((e) => {
         setBills([]);
         showToast(describeError(e, 'Could not load this party\u2019s bills'), 'error');
@@ -179,6 +183,7 @@ export function PaymentForm({
     try {
       const r = await accountingApi.openBills(p.id, p.type);
       setBills(r.rows || []);
+      setOffers(Number(r.offers) || 0);
       setPicked(new Set((r.rows || []).map((b) => b.id)));
     } catch (e) {
       setBills([]);
@@ -514,6 +519,16 @@ export function PaymentForm({
         ) : !bills.length ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
             {party.name} has nothing outstanding. The whole amount will be held on account.
+            {/* The commonest reason for standing here confused: the customer
+                HAS a document, it is just not a bill. Saying only "nothing
+                outstanding" to someone looking at a proforma on the next
+                screen reads as a fault in the software. */}
+            {offers > 0 && (
+              <div style={{ marginTop: 10, color: 'var(--amber)' }} data-testid="offers-note">
+                {offers === 1 ? 'They have 1 proforma or quotation' : `They have ${offers} proformas or quotations`}
+                {', which is an offer and not money owed. Convert it to a tax invoice to settle a payment against it.'}
+              </div>
+            )}
           </div>
         ) : (
           <>

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PERIODS } from '../../components/common/ReportShell';
 import { useNavigate } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
-import { accountingApi } from '../../services/api';
+import { accountingApi, dbApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from '../../components/common/toast';
 import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
@@ -23,6 +23,36 @@ import { salesInvoiceGrid, exportFileName } from '../../utils/invoiceExport';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+/**
+ * What the invoice CARDS draw — everything except the line items.
+ *
+ * The items are the bulk of an invoice and this screen never shows them, so
+ * the list asks for the rest and the full document is loaded by id at the
+ * moment one is opened for editing. Shared with the Proforma screen, which
+ * draws the same card.
+ */
+/**
+ * The kinds that are offers, not bills — the frontend's copy of the
+ * backend's NON_LEDGER_KINDS (config/invoiceKinds.js). An offer is priced
+ * and printable but nothing is owed on it: it stays out of Total Sales, out
+ * of the ledger, and out of the bills a receipt can be allocated to. So it
+ * carries no payment status, and no Record payment / Credit note / Debit
+ * note button.
+ */
+export const OFFER_KINDS = ['proforma', 'quotation'];
+export const isOffer = (kind) => OFFER_KINDS.includes(kind);
+
+export const INVOICE_LIST_FIELDS = [
+  'id', 'type', 'invoiceNo', 'invoicePrefix', 'clientName', 'clientId',
+  'date', 'dueDate', 'jobNo', 'total', 'subtotal', 'taxTotal', 'paidAmount',
+  'status', 'voided', 'voidedAt', 'createdAt', 'branchId', 'revisions',
+  'quotationStatus', 'convertedToInvoiceNo', 'convertedToInvoiceId',
+  // The Excel export writes a GST breakdown from the same rows the cards are
+  // drawn from, so these travel with them — scalars, a few bytes each. Leave
+  // one out and that column silently exports blank.
+  'clientGstNo', 'taxableValue', 'cgst', 'sgst', 'igst', 'discount', 'roundOff',
+];
+
 // The row's own labels, shared with the Proforma list so both screens say
 // the same words for the same buttons.
 export const INVOICE_STRINGS = {
@@ -33,6 +63,7 @@ export const INVOICE_STRINGS = {
   partial:  { en: 'Partial', hi: 'आंशिक', hinglish: 'Partial' },
   paid:     { en: 'Paid', hi: 'पेड', hinglish: 'Paid' },
   proforma: { en: 'Proforma', hi: 'प्रोफॉर्मा', hinglish: 'Proforma' },
+  quotation: { en: 'Quotation', hi: 'कोटेशन', hinglish: 'Quotation' },
   void:     { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled' },
   none:     { en: 'No invoices yet.', hi: 'अभी कोई इनवॉइस नहीं।', hinglish: 'Abhi koi invoice nahi.' },
   pay:      { en: 'Record payment', hi: 'पेमेंट दर्ज करें', hinglish: 'Payment record karein' },
@@ -136,7 +167,10 @@ export default function SalesInvoicesPage() {
   const [maxAmt, setMaxAmt] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
 
-  useEffect(() => { const u = onValue(ref(db, 'mpw/invoices'), (s) => setInvoices(s.val() || {})); return () => u(); }, []);
+  useEffect(() => {
+    const u = onValue(ref(db, 'mpw/invoices'), (s) => setInvoices(s.val() || {}), { fields: INVOICE_LIST_FIELDS });
+    return () => u();
+  }, []);
 
   // Load credit notes when switching to that tab
   useEffect(() => {
@@ -207,7 +241,7 @@ export default function SalesInvoicesPage() {
     let paid = 0;
     for (let idx = 0; idx < inScope.length; idx++) {
       const i = inScope[idx];
-      if (i.type === 'proforma' || i.status === 'void') continue;
+      if (isOffer(i.type) || i.status === 'void') continue;
       s += (i.total || 0);
       out += ((i.total || 0) - (i.paidAmount || 0));
       if (i.status === 'paid') paid += 1;
@@ -385,7 +419,9 @@ export function InvoiceRow({ inv, t }) {
   const [showPayments, setShowPayments] = useState(false);
   const [showCrn, setShowCrn] = useState(false);
   const [showDbn, setShowDbn] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // The full document, fetched when Edit is pressed — not the list row.
+  const [editing, setEditing] = useState(null);
+  const [opening, setOpening] = useState(false);
   const due = round2((inv.total || 0) - (inv.paidAmount || 0));
   const cancelled = inv.status === 'void';
   const hasPayment = round2(inv.paidAmount || 0) > 0;
@@ -502,8 +538,12 @@ export function InvoiceRow({ inv, t }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <div>
           <span style={{ fontFamily: 'monospace', fontWeight: 700, textDecoration: cancelled ? 'line-through' : 'none' }}>{inv.invoiceNo}</span>
-          {inv.type === 'proforma' && <span className="badge badge-blue" style={{ marginLeft: 6 }}>{t('proforma')}</span>}
-          <span className={`badge ${STATUS_TONE[inv.status] || ''}`} style={{ marginLeft: 6 }}>{t(inv.status || 'unpaid')}</span>
+          {isOffer(inv.type) && <span className="badge badge-blue" style={{ marginLeft: 6 }}>{t(inv.type === 'quotation' ? 'quotation' : 'proforma')}</span>}
+          {/* Payment status belongs to a bill. An offer has none — see the
+              note on OFFER_KINDS. A cancelled one still says so. */}
+          {(!isOffer(inv.type) || cancelled) && (
+            <span className={`badge ${STATUS_TONE[inv.status] || ''}`} style={{ marginLeft: 6 }}>{t(inv.status || 'unpaid')}</span>
+          )}
           <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{inv.clientName}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)' }}>{inv.date}{inv.jobNo ? ` · ${inv.jobNo}` : ''}</div>
         </div>
@@ -521,20 +561,27 @@ export function InvoiceRow({ inv, t }) {
                 allocated to the old total — so the button is hidden rather than
                 offered and then rejected. */}
             <button className="btn btn-sm btn-ghost" data-testid="invoice-edit"
-              disabled={!!editBlock} title={editBlock || undefined}
+              disabled={!!editBlock || opening} title={editBlock || undefined}
               onClick={async () => {
                 // A paid bill is editable — once its receipts are undone,
                 // which is offered here rather than left to be found.
                 if (hasPayment && !(await clearReceipts(t('whyEditNeedsUndo'), true))) return;
-                setEditing(true);
-              }}>{t('edit')}</button>
-            {inv.type !== 'proforma' && inv.status !== 'paid' && inv.status !== 'void' && (
+                // The card was drawn from a slimmed-down row; the form needs
+                // the bill's lines, so fetch the document itself.
+                setOpening(true);
+                try {
+                  setEditing(await dbApi.get('invoices', inv.id));
+                } catch (e) {
+                  showToast(describeError(e, t('failed')), 'error');
+                } finally { setOpening(false); }
+              }}>{opening ? '…' : t('edit')}</button>
+            {!isOffer(inv.type) && inv.status !== 'paid' && inv.status !== 'void' && (
               <button className="btn btn-sm btn-ghost" onClick={pay} disabled={paying}>{t('pay')}</button>
             )}
-            {inv.type !== 'proforma' && inv.status !== 'void' && due > 0 && (
+            {!isOffer(inv.type) && inv.status !== 'void' && due > 0 && (
               <button className="btn btn-sm btn-ghost" style={{ color: 'var(--blue, #C05621)' }} onClick={() => setShowCrn(true)}>{t('creditNote')}</button>
             )}
-            {inv.type !== 'proforma' && inv.status !== 'void' && (
+            {!isOffer(inv.type) && inv.status !== 'void' && (
               <button className="btn btn-sm btn-ghost" style={{ color: 'var(--amber)' }} onClick={() => setShowDbn(true)}>{t('debitNote')}</button>
             )}
             {/* A receipt is what blocks editing, cancelling and deleting, so
@@ -561,9 +608,9 @@ export function InvoiceRow({ inv, t }) {
       </div>
       {editing && (
         <CreateInvoiceFlow
-          invoice={inv}
-          onClose={() => setEditing(false)}
-          onCreated={() => setEditing(false)}
+          invoice={editing}
+          onClose={() => setEditing(null)}
+          onCreated={() => setEditing(null)}
         />
       )}
       {hasPayment && (

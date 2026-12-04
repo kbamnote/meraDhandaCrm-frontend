@@ -37,6 +37,7 @@ const S = {
   accept:    { en: 'Mark accepted', hi: 'स्वीकृत करें', hinglish: 'Accepted karein', gu: 'સ્વીકાર્યું', mr: 'स्वीकारले', mwr: 'मंजूर करो' },
   reject:    { en: 'Mark rejected', hi: 'अस्वीकृत करें', hinglish: 'Rejected karein', gu: 'નકાર્યું', mr: 'नाकारले', mwr: 'नामंजूर करो' },
   convert:   { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein', gu: 'ઇન્વોઇસ બનાવો', mr: 'इनव्हॉइस करा', mwr: 'इनवॉइस बणाओ' },
+  toProforma: { en: 'Convert to Proforma', hi: 'प्रोफॉर्मा बनाएं', hinglish: 'Proforma banayein', gu: 'પ્રોફોર્મા બનાવો', mr: 'प्रोफॉर्मा करा', mwr: 'प्रोफॉर्मा बणाओ' },
   reopen:    { en: 'Reopen', hi: 'फिर खोलें', hinglish: 'Reopen', gu: 'ફરી ખોલો', mr: 'पुन्हा उघडा', mwr: 'फेरूं खोलो' },
   becameInv: { en: 'Invoiced as', hi: 'इनवॉइस', hinglish: 'Invoiced as', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   failed:    { en: 'Something went wrong', hi: 'कुछ गलत हो गया', hinglish: 'Kuch galat ho gaya', gu: 'કંઈક ખોટું થયું', mr: 'काहीतरी चुकले', mwr: 'कीं गलत हो ग्यो' },
@@ -109,10 +110,20 @@ export default function QuotationsPage() {
    * The form POSTs to the usual create route, which is what links the two and
    * closes the quote — so there is no second copy of invoice creation here.
    */
-  const convert = async (row) => {
+  /**
+   * Open the ordinary form with the quote's priced body in it, as the
+   * document the customer is ready for.
+   *
+   * A proforma first is the normal order of things here: the customer has
+   * said yes to the price but the work is not delivered, so they get
+   * something to pay against and the tax invoice follows at delivery. The
+   * quote stays OPEN in that case — it has not been billed — and closes
+   * only when a real invoice is raised from it.
+   */
+  const convert = async (row, to = 'invoice') => {
     setMenu(null);
     try {
-      setConverting(await accountingApi.quotationDraft(row.id));
+      setConverting({ to, draft: await accountingApi.offerDraft(row.id, to) });
     } catch (e) {
       showToast(e.response?.data?.error || t('failed'), 'error');
     }
@@ -214,9 +225,12 @@ export default function QuotationsPage() {
                                 <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
                                   onClick={() => setStatusOf(r, 'open')}>↩ {t('reopen')}</button>
                               )}
+                              <button className="btn btn-ghost btn-xs" data-testid="quote-to-proforma"
+                                style={{ width: '100%', textAlign: 'left', color: 'var(--blue, #C05621)' }}
+                                onClick={() => convert(r, 'proforma')}>📄 {t('toProforma')}</button>
                               <button className="btn btn-ghost btn-xs" data-testid="quote-convert"
                                 style={{ width: '100%', textAlign: 'left', color: 'var(--green)' }}
-                                onClick={() => convert(r)}>🧾 {t('convert')}</button>
+                                onClick={() => convert(r, 'invoice')}>🧾 {t('convert')}</button>
                             </>
                           )}
                         </div>
@@ -234,14 +248,18 @@ export default function QuotationsPage() {
         <CreateInvoiceFlow
           forceType="quotation"
           onClose={() => setCreating(false)}
-          onCreated={() => { setCreating(false); load(); }}
+          onCreated={(q) => {
+            setCreating(false);
+            load();
+            if (q && q.id) navigate('/invoice-view?id=' + encodeURIComponent(q.id));
+          }}
         />
       )}
 
       {converting && (
         <CreateInvoiceFlow
-          forceType="invoice"
-          prefill={converting}
+          forceType={converting.to}
+          prefill={converting.draft}
           onClose={() => setConverting(null)}
           onCreated={(inv) => {
             setConverting(null);

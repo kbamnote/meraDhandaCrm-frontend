@@ -476,6 +476,10 @@ export const accountingApi = {
   quotations:         (params)   => api.get('/accounting/quotations', { params }).then(r => r.data),
   setQuotationStatus: (id, body) => api.post(`/accounting/quotation/${id}/status`, body).then(r => r.data),
   quotationDraft:     (id)       => api.get(`/accounting/quotation/${id}/convert-draft`).then(r => r.data),
+  // Turn an offer into the next document along: a quotation into a proforma
+  // or a tax invoice, a proforma into a tax invoice. Returns the priced body
+  // to post to the ordinary create route — nothing is created by this call.
+  offerDraft: (id, to) => api.get(`/accounting/offer/${id}/convert-draft`, { params: { to } }).then(r => r.data),
   purchaseOrders: ()        => api.get('/accounting/purchase-orders').then(r => r.data),
   createPO:      (body)     => api.post('/accounting/purchase-orders', body).then(r => r.data),
   updatePO:      (id, body) => api.put(`/accounting/purchase-orders/${id}`, body).then(r => r.data),

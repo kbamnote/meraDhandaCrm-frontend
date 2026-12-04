@@ -20,6 +20,7 @@
  * accept.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
 // The same period presets Sales Invoices and the report screens use, so
 // 'This Financial Year' means one thing wherever you pick it.
@@ -29,7 +30,9 @@ import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 import { downloadExcel } from '../../components/common/reportExport';
 import { salesInvoiceGrid, exportFileName } from '../../utils/invoiceExport';
-import { InvoiceRow, INVOICE_STRINGS } from './SalesInvoicesPage';
+import { accountingApi, describeError } from '../../services/api';
+import { showToast } from '../../components/common/toast';
+import { InvoiceRow, INVOICE_STRINGS, INVOICE_LIST_FIELDS } from './SalesInvoicesPage';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 
@@ -43,6 +46,7 @@ const S = {
   value:     { en: 'Quoted value', hi: 'कुल मूल्य', hinglish: 'Quoted value' },
   cancelledCount: { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled' },
   live:      { en: 'Live', hi: 'चालू', hinglish: 'Live' },
+  invoiced:  { en: 'Invoiced', hi: 'इनवॉइस हुआ', hinglish: 'Invoiced' },
   none:      { en: 'No proforma invoices yet.', hi: 'अभी कोई प्रोफॉर्मा नहीं।', hinglish: 'Abhi koi proforma nahi.' },
   noMatch:   { en: 'Nothing matches this filter.', hi: 'कुछ नहीं मिला।', hinglish: 'Kuch nahi mila.' },
   searchPi:  { en: 'Search no / client…', hi: 'खोजें…', hinglish: 'Search…' },
@@ -51,6 +55,8 @@ const S = {
   clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear' },
   docs:      { en: 'proformas', hi: 'प्रोफॉर्मा', hinglish: 'proformas' },
   ofTotal:   { en: 'of', hi: 'में से', hinglish: 'of' },
+  toInvoice: { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein' },
+  becameInv: { en: 'Invoiced as', hi: 'इनवॉइस बना', hinglish: 'Invoice bana' },
   notADemand: {
     en: 'A proforma is not a demand for payment — the tax invoice follows at delivery.',
     hi: 'प्रोफॉर्मा भुगतान की माँग नहीं है — टैक्स इनवॉइस डिलीवरी पर बनेगा।',
@@ -60,6 +66,7 @@ const S = {
 
 export default function ProformaPage() {
   const t = useT(S);
+  const navigate = useNavigate();
   const [invoices, setInvoices] = useState({});
   const [showCreate, setShowCreate] = useState(false);
   const [filter, setFilter] = useState('all');
@@ -68,9 +75,14 @@ export default function ProformaPage() {
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [minAmt, setMinAmt] = useState('');
   const [maxAmt, setMaxAmt] = useState('');
+  const [converting, setConverting] = useState(null);
+  const [busy, setBusy] = useState(null);
 
+  // Only the fields the cards draw — see INVOICE_LIST_FIELDS. The whole
+  // collection with every line item was 1.15 MB on a real tenant, fetched
+  // again on every visit; this is a fraction of it.
   useEffect(() => {
-    const u = onValue(ref(db, 'mpw/invoices'), (s) => setInvoices(s.val() || {}));
+    const u = onValue(ref(db, 'mpw/invoices'), (s) => setInvoices(s.val() || {}), { fields: INVOICE_LIST_FIELDS });
     return () => u();
   }, []);
 
@@ -109,10 +121,33 @@ export default function ProformaPage() {
   }), [list, range.from, range.to, minAmt, maxAmt, q]);
 
   const filtered = useMemo(() => inScope.filter((i) => {
-    if (filter === 'live') return i.status !== 'void';
+    // Live means still an open offer: not cancelled, and not already
+    // turned into a bill — a converted one is counted on Sales now, and
+    // showing it as live here would have it counted twice.
+    if (filter === 'live') return i.status !== 'void' && !i.convertedToInvoiceNo;
+    if (filter === 'done') return !!i.convertedToInvoiceNo && i.status !== 'void';
     if (filter === 'void') return i.status === 'void';
     return true;
   }), [inScope, filter]);
+
+  /**
+   * Turn the proforma into the tax invoice it was promising.
+   *
+   * Until this existed a proforma was a dead end. It is kept out of Total
+   * Sales and out of the bills a receipt may be allocated to — correctly,
+   * it is an offer and not money owed — which meant that money received for
+   * the work had nowhere to land and the document went on reading "Unpaid"
+   * whatever you did. Raising the real bill from it is the way out, and it
+   * carries the lines, the party and the pricing across untouched.
+   */
+  const convert = async (pi) => {
+    setBusy(pi.id);
+    try {
+      setConverting(await accountingApi.offerDraft(pi.id, 'invoice'));
+    } catch (e) {
+      showToast(describeError(e, e.response?.data?.error || 'Could not convert'), 'error');
+    } finally { setBusy(null); }
+  };
 
   const anyFilter = period !== 'all' || minAmt !== '' || maxAmt !== '' || !!q;
   const clearFilters = () => {
@@ -122,14 +157,17 @@ export default function ProformaPage() {
 
   // The cards follow the filters, as they do on Sales. A cancelled proforma
   // is worth nothing, so it is counted but not valued.
-  const { value, liveCount, voidCount } = useMemo(() => {
-    let v = 0; let live = 0; let dead = 0;
+  const { value, liveCount, doneCount, voidCount } = useMemo(() => {
+    let v = 0; let live = 0; let done = 0; let dead = 0;
     for (const i of inScope) {
       if (i.status === 'void') { dead += 1; continue; }
+      // Already a bill: it belongs to Sales now, and counting it here too
+      // would have the same work quoted and invoiced in two places.
+      if (i.convertedToInvoiceNo) { done += 1; continue; }
       live += 1;
       v += (Number(i.total) || 0);
     }
-    return { value: round2(v), liveCount: live, voidCount: dead };
+    return { value: round2(v), liveCount: live, doneCount: done, voidCount: dead };
   }, [inScope]);
 
   return (
@@ -154,11 +192,12 @@ export default function ProformaPage() {
       <KpiGrid min={170}>
         <Kpi label={t('count')} value={liveCount} icon="📄" color="var(--text)" />
         <Kpi label={t('value')} value={inr(value)} icon="💰" color="var(--blue, #C05621)" />
+        <Kpi label={t('invoiced')} value={doneCount} icon="🧾" color="var(--green, #16A34A)" />
         <Kpi label={t('cancelledCount')} value={voidCount} icon="🚫" color="var(--text3)" />
       </KpiGrid>
 
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-        {[['all', t('all')], ['live', t('live')], ['void', t('void')]].map(([k, label]) => (
+        {[['all', t('all')], ['live', t('live')], ['done', t('invoiced')], ['void', t('void')]].map(([k, label]) => (
           <button key={k} className="btn btn-xs" data-testid={`pi-chip-${k}`} onClick={() => setFilter(k)}
             style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
             {label}
@@ -212,12 +251,44 @@ export default function ProformaPage() {
       {list.length > 0 && !filtered.length && (
         <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('noMatch')}</div>
       )}
-      {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} />)}
+      {filtered.map((inv) => (
+        <div key={inv.id}>
+          <InvoiceRow inv={inv} t={t} />
+          {/* The one action a proforma has that a bill does not: become one.
+              Once it has, the row says which bill it became instead. */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 10 }}>
+            {inv.convertedToInvoiceNo ? (
+              <span style={{ fontSize: 11.5, color: 'var(--text3)' }} data-testid="pi-became">
+                {t('becameInv')} <b>{inv.convertedToInvoiceNo}</b>
+              </span>
+            ) : inv.status !== 'void' && (
+              <button type="button" className="btn btn-xs" data-testid="pi-convert"
+                disabled={busy === inv.id}
+                style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 14 }}
+                onClick={() => convert(inv)}>
+                {busy === inv.id ? '…' : `🧾 ${t('toInvoice')}`}
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
 
       {/* The document kind is already decided by the screen you are on, so
           the type picker is skipped. */}
       {showCreate && (
         <CreateInvoiceFlow forceType="proforma" onClose={() => setShowCreate(false)} onCreated={() => setShowCreate(false)} />
+      )}
+
+      {converting && (
+        <CreateInvoiceFlow
+          forceType="invoice"
+          prefill={converting}
+          onClose={() => setConverting(null)}
+          onCreated={(inv) => {
+            setConverting(null);
+            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`);
+          }}
+        />
       )}
     </div>
   );
