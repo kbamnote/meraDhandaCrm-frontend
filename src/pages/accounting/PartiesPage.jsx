@@ -13,8 +13,8 @@
  * Reads the SAME clients and vendors collections the rest of the CRM uses (no
  * duplication). Balances come from the ledger, not from re-adding invoices here.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -275,6 +275,7 @@ export default function PartiesPage() {
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(null);        // { type, id, name }
+  const [params, setParams] = useSearchParams();
   const [partyForm, setPartyForm] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
@@ -314,6 +315,42 @@ export default function PartiesPage() {
     .sort((a, b) => a.name.localeCompare(b.name)), [vendors, vendorOut]);
 
   const allRows = tab === 'customers' ? customerRows : tab === 'suppliers' ? supplierRows : [...customerRows, ...supplierRows];
+
+  // Re-open whoever the URL names — on a fresh load, on a shared link, and
+  // above all on Back from a document opened out of this party.
+  //
+  // The two effects below would otherwise race: on the very first pass the
+  // writer still sees sel === null and would strip the party out of the
+  // URL before the reader below had a chance to use it. So nothing is
+  // written until the incoming parameter has been resolved one way or the
+  // other — matched to a party, or found to match nobody.
+  const partyParam = params.get('party');
+  const hydrated = useRef(false);
+
+  useEffect(() => {
+    if (hydrated.current) return;
+    if (!partyParam) { hydrated.current = true; return; }
+    // Searched across both lists, not the current tab: a link to a supplier
+    // must still work while the Customers tab happens to be showing.
+    const all = [...customerRows, ...supplierRows];
+    if (!all.length) return;        // parties have not arrived yet — wait
+    const hit = all.find((r) => r.id === partyParam);
+    if (hit) setSel(hit);
+    hydrated.current = true;
+  }, [partyParam, customerRows, supplierRows]);
+
+  // …and keep it written there. `replace` so that clicking down a list of
+  // parties does not bury the screen you actually came from under twenty
+  // history entries.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const current = params.get('party') || null;
+    const want = sel ? sel.id : null;
+    if (current === want) return;
+    const next = new URLSearchParams(params);
+    if (want) next.set('party', want); else next.delete('party');
+    setParams(next, { replace: true });
+  }, [sel, params, setParams]);
   // Inactive parties are retired, not gone: their history is still in the
   // books, so they stay one toggle away rather than disappearing.
   const inactiveCount = allRows.filter((r) => r.archived).length;
