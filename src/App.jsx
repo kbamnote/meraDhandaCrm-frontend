@@ -86,6 +86,7 @@ const RouteHistoryPage       = lazy(() => import('./pages/RouteHistoryPage'));
 const AccountingDashboardPage = lazy(() => import('./pages/accounting/AccountingDashboardPage'));
 const SalesInvoicesPage      = lazy(() => import('./pages/accounting/SalesInvoicesPage'));
 const ProformaPage           = lazy(() => import('./pages/accounting/ProformaPage'));
+const CashBillsPage          = lazy(() => import('./pages/accounting/CashBillsPage'));
 const PartiesPage            = lazy(() => import('./pages/accounting/PartiesPage'));
 const ReportsPage            = lazy(() => import('./pages/accounting/ReportsPage'));
 const GstPage                = lazy(() => import('./pages/accounting/GstPage'));
@@ -172,6 +173,7 @@ const CUSTOM_PAGES = {
   'accounting': AccountingDashboardPage,
   'accounting/sales': SalesInvoicesPage,
   'accounting/proforma': ProformaPage,
+  'accounting/cash-bills': CashBillsPage,
   'accounting/parties': PartiesPage,
   'accounting/reports': ReportsPage,
   'accounting/gst': GstPage,
@@ -278,6 +280,7 @@ const STUB_ROUTES = [
   ['accounting',      '💰 Accounting',        'page-accounting',      'mpw/invoices'],
   ['accounting/sales', '🧾 Sales Invoices',   'page-accounting-sales', 'mpw/invoices'],
   ['accounting/proforma', '📄 Proforma Invoices', 'page-accounting-proforma', 'mpw/invoices'],
+  ['accounting/cash-bills', '💵 Non-GST Bills',  'page-accounting-cash-bills', 'mpw/invoices'],
   ['accounting/items', '📦 Items',            'page-accounting-items', 'mpw/products'],
   ['accounting/parties', '🤝 Parties',        'page-accounting-parties', 'mpw/clients'],
   ['accounting/reports', '📊 Reports',        'page-accounting-reports', null],

@@ -39,6 +39,8 @@ export const PERM_OF = {
   // A proforma is a sales document like any other, so whoever can see the
   // invoices can see these — no separate permission to grant.
   '/accounting/proforma': 'invoices',
+  // A non-GST bill is a sale like any other — same permission as the rest.
+  '/accounting/cash-bills': 'invoices',
   '/purchase-view': 'purchases',
   '/accounting/parties': 'parties', '/accounting/reports': 'reports', '/accounting/gst': 'gst',
   // The Reports directory is a list of links, not data, so either grant opens

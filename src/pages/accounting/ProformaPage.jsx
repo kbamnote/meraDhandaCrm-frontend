@@ -56,6 +56,7 @@ const S = {
   docs:      { en: 'proformas', hi: 'प्रोफॉर्मा', hinglish: 'proformas' },
   ofTotal:   { en: 'of', hi: 'में से', hinglish: 'of' },
   toInvoice: { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein' },
+  toCash:    { en: 'Non-GST bill', hi: 'नॉन-जीएसटी बिल', hinglish: 'Non-GST bill' },
   becameInv: { en: 'Invoiced as', hi: 'इनवॉइस बना', hinglish: 'Invoice bana' },
   notADemand: {
     en: 'A proforma is not a demand for payment — the tax invoice follows at delivery.',
@@ -140,10 +141,10 @@ export default function ProformaPage() {
    * whatever you did. Raising the real bill from it is the way out, and it
    * carries the lines, the party and the pricing across untouched.
    */
-  const convert = async (pi) => {
+  const convert = async (pi, to = 'invoice') => {
     setBusy(pi.id);
     try {
-      setConverting(await accountingApi.offerDraft(pi.id, 'invoice'));
+      setConverting({ to, draft: await accountingApi.offerDraft(pi.id, to) });
     } catch (e) {
       showToast(describeError(e, e.response?.data?.error || 'Could not convert'), 'error');
     } finally { setBusy(null); }
@@ -262,12 +263,22 @@ export default function ProformaPage() {
                 {t('becameInv')} <b>{inv.convertedToInvoiceNo}</b>
               </span>
             ) : inv.status !== 'void' && (
-              <button type="button" className="btn btn-xs" data-testid="pi-convert"
-                disabled={busy === inv.id}
-                style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 14 }}
-                onClick={() => convert(inv)}>
-                {busy === inv.id ? '…' : `🧾 ${t('toInvoice')}`}
-              </button>
+              <>
+                {/* Two ways out, because not every customer is registered.
+                    The cash bill charges no GST but is still a real sale —
+                    it posts, it is owed, and it can be paid. */}
+                <button type="button" className="btn btn-xs" data-testid="pi-to-cash"
+                  disabled={busy === inv.id} style={{ marginRight: 6, background: 'var(--surface2)', border: 'none', borderRadius: 14 }}
+                  onClick={() => convert(inv, 'cash')}>
+                  {busy === inv.id ? '…' : `💵 ${t('toCash')}`}
+                </button>
+                <button type="button" className="btn btn-xs" data-testid="pi-convert"
+                  disabled={busy === inv.id}
+                  style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 14 }}
+                  onClick={() => convert(inv)}>
+                  {busy === inv.id ? '…' : `🧾 ${t('toInvoice')}`}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -281,8 +292,8 @@ export default function ProformaPage() {
 
       {converting && (
         <CreateInvoiceFlow
-          forceType="invoice"
-          prefill={converting}
+          forceType={converting.to}
+          prefill={converting.draft}
           onClose={() => setConverting(null)}
           onCreated={(inv) => {
             setConverting(null);

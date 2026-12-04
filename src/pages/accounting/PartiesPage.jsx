@@ -745,11 +745,10 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
   const canConvert = (r) => !!party && party.type === 'client' && r.offer
     && !r.convertedToInvoiceNo && !r.voided;
 
-  const convertTxn = async (r) => {
+  const convertTxn = async (r, to = 'invoice') => {
     setBusyId(r.id);
     try {
-      const draft = await accountingApi.offerDraft(r.id, 'invoice');
-      setConverting(draft);
+      setConverting({ to, draft: await accountingApi.offerDraft(r.id, to) });
     } catch (e) {
       showToast(describeError(e, e.response?.data?.error || 'Could not convert'), 'error');
     } finally { setBusyId(null); }
@@ -916,14 +915,27 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
                       the click before it gets there. */}
                   <span className="flex" style={{ gap: 2 }}>
                     {canConvert(r) && (
-                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
-                        title="Raise the tax invoice for this offer"
-                        disabled={busyId === r.id}
-                        onClick={(e) => { e.stopPropagation(); convertTxn(r); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        style={{ padding: '1px 6px', color: 'var(--green, #16A34A)' }}>
-                        {busyId === r.id ? '…' : '🧾'}
-                      </button>
+                      <>
+                        {/* Not every customer is registered. The cash bill
+                            charges no GST and stays out of the returns, but
+                            it is still a real sale that can be paid. */}
+                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-cash"
+                          title="Raise a non-GST bill for this offer"
+                          disabled={busyId === r.id}
+                          onClick={(e) => { e.stopPropagation(); convertTxn(r, 'cash'); }}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          style={{ padding: '1px 6px' }}>
+                          {busyId === r.id ? '…' : '💵'}
+                        </button>
+                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
+                          title="Raise the GST tax invoice for this offer"
+                          disabled={busyId === r.id}
+                          onClick={(e) => { e.stopPropagation(); convertTxn(r); }}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          style={{ padding: '1px 6px', color: 'var(--green, #16A34A)' }}>
+                          {busyId === r.id ? '…' : '🧾'}
+                        </button>
+                      </>
                     )}
                     {canMove(r) && (
                       <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-move"
@@ -952,8 +964,8 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
 
       {converting && (
         <CreateInvoiceFlow
-          forceType="invoice"
-          prefill={converting}
+          forceType={converting.to}
+          prefill={converting.draft}
           onClose={() => setConverting(null)}
           onCreated={(inv) => {
             setConverting(null);

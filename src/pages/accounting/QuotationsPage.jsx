@@ -39,6 +39,7 @@ const S = {
   convert:   { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein', gu: 'ઇન્વોઇસ બનાવો', mr: 'इनव्हॉइस करा', mwr: 'इनवॉइस बणाओ' },
   proformaShort: { en: 'Proforma', hi: 'प्रोफॉर्मा', hinglish: 'Proforma' },
   gstShort:   { en: 'GST Bill', hi: 'जीएसटी बिल', hinglish: 'GST Bill' },
+  toCash: { en: 'Convert to Non-GST Bill', hi: 'नॉन-जीएसटी बिल बनाएं', hinglish: 'Non-GST bill banayein', gu: 'નોન-જીએસટી બિલ બનાવો', mr: 'नॉन-जीएसटी बिल करा', mwr: 'नॉन-जीएसटी बिल बणाओ' },
   toProforma: { en: 'Convert to Proforma', hi: 'प्रोफॉर्मा बनाएं', hinglish: 'Proforma banayein', gu: 'પ્રોફોર્મા બનાવો', mr: 'प्रोफॉर्मा करा', mwr: 'प्रोफॉर्मा बणाओ' },
   reopen:    { en: 'Reopen', hi: 'फिर खोलें', hinglish: 'Reopen', gu: 'ફરી ખોલો', mr: 'पुन्हा उघडा', mwr: 'फेरूं खोलो' },
   becameInv: { en: 'Invoiced as', hi: 'इनवॉइस', hinglish: 'Invoiced as', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
@@ -248,6 +249,12 @@ export default function QuotationsPage() {
                               <button className="btn btn-ghost btn-xs" data-testid="quote-convert"
                                 style={{ width: '100%', textAlign: 'left', color: 'var(--green)' }}
                                 onClick={() => convert(r, 'invoice')}>🧾 {t('convert')}</button>
+                              {/* Stays in the menu rather than on the row:
+                                  most quotes here are quoted WITH GST, so
+                                  this is the exception, not the default. */}
+                              <button className="btn btn-ghost btn-xs" data-testid="quote-to-cash"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                onClick={() => convert(r, 'cash')}>💵 {t('toCash')}</button>
                             </>
                           )}
                         </div>

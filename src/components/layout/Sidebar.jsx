@@ -165,6 +165,9 @@ const SECTIONS = [
       { to: '/quotations',       label: '📄 Quotation / Estimate', legacy: 'page-quotations' },
       { to: '/accounting/sales', label: '🧾 Sales Invoices',   legacy: 'page-accounting-sales' },
       { to: '/accounting/proforma', label: '📄 Proforma Invoices', legacy: 'page-accounting-proforma' },
+      // Sits next to Sales because it IS a sale — just one with no GST on it.
+      // Not to be confused with 'Cash & Bank' further down, which is accounts.
+      { to: '/accounting/cash-bills', label: '💵 Non-GST Bills', legacy: 'page-accounting-cash-bills' },
       { to: '/payments/in',      label: '💲 Payment In',       legacy: 'page-payment-in' },
       { to: '/payments/out',     label: '💲 Payment Out',      legacy: 'page-payment-out' },
       { to: '/invoice-view',     label: '🧾 Invoice View',     legacy: 'page-invoice-view' },
