@@ -37,6 +37,8 @@ const S = {
   accept:    { en: 'Mark accepted', hi: 'स्वीकृत करें', hinglish: 'Accepted karein', gu: 'સ્વીકાર્યું', mr: 'स्वीकारले', mwr: 'मंजूर करो' },
   reject:    { en: 'Mark rejected', hi: 'अस्वीकृत करें', hinglish: 'Rejected karein', gu: 'નકાર્યું', mr: 'नाकारले', mwr: 'नामंजूर करो' },
   convert:   { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein', gu: 'ઇન્વોઇસ બનાવો', mr: 'इनव्हॉइस करा', mwr: 'इनवॉइस बणाओ' },
+  proformaShort: { en: 'Proforma', hi: 'प्रोफॉर्मा', hinglish: 'Proforma' },
+  gstShort:   { en: 'GST Bill', hi: 'जीएसटी बिल', hinglish: 'GST Bill' },
   toProforma: { en: 'Convert to Proforma', hi: 'प्रोफॉर्मा बनाएं', hinglish: 'Proforma banayein', gu: 'પ્રોફોર્મા બનાવો', mr: 'प्रोफॉर्मा करा', mwr: 'प्रोफॉर्मा बणाओ' },
   reopen:    { en: 'Reopen', hi: 'फिर खोलें', hinglish: 'Reopen', gu: 'ફરી ખોલો', mr: 'पुन्हा उघडा', mwr: 'फेरूं खोलो' },
   becameInv: { en: 'Invoiced as', hi: 'इनवॉइस', hinglish: 'Invoiced as', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
@@ -193,7 +195,22 @@ export default function QuotationsPage() {
                   </td>
                   <td style={{ fontWeight: 600 }}>{inr(r.total)}</td>
                   <td><span className={`badge ${STATUS_TONE[r.status] || 'badge-blue'}`}>{STATUS_LABEL[r.status]}</span></td>
-                  <td style={{ position: 'relative', textAlign: 'right' }}>
+                  <td style={{ position: 'relative', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {r.status === 'converted' ? null : (
+                      <>
+                        {/* A customer who has said yes to the price usually
+                            wants something to pay against before the work
+                            ships; the tax invoice follows at delivery. */}
+                        <button className="btn btn-xs" data-testid="quote-to-proforma-row"
+                          title="Raise a proforma from this quotation"
+                          style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
+                          onClick={() => convert(r, 'proforma')}>📄 {t('proformaShort')}</button>
+                        <button className="btn btn-xs" data-testid="quote-to-invoice-row"
+                          title="Raise the GST tax invoice from this quotation"
+                          style={{ marginRight: 4, background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 12 }}
+                          onClick={() => convert(r, 'invoice')}>🧾 {t('gstShort')}</button>
+                      </>
+                    )}
                     <button className="btn btn-ghost btn-xs" data-testid="quote-menu"
                       onClick={() => setMenu(menu === r.id ? null : r.id)}>⋮</button>
                     {menu === r.id && (

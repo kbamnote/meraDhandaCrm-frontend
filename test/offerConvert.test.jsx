@@ -138,3 +138,33 @@ describe('a proforma that became a bill', () => {
     expect(card('Quoted value')).toContain('6,069');
   });
 });
+
+describe('converting a quotation is on the row, not hidden in a menu', () => {
+  // Reported as "there is no option to convert it into proforma or GST
+  // bill". Both options existed — inside a ⋮ menu, which is where you put
+  // the things people rarely do. Turning an accepted quote into something
+  // the customer can act on is the whole point of the screen.
+  const open = async () => {
+    const { default: QuotationsPage } = await import('../src/pages/accounting/QuotationsPage.jsx');
+    renderScreen(QuotationsPage);
+    await waitFor(() => expect(screen.getByText('QT-0001')).toBeTruthy());
+  };
+
+  it('shows both without opening anything first', async () => {
+    await open();
+    expect(screen.getByTestId('quote-to-proforma-row')).toBeTruthy();
+    expect(screen.getByTestId('quote-to-invoice-row')).toBeTruthy();
+  });
+
+  it('raises a proforma from the row', async () => {
+    await open();
+    fireEvent.click(screen.getByTestId('quote-to-proforma-row'));
+    await waitFor(() => expect(drafts).toEqual([{ id: 'q1', to: 'proforma' }]));
+  });
+
+  it('raises the GST bill from the row', async () => {
+    await open();
+    fireEvent.click(screen.getByTestId('quote-to-invoice-row'));
+    await waitFor(() => expect(drafts).toEqual([{ id: 'q1', to: 'invoice' }]));
+  });
+});

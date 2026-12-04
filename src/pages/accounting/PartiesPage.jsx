@@ -260,6 +260,10 @@ const STATUS_STYLE = {
   'Partial Paid': { bg: 'rgba(245,158,11,.16)', fg: 'var(--amber, #B45309)' },
   'Unpaid':       { bg: 'rgba(239,68,68,.14)',  fg: 'var(--red, #DC2626)' },
   'Cancelled':    { bg: 'var(--surface2)',      fg: 'var(--text3)' },
+  // Offers. Blue, not red or green: nothing is owed and nothing is settled,
+  // the document is simply an offer until it becomes a bill.
+  'Open':             { bg: 'rgba(37,99,235,.12)', fg: 'var(--blue, #2563EB)' },
+  'Invoiced':         { bg: 'rgba(16,185,129,.14)', fg: 'var(--green, #059669)' },
 };
 
 export default function PartiesPage() {
@@ -713,6 +717,8 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
   const [status, setStatus] = useState('all');
   const [moving, setMoving] = useState(null);   // the invoice row being moved
   const [busyId, setBusyId] = useState(null);
+  // The draft for an offer being turned into a tax invoice.
+  const [converting, setConverting] = useState(null);
   // Only a sales invoice moves. A payment follows the bill it settles, and a
   // purchase belongs to the supplier who sent it.
   const canMove = (r) => !!party && party.type === 'client' && r.collectionName === 'invoices' && !r.voided;
@@ -727,6 +733,27 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
    * raised.
    */
   const canDelete = (r) => !!party && ['invoices', 'payments'].includes(r.collectionName);
+
+  /**
+   * A proforma or quotation that has not become a bill yet.
+   *
+   * This is the one action an offer has and a bill does not, and this is
+   * where people look for it: the customer is in front of you, their
+   * proforma is on the row, and the money cannot be received against it
+   * until it is a tax invoice.
+   */
+  const canConvert = (r) => !!party && party.type === 'client' && r.offer
+    && !r.convertedToInvoiceNo && !r.voided;
+
+  const convertTxn = async (r) => {
+    setBusyId(r.id);
+    try {
+      const draft = await accountingApi.offerDraft(r.id, 'invoice');
+      setConverting(draft);
+    } catch (e) {
+      showToast(describeError(e, e.response?.data?.error || 'Could not convert'), 'error');
+    } finally { setBusyId(null); }
+  };
 
   const removeTxn = async (r) => {
     const isInvoice = r.collectionName === 'invoices';
@@ -888,6 +915,16 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
                   {/* The row itself opens the document, so these have to stop
                       the click before it gets there. */}
                   <span className="flex" style={{ gap: 2 }}>
+                    {canConvert(r) && (
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
+                        title="Raise the tax invoice for this offer"
+                        disabled={busyId === r.id}
+                        onClick={(e) => { e.stopPropagation(); convertTxn(r); }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        style={{ padding: '1px 6px', color: 'var(--green, #16A34A)' }}>
+                        {busyId === r.id ? '…' : '🧾'}
+                      </button>
+                    )}
                     {canMove(r) && (
                       <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-move"
                         title="Move this invoice to another party"
@@ -912,6 +949,19 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
           })}
         </div>
       </div>
+
+      {converting && (
+        <CreateInvoiceFlow
+          forceType="invoice"
+          prefill={converting}
+          onClose={() => setConverting(null)}
+          onCreated={(inv) => {
+            setConverting(null);
+            if (onChanged) onChanged();
+            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`);
+          }}
+        />
+      )}
 
       {moving && (
         <TransferInvoiceModal
