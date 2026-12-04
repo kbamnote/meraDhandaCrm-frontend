@@ -16,6 +16,19 @@ import { stateFromGstin, stateCodeFromGstin, codeForState } from '../../utils/gs
 
 const COPIES = ['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR SUPPLIER'];
 
+/**
+ * A cash / non-GST bill has no statutory copy set — rule 46 is about the tax
+ * invoice. So extra copies of one are just extra copies: numbered, not
+ * designated, because "ORIGINAL FOR RECIPIENT" on a bill of supply claims a
+ * standing the document does not have.
+ */
+const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
+
+/** How many sheets this kind prints when nobody has chosen. */
+export const defaultCopyCount = (inv) => ((inv && inv.type === 'cash') ? 1 : 3);
+
+export const MAX_COPIES = 3;
+
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const money = (n) => '₹ ' + round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const plain = (n) => round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -38,7 +51,7 @@ function upiQrUrl(inv) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(intent)}`;
 }
 
-export default function InvoiceDocument({ invoice }) {
+export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
   const inv = invoice || {};
   const isCash = inv.type === 'cash';
   // A cancelled invoice still prints (it is part of the series) but must not
@@ -194,8 +207,20 @@ export default function InvoiceDocument({ invoice }) {
   // field, hence the fallback.
   const title = inv.docTitle
     || (inv.type === 'proforma' ? 'PROFORMA INVOICE' : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
-  // A cash / non-GST bill has no statutory copy set — print it once.
-  const copies = isCash ? [null] : COPIES;
+  // How many sheets, and what each one calls itself. Left alone this is what
+  // it always was — three designated copies of a tax invoice, one of a cash
+  // bill. `copiesWanted` lets the person printing override it, because who
+  // needs the transporter's copy is a fact about the delivery, not the bill.
+  const copies = useMemo(() => {
+    const n = Math.round(Number(copiesWanted));
+    const labels = isCash ? PLAIN_COPIES : COPIES;
+    if (!Number.isFinite(n) || n < 1) return isCash ? [null] : COPIES;
+    const count = Math.min(MAX_COPIES, n);
+    // One copy of a cash bill needs no label at all: there is nothing for it
+    // to be the original OF.
+    if (isCash && count === 1) return [null];
+    return labels.slice(0, count);
+  }, [copiesWanted, isCash]);
 
   return (
     <>

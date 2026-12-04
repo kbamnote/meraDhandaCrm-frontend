@@ -6,10 +6,10 @@
  * Same realtime pattern as TasksPage: onValue(ref(db, 'mpw/invoices')).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
 import { useT } from '../i18n/LanguageContext';
-import InvoiceDocument from '../components/common/InvoiceDocument';
+import InvoiceDocument, { defaultCopyCount, MAX_COPIES } from '../components/common/InvoiceDocument';
 import PayLinkModal from '../components/common/PayLinkModal';
 
 const S = {
@@ -17,6 +17,11 @@ const S = {
   invoice: { en: 'invoice', hi: 'इनवॉइस', hinglish: 'invoice', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   invoices: { en: 'invoices', hi: 'इनवॉइस', hinglish: 'invoices', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   print: { en: '🖨 Print', hi: '🖨 प्रिंट', hinglish: '🖨 Print', gu: '🖨 પ્રિન્ટ', mr: '🖨 प्रिंट', mwr: '🖨 प्रिंट' },
+  download: { en: '⬇ Download PDF', hi: '⬇ पीडीएफ डाउनलोड', hinglish: '⬇ Download PDF', gu: '⬇ પીડીએફ ડાઉનલોડ', mr: '⬇ पीडीएफ डाउनलोड', mwr: '⬇ पीडीएफ डाउनलोड' },
+  back: { en: '← Back', hi: '← वापस', hinglish: '← Back', gu: '← પાછા', mr: '← मागे', mwr: '← पाछो' },
+  copy1: { en: 'Single copy', hi: 'एक कॉपी', hinglish: 'Single copy', gu: 'એક નકલ', mr: 'एक प्रत', mwr: 'एक कॉपी' },
+  copy2: { en: 'Double copy', hi: 'दो कॉपी', hinglish: 'Double copy', gu: 'બે નકલ', mr: 'दोन प्रती', mwr: 'दो कॉपी' },
+  copy3: { en: 'Triple copy', hi: 'तीन कॉपी', hinglish: 'Triple copy', gu: 'ત્રણ નકલ', mr: 'तीन प्रती', mwr: 'तीन कॉपी' },
   payLink: { en: '🔗 Payment Link', hi: '🔗 भुगतान लिंक', hinglish: '🔗 Payment Link', gu: '🔗 ચુકવણી લિંક', mr: '🔗 देयक लिंक', mwr: '🔗 भुगतान लिंक' },
   noInvoices: { en: 'No invoices yet.', hi: 'अभी तक कोई इनवॉइस नहीं।', hinglish: 'Abhi tak koi invoice nahi.', gu: 'હજુ સુધી કોઈ ઇન્વોઇસ નથી.', mr: 'अद्याप कोणतेही इनव्हॉइस नाहीत.', mwr: 'अजे तांई कोई इनवॉइस कोनी।' },
   selectInvoice: { en: 'Select an invoice.', hi: 'कोई इनवॉइस चुनें।', hinglish: 'Koi invoice chunein.', gu: 'કોઈ ઇન્વોઇસ પસંદ કરો.', mr: 'एखादे इनव्हॉइस निवडा.', mwr: 'कोई इनवॉइस चुणो।' },
@@ -51,6 +56,15 @@ const HIDDEN = new Set(['paymentLink']);
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+/** "vipin Kotari - MW-NG-26-27-007" — what the saved PDF is called. */
+export function pdfName(inv) {
+  // Both Windows and macOS refuse these outright, and a browser tends to
+  // mangle the download silently rather than say so.
+  const safe = (v) => String(v == null ? '' : v).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  const parts = [safe(inv && (inv.clientName || inv.client)), safe(inv && inv.invoiceNo)].filter(Boolean);
+  return parts.join(' - ') || 'Invoice';
+}
+
 // A cancelled (void) invoice is listed at ₹0 — it no longer charges anything.
 const isCancelled = (inv) => !!inv && (inv.status === 'void' || inv.voided === true);
 const shownTotal = (inv) => (isCancelled(inv) ? 0 : (inv.total ?? inv.amount));
@@ -78,6 +92,14 @@ export default function InvoiceViewPage() {
   const [openId, setOpenId] = useState(null);   // non-null = full-page document view
   const [showPayLink, setShowPayLink] = useState(false);
   const appliedDeepLink = useRef(null);         // ?id= applied exactly once
+  const navigate = useNavigate();
+  // How many sheets to print. null = whatever the document kind does by
+  // default (three for a tax invoice, one for a cash bill).
+  const [copyCount, setCopyCount] = useState(null);
+  // Whether this document was opened by a link from somewhere else (Sales
+  // Invoices, a party, a conversion) rather than picked from the list on
+  // this page. It decides where Back goes.
+  const [deepLinked, setDeepLinked] = useState(false);
 
   useEffect(() => {
     const r = ref(db, 'mpw/invoices');
@@ -108,6 +130,7 @@ export default function InvoiceViewPage() {
     appliedDeepLink.current = urlId;
     setSelectedId(urlId);
     setOpenId(urlId);
+    setDeepLinked(true);
   }, [list, urlId]);
 
   const selected = useMemo(
@@ -125,18 +148,52 @@ export default function InvoiceViewPage() {
   if (openId) {
     const doc = list.find((inv) => inv.id === openId);
     if (!doc) { setOpenId(null); return null; }
+    const copies = copyCount || defaultCopyCount(doc);
+
+    /*
+     * There is no silent download: a browser will not write a PDF of the page
+     * without going through its own print dialog. What it WILL do is name the
+     * file after the document title, so the title becomes the party and the
+     * bill number for as long as the dialog is open, then goes back.
+     */
+    const downloadPdf = () => {
+      const previous = document.title;
+      document.title = pdfName(doc);
+      const restore = () => {
+        document.title = previous;
+        window.removeEventListener('afterprint', restore);
+      };
+      window.addEventListener('afterprint', restore);
+      window.print();
+      // Safari and some Android browsers never fire afterprint; the title
+      // must not be left showing a customer's name on the next screen.
+      setTimeout(restore, 60000);
+    };
+
     return (
       <div data-legacy-id="page-invoice-view">
         <div className="flex items-center justify-between mb-2 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(null)}>← Back to list</button>
+          <button className="btn btn-ghost btn-sm" data-testid="inv-back"
+            onClick={() => (deepLinked ? navigate(-1) : setOpenId(null))}>
+            {deepLinked ? t('back') : '← Back to list'}
+          </button>
           <div className="flex gap-2">
             <span className={`badge ${STATUS_BADGE[doc.status] || 'badge-blue'}`} style={{ alignSelf: 'center' }}>
               {statusLabel(doc, t('draft'))}
             </span>
+            {/* How many sheets. Three designated copies is what a tax invoice
+                prints by default; a counter sale rarely needs more than one. */}
+            <select className="input" style={{ width: 'auto' }} data-testid="inv-copies"
+              value={copies} onChange={(e) => setCopyCount(Number(e.target.value))}>
+              {Array.from({ length: MAX_COPIES }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{t(`copy${n}`)}</option>
+              ))}
+            </select>
+            <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf}>{t('download')}</button>
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
           </div>
         </div>
-        <InvoiceDocument invoice={doc} />
+        <InvoiceDocument invoice={doc} copies={copies} />
       </div>
     );
   }
@@ -171,7 +228,7 @@ export default function InvoiceViewPage() {
                 <button
                   key={inv.id}
                   type="button"
-                  onClick={() => { setSelectedId(inv.id); setOpenId(inv.id); }}
+                  onClick={() => { setSelectedId(inv.id); setOpenId(inv.id); setDeepLinked(false); setCopyCount(null); }}
                   style={{
                     display: 'block',
                     width: '100%',
@@ -244,7 +301,7 @@ export default function InvoiceViewPage() {
                 </table>
 
                 <div className="flex gap-2" style={{ marginTop: 14 }}>
-                  <button className="btn btn-primary btn-sm" onClick={() => setOpenId(selected.id)}>
+                  <button className="btn btn-primary btn-sm" onClick={() => { setOpenId(selected.id); setDeepLinked(false); setCopyCount(null); }}>
                     📄 Open invoice
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setShowPayLink(true)}>
