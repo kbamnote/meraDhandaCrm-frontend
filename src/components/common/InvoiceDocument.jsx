@@ -11,216 +11,21 @@
  * old invoice shows the business exactly as it was when the invoice was issued.
  */
 import { useMemo } from 'react';
-import { amountInWords } from './amountInWords';
-import { stateFromGstin, stateCodeFromGstin, codeForState } from '../../utils/gstState';
-
-const COPIES = ['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR SUPPLIER'];
-
-/**
- * A cash / non-GST bill has no statutory copy set — rule 46 is about the tax
- * invoice. So extra copies of one are just extra copies: numbered, not
- * designated, because "ORIGINAL FOR RECIPIENT" on a bill of supply claims a
- * standing the document does not have.
- */
-const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
-
-/** How many sheets this kind prints when nobody has chosen. */
-export const defaultCopyCount = (inv) => ((inv && inv.type === 'cash') ? 1 : 3);
-
-export const MAX_COPIES = 3;
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const money = (n) => '₹ ' + round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const plain = (n) => round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-function fmtDate(d) {
-  if (!d) return '—';
-  const dt = new Date(d);
-  if (Number.isNaN(dt.getTime())) return String(d);
-  const p = (x) => String(x).padStart(2, '0');
-  return `${p(dt.getDate())}/${p(dt.getMonth() + 1)}/${dt.getFullYear()}`;
-}
-
-// Public UPI intent string — most Indian payment apps can scan this directly.
-// Rendered through a QR image service only when a UPI ID is configured.
-function upiQrUrl(inv) {
-  const upi = inv?.bank?.upiId;
-  if (!upi) return null;
-  const payee = inv?.company?.name || inv?.bank?.holderName || '';
-  const intent = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(payee)}&am=${round2(inv.total)}&cu=INR`;
-  return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(intent)}`;
-}
+import { deriveInvoiceView, money, plain, fmtDate, round2 } from './invoiceView';
 
 export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
-  const inv = invoice || {};
-  const isCash = inv.type === 'cash';
-  // A cancelled invoice still prints (it is part of the series) but must not
-  // be mistakable for a live bill.
-  const cancelled = inv.status === 'void' || inv.voided === true;
-  const items = Array.isArray(inv.items) ? inv.items : [];
-  // Charges are printed in two places: the ones GST was charged on belong above
-  // the tax rows (they are part of what was taxed), the rest below them. One
-  // list printed in one place would make the bill fail to add up for a reader
-  // checking the tax against the rate.
-  const allCharges = Array.isArray(inv.additionalCharges) ? inv.additionalCharges : [];
-  const taxedCharges = allCharges.filter((ch) => (Number(ch.taxRate) || 0) > 0);
-  const plainCharges = allCharges.filter((ch) => !((Number(ch.taxRate) || 0) > 0));
-
-  // What a line is taxed at. An invoice billed at one rate carries it at the
-  // top (`gstRate`) and its lines have none; a bill that mixes rates carries
-  // the rate on each line. Reading the line first keeps both kinds correct.
-  const lineRate = (it) => (
-    it && it.taxRate != null && it.taxRate !== '' ? Number(it.taxRate) || 0 : Number(inv.gstRate) || 0
-  );
-  // True when the lines do not all share one rate — the tax rows can then no
-  // longer be labelled with a single percentage.
-  // A charge taxed at a rate of its own counts here too: freight at 5% beside
-  // goods at 18% leaves the tax rows with no single percentage to carry.
-  const mixedRates = useMemo(
-    () => new Set([
-      ...items.filter((it) => (Number(it.amount) || 0) > 0).map(lineRate),
-      ...taxedCharges.map((ch) => Number(ch.taxRate) || 0),
-    ]).size > 1,
-    [items, inv.gstRate, inv.additionalCharges]
-  );
-
-  // HSN-wise tax summary — derived here rather than stored, so it always agrees
-  // with the line items even for invoices saved before this view existed.
-  // Grouped by HSN *and rate*: the same HSN billed at two rates is two rows on
-  // GSTR-1, and merging them would misstate the tax.
-  const hsnRows = useMemo(() => {
-    const map = new Map();
-    items.forEach((it) => {
-      const rate = lineRate(it);
-      const hsn = it.hsn || '—';
-      const key = `${hsn}|${rate}`;
-      const cur = map.get(key) || { hsn, rate, taxable: 0 };
-      // A discounted line is reported at its discounted value: GST is charged
-      // on that, so the summary has to agree with the tax rows above it.
-      // Older invoices carry no per-line `taxable` and were taxed on `amount`.
-      cur.taxable = round2(cur.taxable + (Number(it.taxable != null ? it.taxable : it.amount) || 0));
-      map.set(key, cur);
-    });
-    // A charge GST was charged on is part of the taxable value, so it belongs in
-    // this summary too — left out, the table's tax would not add up to the tax
-    // rows above it. It has no HSN of its own, so it groups with the other
-    // unclassified value at its rate.
-    taxedCharges.forEach((ch) => {
-      const rate = Number(ch.taxRate) || 0;
-      const key = `—|${rate}`;
-      const cur = map.get(key) || { hsn: '—', rate, taxable: 0 };
-      cur.taxable = round2(cur.taxable + (Number(ch.amount) || 0));
-      map.set(key, cur);
-    });
-    return [...map.values()].map((r) => {
-      if (inv.interState) {
-        const igst = round2((r.taxable * r.rate) / 100);
-        return { ...r, igstRate: r.rate, igst, totalTax: igst };
-      }
-      const half = round2(r.rate / 2);
-      const cgst = round2((r.taxable * half) / 100);
-      return { ...r, cgstRate: half, cgst, sgstRate: half, sgst: cgst, totalTax: round2(cgst * 2) };
-    });
-  }, [items, inv.gstRate, inv.interState, inv.additionalCharges]);
-
-  const hsnTotals = hsnRows.reduce((a, r) => ({
-    taxable: round2(a.taxable + r.taxable),
-    cgst: round2(a.cgst + (r.cgst || 0)),
-    sgst: round2(a.sgst + (r.sgst || 0)),
-    igst: round2(a.igst + (r.igst || 0)),
-    totalTax: round2(a.totalTax + r.totalTax),
-  }), { taxable: 0, cgst: 0, sgst: 0, igst: 0, totalTax: 0 });
-
-  // A bill discount prints where it was applied: above the tax rows when it
-  // reduced the taxable value, below them when the tax was charged first.
-  // Invoices issued before the choice existed carry no mode; their numbers say
-  // which it was.
-  // A taxed charge is inside taxableValue, so it has to come back off before
-  // that comparison means anything.
-  const taxedChargeValue = round2(taxedCharges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0));
-  const discountBeforeTax = inv.discountMode
-    ? inv.discountMode === 'before'
-    : (inv.taxableValue != null
-      && round2((Number(inv.taxableValue) || 0) - taxedChargeValue)
-        < round2((Number(inv.subtotal) || 0) - (Number(inv.itemDiscount) || 0)));
-
-  const qtyTotal = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-  // Per-product discounts get their own column (only when any line has one),
-  // and AMOUNT then shows each line after its discount. The Discount row below
-  // is the bill-level part only; older invoices, from before per-line
-  // discounts, have no billDiscount and their `discount` is all bill-level.
-  const lineDisc = (it) => Number(it.itemDiscount) || 0;
-  const hasLineDisc = items.some((it) => lineDisc(it) > 0);
-  const billDiscount = inv.billDiscount != null ? Number(inv.billDiscount) || 0 : Number(inv.discount) || 0;
-  const discLabel = (it) => (it.discountType === 'percent' && Number(it.discountValue) > 0
-    ? `${plain(it.discountValue)}%`
-    : plain(lineDisc(it)));
-  // ── Job-card columns ──────────────────────────────────────────────────
-  // A print shop quotes work by its kind and its size, and the bill has to
-  // show both — a customer checking 64 sqft at ₹7 cannot check it against a
-  // line that prints neither figure.
-  //
-  // The whole set turns on together, and only when a line actually carries
-  // some of it. A bill with no sizes on it prints exactly as it always has,
-  // which is most of them; and a job card is read ACROSS its columns, so
-  // showing half of them would be worse than showing none.
-  const jobNum = (it, k) => Number(it && it[k]) || 0;
-  const hasJob = items.some((it) => String((it && it.jobCategory) || '').trim()
-    || jobNum(it, 'length') > 0 || jobNum(it, 'width') > 0
-    || jobNum(it, 'weight') > 0 || jobNum(it, 'area') > 0);
-  // Weight is no longer something a bill can be written with — nothing
-  // priced from it, so it was a column of dashes. Documents that DO carry
-  // one still print it, because a reprint has to show the bill as it was
-  // issued.
-  const hasWeight = items.some((it) => jobNum(it, 'weight') > 0);
-  // The size as it was quoted — the two figures the area is derived from, so
-  // the arithmetic on the page can be followed.
-  const sizeOf = (it) => (jobNum(it, 'length') > 0 && jobNum(it, 'width') > 0
-    ? `${plain(it.length)} × ${plain(it.width)}`
-    : '—');
-  const lineTax = (it) => round2(Number(it && it.tax) || 0);
-  const lineNet = (it) => round2((Number(it && it.amount) || 0) - lineDisc(it) + (Number(it && it.extrasTotal) || 0));
-  // On a job card every line states its own rate, because the categories are
-  // taxed differently as often as not.
-  const showGstCol = mixedRates || hasJob;
-
-  // Columns the tax/discount/total labels span — everything left of the last
-  // money column. On a job card that last column is the line's gross, and
-  // AMOUNT (before tax) becomes an ordinary column inside the span.
-  const labelSpan = 5 + (showGstCol ? 1 : 0) + (hasLineDisc ? 1 : 0)
-    + (hasJob ? 3 + 1 + 1 : 0) + (hasWeight ? 1 : 0);
-  const halfRate = round2((Number(inv.gstRate) || 0) / 2);
-  const qr = upiQrUrl(inv);
-  const co = inv.company || {};
-
-  // The party's state and GST code. Read off their GSTIN where there is one
-  // (it carries both, so they can never disagree), else fall back to the
-  // Place of Supply chosen on the bill — an unregistered customer still has
-  // a state.
-  const partyState = stateFromGstin(inv.clientGstNo) || inv.placeOfSupply || '';
-  const partyStateCode = stateCodeFromGstin(inv.clientGstNo) || codeForState(inv.placeOfSupply);
-  const bank = inv.bank || {};
-
-  // The server decides the legal title at issue time and snapshots it, so a
-  // reprint keeps the title the document was issued under even if the company
-  // later leaves (or joins) the composition scheme. Older invoices predate the
-  // field, hence the fallback.
-  const title = inv.docTitle
-    || (inv.type === 'proforma' ? 'PROFORMA INVOICE' : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
-  // How many sheets, and what each one calls itself. Left alone this is what
-  // it always was — three designated copies of a tax invoice, one of a cash
-  // bill. `copiesWanted` lets the person printing override it, because who
-  // needs the transporter's copy is a fact about the delivery, not the bill.
-  const copies = useMemo(() => {
-    const n = Math.round(Number(copiesWanted));
-    const labels = isCash ? PLAIN_COPIES : COPIES;
-    if (!Number.isFinite(n) || n < 1) return isCash ? [null] : COPIES;
-    const count = Math.min(MAX_COPIES, n);
-    // One copy of a cash bill needs no label at all: there is nothing for it
-    // to be the original OF.
-    if (isCash && count === 1) return [null];
-    return labels.slice(0, count);
-  }, [copiesWanted, isCash]);
+  // Every figure, flag and label on this page is derived once, in invoiceView,
+  // and the PDF download derives its own from the same function — so the file
+  // the customer is sent and the sheet they are handed cannot disagree about
+  // the numbers. What is left here is the rendering.
+  const v = useMemo(() => deriveInvoiceView(invoice, copiesWanted), [invoice, copiesWanted]);
+  const {
+    inv, isCash, cancelled, items, taxedCharges, plainCharges,
+    lineRate, mixedRates, hsnRows, hsnTotals, discountBeforeTax, qtyTotal,
+    lineDisc, hasLineDisc, billDiscount, discLabel, jobNum, hasJob, hasWeight,
+    sizeOf, lineTax, lineNet, showGstCol, labelSpan, halfRate, qr, co, bank,
+    partyState, partyStateCode, title, copies, words,
+  } = v;
 
   return (
     <>
@@ -600,7 +405,7 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
             {/* Amount in words */}
             <div className="inv-b" style={{ marginTop: 6, padding: '4px 6px' }}>
               <b>Total Amount (in words)</b>
-              <div>{amountInWords(inv.total)}</div>
+              <div>{words}</div>
             </div>
 
             {/* Bank details + payment QR */}

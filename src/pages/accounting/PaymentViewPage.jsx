@@ -46,6 +46,25 @@ export default function PaymentViewPage() {
   const out = data && data.direction === 'out';
   const listPath = `/payments/${out ? 'out' : 'in'}`;
 
+  /**
+   * Back returns to the screen you came from.
+   *
+   * It used to go to the Payment Out list unconditionally, so opening a
+   * payment from a party — which is how most people get here — dropped you
+   * on a screen you had never been on, with the party you were working
+   * through lost.
+   *
+   * react-router records its position in history.state.idx, so anything
+   * above 0 means there is an in-app screen behind this one. A payment
+   * opened from a bookmark or a fresh tab has nothing behind it, and falls
+   * back to the list it belongs to.
+   */
+  const goBack = () => {
+    const idx = window.history.state && window.history.state.idx;
+    if (typeof idx === 'number' && idx > 0) navigate(-1);
+    else navigate(listPath);
+  };
+
   const remove = async () => {
     if (!window.confirm(
       `Delete ${data.paymentNo || 'this payment'}?\n\n`
@@ -78,7 +97,7 @@ export default function PaymentViewPage() {
   if (err) {
     return (
       <div data-legacy-id="page-payment-view">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate(listPath)}>←</button>
+        <button className="btn btn-ghost btn-sm" data-testid="pay-back" onClick={goBack}>←</button>
         <div className="card" style={{ marginTop: 12, padding: 30, textAlign: 'center', color: 'var(--red)' }}>{err}</div>
       </div>
     );
@@ -91,7 +110,7 @@ export default function PaymentViewPage() {
     <div data-legacy-id="page-payment-view">
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
         <div className="flex items-center" style={{ gap: 10, minWidth: 0 }}>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigate(listPath)}>←</button>
+          <button className="btn btn-ghost btn-sm" data-testid="pay-back" onClick={goBack}>←</button>
           <h2 style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>
             {out ? 'Payment Out' : 'Payment In'}
             {data.paymentNo && <span style={{ color: 'var(--text3)', fontWeight: 400 }}> {data.paymentNo}</span>}

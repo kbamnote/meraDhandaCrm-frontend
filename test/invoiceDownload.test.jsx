@@ -20,6 +20,15 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => (...a) => navigated.push(...a) };
 });
 
+// What the download handed to pdfmake. The engine itself is not under test —
+// what the document SAYS is.
+const built = [];
+vi.mock('../src/components/common/pdfMakeLoader.js', () => ({
+  loadPdfMake: async () => ({
+    createPdf: (doc) => ({ download: (name) => built.push({ doc, name }) }),
+  }),
+}));
+
 const LINES = [{ name: 'Job Work', qty: 50, rate: 5, amount: 250 }];
 
 const INVOICES = {
@@ -54,6 +63,7 @@ let printed;
 beforeEach(() => {
   navigated.length = 0;
   printed = 0;
+  built.length = 0;
   window.print = () => { printed += 1; };
 });
 afterEach(() => { document.title = ''; });
@@ -81,23 +91,37 @@ describe('opening a bill from a link', () => {
     await waitFor(() => expect(screen.getByTestId('inv-download')).toBeTruthy());
   };
 
-  it('offers a download, and names the file after the customer', async () => {
+  it('writes a real PDF file, named after the customer', async () => {
     await open('c1');
-    // The browser names a Save-as-PDF after the document title, so that is
-    // what has to carry the party — and it has to be set before the dialog.
     fireEvent.click(screen.getByTestId('inv-download'));
-    expect(document.title).toBe('vipin Kotari - MW-NG-26-27-007');
-    expect(printed).toBe(1);
+    // Not the print dialog: a file, handed to the browser's downloader.
+    await waitFor(() => expect(built.length).toBe(1));
+    expect(built[0].name).toBe('vipin Kotari - MW-NG-26-27-007.pdf');
+    expect(printed).toBe(0);
   });
 
-  it('puts the page title back once the dialog closes', async () => {
-    document.title = 'MeraDhanda CRM';
+  it('puts the bill itself in the file, not a screenshot of the page', async () => {
     await open('c1');
     fireEvent.click(screen.getByTestId('inv-download'));
-    expect(document.title).toBe('vipin Kotari - MW-NG-26-27-007');
-    window.dispatchEvent(new Event('afterprint'));
-    // Otherwise the next screen sits there showing a customer's name.
-    expect(document.title).toBe('MeraDhanda CRM');
+    await waitFor(() => expect(built.length).toBe(1));
+    const flat = JSON.stringify(built[0].doc);
+    expect(built[0].doc.pageSize).toBe('A4');
+    expect(flat).toContain('BILL OF SUPPLY');
+    expect(flat).toContain('MW-NG-26-27-007');
+    expect(flat).toContain('vipin Kotari');
+    expect(flat).toContain('Job Work');
+  });
+
+  it('builds as many sheets as the dropdown asks for', async () => {
+    await open('i1');
+    fireEvent.change(screen.getByTestId('inv-copies'), { target: { value: '2' } });
+    await waitFor(() => expect(sheets()).toBe(2));
+    fireEvent.click(screen.getByTestId('inv-download'));
+    await waitFor(() => expect(built.length).toBe(1));
+    // One page break, because the second sheet starts a page and the first
+    // does not.
+    const breaks = JSON.stringify(built[0].doc).split('"pageBreak":"before"').length - 1;
+    expect(breaks).toBe(1);
   });
 
   it('goes back where you came from, not to this page’s own list', async () => {

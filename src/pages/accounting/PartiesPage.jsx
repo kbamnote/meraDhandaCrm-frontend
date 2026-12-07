@@ -270,7 +270,7 @@ export default function PartiesPage() {
   const t = useT(S);
   const [clients, setClients] = useState({});
   const [vendors, setVendors] = useState({});
-  const [pos, setPos] = useState({});
+  const [vendorLedger, setVendorLedger] = useState([]);
   const [clientLedger, setClientLedger] = useState([]);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
@@ -283,9 +283,9 @@ export default function PartiesPage() {
   useEffect(() => {
     const a = onValue(ref(db, 'mpw/clients'), (s) => setClients(s.val() || {}));
     const b = onValue(ref(db, 'mpw/vendors'), (s) => setVendors(s.val() || {}));
-    const c = onValue(ref(db, 'mpw/purchaseOrders'), (s) => setPos(s.val() || {}));
     accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
-    return () => { a(); b(); c(); };
+    accountingApi.vendorLedger().then(setVendorLedger).catch(() => setVendorLedger([]));
+    return () => { a(); b(); };
   }, []);
 
   const clientOut = useMemo(() => {
@@ -294,15 +294,27 @@ export default function PartiesPage() {
     return m;
   }, [clientLedger]);
 
+  /**
+   * What each supplier is still owed.
+   *
+   * This used to be worked out here, from the purchase orders: add up every
+   * RECEIVED one and stop. It never subtracted the payments, so a supplier
+   * billed ₹35,276 and paid ₹25,276 sat in this list at ₹35,276 while their
+   * own detail pane — two inches to the right — said ₹10,000. Across the
+   * book it overstated payables by about ₹1.15 crore.
+   *
+   * The server now returns the same figure the detail pane computes, so the
+   * two cannot drift apart again. Keyed by id AND name because an expense
+   * records only the supplier's name.
+   */
   const vendorOut = useMemo(() => {
     const m = {};
-    Object.entries(pos).forEach(([, p]) => {
-      if (String(p.status || '').toLowerCase() !== 'received') return;
-      const key = p.vendorId || p.vendorName || '';
-      if (key) m[key] = round2((m[key] || 0) + (p.total || 0));
+    vendorLedger.forEach((r) => {
+      if (r.vendorId) m[r.vendorId] = r.outstanding;
+      if (r.vendorName) m[r.vendorName] = r.outstanding;
     });
     return m;
-  }, [pos]);
+  }, [vendorLedger]);
 
   const customerRows = useMemo(() => Object.entries(clients)
     .map(([id, c]) => ({ id, type: 'client', name: partyName(c), phone: partyPhone(c), gstNo: c.gstNo || c.gstin || '', balance: clientOut[id] || 0, archived: !!c.archived }))

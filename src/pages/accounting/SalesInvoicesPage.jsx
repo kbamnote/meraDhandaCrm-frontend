@@ -62,6 +62,8 @@ export const INVOICE_STRINGS = {
   unpaid:   { en: 'Unpaid', hi: 'बकाया', hinglish: 'Unpaid' },
   partial:  { en: 'Partial', hi: 'आंशिक', hinglish: 'Partial' },
   paid:     { en: 'Paid', hi: 'पेड', hinglish: 'Paid' },
+  invoice:  { en: 'GST Bills', hi: 'जीएसटी बिल', hinglish: 'GST Bills' },
+  cash:     { en: 'Non-GST Bills', hi: 'नॉन-जीएसटी बिल', hinglish: 'Non-GST Bills' },
   proforma: { en: 'Proforma', hi: 'प्रोफॉर्मा', hinglish: 'Proforma' },
   quotation: { en: 'Quotation', hi: 'कोटेशन', hinglish: 'Quotation' },
   void:     { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled' },
@@ -314,7 +316,10 @@ export default function SalesInvoicesPage() {
           </KpiGrid>
 
           <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-            {['all', 'unpaid', 'partial', 'paid', 'proforma', 'void'].map((k) => (
+            {/* Status first, then document kind. 'invoice' and 'cash' filter
+                on i.type the same way 'proforma' always has, so a shop that
+                bills both ways can see one kind at a time. */}
+            {['all', 'unpaid', 'partial', 'paid', 'invoice', 'cash', 'proforma', 'void'].map((k) => (
               <button key={k} className="btn btn-xs" onClick={() => setFilter(k)}
                 style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
                 {t(k)}

@@ -38,6 +38,7 @@ const S = {
   reject:    { en: 'Mark rejected', hi: 'अस्वीकृत करें', hinglish: 'Rejected karein', gu: 'નકાર્યું', mr: 'नाकारले', mwr: 'नामंजूर करो' },
   convert:   { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein', gu: 'ઇન્વોઇસ બનાવો', mr: 'इनव्हॉइस करा', mwr: 'इनवॉइस बणाओ' },
   proformaShort: { en: 'Proforma', hi: 'प्रोफॉर्मा', hinglish: 'Proforma' },
+  nonGstShort: { en: 'Non-GST', hi: 'नॉन-जीएसटी', hinglish: 'Non-GST' },
   gstShort:   { en: 'GST Bill', hi: 'जीएसटी बिल', hinglish: 'GST Bill' },
   toCash: { en: 'Convert to Non-GST Bill', hi: 'नॉन-जीएसटी बिल बनाएं', hinglish: 'Non-GST bill banayein', gu: 'નોન-જીએસટી બિલ બનાવો', mr: 'नॉन-जीएसटी बिल करा', mwr: 'नॉन-जीएसटी बिल बणाओ' },
   toProforma: { en: 'Convert to Proforma', hi: 'प्रोफॉर्मा बनाएं', hinglish: 'Proforma banayein', gu: 'પ્રોફોર્મા બનાવો', mr: 'प्रोफॉर्मा करा', mwr: 'प्रोफॉर्मा बणाओ' },
@@ -197,6 +198,14 @@ export default function QuotationsPage() {
                   <td style={{ fontWeight: 600 }}>{inr(r.total)}</td>
                   <td><span className={`badge ${STATUS_TONE[r.status] || 'badge-blue'}`}>{STATUS_LABEL[r.status]}</span></td>
                   <td style={{ position: 'relative', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {/* Reading the quotation you are about to send is the
+                        commonest thing anyone does here, and it was inside
+                        the ⋮ menu — reported as "there is no option to view
+                        quotation". */}
+                    <button className="btn btn-xs" data-testid="quote-view-row"
+                      title="Open this quotation"
+                      style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
+                      onClick={() => open(r)}>👁 {t('view')}</button>
                     {r.status === 'converted' ? null : (
                       <>
                         {/* A customer who has said yes to the price usually
@@ -210,6 +219,12 @@ export default function QuotationsPage() {
                           title="Raise the GST tax invoice from this quotation"
                           style={{ marginRight: 4, background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 12 }}
                           onClick={() => convert(r, 'invoice')}>🧾 {t('gstShort')}</button>
+                        {/* Not every customer is registered. Same bill, no
+                            GST on it, and it stays out of the returns. */}
+                        <button className="btn btn-xs" data-testid="quote-to-cash-row"
+                          title="Raise a non-GST bill from this quotation"
+                          style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
+                          onClick={() => convert(r, 'cash')}>💵 {t('nonGstShort')}</button>
                       </>
                     )}
                     <button className="btn btn-ghost btn-xs" data-testid="quote-menu"

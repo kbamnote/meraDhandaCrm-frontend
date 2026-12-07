@@ -173,6 +173,7 @@ const SECTIONS = [
       { to: '/invoice-view',     label: '🧾 Invoice View',     legacy: 'page-invoice-view' },
       { to: '/accounting/items', label: '📦 Items',            legacy: 'page-accounting-items' },
       { to: '/accounting/parties', label: '🤝 Parties',        legacy: 'page-accounting-parties' },
+      { to: '/reports/party-outstanding', label: '📊 Party Outstanding', legacy: 'page-reports-party-outstanding' },
       { to: '/expenses',         label: '🧾 Expenses',         legacy: 'page-expenses' },
       { to: '/purchase-orders',  label: '📦 Purchase Orders',  legacy: 'page-purchase-orders' },
       { to: '/accounting/purchases', label: '📦 Purchase Invoices',     legacy: 'page-accounting-purchases' },

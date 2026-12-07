@@ -118,7 +118,7 @@ export default function ReportShell({ reportKey, title, period, grid, busy, chil
 
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <PeriodPicker period={period} />
+          {period && <PeriodPicker period={period} />}
           {extraControls}
         </div>
         <ExportButtons title={title} grid={grid} fileBase={`${reportKey}${span}`} />

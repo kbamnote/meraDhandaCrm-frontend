@@ -81,7 +81,7 @@ const GROUPS = [
     key: 'party', icon: '🤝', title: 'Party',
     reports: [
       { key: 'party-ledger', name: 'Party Statement (Ledger)', to: '/accounting/parties', tags: ['party'] },
-      { key: 'party-outstanding', name: 'Party Wise Outstanding', to: '/accounting/parties', tags: ['party', 'payment'] },
+      { key: 'party-outstanding', name: 'Party Wise Outstanding', to: '/reports/party-outstanding', tags: ['party', 'payment'] },
       { key: 'receivable-ageing', name: 'Receivable Ageing Report', to: '/accounting/parties', tags: ['party', 'payment'] },
       { key: 'party-by-item', name: 'Party Report By Item', to: null, tags: ['party', 'item'] },
       { key: 'sales-by-category', name: 'Sales Summary - Category Wise', to: null, tags: ['category', 'summary'] },

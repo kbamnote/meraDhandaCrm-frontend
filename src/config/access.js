@@ -41,6 +41,8 @@ export const PERM_OF = {
   '/accounting/proforma': 'invoices',
   // A non-GST bill is a sale like any other — same permission as the rest.
   '/accounting/cash-bills': 'invoices',
+  // Who owes what — a party figure, so it follows the Parties permission.
+  '/reports/party-outstanding': 'parties',
   '/purchase-view': 'purchases',
   '/accounting/parties': 'parties', '/accounting/reports': 'reports', '/accounting/gst': 'gst',
   // The Reports directory is a list of links, not data, so either grant opens

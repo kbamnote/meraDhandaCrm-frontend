@@ -121,6 +121,7 @@ const PaymentOutPage = lazy(() => import('./pages/accounting/PaymentsPage').then
 const ReportsHubPage         = lazy(() => import('./pages/reports/ReportsHubPage'));
 const Gstr3bPage             = lazy(() => import('./pages/reports/Gstr3bPage'));
 const HsnSalesSummaryPage    = lazy(() => import('./pages/reports/HsnSalesSummaryPage'));
+const PartyOutstandingPage   = lazy(() => import('./pages/reports/PartyOutstandingPage'));
 const Gstr1Page  = lazy(() => import('./pages/reports/GstRegisterPage').then(m => ({ default: m.Gstr1Page })));
 const Gstr2Page  = lazy(() => import('./pages/reports/GstRegisterPage').then(m => ({ default: m.Gstr2Page })));
 const GstSalesHsnPage    = lazy(() => import('./pages/reports/GstHsnPage').then(m => ({ default: m.GstSalesHsnPage })));
@@ -216,6 +217,7 @@ const CUSTOM_PAGES = {
   'reports/gstr2': Gstr2Page,
   'reports/gstr3b': Gstr3bPage,
   'reports/hsn-sales-summary': HsnSalesSummaryPage,
+  'reports/party-outstanding': PartyOutstandingPage,
   'reports/gst-sales-hsn': GstSalesHsnPage,
   'reports/gst-purchase-hsn': GstPurchaseHsnPage,
   'sales-admin': SalesAdminPage,
@@ -292,6 +294,7 @@ const STUB_ROUTES = [
   ['reports/gstr1',   '🧾 GSTR-1 (Sales)',    'page-reports-gstr1',   null],
   ['reports/gstr2',   '🧾 GSTR-2 (Purchase)', 'page-reports-gstr2',   null],
   ['reports/hsn-sales-summary', '🧾 HSN Wise Sales Summary', 'page-reports-hsn-sales-summary', null],
+  ['reports/party-outstanding', '📊 Party Wise Outstanding', 'page-reports-party-outstanding', null],
   ['reports/gstr3b',  '🧾 GSTR-3B',           'page-reports-gstr3b',  null],
   ['reports/gst-sales-hsn',    '🧾 GST Sales (With HSN)',    'page-reports-gst-sales-hsn',    null],
   ['reports/gst-purchase-hsn', '🧾 GST Purchase (With HSN)', 'page-reports-gst-purchase-hsn', null],

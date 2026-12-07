@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
 import { useT } from '../i18n/LanguageContext';
-import InvoiceDocument, { defaultCopyCount, MAX_COPIES } from '../components/common/InvoiceDocument';
+import InvoiceDocument from '../components/common/InvoiceDocument';
+import { defaultCopyCount, MAX_COPIES } from '../components/common/invoiceView';
 import PayLinkModal from '../components/common/PayLinkModal';
 
 const S = {
@@ -18,6 +19,8 @@ const S = {
   invoices: { en: 'invoices', hi: 'इनवॉइस', hinglish: 'invoices', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   print: { en: '🖨 Print', hi: '🖨 प्रिंट', hinglish: '🖨 Print', gu: '🖨 પ્રિન્ટ', mr: '🖨 प्रिंट', mwr: '🖨 प्रिंट' },
   download: { en: '⬇ Download PDF', hi: '⬇ पीडीएफ डाउनलोड', hinglish: '⬇ Download PDF', gu: '⬇ પીડીએફ ડાઉનલોડ', mr: '⬇ पीडीएफ डाउनलोड', mwr: '⬇ पीडीएफ डाउनलोड' },
+  preparing: { en: '⏳ Preparing…', hi: '⏳ तैयार हो रहा है…', hinglish: '⏳ Ban raha hai…', gu: '⏳ તૈયાર થાય છે…', mr: '⏳ तयार होत आहे…', mwr: '⏳ तैयार होय रह्यो…' },
+  downloadFailed: { en: 'Could not build the PDF. Use Print and save as PDF instead.', hi: 'पीडीएफ नहीं बन सकी। प्रिंट से PDF सेव करें।', hinglish: 'PDF nahi ban saki. Print se PDF save karein.', gu: 'પીડીએફ બની શકી નથી. પ્રિન્ટથી PDF સેવ કરો.', mr: 'पीडीएफ तयार होऊ शकली नाही. प्रिंटमधून PDF सेव्ह करा.', mwr: 'पीडीएफ नीं बण सकी। प्रिंट सूं PDF सेव करो।' },
   back: { en: '← Back', hi: '← वापस', hinglish: '← Back', gu: '← પાછા', mr: '← मागे', mwr: '← पाछो' },
   copy1: { en: 'Single copy', hi: 'एक कॉपी', hinglish: 'Single copy', gu: 'એક નકલ', mr: 'एक प्रत', mwr: 'एक कॉपी' },
   copy2: { en: 'Double copy', hi: 'दो कॉपी', hinglish: 'Double copy', gu: 'બે નકલ', mr: 'दोन प्रती', mwr: 'दो कॉपी' },
@@ -96,6 +99,9 @@ export default function InvoiceViewPage() {
   // How many sheets to print. null = whatever the document kind does by
   // default (three for a tax invoice, one for a cash bill).
   const [copyCount, setCopyCount] = useState(null);
+  // Building the PDF fetches the logo and the QR, so it is not instant.
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState(null);
   // Whether this document was opened by a link from somewhere else (Sales
   // Invoices, a party, a conversion) rather than picked from the list on
   // this page. It decides where Back goes.
@@ -151,23 +157,25 @@ export default function InvoiceViewPage() {
     const copies = copyCount || defaultCopyCount(doc);
 
     /*
-     * There is no silent download: a browser will not write a PDF of the page
-     * without going through its own print dialog. What it WILL do is name the
-     * file after the document title, so the title becomes the party and the
-     * bill number for as long as the dialog is open, then goes back.
+     * A real file, not the print dialog. The browser will not write a PDF of
+     * the page itself without going through its own dialog, so the document is
+     * built with pdfmake and handed straight to the downloader, named after the
+     * party and the bill. The pictures on it are fetched first, which is why
+     * this is asynchronous and the button says so while it runs.
      */
-    const downloadPdf = () => {
-      const previous = document.title;
-      document.title = pdfName(doc);
-      const restore = () => {
-        document.title = previous;
-        window.removeEventListener('afterprint', restore);
-      };
-      window.addEventListener('afterprint', restore);
-      window.print();
-      // Safari and some Android browsers never fire afterprint; the title
-      // must not be left showing a customer's name on the next screen.
-      setTimeout(restore, 60000);
+    const downloadPdf = async () => {
+      if (pdfBusy) return;
+      setPdfBusy(true);
+      try {
+        const { downloadInvoicePdf } = await import('../components/common/invoicePdf');
+        await downloadInvoicePdf(doc, copies, pdfName(doc));
+      } catch (e) {
+        // Nothing was saved, and the person is looking at a button that did
+        // nothing — say so, and leave Print as the way out.
+        setPdfError(String((e && e.message) || e) || 'failed');
+      } finally {
+        setPdfBusy(false);
+      }
     };
 
     return (
@@ -189,10 +197,17 @@ export default function InvoiceViewPage() {
                 <option key={n} value={n}>{t(`copy${n}`)}</option>
               ))}
             </select>
-            <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf}>{t('download')}</button>
+            <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf} disabled={pdfBusy}>
+              {pdfBusy ? t('preparing') : t('download')}
+            </button>
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
           </div>
         </div>
+        {pdfError && (
+          <div className="text-sm no-print" style={{ color: '#b91c1c', marginBottom: 8 }} data-testid="inv-download-error">
+            {t('downloadFailed')}
+          </div>
+        )}
         <InvoiceDocument invoice={doc} copies={copies} />
       </div>
     );

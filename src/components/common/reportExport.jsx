@@ -48,11 +48,8 @@ export function downloadJson(filename, data) {
 
 export async function downloadPdf(title, grid, filename) {
   try {
-    const [{ default: pdfMake }, { default: pdfFonts }] = await Promise.all([
-      import('pdfmake/build/pdfmake'),
-      import('pdfmake/build/vfs_fonts'),
-    ]);
-    pdfMake.vfs = pdfFonts.pdfMake && pdfFonts.pdfMake.vfs;
+    const { loadPdfMake } = await import('./pdfMakeLoader');
+    const pdfMake = await loadPdfMake();
     const body = [grid.headers.map((h) => ({ text: h, bold: true })), ...grid.rows.map((r) => r.map((c) => ({ text: String(c) })))];
     const doc = {
       content: [

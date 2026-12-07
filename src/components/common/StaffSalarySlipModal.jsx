@@ -169,11 +169,8 @@ export function printSlip(record, period, companyName = 'MeraDhanda CRM') {
 
 export async function downloadSlipPdf(record, period, companyName = 'MeraDhanda CRM') {
   try {
-    const [{ default: pdfMake }, { default: pdfFonts }] = await Promise.all([
-      import('pdfmake/build/pdfmake'),
-      import('pdfmake/build/vfs_fonts'),
-    ]);
-    pdfMake.vfs = pdfFonts.pdfMake && pdfFonts.pdfMake.vfs;
+    const { loadPdfMake } = await import('./pdfMakeLoader');
+    const pdfMake = await loadPdfMake();
 
     const baseAmount = Number(record.gross || record.base || 0);
     const deduction = Number(record.deduction || 0);
