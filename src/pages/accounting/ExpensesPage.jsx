@@ -8,6 +8,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 import BranchSelect from '../../components/common/BranchSelect';
 import BankAccountSelect, { loadFundingAccounts } from '../../components/common/BankAccountSelect';
+import ExpenseVoucher from '../../components/common/ExpenseVoucher';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,6 +45,13 @@ const S = {
   branch:    { en: 'Branch', hi: 'शाखा', hinglish: 'Branch' },
   addCat:    { en: '+ Add Category', hi: '+ श्रेणी जोड़ें', hinglish: '+ Add Category' },
   newCatPlaceholder: { en: 'New category name…', hi: 'नई श्रेणी का नाम…', hinglish: 'New category name…' },
+  voucher:    { en: 'Voucher', hi: 'वाउचर', hinglish: 'Voucher' },
+  voucherNo:  { en: 'Voucher No.', hi: 'वाउचर नं.', hinglish: 'Voucher No.' },
+  print:      { en: '🖨 Print', hi: '🖨 प्रिंट', hinglish: '🖨 Print' },
+  download:   { en: '⬇ Download PDF', hi: '⬇ पीडीएफ डाउनलोड', hinglish: '⬇ Download PDF' },
+  preparing:  { en: '⏳ Preparing…', hi: '⏳ तैयार हो रहा है…', hinglish: '⏳ Ban raha hai…' },
+  pdfFailed:  { en: 'Could not build the PDF. Use Print and save as PDF instead.', hi: 'पीडीएफ नहीं बन सकी। प्रिंट से PDF सेव करें।', hinglish: 'PDF nahi ban saki. Print se PDF save karein.' },
+  unnumbered: { en: 'not numbered yet', hi: 'नंबर नहीं', hinglish: 'number nahi' },
 };
 
 const CATEGORIES = ['Rent', 'Utilities', 'Salaries', 'Transport', 'Raw Materials', 'Office Supplies', 'Marketing', 'Maintenance', 'Miscellaneous', 'Travel', 'Internet', 'Repairs', 'Bank Charges', 'Insurance', 'Legal', 'Packaging', 'Software', 'Food', 'General'];
@@ -62,9 +70,19 @@ export default function ExpensesPage() {
   const [newCatName, setNewCatName] = useState('');
   const [addingCat, setAddingCat] = useState(false);
   const [fundingAccounts, setFundingAccounts] = useState([]);
+  // The slip for one expense, the company it is headed with, and the PDF build.
+  const [voucher, setVoucher] = useState(null);
+  const [company, setCompany] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState(null);
 
   useEffect(() => {
     loadFundingAccounts().then((accs) => setFundingAccounts(accs || []));
+    // A voucher is headed with the business that paid, so the slip has to know
+    // who that is before it can be printed.
+    accountingApi.invoiceDefaults('invoice')
+      .then((d) => setCompany((d && d.company) || null))
+      .catch(() => setCompany(null));
   }, []);
 
   const bankNameMap = useMemo(() => {
@@ -192,8 +210,31 @@ export default function ExpensesPage() {
     return [...set].sort();
   }, [categories]);
 
+  const openVoucher = (e) => { setPdfError(null); setVoucher(e); };
+
+  /*
+   * A real file, not the print dialog — a browser will not write a PDF of the
+   * page on its own, so the slip is built with pdfmake and handed straight to
+   * the downloader. Print stays beside it for anyone who wants paper.
+   */
+  const downloadVoucher = async () => {
+    if (pdfBusy || !voucher) return;
+    setPdfBusy(true);
+    try {
+      const { downloadExpenseVoucher } = await import('../../components/common/expenseVoucherPdf');
+      await downloadExpenseVoucher(voucher, company, { bankNames: bankNameMap });
+    } catch (err) {
+      setPdfError(String((err && err.message) || err) || 'failed');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   return (
-    <div>
+    <>
+      {/* While a voucher is open it is the only thing that should reach the
+          printer — the list behind it is not part of the slip. */}
+      <div className={voucher ? 'no-print' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
         <button className="btn btn-primary" onClick={openNew}>+ {t('addNew')}</button>
@@ -233,18 +274,22 @@ export default function ExpensesPage() {
             <thead>
               <tr>
                 <th>{t('date')}</th>
+                <th>{t('voucherNo')}</th>
                 <th>{t('category')}</th>
                 <th>{t('desc')}</th>
                 <th>{t('vendor')}</th>
                 <th style={{ textAlign: 'right' }}>{t('amount')}</th>
                 <th>{t('mode')}</th>
-                <th style={{ width: 80 }}></th>
+                <th style={{ width: 150 }}></th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((e) => (
                 <tr key={e.id || e._id}>
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{e.date}</td>
+                  <td style={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                    {e.voucherNo || <span style={{ color: 'var(--text3)', fontStyle: 'italic' }}>{t('unnumbered')}</span>}
+                  </td>
                   <td>
                     <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, background: 'var(--blue)', color: '#fff' }}>{e.category || 'General'}</span>
                     {e.anomaly && (e.anomaly.amountOutlier || e.anomaly.possibleDuplicate) && (
@@ -254,17 +299,31 @@ export default function ExpensesPage() {
                       </span>
                     )}
                   </td>
-                  <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.description || '—'}</td>
+                  {/* The full narration on hover: these are bank references,
+                      and the useful half is usually past the ellipsis. */}
+                  <td title={e.description || ''}
+                    style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {e.description || '—'}
+                  </td>
                   <td>{e.vendor || '—'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--red)' }}>{inr(e.amount)}</td>
-                  <td>
+                  {/* The MODE is the badge; the account it left is a note under
+                      it. Putting the account name in the badge turned a column
+                      of one-word tags into a column of banners. */}
+                  <td style={{ whiteSpace: 'nowrap' }}>
                     <span style={{ padding: '2px 6px', borderRadius: 4, fontSize: 11, background: e.paymentMode === 'bank' ? 'var(--green)' : 'var(--amber)', color: '#fff' }}>
-                      {e.paymentMode === 'bank'
-                        ? (e.bankAccountId && bankNameMap[e.bankAccountId] ? bankNameMap[e.bankAccountId] : t('bank'))
-                        : t('cash')}
+                      {e.paymentMode === 'bank' ? t('bank') : t('cash')}
                     </span>
+                    {e.paymentMode === 'bank' && e.bankAccountId && bankNameMap[e.bankAccountId] && (
+                      <div style={{ fontSize: 10.5, color: 'var(--text3)', marginTop: 2, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        title={bankNameMap[e.bankAccountId]}>
+                        {bankNameMap[e.bankAccountId]}
+                      </div>
+                    )}
                   </td>
-                  <td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className="btn btn-xs btn-ghost" data-testid="exp-voucher"
+                      onClick={() => openVoucher(e)}>{t('voucher')}</button>
                     <button className="btn btn-xs btn-ghost" onClick={() => openEdit(e)}>{t('edit')}</button>
                     <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => remove(e.id || e._id)}>{t('delete')}</button>
                   </td>
@@ -273,7 +332,7 @@ export default function ExpensesPage() {
             </tbody>
             <tfoot>
               <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
-                <td colSpan={4}>{t('total')}</td>
+                <td colSpan={5}>{t('total')}</td>
                 <td style={{ textAlign: 'right', color: 'var(--red)' }}>{inr(totalAll)}</td>
                 <td colSpan={2}></td>
               </tr>
@@ -412,6 +471,34 @@ export default function ExpensesPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+
+      {/* The voucher itself */}
+      {voucher && (
+        <div className="ev-overlay"
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, overflowY: 'auto', padding: '24px 16px' }}
+          onClick={(ev) => { if (ev.target === ev.currentTarget) setVoucher(null); }}>
+          <div style={{ maxWidth: '210mm', margin: '0 auto' }}>
+            <div className="no-print flex" style={{ gap: 8, justifyContent: 'flex-end', marginBottom: 10, flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" data-testid="ev-download" disabled={pdfBusy} onClick={downloadVoucher}>
+                {pdfBusy ? t('preparing') : t('download')}
+              </button>
+              <button className="btn btn-primary btn-sm" data-testid="ev-print" onClick={() => window.print()}>
+                {t('print')}
+              </button>
+              <button className="btn btn-ghost btn-sm" data-testid="ev-close"
+                style={{ color: '#fff' }} onClick={() => setVoucher(null)}>✕</button>
+            </div>
+            {pdfError && (
+              <div className="no-print" data-testid="ev-pdf-error"
+                style={{ color: '#fff', background: '#b91c1c', padding: '6px 10px', borderRadius: 6, marginBottom: 10, fontSize: 13 }}>
+                {t('pdfFailed')}
+              </div>
+            )}
+            <ExpenseVoucher expense={voucher} company={company} bankNames={bankNameMap} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
