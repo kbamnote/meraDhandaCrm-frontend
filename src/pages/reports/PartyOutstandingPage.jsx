@@ -33,6 +33,23 @@ const TABS = [
   ['pay', 'To Pay'],
 ];
 
+/*
+ * Which bills the balance is read off.
+ *
+ * Only sales bills carry this distinction, and only an invoice and a payment
+ * against it can be attributed to one: a credit note, a debit note, an opening
+ * balance and everything on the purchase side belong to the PARTY, not to any
+ * one bill. So choosing GST or non-GST narrows the report to customers and to
+ * what their bills of that kind still owe — which is a different question from
+ * "what is this party's balance", and the page says so rather than quietly
+ * showing a smaller number under the same heading.
+ */
+const KINDS = [
+  ['all', 'All Bills'],
+  ['invoice', 'GST Bills'],
+  ['cash', 'Non-GST Bills'],
+];
+
 export default function PartyOutstandingPage() {
   const navigate = useNavigate();
   const [clients, setClients] = useState({});
@@ -41,6 +58,7 @@ export default function PartyOutstandingPage() {
   const [vendorLedger, setVendorLedger] = useState([]);
   const [groups, setGroups] = useState([]);
   const [tab, setTab] = useState('all');
+  const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
   const [hideZero, setHideZero] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -82,12 +100,19 @@ export default function PartyOutstandingPage() {
       if (c.archived) continue;
       const name = partyName(c);
       const hit = byId.get(id) || byName.get(name);
+      const onKind = hit && hit.byKind && hit.byKind[kind];
       out.push({
         id, type: 'client', name, phone: partyPhone(c),
         category: groupLabel(c.accountGroup),
-        net: R2(hit ? hit.outstanding : 0),
+        net: R2(kind === 'all'
+          ? (hit ? hit.outstanding : 0)
+          : (onKind ? onKind.outstanding : 0)),
       });
     }
+
+    // A purchase is not a GST or a non-GST SALES bill, so narrowing to one
+    // leaves the supplier side with nothing to say.
+    if (kind !== 'all') return out.sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name));
 
     const vById = new Map(vendorLedger.map((r) => [r.vendorId, r]));
     const vByName = new Map(vendorLedger.filter((r) => r.vendorName).map((r) => [r.vendorName, r]));
@@ -104,7 +129,7 @@ export default function PartyOutstandingPage() {
     }
 
     return out.sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name));
-  }, [clients, vendors, clientLedger, vendorLedger, groupLabel]);
+  }, [clients, vendors, clientLedger, vendorLedger, groupLabel, kind]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -114,12 +139,12 @@ export default function PartyOutstandingPage() {
       // filed.
       if (tab === 'collect' && !(r.net > 0)) return false;
       if (tab === 'pay' && !(r.net < 0)) return false;
-      if (hideZero && tab === 'all' && r.net === 0) return false;
+      if (hideZero && (tab === 'all' || kind !== 'all') && r.net === 0) return false;
       if (needle && !r.name.toLowerCase().includes(needle)
         && !String(r.phone).toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [rows, tab, q, hideZero]);
+  }, [rows, tab, q, hideZero, kind]);
 
   const totals = useMemo(() => filtered.reduce((a, r) => ({
     collect: R2(a.collect + (r.net > 0 ? r.net : 0)),
@@ -145,7 +170,7 @@ export default function PartyOutstandingPage() {
         <>
           <input className="input" style={{ width: 220 }} placeholder="Party name or phone…"
             data-testid="po-search" value={q} onChange={(e) => setQ(e.target.value)} />
-          {tab === 'all' && (
+          {(tab === 'all' || kind !== 'all') && (
             <label className="flex items-center" style={{ gap: 5, fontSize: 12.5, color: 'var(--text2)' }}>
               <input type="checkbox" data-testid="po-hide-zero" checked={hideZero}
                 onChange={(e) => setHideZero(e.target.checked)} />
@@ -155,6 +180,25 @@ export default function PartyOutstandingPage() {
         </>
       )}
     >
+      <div className="flex" style={{ gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+        {KINDS.map(([k, label]) => (
+          <button key={k} className="btn btn-xs" data-testid={`po-kind-${k}`} onClick={() => setKind(k)}
+            style={{
+              background: kind === k ? 'var(--text2, #475569)' : 'transparent',
+              color: kind === k ? '#fff' : 'var(--text3)',
+              border: '1px solid var(--border, #e2e8f0)', borderRadius: 14,
+            }}>
+            {label}
+          </button>
+        ))}
+        {kind !== 'all' && (
+          <span data-testid="po-kind-note" style={{ fontSize: 12, color: 'var(--text3)', alignSelf: 'center' }}>
+            Sales bills only — credit notes, opening balances and supplier
+            balances are not split by bill type.
+          </span>
+        )}
+      </div>
+
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {TABS.map(([k, label]) => (
           <button key={k} className="btn btn-xs" data-testid={`po-tab-${k}`} onClick={() => setTab(k)}
