@@ -35,8 +35,10 @@ const usableImage = (src) => (
 export async function toDataUrl(src) {
   if (!src || typeof src !== 'string') return null;
   if (src.startsWith('data:')) return usableImage(src);
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
   try {
-    const res = await fetch(src, { mode: 'cors' });
+    const res = await fetch(src, { mode: 'cors', ...(ctrl ? { signal: ctrl.signal } : {}) });
     if (!res.ok) return null;
     const blob = await res.blob();
     const url = await new Promise((resolve, reject) => {
@@ -48,6 +50,8 @@ export async function toDataUrl(src) {
     return usableImage(url);
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -739,8 +743,34 @@ export async function downloadInvoicePdf(invoice, copiesWanted, filename) {
     loadPdfMake(),
     collectInvoiceImages(v),
   ]);
-  const name = `${filename || invoice?.invoiceNo || 'invoice'}.pdf`;
-  pdfMake.createPdf(buildInvoiceDocDefinition(v, images)).download(name);
+  const cleanName = String(filename || invoice?.invoiceNo || 'invoice').replace(/[\\/:*?"<>|]+/g, '-');
+  const name = cleanName.toLowerCase().endsWith('.pdf') ? cleanName : `${cleanName}.pdf`;
+  const pdf = pdfMake.createPdf(buildInvoiceDocDefinition(v, images));
+  if (typeof pdf.getBlob === 'function') {
+    await new Promise((resolve, reject) => {
+      try {
+        pdf.getBlob((blob) => {
+          try {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            resolve();
+          } catch (err) {
+            reject(err);
+          }
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  } else {
+    pdf.download(name);
+  }
   return name;
 }
 

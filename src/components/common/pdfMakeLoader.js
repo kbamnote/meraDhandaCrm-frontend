@@ -22,7 +22,12 @@ export async function loadPdfMake() {
   const vfs = (fonts && fonts.pdfMake && fonts.pdfMake.vfs)
     || (fonts && fonts.vfs)
     || fonts;
-  if (vfs) pdfMake.vfs = vfs;
+  if (vfs) {
+    if (typeof pdfMake.addVirtualFileSystem === 'function') {
+      pdfMake.addVirtualFileSystem(vfs);
+    }
+    pdfMake.vfs = vfs;
+  }
   return pdfMake;
 }
 

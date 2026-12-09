@@ -223,9 +223,27 @@ export default function InvoiceViewPage() {
           </div>
         </div>
         {selected && (
-          <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
-            {t('print')}
-          </button>
+          <div className="flex gap-2">
+            <button className="btn btn-sm" data-testid="inv-download-selected" disabled={pdfBusy}
+              onClick={async () => {
+                if (pdfBusy) return;
+                setPdfBusy(true);
+                setPdfError('');
+                try {
+                  const { downloadInvoicePdf } = await import('../components/common/invoicePdf');
+                  await downloadInvoicePdf(selected, copyCount || defaultCopyCount(selected), pdfName(selected));
+                } catch (e) {
+                  setPdfError(String((e && e.message) || e) || 'failed');
+                } finally {
+                  setPdfBusy(false);
+                }
+              }}>
+              {pdfBusy ? t('preparing') : t('download')}
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
+              {t('print')}
+            </button>
+          </div>
         )}
       </div>
 

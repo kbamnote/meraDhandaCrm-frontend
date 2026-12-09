@@ -561,6 +561,18 @@ export function InvoiceRow({ inv, t }) {
             : <div style={{ fontSize: 11, color: 'var(--text3)' }}>{t('taxable')} {inr(inv.subtotal)} + {inr(inv.taxTotal)} GST</div>}
           <div className="flex" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <button className="btn btn-sm btn-ghost" onClick={() => navigate(`/invoice-view?id=${inv.id}`)}>{t('view')}</button>
+            <button className="btn btn-sm btn-ghost" data-testid="invoice-pdf" disabled={paying}
+              onClick={async () => {
+                setPaying(true);
+                try {
+                  const full = await dbApi.get('invoices', inv.id);
+                  const { downloadInvoicePdf } = await import('../../components/common/invoicePdf');
+                  const name = [full?.clientName, full?.invoiceNo].filter(Boolean).join(' - ') || full?.invoiceNo || 'invoice';
+                  await downloadInvoicePdf(full, undefined, name);
+                } catch (e) {
+                  showToast(describeError(e, t('failed')), 'error');
+                } finally { setPaying(false); }
+              }}>⬇️ PDF</button>
             {/* Editable only while nothing has been received against it. Once a
                 receipt exists the server refuses the edit — a payment is
                 allocated to the old total — so the button is hidden rather than
