@@ -34,6 +34,11 @@ const ROWS = [
     number: 'MW-26-27-004', date: '2026-12-01', amount: 1000, unpaid: 0,
     status: 'Invoiced', offer: true, convertedToInvoiceNo: 'MW-26-27-090', countsToBalance: false,
   },
+  {
+    id: 'q1', docType: 'quotation', collectionName: 'invoices', label: 'Quotation',
+    number: 'QT-26-27-005', date: '2026-12-08', amount: 7800, unpaid: 0,
+    status: 'Open', offer: true, convertedToInvoiceNo: null, countsToBalance: false,
+  },
 ];
 
 const PARTY = { id: 'c1', name: 'U AND I RESOURCES PVT. LTD', type: 'client' };
@@ -119,5 +124,25 @@ describe('a proforma in a party’s transactions', () => {
   it('offers no conversion on a tax invoice', async () => {
     await waitFor(() => expect(screen.getByText('MW-26-27-167')).toBeTruthy());
     expect(within(rowFor('MW-26-27-167')).queryByTestId('txn-convert')).toBeNull();
+  });
+
+  it('offers GST Bill, Non-GST, and Proforma conversions on a quotation row', async () => {
+    await waitFor(() => expect(screen.getByText('QT-26-27-005')).toBeTruthy());
+    const row = rowFor('QT-26-27-005');
+    fireEvent.click(within(row).getByTestId('txn-convert'));
+    await waitFor(() => expect(drafts).toEqual([{ id: 'q1', to: 'invoice' }]));
+
+    fireEvent.click(within(row).getByTestId('txn-to-cash'));
+    await waitFor(() => expect(drafts).toEqual([
+      { id: 'q1', to: 'invoice' },
+      { id: 'q1', to: 'cash' },
+    ]));
+
+    fireEvent.click(within(row).getByTestId('txn-to-proforma'));
+    await waitFor(() => expect(drafts).toEqual([
+      { id: 'q1', to: 'invoice' },
+      { id: 'q1', to: 'cash' },
+      { id: 'q1', to: 'proforma' },
+    ]));
   });
 });

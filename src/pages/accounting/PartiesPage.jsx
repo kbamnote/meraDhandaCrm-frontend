@@ -837,7 +837,8 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
       ['purchase_order', 'Purchase'],
       ['payment_in', 'Payment In'],
       ['payment_out', 'Payment Out'],
-      ['proforma', 'Quotation'],
+      ['quotation', 'Quotation'],
+      ['proforma', 'Proforma Invoice'],
       ['credit_note', 'Sales Return / Credit Note'],
       ['debit_note', 'Debit Note'],
       ['cash', 'Cash Bill'],
@@ -867,7 +868,7 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
   }, [rows, range, custom.from, custom.to, docType, status]);
 
   const sel = { padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
-  const COLS = '110px minmax(120px, 1fr) minmax(140px, 1.2fr) minmax(120px, 1fr) 120px';
+  const COLS = '105px minmax(110px, 1fr) minmax(130px, 1.1fr) minmax(105px, 0.9fr) 90px minmax(220px, auto)';
 
   return (
     <>
@@ -895,10 +896,10 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
       </div>
 
       <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: 660 }}>
+        <div style={{ minWidth: 760 }}>
           <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '9px 10px', fontSize: 11, textTransform: 'uppercase', color: 'var(--text3)', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
             <div>{t('date')}</div><div>{t('type')}</div><div>{t('number')}</div>
-            <div style={{ textAlign: 'right' }}>{t('amount')}</div><div>{t('statusCol')}</div>
+            <div style={{ textAlign: 'right' }}>{t('amount')}</div><div>{t('statusCol')}</div><div>Actions</div>
           </div>
           {!filtered.length && <div style={{ padding: 30, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>{t('noTxns')}</div>}
           {filtered.map((r) => {
@@ -954,56 +955,66 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center" style={{ gap: 6, justifyContent: 'space-between' }}>
+                <div className="flex items-center">
                   {r.status ? (
                     <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, background: st ? st.bg : 'var(--surface2)', color: st ? st.fg : 'var(--text2)' }}>
                       {r.status}
                     </span>
                   ) : <span />}
+                </div>
+                <div className="flex items-center" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {/* The row itself opens the document, so these have to stop
                       the click before it gets there. */}
-                  <span className="flex" style={{ gap: 2 }}>
-                    {canConvert(r) && (
-                      <>
-                        {/* Not every customer is registered. The cash bill
-                            charges no GST and stays out of the returns, but
-                            it is still a real sale that can be paid. */}
-                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-cash"
-                          title="Raise a non-GST bill for this offer"
-                          disabled={busyId === r.id}
-                          onClick={(e) => { e.stopPropagation(); convertTxn(r, 'cash'); }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          style={{ padding: '1px 6px' }}>
-                          {busyId === r.id ? '…' : '💵'}
-                        </button>
-                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
-                          title="Raise the GST tax invoice for this offer"
-                          disabled={busyId === r.id}
-                          onClick={(e) => { e.stopPropagation(); convertTxn(r); }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          style={{ padding: '1px 6px', color: 'var(--green, #16A34A)' }}>
-                          {busyId === r.id ? '…' : '🧾'}
-                        </button>
-                      </>
-                    )}
-                    {canMove(r) && (
-                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-move"
-                        title="Move this invoice to another party"
-                        onClick={(e) => { e.stopPropagation(); setMoving(r); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        style={{ padding: '1px 6px' }}>⇄</button>
-                    )}
-                    {canDelete(r) && (
-                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-delete"
-                        title={r.collectionName === 'invoices' ? 'Delete this invoice' : 'Delete this payment'}
+                  {canConvert(r) && (
+                    <>
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
+                        title="Convert to GST Tax Invoice"
                         disabled={busyId === r.id}
-                        onClick={(e) => { e.stopPropagation(); removeTxn(r); }}
+                        onClick={(e) => { e.stopPropagation(); convertTxn(r, 'invoice'); }}
                         onKeyDown={(e) => e.stopPropagation()}
-                        style={{ padding: '1px 6px', color: 'var(--red)' }}>
-                        {busyId === r.id ? '…' : '🗑'}
+                        style={{ padding: '2px 7px', color: 'var(--green, #16A34A)', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                        {busyId === r.id ? '…' : '🧾 GST Bill'}
                       </button>
-                    )}
-                  </span>
+                      {/* Not every customer is registered. The cash bill
+                          charges no GST and stays out of the returns, but
+                          it is still a real sale that can be paid. */}
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-cash"
+                        title="Convert to Non-GST / Cash Bill"
+                        disabled={busyId === r.id}
+                        onClick={(e) => { e.stopPropagation(); convertTxn(r, 'cash'); }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        style={{ padding: '2px 7px', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                        {busyId === r.id ? '…' : '💵 Non-GST'}
+                      </button>
+                      {r.docType === 'quotation' && (
+                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-proforma"
+                          title="Convert to Proforma Invoice"
+                          disabled={busyId === r.id}
+                          onClick={(e) => { e.stopPropagation(); convertTxn(r, 'proforma'); }}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          style={{ padding: '2px 7px', color: 'var(--blue, #2563EB)', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                          {busyId === r.id ? '…' : '📄 Proforma'}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {canMove(r) && (
+                    <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-move"
+                      title="Move this invoice to another party"
+                      onClick={(e) => { e.stopPropagation(); setMoving(r); }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      style={{ padding: '2px 6px' }}>⇄</button>
+                  )}
+                  {canDelete(r) && (
+                    <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-delete"
+                      title={r.collectionName === 'invoices' ? 'Delete this invoice' : 'Delete this payment'}
+                      disabled={busyId === r.id}
+                      onClick={(e) => { e.stopPropagation(); removeTxn(r); }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      style={{ padding: '2px 6px', color: 'var(--red)' }}>
+                      {busyId === r.id ? '…' : '🗑'}
+                    </button>
+                  )}
                 </div>
               </div>
             );
