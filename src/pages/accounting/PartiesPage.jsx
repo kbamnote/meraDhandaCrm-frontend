@@ -46,6 +46,7 @@ const S = {
   // Detail header
   sendReminder: { en: 'Send Reminder', hi: 'रिमाइंडर भेजें', hinglish: 'Send Reminder' },
   createInvoice:{ en: 'Create Sales Invoice', hi: 'सेल्स इनवॉइस बनाएं', hinglish: 'Create Sales Invoice' },
+  createQuotation:{ en: 'Create Quotation', hi: 'कोटेशन बनाएं', hinglish: 'Create Quotation' },
   createPurchase:{ en: 'Create Purchase', hi: 'खरीद दर्ज करें', hinglish: 'Purchase banayein' },
   paymentIn:    { en: 'Payment In', hi: 'भुगतान प्राप्त', hinglish: 'Payment In' },
   onAccountTile:{ en: 'On Account', hi: 'खाते में जमा', hinglish: 'On Account' },
@@ -601,9 +602,17 @@ function PartyDetail({ party, t, onBack }) {
               </button>
             )}
             {isClient ? (
-              <button className="btn btn-primary btn-sm" onClick={() => setInvoiceFor(p)}>
-                🧾 {t('createInvoice')}
-              </button>
+              <>
+                <button className="btn btn-sm" data-testid="party-create-quotation"
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'quotation' })}
+                  style={{ background: 'rgba(192,86,33,.12)', color: 'var(--blue, #C05621)', border: '1px solid rgba(192,86,33,.35)' }}>
+                  📄 {t('createQuotation')}
+                </button>
+                <button className="btn btn-primary btn-sm" data-testid="party-create-invoice"
+                  onClick={() => setInvoiceFor({ party: p })}>
+                  🧾 {t('createInvoice')}
+                </button>
+              </>
             ) : (
               // A supplier gets a PURCHASE, not a sales invoice — you don't
               // invoice the people you buy from. The button was simply absent
@@ -698,7 +707,8 @@ function PartyDetail({ party, t, onBack }) {
       )}
       {invoiceFor && (
         <CreateInvoiceFlow
-          party={invoiceFor}
+          party={invoiceFor.party || invoiceFor}
+          forceType={invoiceFor.forceType}
           onClose={() => setInvoiceFor(null)}
           onCreated={() => { setInvoiceFor(null); load(); }}
         />
