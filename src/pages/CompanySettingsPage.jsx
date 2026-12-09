@@ -6,7 +6,7 @@
  * dbApi.set('companySettings', 'main', {...}). Read-only roles see a notice.
  */
 import { useEffect, useState } from 'react';
-import { dbApi, tenantApi, uploadApi } from '../services/api';
+import { accountingApi, dbApi, tenantApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
@@ -16,6 +16,8 @@ const EMPTY = {
   // Used by invoice creation (GET /accounting/invoice-defaults): shown in the
   // Bank Details box, and the signatory line at the bottom of every invoice.
   bankAccountNumber: '', bankIFSC: '', bankBranch: '', bankHolderName: '',
+  // Optional separate bank account printed on Non-GST / Cash Bills (Bill of Supply).
+  nonGstBankAccountNumber: '', nonGstBankIFSC: '', nonGstBankBranch: '', nonGstBankHolderName: '', nonGstUpiId: '',
   // `pan` prints in the invoice header; `upiId` renders the payment QR on the
   // invoice; `signatureImage` is the stamp/sign shown above the signatory line.
   pan: '', upiId: '', signatureImage: '',
@@ -213,6 +215,13 @@ export default function CompanySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [signBusy, setSignBusy] = useState(false);
+  const [bankAccounts, setBankAccounts] = useState([]);
+
+  useEffect(() => {
+    accountingApi.bankAccounts()
+      .then((r) => setBankAccounts(((r && r.accounts) || []).filter((a) => a.type === 'bank')))
+      .catch(() => {});
+  }, []);
 
   const canEdit = hasRole('admin', 'superadmin', 'owner');
 
@@ -473,6 +482,64 @@ export default function CompanySettingsPage() {
             <label>Account Holder</label>
             <input className="input" placeholder={form.name || 'Defaults to company name'} value={form.bankHolderName} onChange={(e) => setField('bankHolderName', e.target.value)} disabled={!canEdit} />
           </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
+        <div className="flex items-center justify-between" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+          <h3 style={{ fontSize: 15, margin: 0 }}>💵 Non-GST Bill Bank Details (Optional)</h3>
+          {canEdit && bankAccounts.length > 0 && (
+            <select
+              className="input"
+              style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }}
+              value=""
+              onChange={(e) => {
+                const acc = bankAccounts.find((a) => String(a.id) === String(e.target.value));
+                if (!acc) return;
+                setForm((f) => ({
+                  ...f,
+                  nonGstBankAccountNumber: acc.accountNumber || '',
+                  nonGstBankIFSC: (acc.ifsc || '').toUpperCase(),
+                  nonGstBankBranch: [acc.bankName, acc.branch].filter(Boolean).join(', ') || acc.name || '',
+                  nonGstBankHolderName: acc.accountHolderName || '',
+                  nonGstUpiId: acc.upi || '',
+                }));
+              }}
+            >
+              <option value="">Copy from Cash &amp; Bank account…</option>
+              {bankAccounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}{a.accountNumber ? ` (••${String(a.accountNumber).slice(-4)})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
+          Shown on Non-GST / Cash Bills (Bill of Supply) instead of the main bank details above. Leave blank to use the main bank account.
+        </div>
+        <div className="flex gap-2">
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>Account Number (Non-GST)</label>
+            <input className="input" value={form.nonGstBankAccountNumber} onChange={(e) => setField('nonGstBankAccountNumber', e.target.value)} disabled={!canEdit} />
+          </div>
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>IFSC Code (Non-GST)</label>
+            <input className="input" value={form.nonGstBankIFSC} onChange={(e) => setField('nonGstBankIFSC', e.target.value.toUpperCase())} disabled={!canEdit} />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>Bank &amp; Branch (Non-GST)</label>
+            <input className="input" placeholder="e.g. Kotak Mahindra Bank, Vardhman Nagar Branch" value={form.nonGstBankBranch} onChange={(e) => setField('nonGstBankBranch', e.target.value)} disabled={!canEdit} />
+          </div>
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>Account Holder (Non-GST)</label>
+            <input className="input" placeholder={form.name || 'Defaults to company name'} value={form.nonGstBankHolderName} onChange={(e) => setField('nonGstBankHolderName', e.target.value)} disabled={!canEdit} />
+          </div>
+        </div>
+        <div className="form-group">
+          <label>UPI ID (Payment QR on Non-GST Bill)</label>
+          <input className="input" placeholder="e.g. 7219673345@ybl" value={form.nonGstUpiId} onChange={(e) => setField('nonGstUpiId', e.target.value)} disabled={!canEdit} />
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
