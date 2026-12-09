@@ -234,23 +234,28 @@ export default function SalesInvoicesPage() {
     setMinAmt(''); setMaxAmt(''); setOverdueOnly(false); setQ('');
   };
 
-  // The cards follow the filters: picking October and still being shown the
-  // year's total is the kind of number someone reads out in a meeting.
+  // The cards follow ALL active filters (period, amount, search, and chip:
+  // GST Bills, Non-GST Bills, Unpaid, Partial, Paid, Proforma, Cancelled).
   const { sales, outstanding, overdues, paidCount } = useMemo(() => {
     let s = 0;
     let out = 0;
     let od = 0;
     let paid = 0;
-    for (let idx = 0; idx < inScope.length; idx++) {
-      const i = inScope[idx];
-      if (isOffer(i.type) || i.status === 'void') continue;
+    const includeOffers = filter === 'proforma';
+    const includeVoid = filter === 'void';
+    for (let idx = 0; idx < filtered.length; idx++) {
+      const i = filtered[idx];
+      if (!includeOffers && isOffer(i.type)) continue;
+      if (!includeVoid && i.status === 'void') continue;
       s += (i.total || 0);
-      out += ((i.total || 0) - (i.paidAmount || 0));
-      if (i.status === 'paid') paid += 1;
-      else if (i.dueDate && i.dueDate < today) od += 1;
+      if (!isOffer(i.type) && i.status !== 'void') {
+        out += ((i.total || 0) - (i.paidAmount || 0));
+        if (i.status === 'paid') paid += 1;
+        else if (i.dueDate && i.dueDate < today) od += 1;
+      }
     }
     return { sales: round2(s), outstanding: round2(out), overdues: od, paidCount: paid };
-  }, [inScope, today]);
+  }, [filtered, filter, today]);
 
   const totalCredits = useMemo(() => round2(creditNotes.reduce((s, c) => s + (c.total || 0), 0)), [creditNotes]);
 
