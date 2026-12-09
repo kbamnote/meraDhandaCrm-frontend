@@ -442,8 +442,240 @@ function enclosures(v, images) {
   return out;
 }
 
+/** Non-GST Bill ("BILL OF SUPPLY") — clean MyBillBook/Vyapar style page. */
+function oneCashPage(v, images, copy, first) {
+  const { inv, co, bank, items, allCharges, qtyTotal, lineDisc, billDiscount, jobNum, sizeOf, lineNet, words } = v;
+  const totalLineDisc = round2(items.reduce((s, it) => s + lineDisc(it), 0));
+  const itemsNetTotal = round2(items.reduce((s, it) => s + lineNet(it), 0));
+  const received = round2(Number(inv.paidAmount) || 0);
+  const balance = round2(Math.max(0, (Number(inv.total) || 0) - received));
+  const hasBank = Boolean(bank.holderName || bank.ifsc || bank.accountNumber || bank.branch);
+
+  // Header left: logo + company
+  const sellerText = [{ text: co.name || DASH, bold: true, fontSize: 11, color: INK }];
+  if (co.address) sellerText.push({ text: co.address, margin: [0, 2, 0, 0], fontSize: 7.5, color: '#222222' });
+  if (co.phone) sellerText.push({ text: [{ text: 'Mobile : ', bold: true }, { text: co.phone }], margin: [0, 2, 0, 0], fontSize: 7.5 });
+  if (co.email) sellerText.push({ text: [{ text: 'Email : ', bold: true }, { text: co.email }], fontSize: 7.5 });
+
+  const headerLeft = images.logo
+    ? { columns: [{ image: images.logo, fit: [64, 46], width: 70 }, { stack: sellerText }], columnGap: 8, width: '56%' }
+    : { stack: sellerText, width: '56%' };
+
+  // Header right: BILL OF SUPPLY + copy + meta
+  const titleRow = [{ text: v.title, bold: true, fontSize: 10.5, color: INK }];
+  if (copy) titleRow.push({ text: copy, fontSize: 6.5, color: '#444444', alignment: 'right', margin: [0, 2, 0, 0] });
+
+  const metaRows = [
+    [{ text: 'Invoice No.', color: '#333333' }, { text: ':', color: '#333333' }, { text: inv.invoiceNo || DASH, bold: true, alignment: 'right' }],
+    [{ text: 'Invoice Date', color: '#333333' }, { text: ':', color: '#333333' }, { text: fmtDate(inv.date), bold: true, alignment: 'right' }],
+  ];
+  if (inv.dueDate) {
+    metaRows.push([{ text: 'Due Date', color: '#333333' }, { text: ':', color: '#333333' }, { text: fmtDate(inv.dueDate), bold: true, alignment: 'right' }]);
+  }
+
+  const headerRight = {
+    width: '44%',
+    stack: [
+      { columns: titleRow, margin: [0, 0, 0, 5] },
+      { table: { widths: ['*', 8, 'auto'], body: metaRows }, layout: 'noBorders' },
+    ],
+  };
+
+  // BILL TO
+  const billToBlock = [
+    {
+      table: {
+        widths: [110],
+        body: [[{ text: 'BILL TO', bold: true, fontSize: 7.5, fillColor: '#e5e7eb', margin: [4, 2, 4, 2] }]],
+      },
+      layout: 'noBorders',
+      margin: [0, 12, 0, 4],
+    },
+    { text: inv.clientName || DASH, bold: true, fontSize: 8.5 },
+  ];
+  if (inv.clientAddress) billToBlock.push({ text: inv.clientAddress, fontSize: 7.5, margin: [0, 1, 0, 0], color: '#222222' });
+  if (inv.clientPhone) billToBlock.push({ text: [{ text: 'Mobile : ', bold: true }, { text: inv.clientPhone }], fontSize: 7.5, margin: [0, 1, 0, 0] });
+
+  // Items table
+  const thCash = (text, align = 'right') => ({ text, bold: true, fontSize: 7.5, alignment: align, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] });
+  const itemBody = [[
+    thCash('S.NO.', 'center'),
+    thCash('SERVICES', 'left'),
+    thCash('QTY.'),
+    thCash('RATE'),
+    thCash('DISC.'),
+    thCash('AMOUNT'),
+  ]];
+
+  items.forEach((it, i) => {
+    const disc = lineDisc(it);
+    const rawAmt = Number(it.amount) || 0;
+    const pct = disc > 0 && rawAmt > 0
+      ? (it.discountType === 'percent' && Number(it.discountValue) > 0
+        ? plain(it.discountValue)
+        : plain((disc / rawAmt) * 100))
+      : null;
+    const sz = sizeOf(it);
+    const hasArea = jobNum(it, 'area') > 0;
+
+    const svcStack = [{ text: it.name || '', bold: true, fontSize: 7.5 }];
+    if (it.description) svcStack.push({ text: it.description, fontSize: 6.8, color: '#555555', margin: [0, 1, 0, 0] });
+    const jobParts = [
+      it.jobCategory,
+      sz !== DASH ? `Size: ${sz}` : null,
+      hasArea ? `Area: ${plain(it.area)}${it.unit ? ` ${it.unit}` : ''}` : null,
+    ].filter(Boolean);
+    if (jobParts.length) svcStack.push({ text: jobParts.join(' · '), fontSize: 6.8, color: '#555555', margin: [0, 1, 0, 0] });
+    if (Array.isArray(it.extras) && it.extras.length) {
+      it.extras.forEach((e) => {
+        const parts = [];
+        if (e.label) parts.push({ text: `${e.label}: `, bold: true });
+        if (e.value) parts.push({ text: `${e.value} ` });
+        if (Number(e.amount) > 0) parts.push({ text: plain(e.amount) });
+        if (parts.length) svcStack.push({ text: parts, fontSize: 6.5 });
+      });
+    }
+
+    const discCell = disc > 0
+      ? {
+          stack: [
+            { text: plain(disc), alignment: 'right' },
+            ...(pct ? [{ text: `(${pct}%)`, alignment: 'right', fontSize: 6, color: '#666666' }] : []),
+          ],
+        }
+      : { text: DASH, alignment: 'right' };
+
+    itemBody.push([
+      { text: String(i + 1), alignment: 'center' },
+      { stack: svcStack },
+      { text: `${plain(it.qty)}${it.unit ? ` ${it.unit}` : ''}`, alignment: 'right' },
+      { text: plain(it.rate), alignment: 'right' },
+      discCell,
+      { text: plain(lineNet(it)), alignment: 'right', bold: true },
+    ]);
+  });
+
+  itemBody.push([
+    { text: 'SUBTOTAL', colSpan: 2, alignment: 'center', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
+    {},
+    { text: plain(qtyTotal), alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
+    { text: '', fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
+    { text: totalLineDisc > 0 ? money(totalLineDisc) : DASH, alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
+    { text: money(itemsNetTotal), alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
+  ]);
+
+  const itemsLayout = {
+    hLineWidth: (i, node) => (i === 0 || i === 1 || i === node.table.body.length - 1 || i === node.table.body.length ? 0 : 0.4),
+    vLineWidth: () => 0,
+    hLineColor: () => '#e2e8f0',
+    paddingLeft: () => 5,
+    paddingRight: () => 5,
+    paddingTop: () => 4,
+    paddingBottom: () => 4,
+  };
+
+  // Bottom left: Terms, Bank, QR, Notes
+  const leftStack = [];
+  if (inv.terms) {
+    leftStack.push({ text: 'TERMS AND CONDITIONS', bold: true, fontSize: 7.5, margin: [0, 0, 0, 2] });
+    leftStack.push({ text: inv.terms, fontSize: 7, color: '#222222', margin: [0, 0, 0, 10] });
+  }
+  if (hasBank) {
+    leftStack.push({ text: 'BANK DETAILS', bold: true, fontSize: 7.5, margin: [0, 0, 0, 3] });
+    leftStack.push({
+      table: {
+        widths: [58, '*'],
+        body: [
+          [{ text: 'Name:', color: '#333333' }, bank.holderName || co.name || DASH],
+          [{ text: 'IFSC Code:', color: '#333333' }, bank.ifsc || DASH],
+          [{ text: 'Account No:', color: '#333333' }, bank.accountNumber || DASH],
+          [{ text: 'Bank:', color: '#333333' }, bank.branch || DASH],
+        ],
+      },
+      layout: 'noBorders',
+      margin: [0, 0, 0, 10],
+    });
+  }
+  if (images.qr || bank.upiId) {
+    leftStack.push({ text: 'PAYMENT QR CODE', bold: true, fontSize: 7.5, margin: [0, 0, 0, 3] });
+    const qrCols = [{
+      width: 'auto',
+      stack: [
+        { text: 'UPI ID:', fontSize: 7 },
+        { text: bank.upiId || DASH, bold: true, fontSize: 7.5 },
+      ],
+    }];
+    if (images.qr) qrCols.push({ image: images.qr, fit: [64, 64], width: 68 });
+    leftStack.push({ columns: qrCols, columnGap: 12, margin: [0, 0, 0, 8] });
+  }
+  if (inv.notes) {
+    leftStack.push({ text: 'NOTES', bold: true, fontSize: 7.5, margin: [0, 4, 0, 2] });
+    leftStack.push({ text: inv.notes, fontSize: 7, color: '#222222' });
+  }
+
+  // Bottom right: Summary, Words, Signature
+  const summaryBody = [];
+  if (billDiscount > 0) summaryBody.push([{ text: 'Bill Discount', color: '#333333' }, { text: `− ${money(billDiscount)}`, alignment: 'right' }]);
+  allCharges.forEach((ch) => summaryBody.push([{ text: ch.label || 'Charge', color: '#333333' }, { text: money(ch.amount), alignment: 'right' }]));
+  if (inv.roundOff != null && Number(inv.roundOff) !== 0) {
+    const sign = Number(inv.roundOff) > 0 ? '+ ' : '− ';
+    summaryBody.push([{ text: 'Round Off', color: '#333333' }, { text: `${sign}${money(Math.abs(Number(inv.roundOff)))}`, alignment: 'right' }]);
+  }
+  summaryBody.push([{ text: 'Total Amount', bold: true }, { text: money(inv.total), bold: true, alignment: 'right' }]);
+  summaryBody.push([{ text: 'Received Amount', color: '#333333' }, { text: money(received), alignment: 'right' }]);
+  summaryBody.push([{ text: 'Balance', bold: true }, { text: money(balance), bold: true, alignment: 'right' }]);
+
+  const rightStack = [
+    {
+      table: { widths: ['*', 'auto'], body: summaryBody },
+      layout: {
+        hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 0.6 : 0.4),
+        vLineWidth: () => 0,
+        hLineColor: (i, node) => (i === 0 || i === node.table.body.length ? '#6b7280' : '#d1d5db'),
+        paddingLeft: () => 0,
+        paddingRight: () => 0,
+        paddingTop: () => 4,
+        paddingBottom: () => 4,
+      },
+    },
+    { text: 'Total Amount (in words)', bold: true, alignment: 'right', margin: [0, 12, 0, 2], fontSize: 7.5 },
+    { text: words, alignment: 'right', fontSize: 7.5, color: '#222222' },
+  ];
+
+  const signStack = [];
+  if (images.signature) signStack.push({ image: images.signature, fit: [100, 38], alignment: 'right', margin: [0, 0, 0, 4] });
+  signStack.push({ text: 'Authorised Signature for', bold: true, alignment: 'right', fontSize: 7.5 });
+  signStack.push({ text: inv.authorizedSignatory || co.name || DASH, bold: true, alignment: 'right', fontSize: 7.5 });
+  rightStack.push({ stack: signStack, margin: [0, 18, 0, 0] });
+
+  const content = [
+    {
+      columns: [headerLeft, headerRight],
+      columnGap: 14,
+      ...(first ? {} : { pageBreak: 'before' }),
+    },
+    ...billToBlock,
+    {
+      table: { widths: [26, '*', 54, 48, 52, 62], body: itemBody },
+      layout: itemsLayout,
+      margin: [0, 12, 0, 0],
+    },
+    {
+      columns: [
+        { width: '54%', stack: leftStack },
+        { width: '46%', stack: rightStack },
+      ],
+      columnGap: 18,
+      margin: [0, 14, 0, 0],
+    },
+    ...enclosures(v, images),
+  ];
+  return content;
+}
+
 /** One sheet of the bill. */
 function onePage(v, images, copy, first) {
+  if (v.isCash) return oneCashPage(v, images, copy, first);
   const head = [{ text: v.title, bold: true, fontSize: 10 }];
   if (copy) head.push({ text: copy, fontSize: 6.5, color: '#444444', margin: [8, 2, 0, 0] });
 

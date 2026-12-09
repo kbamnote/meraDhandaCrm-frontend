@@ -13,6 +13,279 @@
 import { useMemo } from 'react';
 import { deriveInvoiceView, money, plain, fmtDate, round2 } from './invoiceView';
 
+function NonGstBillPage({ v, copy }) {
+  const {
+    inv, cancelled, items, allCharges, qtyTotal, lineDisc, billDiscount,
+    jobNum, sizeOf, lineNet, qr, co, bank, title, words,
+  } = v;
+  const totalLineDisc = round2(items.reduce((s, it) => s + lineDisc(it), 0));
+  const itemsNetTotal = round2(items.reduce((s, it) => s + lineNet(it), 0));
+  const received = round2(Number(inv.paidAmount) || 0);
+  const balance = round2(Math.max(0, (Number(inv.total) || 0) - received));
+  const hasBank = Boolean(bank.holderName || bank.ifsc || bank.accountNumber || bank.branch);
+
+  return (
+    <section className="inv-page" style={{ padding: '12mm' }}>
+      {cancelled && <div className="inv-cancelled" data-testid="inv-cancelled">CANCELLED</div>}
+
+      {/* Top header: Logo + Seller on left, BILL OF SUPPLY + Invoice Meta on right */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+        <div style={{ display: 'flex', gap: 12, flex: '1 1 56%' }}>
+          {co.logo && (
+            <img src={co.logo} alt="" style={{ height: 58, maxWidth: 96, objectFit: 'contain' }} />
+          )}
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#111', lineHeight: 1.2 }}>{co.name || '—'}</div>
+            {co.address && <div style={{ marginTop: 3, color: '#222', fontSize: 9.5, whiteSpace: 'pre-line' }}>{co.address}</div>}
+            {co.phone && <div style={{ marginTop: 2, fontSize: 9.5 }}><b>Mobile :</b> {co.phone}</div>}
+            {co.email && <div style={{ fontSize: 9.5 }}><b>Email :</b> {co.email}</div>}
+          </div>
+        </div>
+
+        <div style={{ flex: '0 0 42%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.3, color: '#111' }}>{title}</span>
+            {copy && <span className="inv-copy">{copy}</span>}
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9.5 }}>
+            <tbody>
+              <tr>
+                <td style={{ padding: '2px 4px', color: '#333' }}>Invoice No.</td>
+                <td style={{ padding: '2px 4px', color: '#333', width: 12 }}>:</td>
+                <td style={{ padding: '2px 0', textAlign: 'right', fontWeight: 700 }}>{inv.invoiceNo || '—'}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '2px 4px', color: '#333' }}>Invoice Date</td>
+                <td style={{ padding: '2px 4px', color: '#333' }}>:</td>
+                <td style={{ padding: '2px 0', textAlign: 'right', fontWeight: 700 }}>{fmtDate(inv.date)}</td>
+              </tr>
+              {inv.dueDate && (
+                <tr>
+                  <td style={{ padding: '2px 4px', color: '#333' }}>Due Date</td>
+                  <td style={{ padding: '2px 4px', color: '#333' }}>:</td>
+                  <td style={{ padding: '2px 0', textAlign: 'right', fontWeight: 700 }}>{fmtDate(inv.dueDate)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* BILL TO */}
+      <div style={{ marginTop: 14 }}>
+        <div style={{ display: 'inline-block', minWidth: 140, background: '#e5e7eb', padding: '3px 8px', fontWeight: 700, fontSize: 9.5, letterSpacing: 0.3 }}>
+          BILL TO
+        </div>
+        <div style={{ marginTop: 5, fontSize: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 11 }}>{inv.clientName || '—'}</div>
+          {inv.clientAddress && <div style={{ marginTop: 2, color: '#222' }}>{inv.clientAddress}</div>}
+          {inv.clientPhone && <div style={{ marginTop: 2 }}><b>Mobile :</b> {inv.clientPhone}</div>}
+        </div>
+      </div>
+
+      {/* Items table — clean MyBillBook / Vyapar style */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 14, fontSize: 9.5 }}>
+        <thead>
+          <tr style={{ background: '#e5e7eb' }}>
+            <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 700, width: 42 }}>S.NO.</th>
+            <th style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 700 }}>SERVICES</th>
+            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 78 }}>QTY.</th>
+            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 68 }}>RATE</th>
+            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 74 }}>DISC.</th>
+            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 84 }}>AMOUNT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((it, i) => {
+            const disc = lineDisc(it);
+            const rawAmt = Number(it.amount) || 0;
+            const pct = disc > 0 && rawAmt > 0
+              ? (it.discountType === 'percent' && Number(it.discountValue) > 0
+                ? plain(it.discountValue)
+                : plain((disc / rawAmt) * 100))
+              : null;
+            const sz = sizeOf(it);
+            const hasArea = jobNum(it, 'area') > 0;
+            return (
+              <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                <td style={{ padding: '7px 6px', textAlign: 'center', verticalAlign: 'top' }}>{i + 1}</td>
+                <td style={{ padding: '7px 8px', verticalAlign: 'top' }}>
+                  <div style={{ fontWeight: 600 }}>{it.name}</div>
+                  {it.description && <div style={{ fontSize: 8.5, color: '#555', marginTop: 1 }}>{it.description}</div>}
+                  {(it.jobCategory || sz !== '—' || hasArea) && (
+                    <div style={{ fontSize: 8.5, color: '#555', marginTop: 1 }}>
+                      {[
+                        it.jobCategory,
+                        sz !== '—' ? `Size: ${sz}` : null,
+                        hasArea ? `Area: ${plain(it.area)}${it.unit ? ' ' + it.unit : ''}` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  {Array.isArray(it.extras) && it.extras.length > 0 && (
+                    <div style={{ fontSize: 8.5, color: '#444', marginTop: 1 }}>
+                      {it.extras.map((e, k) => (
+                        <div key={k}>
+                          {e.label ? <b>{e.label}:</b> : null}
+                          {e.value ? ` ${e.value}` : ''}
+                          {Number(e.amount) > 0 ? ` ${plain(e.amount)}` : ''}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>
+                  {plain(it.qty)}{it.unit ? ` ${it.unit}` : ''}
+                </td>
+                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>{plain(it.rate)}</td>
+                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>
+                  {disc > 0 ? (
+                    <>
+                      <div>{plain(disc)}</div>
+                      {pct && <div style={{ fontSize: 8, color: '#666' }}>({pct}%)</div>}
+                    </>
+                  ) : '—'}
+                </td>
+                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top', fontWeight: 600 }}>
+                  {plain(lineNet(it))}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr style={{ background: '#e5e7eb', fontWeight: 700 }}>
+            <td colSpan={2} style={{ padding: '6px 8px', textAlign: 'center' }}>SUBTOTAL</td>
+            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{plain(qtyTotal)}</td>
+            <td style={{ padding: '6px 8px' }} />
+            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{totalLineDisc > 0 ? money(totalLineDisc) : '—'}</td>
+            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{money(itemsNetTotal)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      {/* Bottom 2-column section */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, marginTop: 16 }}>
+        {/* Left: Terms, Bank Details, Payment QR */}
+        <div style={{ flex: '1 1 54%', fontSize: 9.5 }}>
+          {inv.terms && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 9.5, textTransform: 'uppercase', marginBottom: 3 }}>TERMS AND CONDITIONS</div>
+              <div style={{ whiteSpace: 'pre-line', color: '#222', lineHeight: 1.4 }}>{inv.terms}</div>
+            </div>
+          )}
+
+          {hasBank && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 9.5, textTransform: 'uppercase', marginBottom: 3 }}>BANK DETAILS</div>
+              <table style={{ borderCollapse: 'collapse', fontSize: 9.5 }}>
+                <tbody>
+                  <tr><td style={{ padding: '1px 12px 1px 0', color: '#333' }}>Name:</td><td>{bank.holderName || co.name || '—'}</td></tr>
+                  <tr><td style={{ padding: '1px 12px 1px 0', color: '#333' }}>IFSC Code:</td><td>{bank.ifsc || '—'}</td></tr>
+                  <tr><td style={{ padding: '1px 12px 1px 0', color: '#333' }}>Account No:</td><td>{bank.accountNumber || '—'}</td></tr>
+                  <tr><td style={{ padding: '1px 12px 1px 0', color: '#333' }}>Bank:</td><td>{bank.branch || '—'}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {qr && (
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: 9.5, textTransform: 'uppercase', marginBottom: 4 }}>PAYMENT QR CODE</div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+                <div>
+                  <div>UPI ID:</div>
+                  <div style={{ fontWeight: 600 }}>{bank.upiId}</div>
+                </div>
+                <img src={qr} alt="UPI QR" style={{ width: 82, height: 82 }} />
+              </div>
+            </div>
+          )}
+
+          {inv.notes && (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: 9.5, textTransform: 'uppercase', marginBottom: 2 }}>NOTES</div>
+              <div style={{ whiteSpace: 'pre-line', color: '#222' }}>{inv.notes}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Totals, Words, Signature */}
+        <div style={{ flex: '0 0 42%', fontSize: 9.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <tbody>
+              {billDiscount > 0 && (
+                <tr style={{ borderTop: '1px solid #d1d5db' }}>
+                  <td style={{ padding: '4px 0', color: '#333' }}>Bill Discount</td>
+                  <td style={{ padding: '4px 0', textAlign: 'right' }}>− {money(billDiscount)}</td>
+                </tr>
+              )}
+              {allCharges.map((ch, k) => (
+                <tr key={k} style={{ borderTop: '1px solid #d1d5db' }}>
+                  <td style={{ padding: '4px 0', color: '#333' }}>{ch.label || 'Charge'}</td>
+                  <td style={{ padding: '4px 0', textAlign: 'right' }}>{money(ch.amount)}</td>
+                </tr>
+              ))}
+              {inv.roundOff != null && Number(inv.roundOff) !== 0 && (
+                <tr style={{ borderTop: '1px solid #d1d5db' }}>
+                  <td style={{ padding: '4px 0', color: '#333' }}>Round Off</td>
+                  <td style={{ padding: '4px 0', textAlign: 'right' }}>
+                    {Number(inv.roundOff) > 0 ? '+ ' : '− '}{money(Math.abs(Number(inv.roundOff)))}
+                  </td>
+                </tr>
+              )}
+              <tr style={{ borderTop: '1px solid #6b7280', borderBottom: '1px solid #d1d5db' }}>
+                <td style={{ padding: '5px 0', fontWeight: 700 }}>Total Amount</td>
+                <td style={{ padding: '5px 0', textAlign: 'right', fontWeight: 700 }}>{money(inv.total)}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '4px 0', color: '#333' }}>Received Amount</td>
+                <td style={{ padding: '4px 0', textAlign: 'right' }}>{money(received)}</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid #6b7280' }}>
+                <td style={{ padding: '4px 0', fontWeight: 700 }}>Balance</td>
+                <td style={{ padding: '4px 0', textAlign: 'right', fontWeight: 700 }}>{money(balance)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style={{ marginTop: 14, textAlign: 'right' }}>
+            <div style={{ fontWeight: 700 }}>Total Amount (in words)</div>
+            <div style={{ marginTop: 2, color: '#222' }}>{words}</div>
+          </div>
+
+          <div style={{ marginTop: 22, textAlign: 'right' }}>
+            {inv.signatureImage && (
+              <img src={inv.signatureImage} alt="" style={{ height: 50, maxWidth: 140, objectFit: 'contain', display: 'block', marginLeft: 'auto', marginBottom: 4 }} />
+            )}
+            <div style={{ fontWeight: 700 }}>Authorised Signature for</div>
+            <div style={{ fontWeight: 700 }}>{inv.authorizedSignatory || co.name || '—'}</div>
+          </div>
+        </div>
+      </div>
+
+      {(inv.panCardImage || inv.cancelledChequeImage) && (
+        <div className="inv-page-break" style={{ marginTop: 10 }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>Enclosed with {inv.invoiceNo}</div>
+          {inv.panCardImage && (
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ fontSize: 9, marginBottom: 2 }}><b>PAN Card</b></div>
+              <img src={inv.panCardImage} alt="PAN card"
+                style={{ maxWidth: '100%', maxHeight: 330, objectFit: 'contain', border: '1px solid #ddd' }} />
+            </div>
+          )}
+          {inv.cancelledChequeImage && (
+            <div>
+              <div style={{ fontSize: 9, marginBottom: 2 }}><b>Cancelled Cheque</b></div>
+              <img src={inv.cancelledChequeImage} alt="Cancelled cheque"
+                style={{ maxWidth: '100%', maxHeight: 330, objectFit: 'contain', border: '1px solid #ddd' }} />
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
   // Every figure, flag and label on this page is derived once, in invoiceView,
   // and the PDF download derives its own from the same function — so the file
@@ -72,6 +345,9 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
 
       <div className="inv-doc">
         {copies.map((copy, ci) => (
+          isCash
+            ? <NonGstBillPage key={ci} v={v} copy={copy} />
+            : (
           <section className="inv-page" key={ci}>
             {cancelled && <div className="inv-cancelled" data-testid="inv-cancelled">CANCELLED</div>}
             {/* Title + copy designation */}
@@ -491,6 +767,7 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
               </div>
             )}
           </section>
+            )
         ))}
       </div>
     </>
