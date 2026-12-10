@@ -101,6 +101,10 @@ export default function DailyTasksPage() {
     Array.from(new Set(staffList.map((u) => u.department).filter(Boolean))).sort()
   ), [staffList]);
 
+  const filteredStaff = useMemo(() => (
+    deptFilter ? staffList.filter((u) => u.department === deptFilter) : staffList
+  ), [staffList, deptFilter]);
+
   const loadTasks = useCallback(async () => {
     setLoading(true);
     try {
@@ -233,13 +237,20 @@ export default function DailyTasksPage() {
           )}
           {isMgr && (
             <>
-              <select className="input" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+              <select className="input" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => {
+                const nextDept = e.target.value;
+                setDeptFilter(nextDept);
+                if (empFilter && nextDept) {
+                  const emp = staffList.find((u) => u.uid === empFilter);
+                  if (!emp || emp.department !== nextDept) setEmpFilter('');
+                }
+              }}>
                 <option value="">All Departments</option>
                 {departments.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
               <select className="input" style={{ width: 'auto' }} value={empFilter} onChange={(e) => setEmpFilter(e.target.value)}>
                 <option value="">All Employees</option>
-                {staffList.map((u) => <option key={u.uid} value={u.uid}>{u.name || u.email}</option>)}
+                {filteredStaff.map((u) => <option key={u.uid} value={u.uid}>{u.name || u.email}</option>)}
               </select>
             </>
           )}
