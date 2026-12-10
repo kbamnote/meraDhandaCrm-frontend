@@ -231,6 +231,18 @@ export const dailyTasksApi = {
   dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),
 };
 
+export const opsApi = {
+  subscriptions:      ()         => api.get('/ops/subscriptions').then(r => r.data),
+  createSubscription: (body)     => api.post('/ops/subscriptions', body).then(r => r.data),
+  updateSubscription: (id, body) => api.put(`/ops/subscriptions/${id}`, body).then(r => r.data),
+  deleteSubscription: (id)       => api.delete(`/ops/subscriptions/${id}`).then(r => r.data),
+  bugs:               (params)   => api.get('/ops/bugs', { params }).then(r => r.data),
+  createBug:          (body)     => api.post('/ops/bugs', body).then(r => r.data),
+  updateBug:          (id, body) => api.put(`/ops/bugs/${id}`, body).then(r => r.data),
+  deleteBug:          (id)       => api.delete(`/ops/bugs/${id}`).then(r => r.data),
+  dailySummary:       (date)     => api.get('/ops/daily-summary', { params: { date } }).then(r => r.data),
+};
+
 export const hrApi = {
   leaveDecision:   (id, body) => api.post(`/hr/leaves/${id}/decision`, body).then(r => r.data),
   // Either a month ('2026-09') or a custom range ({ from, to, workingDays? }).

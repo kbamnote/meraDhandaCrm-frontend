@@ -122,6 +122,8 @@ const SECTIONS = [
       { to: '/hold',          label: '⏸ Hold Jobs',          legacy: 'page-hold' },
       { to: '/tasks',         label: '✅ Tasks',              legacy: 'page-tasks' },
       { to: '/daily-tasks',   label: '📌 Daily Tasks',        legacy: 'page-daily-tasks' },
+      { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },
+      { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],

@@ -1,0 +1,386 @@
+/**
+ * Company Subscriptions & Automatic Payment Records — /subscriptions
+ *
+ * Tracks hosting, domains, cloud, WhatsApp API/numbers, Meta Blue Tick,
+ * software/apps, third-party APIs, AI tools, developer accounts, and other
+ * recurring charges with masked payment methods, renewal dates, usage/necessity,
+ * monthly & annual totals, 30-day upcoming alerts, and Excel export.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { opsApi } from '../services/api';
+import { downloadExcel } from '../components/common/reportExport';
+import { showToast } from '../components/common/toast';
+
+const CATEGORIES = [
+  'Website & App Hosting',
+  'Domain Registrations',
+  'Cloud Servers & Storage',
+  'WhatsApp Business API',
+  'WhatsApp Numbers',
+  'Meta Blue Tick (IG/FB)',
+  'Software & Apps',
+  'Third-Party APIs',
+  'AI Tools & Services',
+  'Developer Accounts',
+  'Other Recurring',
+];
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const addDays = (iso, days) => {
+  const dt = new Date(`${iso}T00:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+};
+const money = (n, cur = 'INR') => `${cur === 'INR' ? '₹' : `${cur} `}${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN')}`;
+
+const EMPTY_FORM = {
+  serviceName: '',
+  category: CATEGORIES[0],
+  brandOrProject: '',
+  registeredEmail: '',
+  purpose: '',
+  amount: '',
+  currency: 'INR',
+  billingCycle: 'monthly',
+  lastPaymentDate: '',
+  nextPaymentDate: '',
+  paymentMethodMasked: '',
+  autoRenewal: 'active',
+  currentlyUsed: true,
+  necessity: 'necessary',
+  notes: '',
+};
+
+export default function SubscriptionsPage() {
+  const [rows, setRows] = useState([]);
+  const [summary, setSummary] = useState({
+    totalCount: 0, monthlyTotal: 0, annualTotal: 0,
+    upcoming30Count: 0, upcoming30Total: 0, unusedCount: 0, unusedMonthlySavings: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [catFilter, setCatFilter] = useState('');
+  const [viewFilter, setViewFilter] = useState('all'); // 'all' | 'upcoming30' | 'unused'
+  const [editing, setEditing] = useState(null); // null | {} | existing row
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await opsApi.subscriptions();
+      setRows(res?.rows || []);
+      setSummary(res?.summary || {});
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to load subscriptions', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const today = todayStr();
+  const in30Days = addDays(today, 30);
+
+  const filtered = useMemo(() => rows.filter((r) => {
+    if (catFilter && r.category !== catFilter) return false;
+    if (viewFilter === 'upcoming30') {
+      if (!r.nextPaymentDate || r.nextPaymentDate < today || r.nextPaymentDate > in30Days) return false;
+    } else if (viewFilter === 'unused') {
+      if (r.currentlyUsed !== false && r.necessity !== 'can_discontinue') return false;
+    }
+    if (q) {
+      const s = q.toLowerCase();
+      const hay = [r.serviceName, r.brandOrProject, r.registeredEmail, r.purpose, r.paymentMethodMasked].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(s)) return false;
+    }
+    return true;
+  }), [rows, catFilter, viewFilter, q, today, in30Days]);
+
+  const exportGrid = () => {
+    const header = [
+      'Platform / Service', 'Category', 'Company / Brand / Project', 'Registered Email / Account',
+      'Purpose', 'Amount', 'Currency', 'Billing Cycle', 'Last Payment Date', 'Next Payment Date',
+      'Payment Method (Masked)', 'Auto-Renewal', 'Currently Used', 'Necessity', 'Notes',
+    ];
+    const body = filtered.map((r) => [
+      r.serviceName, r.category, r.brandOrProject || '', r.registeredEmail || '',
+      r.purpose || '', r.amount, r.currency || 'INR', r.billingCycle,
+      r.lastPaymentDate || '', r.nextPaymentDate || '', r.paymentMethodMasked || '',
+      r.autoRenewal, r.currentlyUsed === false ? 'No' : 'Yes', r.necessity, r.notes || '',
+    ]);
+    downloadExcel(`company-subscriptions-${today}`, [header, ...body]);
+  };
+
+  const remove = async (r) => {
+    if (!window.confirm(`Delete subscription "${r.serviceName}"?`)) return;
+    try {
+      await opsApi.deleteSubscription(r.id);
+      showToast('Deleted', 'success');
+      load();
+    } catch {
+      showToast('Delete failed', 'error');
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>💳 Company Subscriptions &amp; Autopay Records</h2>
+          <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
+            Recurring software, hosting, domains, WhatsApp API, AI tools &amp; automatic payment audit
+          </div>
+        </div>
+        <div className="flex" style={{ gap: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={exportGrid} disabled={!filtered.length}>⬇️ Export Excel</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setEditing({ ...EMPTY_FORM })}>+ Add Subscription</button>
+        </div>
+      </div>
+
+      {/* Summary KPIs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <Kpi title="Total Monthly Recurring" value={money(summary.monthlyTotal)} sub={`${summary.totalCount || 0} active records`} />
+        <Kpi title="Total Annual Recurring" value={money(summary.annualTotal)} color="var(--blue, #2563EB)" />
+        <Kpi title="Upcoming (Next 30 Days)" value={`${summary.upcoming30Count || 0} (${money(summary.upcoming30Total)})`} color="var(--amber, #d97706)" />
+        <Kpi title="Unused / Can Discontinue" value={`${summary.unusedCount || 0} (~${money(summary.unusedMonthlySavings)}/mo)`} color="var(--red, #dc2626)" />
+      </div>
+
+      {/* Filters */}
+      <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input
+          className="input"
+          style={{ maxWidth: 260 }}
+          placeholder="Search service, project, email, card…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select className="input" style={{ width: 'auto' }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+          <option value="">All Categories</option>
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        {[
+          { k: 'all', label: `All (${rows.length})` },
+          { k: 'upcoming30', label: `Due in 30 Days (${summary.upcoming30Count || 0})` },
+          { k: 'unused', label: `Unused / Review (${summary.unusedCount || 0})` },
+        ].map((f) => (
+          <button key={f.k} className={`btn btn-xs ${viewFilter === f.k ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setViewFilter(f.k)}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+        {loading ? (
+          <div style={{ padding: 28, textAlign: 'center', color: 'var(--text3)' }}>Loading subscriptions…</div>
+        ) : !filtered.length ? (
+          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>No subscriptions recorded yet.</div>
+        ) : (
+          <table className="table table-sm" style={{ minWidth: 980, margin: 0 }}>
+            <thead>
+              <tr>
+                <th>Platform / Service</th>
+                <th>Category &amp; Project</th>
+                <th>Registered Account</th>
+                <th>Amount &amp; Cycle</th>
+                <th>Last / Next Payment</th>
+                <th>Payment Method</th>
+                <th>Status &amp; Necessity</th>
+                <th style={{ width: 90 }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => {
+                const isDueSoon = r.nextPaymentDate && r.nextPaymentDate >= today && r.nextPaymentDate <= in30Days;
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{r.serviceName}</div>
+                      {r.purpose && <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{r.purpose}</div>}
+                    </td>
+                    <td>
+                      <span className="badge" style={{ background: 'var(--surface2)' }}>{r.category}</span>
+                      {r.brandOrProject && <div style={{ fontSize: 11.5, marginTop: 2 }}>{r.brandOrProject}</div>}
+                    </td>
+                    <td style={{ fontSize: 12 }}>{r.registeredEmail || '—'}</td>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{money(r.amount, r.currency)}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>{r.billingCycle}</div>
+                    </td>
+                    <td style={{ fontSize: 12 }}>
+                      <div>Last: {r.lastPaymentDate || '—'}</div>
+                      <div style={{ color: isDueSoon ? 'var(--amber, #d97706)' : 'inherit', fontWeight: isDueSoon ? 700 : 400 }}>
+                        Next: {r.nextPaymentDate || '—'}
+                      </div>
+                    </td>
+                    <td style={{ fontSize: 12 }}>
+                      <div>{r.paymentMethodMasked || '—'}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>Auto: {r.autoRenewal}</div>
+                    </td>
+                    <td>
+                      <div>
+                        <span className={`badge ${r.currentlyUsed !== false ? 'badge-green' : 'badge-red'}`}>
+                          {r.currentlyUsed !== false ? 'In Use' : 'Unused'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11, marginTop: 2, color: r.necessity === 'can_discontinue' ? 'var(--red)' : 'var(--text2)' }}>
+                        {r.necessity === 'can_discontinue' ? 'Can Discontinue' : r.necessity === 'pending_approval' ? 'Pending Approval' : 'Necessary'}
+                      </div>
+                    </td>
+                    <td>
+                      <button className="btn btn-xs btn-ghost" onClick={() => setEditing(r)}>Edit</button>
+                      <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => remove(r)}>Delete</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {editing && (
+        <SubscriptionModal
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Kpi({ title, value, sub, color }) {
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{title}</div>
+      <div style={{ fontSize: 20, fontWeight: 800, color: color || 'var(--text)', marginTop: 4 }}>{value}</div>
+      {sub && <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function SubscriptionModal({ initial, onClose, onSaved }) {
+  const isEdit = !!initial.id;
+  const [f, setF] = useState({ ...EMPTY_FORM, ...initial, amount: initial.amount != null ? String(initial.amount) : '' });
+  const [saving, setSaving] = useState(false);
+  const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!f.serviceName.trim()) return showToast('Service name is required', 'error');
+    setSaving(true);
+    try {
+      const payload = { ...f, amount: Number(f.amount) || 0 };
+      if (isEdit) await opsApi.updateSubscription(initial.id, payload);
+      else await opsApi.createSubscription(payload);
+      showToast('Subscription saved', 'success');
+      onSaved();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Save failed', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 620, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{isEdit ? 'Edit Subscription' : 'Add Subscription'}</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="form-group">
+            <label>Platform / Service Name *</label>
+            <input className="input" value={f.serviceName} onChange={(e) => set('serviceName', e.target.value)} placeholder="e.g. AWS, Railway, OpenAI, GoDaddy" required />
+          </div>
+          <div className="form-group">
+            <label>Category</label>
+            <select className="input" value={f.category} onChange={(e) => set('category', e.target.value)}>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Company / Brand / Project</label>
+            <input className="input" value={f.brandOrProject} onChange={(e) => set('brandOrProject', e.target.value)} placeholder="e.g. Mera Dhanda, CGP, Print World" />
+          </div>
+          <div className="form-group">
+            <label>Registered Email / Account</label>
+            <input className="input" value={f.registeredEmail} onChange={(e) => set('registeredEmail', e.target.value)} placeholder="account@company.com" />
+          </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>Purpose of Subscription</label>
+            <input className="input" value={f.purpose} onChange={(e) => set('purpose', e.target.value)} placeholder="e.g. Production hosting / Domain renewal / WhatsApp alerts" />
+          </div>
+          <div className="form-group">
+            <label>Amount &amp; Currency</label>
+            <div className="flex" style={{ gap: 6 }}>
+              <select className="input" style={{ width: 85 }} value={f.currency} onChange={(e) => set('currency', e.target.value)}>
+                <option value="INR">INR</option>
+                <option value="USD">USD</option>
+              </select>
+              <input type="number" step="0.01" min="0" className="input" value={f.amount} onChange={(e) => set('amount', e.target.value)} placeholder="0.00" />
+            </div>
+          </div>
+          <div className="form-group">
+            <label>Billing Cycle</label>
+            <select className="input" value={f.billingCycle} onChange={(e) => set('billingCycle', e.target.value)}>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Last Payment Date</label>
+            <input type="date" className="input" value={f.lastPaymentDate} onChange={(e) => set('lastPaymentDate', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Next Payment / Renewal Date</label>
+            <input type="date" className="input" value={f.nextPaymentDate} onChange={(e) => set('nextPaymentDate', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Payment Method (Masked Only)</label>
+            <input className="input" value={f.paymentMethodMasked} onChange={(e) => set('paymentMethodMasked', e.target.value)} placeholder="e.g. HDFC **** 4821 / UPI" />
+          </div>
+          <div className="form-group">
+            <label>Auto-Renewal Status</label>
+            <select className="input" value={f.autoRenewal} onChange={(e) => set('autoRenewal', e.target.value)}>
+              <option value="active">Active (Autopay)</option>
+              <option value="paused">Paused</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Currently Used?</label>
+            <select className="input" value={f.currentlyUsed ? 'yes' : 'no'} onChange={(e) => set('currentlyUsed', e.target.value === 'yes')}>
+              <option value="yes">Yes — Currently Used</option>
+              <option value="no">No — Unused</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Necessity</label>
+            <select className="input" value={f.necessity} onChange={(e) => set('necessity', e.target.value)}>
+              <option value="necessary">Necessary</option>
+              <option value="can_discontinue">Can Discontinue (Subject to Approval)</option>
+              <option value="pending_approval">Pending Review</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}

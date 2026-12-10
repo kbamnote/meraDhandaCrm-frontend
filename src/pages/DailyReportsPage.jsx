@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
-import { hrApi, meApi } from '../services/api';
+import { hrApi, meApi, opsApi } from '../services/api';
 import { showToast } from '../components/common/toast';
 
 const S = {
@@ -572,8 +572,30 @@ export default function DailyReportsPage() {
                 </div>
               </div>
 
-              {/* Date Selector */}
-              <div className="flex items-center gap-2">
+              {/* Date Selector & CRM Auto-fill */}
+              <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost"
+                  style={{ border: '1px solid var(--border)', color: 'var(--blue, #2563EB)', fontWeight: 600 }}
+                  onClick={async () => {
+                    try {
+                      const s = await opsApi.dailySummary(selectedDate);
+                      const completedParts = [
+                        s?.completedText ? `Daily Tasks Completed:\n${s.completedText}` : '',
+                        s?.bugsSummary ? `Bugs / QA Activity:\n${s.bugsSummary}` : '',
+                        s?.subscriptionsSummary ? `Upcoming Subscriptions (30d):\n${s.subscriptionsSummary}` : '',
+                      ].filter(Boolean).join('\n\n');
+                      if (completedParts) setFormTasks((prev) => (prev ? `${prev}\n\n${completedParts}` : completedParts));
+                      if (s?.pendingText) setFormBlockers((prev) => (prev ? `${prev}\n\n${s.pendingText}` : s.pendingText));
+                      showToast(completedParts || s?.pendingText ? 'Auto-filled from CRM records' : 'No new CRM items found for this date', 'success');
+                    } catch {
+                      showToast('Could not fetch CRM summary', 'error');
+                    }
+                  }}
+                >
+                  ⚡ Auto-fill from CRM
+                </button>
                 <button
                   type="button"
                   className={'btn btn-xs ' + (selectedDate === getTodayIST() ? 'btn-primary' : 'btn-ghost')}
