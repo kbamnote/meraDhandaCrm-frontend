@@ -183,6 +183,19 @@ export default function DailyTasksPage() {
     }
   };
 
+  const toggleSubtask = async (tk, subId) => {
+    const nextSubtasks = (tk.subtasks || []).map((st) => (
+      st.id === subId ? { ...st, done: !st.done } : st
+    ));
+    try {
+      await dailyTasksApi.updateStatus(tk.id, { subtasks: nextSubtasks });
+      loadTasks();
+      if (isMgr) loadDashboard();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to update checklist', 'error');
+    }
+  };
+
   const myTasksForToday = useMemo(() => {
     const uid = user?.uid;
     if (!isMgr || tab === 'my') {
@@ -295,6 +308,7 @@ export default function DailyTasksPage() {
                     onFeedback={() => setFeedbackTask(tk)}
                     onCarryForward={() => carryForwardAll([tk.id])}
                     onDelete={() => deleteTask(tk)}
+                    onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
                   />
                 ))}
               </div>
@@ -319,6 +333,7 @@ export default function DailyTasksPage() {
                   onUpdate={() => setUpdatingTask(tk)}
                   onFeedback={() => setFeedbackTask(tk)}
                   onDelete={() => deleteTask(tk)}
+                  onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
                 />
               ))}
             </div>
@@ -397,9 +412,11 @@ function TabBtn({ active, onClick, children }) {
   );
 }
 
-function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward, onDelete }) {
+function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward, onDelete, onToggleSubtask }) {
   const st = STATUS_META[tk.status] || STATUS_META.pending;
   const od = isOverdue(tk, today);
+  const subtasks = Array.isArray(tk.subtasks) ? tk.subtasks : [];
+  const doneSubCount = subtasks.filter((s) => s.done).length;
   return (
     <div className="card" style={{ padding: 14 }}>
       <div className="flex items-start justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
@@ -407,12 +424,36 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
           <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap' }}>
             <strong style={{ fontSize: 14.5 }}>{tk.title}</strong>
             <span className={`badge ${st.badge}`}>{st.label}</span>
+            {subtasks.length > 0 && (
+              <span className={`badge ${doneSubCount === subtasks.length ? 'badge-green' : 'badge-blue'}`}>
+                ☑ {doneSubCount}/{subtasks.length} Done
+              </span>
+            )}
             {tk.priority === 'urgent' && <span className="badge badge-red">🔥 Urgent</span>}
             {od && <span className="badge badge-red">⏰ Overdue</span>}
             {tk.department && <span className="badge" style={{ background: 'var(--surface2)' }}>{tk.department}</span>}
             {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ From {tk.carriedFromDate}</span>}
           </div>
           {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{tk.description}</div>}
+          {subtasks.length > 0 && (
+            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text2)' }}>
+                Checklist ({doneSubCount}/{subtasks.length} completed · {subtasks.length - doneSubCount} remaining)
+              </div>
+              {subtasks.map((stItem) => (
+                <label key={stItem.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12.5 }}>
+                  <input
+                    type="checkbox"
+                    checked={!!stItem.done}
+                    onChange={() => onToggleSubtask && onToggleSubtask(stItem.id)}
+                  />
+                  <span style={{ textDecoration: stItem.done ? 'line-through' : 'none', color: stItem.done ? 'var(--text3)' : 'var(--text)' }}>
+                    {stItem.title}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
           <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <span>👤 {tk.assignedToName}</span>
             <span>📅 {tk.date} · Due {tk.deadlineTime || DEFAULT_EOD}</span>
@@ -486,7 +527,7 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
 
 function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   const [pasteText, setPasteText] = useState('');
-  const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD }]);
+  const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD, subtasks: [], showSubtasks: false }]);
   const [date, setDate] = useState(defaultDate || todayStr());
   const [defaultDeadlineTime, setDefaultDeadlineTime] = useState(DEFAULT_EOD);
   const [selectedDept, setSelectedDept] = useState('');
@@ -496,7 +537,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   const applyPaste = () => {
     const parsed = parseTaskLines(pasteText);
     if (!parsed.length) return showToast('Paste at least one task line', 'error');
-    setRows(parsed.map((title) => ({ title, description: '', priority: 'normal', deadlineTime: defaultDeadlineTime })));
+    setRows(parsed.map((title) => ({ title, description: '', priority: 'normal', deadlineTime: defaultDeadlineTime, subtasks: [], showSubtasks: false })));
     showToast(`Parsed ${parsed.length} task(s)`, 'success');
   };
 
@@ -520,7 +561,13 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
     setSaving(true);
     try {
       const res = await dailyTasksApi.bulkAssign({
-        tasks: validRows,
+        tasks: validRows.map((r) => ({
+          title: r.title,
+          description: r.description,
+          priority: r.priority,
+          deadlineTime: r.deadlineTime,
+          subtasks: (r.subtasks || []).map((s) => s.trim()).filter(Boolean),
+        })),
         assignees: selectedUids,
         department: selectedDept || undefined,
         date,
@@ -569,52 +616,112 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {rows.map((r, idx) => (
-            <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(140px, 1.5fr) 110px 100px 36px', gap: 8, alignItems: 'center' }}>
-              <input
-                className="input"
-                placeholder={`Task ${idx + 1} title *`}
-                value={r.title}
-                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
-              />
-              <input
-                className="input"
-                placeholder="Notes / details (optional)"
-                value={r.description}
-                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))}
-              />
-              <select
-                className="input"
-                value={r.priority}
-                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, priority: e.target.value } : x)))}
-              >
-                <option value="normal">Normal</option>
-                <option value="urgent">🔥 Urgent</option>
-              </select>
-              <input
-                type="time"
-                className="input"
-                title="Optional specific completion time"
-                value={r.deadlineTime}
-                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, deadlineTime: e.target.value } : x)))}
-              />
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                style={{ color: 'var(--red)' }}
-                onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
-              >
-                ✕
-              </button>
-            </div>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {rows.map((r, idx) => {
+            const subList = Array.isArray(r.subtasks) ? r.subtasks : [];
+            const activeSubCount = subList.filter((s) => s.trim()).length;
+            return (
+              <div key={idx} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(140px, 1.5fr) 110px 100px auto 36px', gap: 8, alignItems: 'center' }}>
+                  <input
+                    className="input"
+                    placeholder={`Task ${idx + 1} title *`}
+                    value={r.title}
+                    onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
+                  />
+                  <input
+                    className="input"
+                    placeholder="Notes / details (optional)"
+                    value={r.description}
+                    onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))}
+                  />
+                  <select
+                    className="input"
+                    value={r.priority}
+                    onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, priority: e.target.value } : x)))}
+                  >
+                    <option value="normal">Normal</option>
+                    <option value="urgent">🔥 Urgent</option>
+                  </select>
+                  <input
+                    type="time"
+                    className="input"
+                    title="Optional specific completion time"
+                    value={r.deadlineTime}
+                    onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, deadlineTime: e.target.value } : x)))}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    style={{ border: '1px solid var(--border)', whiteSpace: 'nowrap' }}
+                    onClick={() => setRows((prev) => prev.map((x, i) => (i === idx
+                      ? { ...x, showSubtasks: !x.showSubtasks, subtasks: (x.subtasks && x.subtasks.length) ? x.subtasks : [''] }
+                      : x)))}
+                  >
+                    ☑ Sub-tasks{activeSubCount ? ` (${activeSubCount})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    style={{ color: 'var(--red)' }}
+                    onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {r.showSubtasks && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border)', paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text2)', fontWeight: 600 }}>
+                      Checklist items inside this task (employee can tick completed items individually):
+                    </div>
+                    {subList.map((stText, sIdx) => (
+                      <div key={sIdx} className="flex items-center" style={{ gap: 6 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text3)', width: 18 }}>{sIdx + 1}.</span>
+                        <input
+                          className="input"
+                          style={{ flex: 1 }}
+                          placeholder={`Sub-task ${sIdx + 1}…`}
+                          value={stText}
+                          onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx
+                            ? { ...x, subtasks: x.subtasks.map((s, j) => (j === sIdx ? e.target.value : s)) }
+                            : x)))}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-ghost"
+                          style={{ color: 'var(--red)' }}
+                          onClick={() => setRows((prev) => prev.map((x, i) => (i === idx
+                            ? { ...x, subtasks: x.subtasks.filter((_, j) => j !== sIdx) }
+                            : x)))}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-ghost"
+                        style={{ border: '1px solid var(--border)' }}
+                        onClick={() => setRows((prev) => prev.map((x, i) => (i === idx
+                          ? { ...x, subtasks: [...(x.subtasks || []), ''] }
+                          : x)))}
+                      >
+                        + Add Sub-task Item
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <button
           type="button"
           className="btn btn-xs btn-ghost"
           style={{ marginTop: 10, border: '1px solid var(--border)' }}
-          onClick={() => setRows((prev) => [...prev, { title: '', description: '', priority: 'normal', deadlineTime: defaultDeadlineTime }])}
+          onClick={() => setRows((prev) => [...prev, { title: '', description: '', priority: 'normal', deadlineTime: defaultDeadlineTime, subtasks: [], showSubtasks: false }])}
         >
           + Add Another Task Row
         </button>
@@ -821,6 +928,11 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
                 <tr key={tk.id}>
                   <td style={tdStyle}>
                     <div style={{ fontWeight: 600 }}>{tk.title}</div>
+                    {Array.isArray(tk.subtasks) && tk.subtasks.length > 0 && (
+                      <div style={{ fontSize: 11, color: 'var(--blue, #2563EB)' }}>
+                        ☑ {tk.subtasks.filter((s) => s.done).length}/{tk.subtasks.length} sub-tasks done
+                      </div>
+                    )}
                     {tk.reason && <div style={{ fontSize: 11, color: 'var(--amber)' }}>Reason: {tk.reason} (ETA: {tk.expectedDate || '—'})</div>}
                   </td>
                   <td style={tdStyle}>{tk.assignedToName}</td>
@@ -869,6 +981,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
   const [remarks, setRemarks] = useState(task.remarks || '');
   const [actualMinutes, setActualMinutes] = useState(task.actualMinutes != null ? String(task.actualMinutes) : '');
   const [attachments, setAttachments] = useState(Array.isArray(task.attachments) ? task.attachments : []);
+  const [subtasks, setSubtasks] = useState(Array.isArray(task.subtasks) ? task.subtasks.map((s) => ({ ...s })) : []);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -911,6 +1024,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         remarks: remarks.trim(),
         actualMinutes: actualMinutes !== '' ? Number(actualMinutes) : undefined,
         attachments,
+        ...(subtasks.length > 0 ? { subtasks } : {}),
       });
       showToast('Task progress updated', 'success');
       onSaved();
@@ -933,6 +1047,26 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 13.5 }}>{task.title}</div>
+
+        {subtasks.length > 0 && (
+          <div className="form-group">
+            <label>Select Completed Sub-tasks ({subtasks.filter((s) => s.done).length}/{subtasks.length})</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface2, #f8fafc)' }}>
+              {subtasks.map((stItem) => (
+                <label key={stItem.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, margin: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={!!stItem.done}
+                    onChange={() => setSubtasks((prev) => prev.map((x) => (x.id === stItem.id ? { ...x, done: !x.done } : x)))}
+                  />
+                  <span style={{ textDecoration: stItem.done ? 'line-through' : 'none', color: stItem.done ? 'var(--text3)' : 'var(--text)' }}>
+                    {stItem.title}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="form-group">
           <label>Status *</label>

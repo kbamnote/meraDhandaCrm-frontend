@@ -49,6 +49,10 @@ vi.mock('../src/services/api.js', async () => {
             title: 'Print flex banner',
             priority: 'urgent',
             deadlineDate: '2026-12-10',
+            subtasks: [
+              { id: 's1', title: 'Check file resolution', done: true },
+              { id: 's2', title: 'Print vinyl roll', done: false },
+            ],
             deadlineTime: '17:00',
             assignedTo: 'u1',
             assignedToName: 'Ravi',
@@ -205,5 +209,15 @@ describe('Daily Tasks Module QA', () => {
     } finally {
       confirmSpy.mockRestore();
     }
+  });
+
+  it('allows employee to check completed sub-tasks inside a task while keeping remaining items', async () => {
+    statusCalls.length = 0;
+    renderScreen(DailyTasksPage);
+    await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
+    expect(screen.getByText(/☑ 1\/2 Done/)).toBeTruthy();
+    const cb = screen.getByLabelText('Print vinyl roll');
+    fireEvent.click(cb);
+    await waitFor(() => expect(statusCalls.some((c) => c.id === 'dt1' && c.body.subtasks?.every((s) => s.done))).toBe(true));
   });
 });
