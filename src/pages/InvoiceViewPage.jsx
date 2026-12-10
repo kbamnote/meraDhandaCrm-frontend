@@ -8,9 +8,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
+import { accountingApi, dbApi, describeError } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 import InvoiceDocument from '../components/common/InvoiceDocument';
+import CreateInvoiceFlow from '../components/common/CreateInvoiceFlow';
 import { defaultCopyCount, MAX_COPIES } from '../components/common/invoiceView';
+import { showToast } from '../components/common/toast';
 import PayLinkModal from '../components/common/PayLinkModal';
 
 const S = {
@@ -102,6 +105,9 @@ export default function InvoiceViewPage() {
   // Building the PDF fetches the logo and the QR, so it is not instant.
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [duplicating, setDuplicating] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
   // Whether this document was opened by a link from somewhere else (Sales
   // Invoices, a party, a conversion) rather than picked from the list on
   // this page. It decides where Back goes.
@@ -178,6 +184,87 @@ export default function InvoiceViewPage() {
       }
     };
 
+    const hasPayment = Number(doc.paidAmount) > 0;
+    const cancelled = isCancelled(doc);
+
+    const clearReceiptsForDoc = async (why, warnReenter) => {
+      let rows = [];
+      try {
+        rows = await accountingApi.invoicePayments(doc.id);
+      } catch (e) {
+        showToast(describeError(e, 'Failed to load payments'), 'error');
+        return false;
+      }
+      if (!rows.length) {
+        showToast('Paid bill has no linked receipt to undo.', 'error');
+        return false;
+      }
+      const sum = round2(rows.reduce((a, r) => a + (Number(r.amount) || 0), 0));
+      const msg = `${doc.invoiceNo} — ${why}\n\n`
+        + `${rows.length} receipt${rows.length > 1 ? 's' : ''} totalling ₹${sum.toLocaleString('en-IN')} will be undone and reversed in the ledger.`
+        + (warnReenter ? '\n\nYou will have to record the payment again afterwards.' : '')
+        + '\n\nThis cannot be undone. Continue?';
+      if (!window.confirm(msg)) return false;
+      for (const r of rows) {
+        try {
+          await accountingApi.undoPayment(r.id); // eslint-disable-line no-await-in-loop
+        } catch (e) {
+          showToast(describeError(e, 'Failed to undo payment'), 'error');
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const handleEdit = async () => {
+      if (cancelled || actionBusy) return;
+      if (hasPayment && !(await clearReceiptsForDoc('Payments must be undone before editing', true))) return;
+      setActionBusy(true);
+      try {
+        setEditing(await dbApi.get('invoices', doc.id));
+      } catch (e) {
+        showToast(describeError(e, 'Failed to load invoice'), 'error');
+      } finally {
+        setActionBusy(false);
+      }
+    };
+
+    const handleDuplicate = async () => {
+      if (actionBusy) return;
+      setActionBusy(true);
+      try {
+        const full = await dbApi.get('invoices', doc.id);
+        const {
+          id: _id, _id: _mongoId, invoiceNo: _no, status: _st, paidAmount: _pa,
+          voided: _vd, voidedAt: _va, paymentLink: _pl, revisions: _rev,
+          createdAt: _ca, updatedAt: _ua,
+          ...rest
+        } = full || doc;
+        setDuplicating(rest);
+      } catch (e) {
+        showToast(describeError(e, 'Failed to load invoice'), 'error');
+      } finally {
+        setActionBusy(false);
+      }
+    };
+
+    const handleDelete = async () => {
+      if (actionBusy) return;
+      if (hasPayment && !(await clearReceiptsForDoc('Payments must be undone before deleting', false))) return;
+      if (!window.confirm('Delete this bill permanently? It will be removed from the list, ledger, and GST reports, and its stock returned.')) return;
+      setActionBusy(true);
+      try {
+        await accountingApi.deleteInvoice(doc.id);
+        showToast('Bill deleted', 'success');
+        if (deepLinked) navigate(-1);
+        else setOpenId(null);
+      } catch (e) {
+        showToast(describeError(e, 'Failed to delete bill'), 'error');
+      } finally {
+        setActionBusy(false);
+      }
+    };
+
     return (
       <div data-legacy-id="page-invoice-view">
         <div className="flex items-center justify-between mb-2 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -185,7 +272,7 @@ export default function InvoiceViewPage() {
             onClick={() => (deepLinked ? navigate(-1) : setOpenId(null))}>
             {deepLinked ? t('back') : '← Back to list'}
           </button>
-          <div className="flex gap-2">
+          <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
             <span className={`badge ${STATUS_BADGE[doc.status] || 'badge-blue'}`} style={{ alignSelf: 'center' }}>
               {statusLabel(doc, t('draft'))}
             </span>
@@ -197,6 +284,17 @@ export default function InvoiceViewPage() {
                 <option key={n} value={n}>{t(`copy${n}`)}</option>
               ))}
             </select>
+            {!cancelled && (
+              <button className="btn btn-sm btn-ghost" data-testid="inv-edit" onClick={handleEdit} disabled={actionBusy}>
+                ✏️ Edit
+              </button>
+            )}
+            <button className="btn btn-sm btn-ghost" data-testid="inv-duplicate" onClick={handleDuplicate} disabled={actionBusy}>
+              📋 Duplicate
+            </button>
+            <button className="btn btn-sm btn-ghost" data-testid="inv-delete" style={{ color: 'var(--red)' }} onClick={handleDelete} disabled={actionBusy}>
+              🗑 Delete
+            </button>
             <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf} disabled={pdfBusy}>
               {pdfBusy ? t('preparing') : t('download')}
             </button>
@@ -209,6 +307,27 @@ export default function InvoiceViewPage() {
           </div>
         )}
         <InvoiceDocument invoice={doc} copies={copies} />
+        {editing && (
+          <CreateInvoiceFlow
+            invoice={editing}
+            onClose={() => setEditing(null)}
+            onCreated={() => setEditing(null)}
+          />
+        )}
+        {duplicating && (
+          <CreateInvoiceFlow
+            forceType={duplicating.type || 'invoice'}
+            prefill={duplicating}
+            onClose={() => setDuplicating(null)}
+            onCreated={(created) => {
+              setDuplicating(null);
+              if (created?.id) {
+                setSelectedId(created.id);
+                setOpenId(created.id);
+              }
+            }}
+          />
+        )}
       </div>
     );
   }
