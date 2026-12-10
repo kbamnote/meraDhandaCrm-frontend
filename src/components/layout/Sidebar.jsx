@@ -121,6 +121,7 @@ const SECTIONS = [
       { to: '/completed',     label: '✅ Completed',          legacy: 'page-completed' },
       { to: '/hold',          label: '⏸ Hold Jobs',          legacy: 'page-hold' },
       { to: '/tasks',         label: '✅ Tasks',              legacy: 'page-tasks' },
+      { to: '/daily-tasks',   label: '📌 Daily Tasks',        legacy: 'page-daily-tasks' },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],

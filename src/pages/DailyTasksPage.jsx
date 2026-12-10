@@ -1,0 +1,1058 @@
+/**
+ * Daily Tasks — /daily-tasks
+ *
+ * Separate from /tasks so existing single-task workflows remain untouched.
+ * Features:
+ *  - Employee view: Today's tasks + Previous pending tasks, 4-state progress
+ *    (Pending, In Progress, Completed, On Hold) with mandatory reason + expected
+ *    date for Pending/On Hold, work remarks, actual time spent, media/doc
+ *    attachments, and direct Daily Work Report submission.
+ *  - Bulk Assignment (Managers): Copy & paste task list parser, multi-row
+ *    builder, multi-employee & department selection, default EOD deadline
+ *    (19:00) with optional urgent completion time, automatic notifications.
+ *  - Management Dashboard (Managers): Daily/Weekly/Monthly reports,
+ *    employee-wise & department-wise breakdown, overdue & completion %,
+ *    timestamps & actual time spent, quality rating & feedback, daily report
+ *    status, and Carry Forward for previous pending tasks.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { dailyTasksApi, uploadApi } from '../services/api';
+import { ref, onValue, db } from '../services/realtime';
+import { useAuth } from '../context/AuthContext';
+import { showToast } from '../components/common/toast';
+
+const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const DEFAULT_EOD = '19:00';
+
+const STATUS_META = {
+  pending:     { label: 'Pending',     badge: 'badge-amber' },
+  in_progress: { label: 'In Progress', badge: 'badge-blue' },
+  completed:   { label: 'Completed',   badge: 'badge-green' },
+  on_hold:     { label: 'On Hold',     badge: 'badge-red' },
+};
+
+function fmtTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function isOverdue(tk, today) {
+  if (!tk || tk.status === 'completed') return false;
+  const dl = tk.deadlineDate || tk.date;
+  if (!dl) return false;
+  if (dl < today) return true;
+  if (dl === today && tk.deadlineTime) {
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    return nowTime > tk.deadlineTime;
+  }
+  return false;
+}
+
+export function parseTaskLines(raw) {
+  return String(raw || '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^(?:\s*(?:[-*•]+|\d+[.)]|\[[ xX]?\]))+\s*/, '').trim())
+    .filter(Boolean);
+}
+
+export default function DailyTasksPage() {
+  const { profile, user } = useAuth();
+  const isMgr = !!(profile && (MANAGER_ROLES.has(profile.role) || profile.permissions?.tasks?.manage));
+
+  const [tab, setTab] = useState('my'); // 'my' | 'assign' | 'dashboard'
+  const [date, setDate] = useState(todayStr());
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [empFilter, setEmpFilter] = useState('');
+  const [deptFilter, setDeptFilter] = useState('');
+
+  const [tasks, setTasks] = useState([]);
+  const [previousPending, setPreviousPending] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [usersMap, setUsersMap] = useState({});
+
+  // Modals
+  const [updatingTask, setUpdatingTask] = useState(null);
+  const [feedbackTask, setFeedbackTask] = useState(null);
+  const [showReportModal, setShowReportModal] = useState(false);
+
+  // Dashboard state
+  const [period, setPeriod] = useState('daily');
+  const [dashData, setDashData] = useState({ summary: {}, employees: [], departments: [] });
+  const [dashLoading, setDashLoading] = useState(false);
+
+  // Subscribe to users list for multi-employee / department picker
+  useEffect(() => {
+    const unsub = onValue(ref(db, 'mpw/users'), (snap) => setUsersMap(snap.val() || {}));
+    return () => unsub();
+  }, []);
+
+  const staffList = useMemo(() => (
+    Object.entries(usersMap || {})
+      .map(([uid, u]) => ({ uid, ...u }))
+      .filter((u) => u.active !== false && u.role !== 'pending' && u.role !== 'customer')
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+  ), [usersMap]);
+
+  const departments = useMemo(() => (
+    Array.from(new Set(staffList.map((u) => u.department).filter(Boolean))).sort()
+  ), [staffList]);
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = { date, includePreviousPending: 1 };
+      if (statusFilter !== 'all') params.status = statusFilter;
+      if (isMgr && empFilter) params.assignedTo = empFilter;
+      if (isMgr && deptFilter) params.department = deptFilter;
+      const res = await dailyTasksApi.list(params);
+      setTasks(res?.tasks || []);
+      setPreviousPending(res?.previousPending || []);
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to load daily tasks', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [date, statusFilter, isMgr, empFilter, deptFilter]);
+
+  const loadDashboard = useCallback(async () => {
+    if (!isMgr) return;
+    setDashLoading(true);
+    try {
+      const params = { period, date };
+      if (deptFilter) params.department = deptFilter;
+      if (empFilter) params.assignedTo = empFilter;
+      const res = await dailyTasksApi.dashboard(params);
+      setDashData(res || { summary: {}, employees: [], departments: [] });
+    } catch {
+      setDashData({ summary: {}, employees: [], departments: [] });
+    } finally {
+      setDashLoading(false);
+    }
+  }, [isMgr, period, date, deptFilter, empFilter]);
+
+  useEffect(() => { loadTasks(); }, [loadTasks]);
+  useEffect(() => { if (tab === 'dashboard' && isMgr) loadDashboard(); }, [tab, isMgr, loadDashboard]);
+
+  // Live refresh on socket changes
+  useEffect(() => {
+    const unsub = onValue(ref(db, 'mpw/dailyTasks'), () => {
+      loadTasks();
+      if (tab === 'dashboard' && isMgr) loadDashboard();
+    });
+    return () => unsub();
+  }, [loadTasks, loadDashboard, tab, isMgr]);
+
+  const quickStart = async (tk) => {
+    try {
+      await dailyTasksApi.updateStatus(tk.id, { status: 'in_progress' });
+      showToast('Task started', 'success');
+      loadTasks();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to start task', 'error');
+    }
+  };
+
+  const carryForwardAll = async (taskIds = []) => {
+    try {
+      const r = await dailyTasksApi.carryForward({ taskIds, targetDate: todayStr() });
+      showToast(`Carried forward ${r?.carriedCount || 0} task(s) to today`, 'success');
+      loadTasks();
+      if (isMgr) loadDashboard();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to carry forward', 'error');
+    }
+  };
+
+  const myTasksForToday = useMemo(() => {
+    const uid = user?.uid;
+    if (!isMgr || tab === 'my') {
+      return isMgr ? tasks : tasks.filter((t) => t.assignedTo === uid);
+    }
+    return tasks;
+  }, [tasks, isMgr, tab, user?.uid]);
+
+  const today = todayStr();
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>📌 Daily Tasks</h2>
+          <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
+            Bulk daily task allocation, 4-state progress tracking, work proof &amp; EOD reporting
+          </div>
+        </div>
+        <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-sm" onClick={() => setShowReportModal(true)}
+            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}>
+            📝 Submit Daily Report
+          </button>
+          {isMgr && (
+            <button className="btn btn-primary btn-sm" onClick={() => setTab('assign')}>
+              + Assign Bulk Daily Tasks
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
+        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>📋 Daily Tasks ({myTasksForToday.length})</TabBtn>
+        {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>➕ Assign Tasks (Bulk / Paste)</TabBtn>}
+        {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}>📊 Management Dashboard</TabBtn>}
+      </div>
+
+      {/* Filters bar for My Tasks & Dashboard */}
+      {tab !== 'assign' && (
+        <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
+          {tab === 'my' && (
+            <select className="input" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="on_hold">On Hold</option>
+            </select>
+          )}
+          {isMgr && (
+            <>
+              <select className="input" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+                <option value="">All Departments</option>
+                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+              <select className="input" style={{ width: 'auto' }} value={empFilter} onChange={(e) => setEmpFilter(e.target.value)}>
+                <option value="">All Employees</option>
+                {staffList.map((u) => <option key={u.uid} value={u.uid}>{u.name || u.email}</option>)}
+              </select>
+            </>
+          )}
+          {tab === 'dashboard' && (
+            <div className="flex" style={{ gap: 4, marginLeft: 'auto' }}>
+              {['daily', 'weekly', 'monthly'].map((p) => (
+                <button key={p} className={`btn btn-xs ${period === p ? 'btn-primary' : 'btn-ghost'}`}
+                  onClick={() => setPeriod(p)} style={{ textTransform: 'capitalize' }}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: DAILY TASKS LIST */}
+      {tab === 'my' && (
+        <div>
+          {previousPending.length > 0 && (
+            <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid var(--amber, #f59e0b)' }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <strong style={{ fontSize: 14 }}>⚠️ Previous Pending Tasks ({previousPending.length})</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>Uncompleted tasks from earlier dates</div>
+                </div>
+                {isMgr && (
+                  <button className="btn btn-xs btn-primary" onClick={() => carryForwardAll(previousPending.map((p) => p.id))}>
+                    ↪ Carry Forward All to Today
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {previousPending.map((tk) => (
+                  <TaskRow
+                    key={tk.id}
+                    task={tk}
+                    today={today}
+                    isMgr={isMgr}
+                    onStart={() => quickStart(tk)}
+                    onUpdate={() => setUpdatingTask(tk)}
+                    onFeedback={() => setFeedbackTask(tk)}
+                    onCarryForward={() => carryForwardAll([tk.id])}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>Loading daily tasks…</div>
+          ) : !myTasksForToday.length ? (
+            <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>
+              No daily tasks for {date}.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {myTasksForToday.map((tk) => (
+                <TaskRow
+                  key={tk.id}
+                  task={tk}
+                  today={today}
+                  isMgr={isMgr}
+                  onStart={() => quickStart(tk)}
+                  onUpdate={() => setUpdatingTask(tk)}
+                  onFeedback={() => setFeedbackTask(tk)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: BULK ASSIGN */}
+      {tab === 'assign' && isMgr && (
+        <BulkAssignTab
+          staffList={staffList}
+          departments={departments}
+          defaultDate={date}
+          onAssigned={() => { setTab('my'); loadTasks(); }}
+        />
+      )}
+
+      {/* TAB 3: MANAGEMENT DASHBOARD */}
+      {tab === 'dashboard' && isMgr && (
+        <ManagementDashboardTab
+          data={dashData}
+          loading={dashLoading}
+          tasks={tasks}
+          previousPending={previousPending}
+          onCarryForwardAll={() => carryForwardAll(previousPending.map((p) => p.id))}
+          onFeedback={(tk) => setFeedbackTask(tk)}
+        />
+      )}
+
+      {updatingTask && (
+        <UpdateProgressModal
+          task={updatingTask}
+          onClose={() => setUpdatingTask(null)}
+          onSaved={() => { setUpdatingTask(null); loadTasks(); }}
+        />
+      )}
+
+      {feedbackTask && (
+        <FeedbackModal
+          task={feedbackTask}
+          onClose={() => setFeedbackTask(null)}
+          onSaved={() => { setFeedbackTask(null); loadTasks(); loadDashboard(); }}
+        />
+      )}
+
+      {showReportModal && (
+        <SubmitDailyReportModal
+          date={date}
+          tasks={myTasksForToday.filter((t) => t.assignedTo === user?.uid || !isMgr)}
+          onClose={() => setShowReportModal(false)}
+          onSubmitted={() => { setShowReportModal(false); if (isMgr) loadDashboard(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function TabBtn({ active, onClick, children }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        padding: '8px 14px',
+        background: 'transparent',
+        border: 'none',
+        borderBottom: active ? '2px solid var(--primary, #2563EB)' : '2px solid transparent',
+        color: active ? 'var(--primary, #2563EB)' : 'var(--text2)',
+        fontWeight: active ? 700 : 500,
+        cursor: 'pointer',
+        fontSize: 13.5,
+        marginBottom: -2,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward }) {
+  const st = STATUS_META[tk.status] || STATUS_META.pending;
+  const od = isOverdue(tk, today);
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div className="flex items-start justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 14.5 }}>{tk.title}</strong>
+            <span className={`badge ${st.badge}`}>{st.label}</span>
+            {tk.priority === 'urgent' && <span className="badge badge-red">🔥 Urgent</span>}
+            {od && <span className="badge badge-red">⏰ Overdue</span>}
+            {tk.department && <span className="badge" style={{ background: 'var(--surface2)' }}>{tk.department}</span>}
+            {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ From {tk.carriedFromDate}</span>}
+          </div>
+          {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{tk.description}</div>}
+          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <span>👤 {tk.assignedToName}</span>
+            <span>📅 {tk.date} · Due {tk.deadlineTime || DEFAULT_EOD}</span>
+            {tk.assignedAt && <span>Assigned {fmtTime(tk.assignedAt)}</span>}
+            {tk.startedAt && <span>Started {fmtTime(tk.startedAt)}</span>}
+            {tk.completedAt && <span>Done {fmtTime(tk.completedAt)}</span>}
+            {tk.actualMinutes != null && <span>⏱ {tk.actualMinutes} min</span>}
+          </div>
+
+          {(tk.status === 'pending' || tk.status === 'on_hold') && tk.reason && (
+            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
+              <b>Reason:</b> {tk.reason} {tk.expectedDate ? `· Expected: ${tk.expectedDate}` : ''}
+            </div>
+          )}
+
+          {tk.remarks && (
+            <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text)' }}>
+              <b>Remarks:</b> {tk.remarks}
+            </div>
+          )}
+
+          {Array.isArray(tk.attachments) && tk.attachments.length > 0 && (
+            <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {tk.attachments.map((a, idx) => (
+                <a key={idx} href={a.url} target="_blank" rel="noopener noreferrer"
+                  className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}>
+                  📎 {a.name || `Attachment ${idx + 1}`}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {(tk.qualityRating || tk.managementFeedback) && (
+            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue, #2563EB)', background: 'rgba(37,99,235,.06)', padding: '5px 8px', borderRadius: 6 }}>
+              {tk.qualityRating ? <span>⭐ {tk.qualityRating}/5 </span> : null}
+              {tk.managementFeedback ? <span>· <b>Feedback:</b> {tk.managementFeedback}</span> : null}
+            </div>
+          )}
+        </div>
+
+        <div className="flex" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {tk.status === 'pending' && (
+            <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
+              ▶ Start
+            </button>
+          )}
+          <button className="btn btn-xs btn-primary" onClick={onUpdate}>
+            Update Progress
+          </button>
+          {isMgr && (
+            <button className="btn btn-xs btn-ghost" onClick={onFeedback} style={{ border: '1px solid var(--border)' }}>
+              ⭐ Feedback
+            </button>
+          )}
+          {isMgr && onCarryForward && tk.status !== 'completed' && (
+            <button className="btn btn-xs btn-ghost" onClick={onCarryForward} style={{ border: '1px solid var(--border)' }}>
+              ↪ Carry Forward
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
+  const [pasteText, setPasteText] = useState('');
+  const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD }]);
+  const [date, setDate] = useState(defaultDate || todayStr());
+  const [defaultDeadlineTime, setDefaultDeadlineTime] = useState(DEFAULT_EOD);
+  const [selectedDept, setSelectedDept] = useState('');
+  const [selectedUids, setSelectedUids] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  const applyPaste = () => {
+    const parsed = parseTaskLines(pasteText);
+    if (!parsed.length) return showToast('Paste at least one task line', 'error');
+    setRows(parsed.map((title) => ({ title, description: '', priority: 'normal', deadlineTime: defaultDeadlineTime })));
+    showToast(`Parsed ${parsed.length} task(s)`, 'success');
+  };
+
+  const toggleUid = (uid) => {
+    setSelectedUids((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]));
+  };
+
+  const selectByDept = (dept) => {
+    setSelectedDept(dept);
+    if (!dept) return;
+    const ids = staffList.filter((u) => u.department === dept).map((u) => u.uid);
+    setSelectedUids(ids);
+  };
+
+  const validRows = rows.filter((r) => r.title.trim());
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!validRows.length) return showToast('Add at least one task title', 'error');
+    if (!selectedUids.length && !selectedDept) return showToast('Select at least one employee or department', 'error');
+    setSaving(true);
+    try {
+      const res = await dailyTasksApi.bulkAssign({
+        tasks: validRows,
+        assignees: selectedUids,
+        department: selectedDept || undefined,
+        date,
+        defaultDeadlineTime,
+      });
+      showToast(`Assigned ${res?.createdCount || validRows.length} daily task(s) & notified staff`, 'success');
+      onAssigned();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to assign tasks', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Copy & Paste Box */}
+      <div className="card">
+        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 6px' }}>📋 Copy &amp; Paste Daily Task List</h3>
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>
+          Paste tasks (one per line, bullets or numbers automatically cleaned) and click Parse Lines.
+        </div>
+        <textarea
+          className="input"
+          rows={4}
+          placeholder={'1. Follow up with ABC client\n2. Prepare flex print layout\n- Check stock for vinyl roll'}
+          value={pasteText}
+          onChange={(e) => setPasteText(e.target.value)}
+        />
+        <div style={{ marginTop: 8 }}>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={applyPaste} style={{ border: '1px solid var(--border)' }}>
+            ⚡ Parse Lines into Task List
+          </button>
+        </div>
+      </div>
+
+      {/* Multi-row Task Builder */}
+      <div className="card">
+        <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>✅ Tasks ({validRows.length})</h3>
+          <div className="flex items-center" style={{ gap: 8 }}>
+            <label style={{ fontSize: 12, color: 'var(--text2)' }}>Date:</label>
+            <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
+            <label style={{ fontSize: 12, color: 'var(--text2)' }}>Default EOD:</label>
+            <input type="time" className="input" style={{ width: 'auto' }} value={defaultDeadlineTime} onChange={(e) => setDefaultDeadlineTime(e.target.value)} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {rows.map((r, idx) => (
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(140px, 1.5fr) 110px 100px 36px', gap: 8, alignItems: 'center' }}>
+              <input
+                className="input"
+                placeholder={`Task ${idx + 1} title *`}
+                value={r.title}
+                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
+              />
+              <input
+                className="input"
+                placeholder="Notes / details (optional)"
+                value={r.description}
+                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))}
+              />
+              <select
+                className="input"
+                value={r.priority}
+                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, priority: e.target.value } : x)))}
+              >
+                <option value="normal">Normal</option>
+                <option value="urgent">🔥 Urgent</option>
+              </select>
+              <input
+                type="time"
+                className="input"
+                title="Optional specific completion time"
+                value={r.deadlineTime}
+                onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, deadlineTime: e.target.value } : x)))}
+              />
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                style={{ color: 'var(--red)' }}
+                onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn btn-xs btn-ghost"
+          style={{ marginTop: 10, border: '1px solid var(--border)' }}
+          onClick={() => setRows((prev) => [...prev, { title: '', description: '', priority: 'normal', deadlineTime: defaultDeadlineTime }])}
+        >
+          + Add Another Task Row
+        </button>
+      </div>
+
+      {/* Multi-Employee / Department Target */}
+      <div className="card">
+        <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>👥 Assign To Employees ({selectedUids.length} selected)</h3>
+          <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <select className="input" style={{ width: 'auto' }} value={selectedDept} onChange={(e) => selectByDept(e.target.value)}>
+              <option value="">Select by Department…</option>
+              {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <button type="button" className="btn btn-xs btn-ghost" onClick={() => setSelectedUids(staffList.map((u) => u.uid))}>Select All</button>
+            <button type="button" className="btn btn-xs btn-ghost" onClick={() => { setSelectedUids([]); setSelectedDept(''); }}>Clear</button>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+          {staffList.map((u) => {
+            const checked = selectedUids.includes(u.uid);
+            return (
+              <label
+                key={u.uid}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
+                  borderRadius: 8, border: checked ? '1px solid var(--primary, #2563EB)' : '1px solid var(--border)',
+                  background: checked ? 'rgba(37,99,235,.06)' : 'transparent', cursor: 'pointer', fontSize: 13,
+                }}
+              >
+                <input type="checkbox" checked={checked} onChange={() => toggleUid(u.uid)} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name || u.email}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text3)' }}>{u.department || u.role}</div>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div style={{ fontSize: 13, color: 'var(--text2)' }}>
+          Total assignments to create: <b>{validRows.length * selectedUids.length}</b> (notifications sent automatically)
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? 'Assigning…' : 'Assign Tasks & Notify'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarryForwardAll, onFeedback }) {
+  const s = data?.summary || {};
+  const employees = data?.employees || [];
+  const departments = data?.departments || [];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {loading && <div style={{ fontSize: 12.5, color: 'var(--text3)' }}>Refreshing dashboard…</div>}
+
+      {/* KPIs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+        <KpiCard label="Total Assigned" value={s.total ?? 0} />
+        <KpiCard label="Completed" value={s.completed ?? 0} color="var(--green, #059669)" />
+        <KpiCard label="In Progress" value={s.inProgress ?? 0} color="var(--blue, #2563EB)" />
+        <KpiCard label="Pending / Hold" value={(s.pending ?? 0) + (s.onHold ?? 0)} color="var(--amber, #d97706)" />
+        <KpiCard label="Overdue" value={s.overdue ?? 0} color="var(--red, #dc2626)" />
+        <KpiCard label="Completion %" value={`${s.completionPct ?? 0}%`} />
+      </div>
+
+      {/* Previous Pending Carry Forward */}
+      {previousPending.length > 0 && (
+        <div className="card flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', borderLeft: '4px solid var(--amber, #f59e0b)' }}>
+          <div>
+            <b>Previous Pending Tasks: {previousPending.length}</b>
+            <div style={{ fontSize: 12, color: 'var(--text2)' }}>Carry forward all uncompleted tasks from earlier dates to today.</div>
+          </div>
+          <button className="btn btn-sm btn-primary" onClick={onCarryForwardAll}>
+            ↪ Carry Forward ({previousPending.length})
+          </button>
+        </div>
+      )}
+
+      {/* Employee Performance Comparison */}
+      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+        <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
+          👥 Employee-wise Performance &amp; Daily Report Status ({s.period || 'daily'}: {s.from} → {s.to})
+        </div>
+        <table className="table table-sm" style={{ minWidth: 760, margin: 0 }}>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Department</th>
+              <th>Assigned</th>
+              <th>Completed</th>
+              <th>Pending/Hold</th>
+              <th>Overdue</th>
+              <th>Completion</th>
+              <th>Time Spent</th>
+              <th>Quality</th>
+              <th>Daily Report</th>
+            </tr>
+          </thead>
+          <tbody>
+            {employees.map((e) => (
+              <tr key={e.userId}>
+                <td style={{ fontWeight: 600 }}>{e.name}</td>
+                <td>{e.department}</td>
+                <td>{e.total}</td>
+                <td style={{ color: 'var(--green)' }}>{e.completed}</td>
+                <td>{e.pending + e.onHold}</td>
+                <td style={{ color: e.overdue > 0 ? 'var(--red)' : 'inherit' }}>{e.overdue}</td>
+                <td>
+                  <span className={`badge ${e.completionPct >= 80 ? 'badge-green' : e.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
+                    {e.completionPct}%
+                  </span>
+                </td>
+                <td>{e.totalMinutes ? `${e.totalMinutes} min` : '—'}</td>
+                <td>{e.avgRating ? `⭐ ${e.avgRating}` : '—'}</td>
+                <td>
+                  <span className={`badge ${e.reportSubmitted ? 'badge-green' : 'badge-amber'}`}>
+                    {e.reportSubmitted ? '✓ Submitted' : '⏳ Pending'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Department-wise Breakdown */}
+      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+        <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
+          🏢 Department-wise Breakdown
+        </div>
+        <table className="table table-sm" style={{ margin: 0 }}>
+          <thead>
+            <tr>
+              <th>Department</th>
+              <th>Assigned</th>
+              <th>Completed</th>
+              <th>Pending / Hold</th>
+              <th>Overdue</th>
+              <th>Completion %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!departments.length ? (
+              <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text3)', padding: 16 }}>No tasks in selected range.</td></tr>
+            ) : departments.map((d) => (
+              <tr key={d.department}>
+                <td style={{ fontWeight: 600 }}>{d.department}</td>
+                <td>{d.total}</td>
+                <td style={{ color: 'var(--green)' }}>{d.completed}</td>
+                <td>{d.pending}</td>
+                <td style={{ color: d.overdue > 0 ? 'var(--red)' : 'inherit' }}>{d.overdue}</td>
+                <td>{d.completionPct}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Task Review List */}
+      {tasks.length > 0 && (
+        <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+          <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
+            📝 Task Details, Work Proof &amp; Quality Feedback
+          </div>
+          <table className="table table-sm" style={{ minWidth: 780, margin: 0 }}>
+            <thead>
+              <tr>
+                <th>Task</th>
+                <th>Employee</th>
+                <th>Status</th>
+                <th>Timings</th>
+                <th>Remarks / Proof</th>
+                <th>Feedback</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((tk) => (
+                <tr key={tk.id}>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{tk.title}</div>
+                    {tk.reason && <div style={{ fontSize: 11, color: 'var(--amber)' }}>Reason: {tk.reason} (ETA: {tk.expectedDate || '—'})</div>}
+                  </td>
+                  <td>{tk.assignedToName}</td>
+                  <td><span className={`badge ${(STATUS_META[tk.status] || STATUS_META.pending).badge}`}>{(STATUS_META[tk.status] || STATUS_META.pending).label}</span></td>
+                  <td style={{ fontSize: 11.5 }}>
+                    <div>Start: {fmtTime(tk.startedAt)}</div>
+                    <div>Done: {fmtTime(tk.completedAt)}</div>
+                    {tk.actualMinutes != null && <div>⏱ {tk.actualMinutes}m</div>}
+                  </td>
+                  <td style={{ fontSize: 12 }}>
+                    {tk.remarks && <div>{tk.remarks}</div>}
+                    {Array.isArray(tk.attachments) && tk.attachments.map((a, i) => (
+                      <div key={i}><a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a></div>
+                    ))}
+                  </td>
+                  <td>
+                    {tk.qualityRating && <div>⭐ {tk.qualityRating}/5</div>}
+                    {tk.managementFeedback && <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{tk.managementFeedback}</div>}
+                    <button className="btn btn-xs btn-ghost" onClick={() => onFeedback(tk)} style={{ marginTop: 2, border: '1px solid var(--border)' }}>
+                      Rate / Feedback
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function KpiCard({ label, value, color }) {
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 800, color: color || 'var(--text)', marginTop: 4 }}>{value}</div>
+    </div>
+  );
+}
+
+function UpdateProgressModal({ task, onClose, onSaved }) {
+  const [status, setStatus] = useState(task.status || 'pending');
+  const [reason, setReason] = useState(task.reason || '');
+  const [expectedDate, setExpectedDate] = useState(task.expectedDate || todayStr());
+  const [remarks, setRemarks] = useState(task.remarks || '');
+  const [actualMinutes, setActualMinutes] = useState(task.actualMinutes != null ? String(task.actualMinutes) : '');
+  const [attachments, setAttachments] = useState(Array.isArray(task.attachments) ? task.attachments : []);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const needsReason = status === 'pending' || status === 'on_hold';
+
+  const handleFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      for (const file of files) {
+        const res = await uploadApi.upload(file);
+        if (res?.url) {
+          setAttachments((prev) => [...prev, { url: res.url, name: file.name, type: file.type, size: file.size }]);
+        }
+      }
+      showToast('File(s) uploaded', 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Upload failed', 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (needsReason && !reason.trim()) {
+      return showToast('Reason is compulsory for Pending or On Hold tasks', 'error');
+    }
+    if (needsReason && !expectedDate) {
+      return showToast('Expected completion date is compulsory for Pending or On Hold tasks', 'error');
+    }
+    setSaving(true);
+    try {
+      await dailyTasksApi.updateStatus(task.id, {
+        status,
+        reason: reason.trim(),
+        expectedDate,
+        remarks: remarks.trim(),
+        actualMinutes: actualMinutes !== '' ? Number(actualMinutes) : undefined,
+        attachments,
+      });
+      showToast('Task progress updated', 'success');
+      onSaved();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to update task', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 500, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>Update Task Progress</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 13.5 }}>{task.title}</div>
+
+        <div className="form-group">
+          <label>Status *</label>
+          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="on_hold">On Hold</option>
+          </select>
+        </div>
+
+        {needsReason && (
+          <>
+            <div className="form-group">
+              <label>Reason (Compulsory for Pending / On Hold) *</label>
+              <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is it pending or on hold?" required />
+            </div>
+            <div className="form-group">
+              <label>Expected Completion Date *</label>
+              <input type="date" className="input" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} required />
+            </div>
+          </>
+        )}
+
+        <div className="form-group">
+          <label>Work Remarks</label>
+          <textarea className="input" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Progress notes or work completion remarks…" />
+        </div>
+
+        <div className="form-group">
+          <label>Actual Time Spent (minutes, optional)</label>
+          <input type="number" min="0" className="input" value={actualMinutes} onChange={(e) => setActualMinutes(e.target.value)} placeholder="Auto-calculated if started & completed" />
+        </div>
+
+        <div className="form-group">
+          <label>Upload Photos, Documents &amp; Videos</label>
+          <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onChange={handleFiles} disabled={uploading} />
+          {uploading && <div style={{ fontSize: 12, color: 'var(--blue)', marginTop: 4 }}>Uploading…</div>}
+          {attachments.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+              {attachments.map((a, idx) => (
+                <div key={idx} className="flex items-center justify-between" style={{ fontSize: 12, padding: '3px 6px', background: 'var(--surface2)', borderRadius: 4 }}>
+                  <a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a>
+                  <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
+                    onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save Update'}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+function FeedbackModal({ task, onClose, onSaved }) {
+  const [rating, setRating] = useState(task.qualityRating ? String(task.qualityRating) : '5');
+  const [feedback, setFeedback] = useState(task.managementFeedback || '');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await dailyTasksApi.feedback(task.id, { qualityRating: Number(rating), managementFeedback: feedback.trim() });
+      showToast('Feedback saved', 'success');
+      onSaved();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to save feedback', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>⭐ Work Quality &amp; Feedback</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{task.title} — {task.assignedToName}</div>
+        <div className="form-group">
+          <label>Quality Rating (1–5)</label>
+          <select className="input" value={rating} onChange={(e) => setRating(e.target.value)}>
+            {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{'⭐'.repeat(n)} ({n}/5)</option>)}
+          </select>
+        </div>
+        <div className="form-group">
+          <label>Management Feedback</label>
+          <textarea className="input" rows={3} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Review comments for employee…" />
+        </div>
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Feedback'}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+function SubmitDailyReportModal({ date, tasks, onClose, onSubmitted }) {
+  const completedDefault = tasks
+    .filter((t) => t.status === 'completed')
+    .map((t) => `✓ ${t.title}${t.remarks ? ` (${t.remarks})` : ''}`)
+    .join('\n');
+  const blockersDefault = tasks
+    .filter((t) => t.status !== 'completed')
+    .map((t) => `• ${t.title} [${t.status}]${t.reason ? ` — ${t.reason}` : ''}${t.expectedDate ? ` (ETA: ${t.expectedDate})` : ''}`)
+    .join('\n');
+
+  const [completedTasks, setCompletedTasks] = useState(completedDefault);
+  const [blockers, setBlockers] = useState(blockersDefault);
+  const [planTomorrow, setPlanTomorrow] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await dailyTasksApi.submitReport({ date, completedTasks, blockers, planTomorrow });
+      showToast('Daily Work Report submitted', 'success');
+      onSubmitted();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to submit daily report', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>📝 Submit Daily Work Report ({date})</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div className="form-group">
+          <label>Completed Tasks Today *</label>
+          <textarea className="input" rows={4} value={completedTasks} onChange={(e) => setCompletedTasks(e.target.value)} required />
+        </div>
+        <div className="form-group">
+          <label>Pending Tasks / Blockers / Reasons</label>
+          <textarea className="input" rows={3} value={blockers} onChange={(e) => setBlockers(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label>Plan for Tomorrow (Optional)</label>
+          <textarea className="input" rows={2} value={planTomorrow} onChange={(e) => setPlanTomorrow(e.target.value)} />
+        </div>
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit Report'}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}

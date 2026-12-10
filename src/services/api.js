@@ -221,6 +221,16 @@ export const meApi = {
 };
 
 // HR admin — leave decisions, payroll compute/generate, productivity, team attendance (admin/hr).
+export const dailyTasksApi = {
+  list:         (params)   => api.get('/daily-tasks', { params }).then(r => r.data),
+  bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
+  updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
+  feedback:     (id, body) => api.post(`/daily-tasks/${id}/feedback`, body).then(r => r.data),
+  carryForward: (body)     => api.post('/daily-tasks/carry-forward', body).then(r => r.data),
+  submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
+  dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),
+};
+
 export const hrApi = {
   leaveDecision:   (id, body) => api.post(`/hr/leaves/${id}/decision`, body).then(r => r.data),
   // Either a month ('2026-09') or a custom range ({ from, to, workingDays? }).
