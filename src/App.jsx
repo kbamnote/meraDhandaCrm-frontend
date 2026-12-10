@@ -32,7 +32,7 @@ const PlatformBroadcastPage  = lazy(() => import('./pages/PlatformBroadcastPage'
 const TasksPage              = lazy(() => import('./pages/TasksPage'));
 const DailyTasksPage         = lazy(() => import('./pages/DailyTasksPage'));
 const SubscriptionsPage      = lazy(() => import('./pages/SubscriptionsPage'));
-const BugReportsPage         = lazy(() => import('./pages/BugReportsPage'));
+// const BugReportsPage         = lazy(() => import('./pages/BugReportsPage'));
 const ChatPage               = lazy(() => import('./pages/ChatPage'));
 const JobCardsPage           = lazy(() => import('./pages/JobCardsPage'));
 const BillingPage            = lazy(() => import('./pages/BillingPage'));
@@ -412,7 +412,7 @@ export default function App() {
                 <Route path="/tasks" element={<SectionGuard path="/tasks"><TasksPage /></SectionGuard>} />
                 <Route path="/daily-tasks" element={<DailyTasksPage />} />
                 <Route path="/subscriptions" element={<SubscriptionsPage />} />
-                <Route path="/bug-reports" element={<BugReportsPage />} />
+                {/* <Route path="/bug-reports" element={<BugReportsPage />} /> */}
                 <Route path="/job-cards" element={<SectionGuard path="/job-cards"><JobCardsPage /></SectionGuard>} />
                 <Route path="/chat" element={<ChatPage />} />
                 <Route path="/billing" element={<BillingPage />} />

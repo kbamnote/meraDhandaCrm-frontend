@@ -661,6 +661,21 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
   const s = data?.summary || {};
   const employees = data?.employees || [];
   const departments = data?.departments || [];
+  const thStyle = {
+    padding: '10px 14px',
+    textAlign: 'left',
+    fontSize: 12,
+    fontWeight: 600,
+    color: 'var(--text2)',
+    borderBottom: '1px solid var(--border)',
+    background: 'var(--surface2, #f8fafc)',
+    whiteSpace: 'nowrap',
+  };
+  const tdStyle = {
+    padding: '10px 14px',
+    borderBottom: '1px solid var(--border)',
+    verticalAlign: 'middle',
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -689,45 +704,35 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
         </div>
       )}
 
-      {/* Employee Performance Comparison */}
+      {/* Department-wise Breakdown (placed above Employee-wise Performance) */}
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-          👥 Employee-wise Performance &amp; Daily Report Status ({s.period || 'daily'}: {s.from} → {s.to})
+          🏢 Department-wise Breakdown
         </div>
-        <table className="table table-sm" style={{ minWidth: 760, margin: 0 }}>
+        <table style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
-              <th>Employee</th>
-              <th>Department</th>
-              <th>Assigned</th>
-              <th>Completed</th>
-              <th>Pending/Hold</th>
-              <th>Overdue</th>
-              <th>Completion</th>
-              <th>Time Spent</th>
-              <th>Quality</th>
-              <th>Daily Report</th>
+              <th style={thStyle}>Department</th>
+              <th style={thStyle}>Assigned</th>
+              <th style={thStyle}>Completed</th>
+              <th style={thStyle}>Pending / Hold</th>
+              <th style={thStyle}>Overdue</th>
+              <th style={thStyle}>Completion %</th>
             </tr>
           </thead>
           <tbody>
-            {employees.map((e) => (
-              <tr key={e.userId}>
-                <td style={{ fontWeight: 600 }}>{e.name}</td>
-                <td>{e.department}</td>
-                <td>{e.total}</td>
-                <td style={{ color: 'var(--green)' }}>{e.completed}</td>
-                <td>{e.pending + e.onHold}</td>
-                <td style={{ color: e.overdue > 0 ? 'var(--red)' : 'inherit' }}>{e.overdue}</td>
-                <td>
-                  <span className={`badge ${e.completionPct >= 80 ? 'badge-green' : e.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
-                    {e.completionPct}%
-                  </span>
-                </td>
-                <td>{e.totalMinutes ? `${e.totalMinutes} min` : '—'}</td>
-                <td>{e.avgRating ? `⭐ ${e.avgRating}` : '—'}</td>
-                <td>
-                  <span className={`badge ${e.reportSubmitted ? 'badge-green' : 'badge-amber'}`}>
-                    {e.reportSubmitted ? '✓ Submitted' : '⏳ Pending'}
+            {!departments.length ? (
+              <tr><td colSpan={6} style={{ ...tdStyle, textAlign: 'center', color: 'var(--text3)', padding: 16 }}>No tasks in selected range.</td></tr>
+            ) : departments.map((d) => (
+              <tr key={d.department}>
+                <td style={{ ...tdStyle, fontWeight: 600 }}>{d.department}</td>
+                <td style={tdStyle}>{d.total}</td>
+                <td style={{ ...tdStyle, color: 'var(--green)' }}>{d.completed}</td>
+                <td style={tdStyle}>{d.pending}</td>
+                <td style={{ ...tdStyle, color: d.overdue > 0 ? 'var(--red)' : 'inherit' }}>{d.overdue}</td>
+                <td style={tdStyle}>
+                  <span className={`badge ${d.completionPct >= 80 ? 'badge-green' : d.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
+                    {d.completionPct}%
                   </span>
                 </td>
               </tr>
@@ -736,33 +741,47 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
         </table>
       </div>
 
-      {/* Department-wise Breakdown */}
+      {/* Employee Performance Comparison */}
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-          🏢 Department-wise Breakdown
+          👥 Employee-wise Performance &amp; Daily Report Status ({s.period || 'daily'}: {s.from} → {s.to})
         </div>
-        <table className="table table-sm" style={{ margin: 0 }}>
+        <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
-              <th>Department</th>
-              <th>Assigned</th>
-              <th>Completed</th>
-              <th>Pending / Hold</th>
-              <th>Overdue</th>
-              <th>Completion %</th>
+              <th style={thStyle}>Employee</th>
+              <th style={thStyle}>Department</th>
+              <th style={thStyle}>Assigned</th>
+              <th style={thStyle}>Completed</th>
+              <th style={thStyle}>Pending/Hold</th>
+              <th style={thStyle}>Overdue</th>
+              <th style={thStyle}>Completion</th>
+              <th style={thStyle}>Time Spent</th>
+              <th style={thStyle}>Quality</th>
+              <th style={thStyle}>Daily Report</th>
             </tr>
           </thead>
           <tbody>
-            {!departments.length ? (
-              <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text3)', padding: 16 }}>No tasks in selected range.</td></tr>
-            ) : departments.map((d) => (
-              <tr key={d.department}>
-                <td style={{ fontWeight: 600 }}>{d.department}</td>
-                <td>{d.total}</td>
-                <td style={{ color: 'var(--green)' }}>{d.completed}</td>
-                <td>{d.pending}</td>
-                <td style={{ color: d.overdue > 0 ? 'var(--red)' : 'inherit' }}>{d.overdue}</td>
-                <td>{d.completionPct}%</td>
+            {employees.map((e) => (
+              <tr key={e.userId}>
+                <td style={{ ...tdStyle, fontWeight: 600 }}>{e.name}</td>
+                <td style={tdStyle}>{e.department}</td>
+                <td style={tdStyle}>{e.total}</td>
+                <td style={{ ...tdStyle, color: 'var(--green)' }}>{e.completed}</td>
+                <td style={tdStyle}>{e.pending + e.onHold}</td>
+                <td style={{ ...tdStyle, color: e.overdue > 0 ? 'var(--red)' : 'inherit' }}>{e.overdue}</td>
+                <td style={tdStyle}>
+                  <span className={`badge ${e.completionPct >= 80 ? 'badge-green' : e.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
+                    {e.completionPct}%
+                  </span>
+                </td>
+                <td style={tdStyle}>{e.totalMinutes ? `${e.totalMinutes} min` : '—'}</td>
+                <td style={tdStyle}>{e.avgRating ? `⭐ ${e.avgRating}` : '—'}</td>
+                <td style={tdStyle}>
+                  <span className={`badge ${e.reportSubmitted ? 'badge-green' : 'badge-amber'}`}>
+                    {e.reportSubmitted ? '✓ Submitted' : '⏳ Pending'}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -775,38 +794,38 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
           <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
             📝 Task Details, Work Proof &amp; Quality Feedback
           </div>
-          <table className="table table-sm" style={{ minWidth: 780, margin: 0 }}>
+          <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr>
-                <th>Task</th>
-                <th>Employee</th>
-                <th>Status</th>
-                <th>Timings</th>
-                <th>Remarks / Proof</th>
-                <th>Feedback</th>
+                <th style={thStyle}>Task</th>
+                <th style={thStyle}>Employee</th>
+                <th style={thStyle}>Status</th>
+                <th style={thStyle}>Timings</th>
+                <th style={thStyle}>Remarks / Proof</th>
+                <th style={thStyle}>Feedback</th>
               </tr>
             </thead>
             <tbody>
               {tasks.map((tk) => (
                 <tr key={tk.id}>
-                  <td>
+                  <td style={tdStyle}>
                     <div style={{ fontWeight: 600 }}>{tk.title}</div>
                     {tk.reason && <div style={{ fontSize: 11, color: 'var(--amber)' }}>Reason: {tk.reason} (ETA: {tk.expectedDate || '—'})</div>}
                   </td>
-                  <td>{tk.assignedToName}</td>
-                  <td><span className={`badge ${(STATUS_META[tk.status] || STATUS_META.pending).badge}`}>{(STATUS_META[tk.status] || STATUS_META.pending).label}</span></td>
-                  <td style={{ fontSize: 11.5 }}>
+                  <td style={tdStyle}>{tk.assignedToName}</td>
+                  <td style={tdStyle}><span className={`badge ${(STATUS_META[tk.status] || STATUS_META.pending).badge}`}>{(STATUS_META[tk.status] || STATUS_META.pending).label}</span></td>
+                  <td style={{ ...tdStyle, fontSize: 11.5 }}>
                     <div>Start: {fmtTime(tk.startedAt)}</div>
                     <div>Done: {fmtTime(tk.completedAt)}</div>
                     {tk.actualMinutes != null && <div>⏱ {tk.actualMinutes}m</div>}
                   </td>
-                  <td style={{ fontSize: 12 }}>
+                  <td style={{ ...tdStyle, fontSize: 12 }}>
                     {tk.remarks && <div>{tk.remarks}</div>}
                     {Array.isArray(tk.attachments) && tk.attachments.map((a, i) => (
                       <div key={i}><a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a></div>
                     ))}
                   </td>
-                  <td>
+                  <td style={tdStyle}>
                     {tk.qualityRating && <div>⭐ {tk.qualityRating}/5</div>}
                     {tk.managementFeedback && <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{tk.managementFeedback}</div>}
                     <button className="btn btn-xs btn-ghost" onClick={() => onFeedback(tk)} style={{ marginTop: 2, border: '1px solid var(--border)' }}>
