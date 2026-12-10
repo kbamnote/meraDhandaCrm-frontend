@@ -150,6 +150,7 @@ const DOC_TYPES = [
   { value: 'proforma', label: 'Proforma Invoice' },
   { value: 'invoice', label: 'Tax Invoice' },
   { value: 'cash', label: 'Cash / Non-GST Bill' },
+  { value: 'challan', label: 'Delivery Challan' },
 ];
 const GST_RATES = ['0', '5', '12', '18', '28'];
 
@@ -367,6 +368,10 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
   const [attachKyc, setAttachKyc] = useState(!!(seed && seed.attachKyc));
   const isCash = type === 'cash';
   const isQuote = type === 'quotation';
+  // Goods sent, nothing billed yet. The money is priced exactly as the bill
+  // will be, but asking what was RECEIVED against it is meaningless — there is
+  // nothing to pay against until the invoice is raised.
+  const isChallan = type === 'challan';
 
   // Bill To — search-and-select (same pattern as the Job Cards client picker),
   // with the selected/typed party editable underneath.
@@ -819,11 +824,21 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
         // Only a quotation has a shelf life. The server defaults to 7 days.
         ...(type === 'quotation' && validDays ? { validDays: Number(validDays) } : {}),
         attachKyc,
-        // Raised FROM a quotation: the create route uses this to close the
-        // quote in the same request, so there is no window where the bill
-        // exists and the quote still looks open.
-        ...(!isEdit && prefill && prefill.quotationId
-          ? { quotationId: prefill.quotationId, quotationNo: prefill.quotationNo }
+        // Raised FROM an earlier document — a quotation, a proforma, or goods
+        // already sent on a challan. The create route uses this to close that
+        // document in the same request, so there is no window where the bill
+        // exists and the offer still looks open.
+        //
+        // This used to carry `quotationId` alone, which meant a proforma
+        // converted to a tax invoice never closed the proforma: the server
+        // reads `proformaId` and the form never sent it. Listing the links
+        // keeps a new kind from being forgotten the same way.
+        ...(!isEdit && prefill
+          ? ['quotation', 'proforma', 'challan'].reduce((acc, k) => (
+            prefill[`${k}Id`]
+              ? { ...acc, [`${k}Id`]: prefill[`${k}Id`], [`${k}No`]: prefill[`${k}No`] }
+              : acc
+          ), {})
           : {}),
         // Set only after the user confirms the credit-limit warning below.
         overrideCreditLimit: overrideCreditLimit || undefined,
@@ -1573,6 +1588,15 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
             </div>
             {/* How long the quoted price stands. Shown only for a quotation,
                 because nothing else expires. */}
+            {isChallan && (
+              <div className="form-group" data-testid="challan-note" style={{
+                fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)',
+                borderRadius: 6, padding: '8px 10px',
+              }}>
+                Goods go out on this challan. Nothing is owed until you raise the
+                bill from it — the challan stays out of the ledger and the GST returns.
+              </div>
+            )}
             {isQuote && (
               <div className="form-group">
                 <label>Valid for (days)</label>

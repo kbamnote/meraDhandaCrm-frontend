@@ -25,6 +25,18 @@ export const COPIES = ['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'T
  */
 export const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
 
+/**
+ * A DELIVERY CHALLAN has its own copy set, and it is not the invoice's.
+ *
+ * Rule 55(2) names three: original for the CONSIGNEE, duplicate for the
+ * TRANSPORTER, triplicate for the CONSIGNOR. Rule 46's wording — "original for
+ * recipient … triplicate for supplier" — belongs to the tax invoice, and a
+ * challan carrying it is describing itself as a document it is not. The
+ * transporter copy is the one that gets checked at a checkpost, so this is
+ * worth getting right.
+ */
+export const CHALLAN_COPIES = ['ORIGINAL FOR CONSIGNEE', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR CONSIGNOR'];
+
 /** How many sheets this kind prints when nobody has chosen. */
 export const defaultCopyCount = (inv) => ((inv && inv.type === 'cash') ? 1 : 3);
 
@@ -55,9 +67,10 @@ export function upiQrUrl(inv) {
 /** The sheets to print, and what each one calls itself. */
 export function copyLabels(inv, copiesWanted) {
   const isCash = inv && inv.type === 'cash';
+  const isChallan = inv && inv.type === 'challan';
   const n = Math.round(Number(copiesWanted));
-  const labels = isCash ? PLAIN_COPIES : COPIES;
-  if (!Number.isFinite(n) || n < 1) return isCash ? [null] : COPIES;
+  const labels = isCash ? PLAIN_COPIES : (isChallan ? CHALLAN_COPIES : COPIES);
+  if (!Number.isFinite(n) || n < 1) return isCash ? [null] : labels;
   const count = Math.min(MAX_COPIES, n);
   // One copy of a cash bill needs no label at all: there is nothing for it
   // to be the original OF.

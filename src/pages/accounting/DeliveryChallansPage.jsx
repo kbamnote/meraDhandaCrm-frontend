@@ -1,267 +1,278 @@
 /**
- * Delivery Challans — /accounting/challans. Track goods dispatch with
- * item-wise quantities, vehicle/driver details, and printable challan view.
+ * Delivery Challan — the list.
+ *
+ * A challan is goods gone out, priced the way they will be billed, with
+ * nothing owed yet. So this opens on the OPEN ones of the last year: those
+ * are the deliveries still waiting for a bill, and they are the only kind
+ * that still needs doing.
+ *
+ * Everything money-shaped comes from the invoice machinery (same items, HSN,
+ * tax, charges and rounding a bill uses), so a challan can never add up
+ * differently from the invoice it becomes. What this page owns is the
+ * acknowledgement — delivered — and turning a delivery into a real bill.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
-import { Kpi, KpiGrid } from '../../components/common/DashboardCharts';
-
-const today = () => new Date().toISOString().slice(0, 10);
+import { showToast } from '../../components/common/toast';
+import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
 
 const S = {
-  title:    { en: 'Delivery Challans', hi: 'डिलीवरी चालान', hinglish: 'Delivery Challans' },
-  newDC:    { en: 'New Challan', hi: 'नया चालान', hinglish: 'New Challan' },
-  dcNo:     { en: 'DC No', hinglish: 'DC No' },
-  date:     { en: 'Date', hinglish: 'Date' },
-  client:   { en: 'Client', hinglish: 'Client' },
-  invoice:  { en: 'Invoice', hinglish: 'Invoice' },
-  job:      { en: 'Job', hinglish: 'Job' },
-  vehicle:  { en: 'Vehicle No', hinglish: 'Vehicle No' },
-  driver:   { en: 'Driver', hinglish: 'Driver' },
-  status:   { en: 'Status', hinglish: 'Status' },
-  actions:  { en: 'Actions', hinglish: 'Actions' },
-  draft:    { en: 'Draft', hinglish: 'Draft' },
-  dispatched:{ en: 'Dispatched', hinglish: 'Dispatched' },
-  delivered:{ en: 'Delivered', hinglish: 'Delivered' },
-  print:    { en: 'Print', hinglish: 'Print' },
-  edit:     { en: 'Edit', hinglish: 'Edit' },
-  delete:   { en: 'Delete', hinglish: 'Delete' },
-  dispatch: { en: 'Dispatch', hinglish: 'Dispatch' },
-  save:     { en: 'Save', hinglish: 'Save' },
-  cancel:   { en: 'Cancel', hinglish: 'Cancel' },
-  close:    { en: 'Close', hinglish: 'Close' },
-  noDC:     { en: 'No delivery challans.', hinglish: 'No challans.' },
-  confirmDelete: { en: 'Delete this challan?', hinglish: 'Delete?' },
-  clientName: { en: 'Client Name', hinglish: 'Client Name' },
-  clientAddr: { en: 'Client Address', hinglish: 'Client Address' },
-  itemName: { en: 'Item', hinglish: 'Item' },
-  qty:      { en: 'Qty', hinglish: 'Qty' },
-  unit:     { en: 'Unit', hinglish: 'Unit' },
-  desc:     { en: 'Description', hinglish: 'Description' },
-  addItem:  { en: '+ Item', hinglish: '+ Item' },
-  removeItem: { en: '✕', hinglish: '✕' },
-  notes:    { en: 'Notes', hinglish: 'Notes' },
-  invoiceNo:{ en: 'Invoice No', hinglish: 'Invoice No' },
-  jobNo:    { en: 'Job No', hinglish: 'Job No' },
-  total:    { en: 'Total', hinglish: 'Total' },
-  count:    { en: 'Challans', hinglish: 'Challans' },
-  dispatchedCt: { en: 'Dispatched', hinglish: 'Dispatched' },
-  deliveredCt:  { en: 'Delivered', hinglish: 'Delivered' },
-  search:   { en: 'Search…', hinglish: 'Search…' },
-  // Print view
-  printTitle: { en: 'DELIVERY CHALLAN', hinglish: 'DELIVERY CHALLAN' },
-  from:     { en: 'From', hinglish: 'From' },
-  to:       { en: 'To', hinglish: 'To' },
-  sno:      { en: 'S.No', hinglish: 'S.No' },
-  item:     { en: 'Item Description', hinglish: 'Item' },
-  quantity: { en: 'Quantity', hinglish: 'Quantity' },
-  sign:     { en: 'Authorized Signatory', hinglish: 'Signatory' },
-  receiver: { en: "Receiver's Signature", hinglish: 'Receiver' },
+  title:     { en: 'Delivery Challan', hi: 'डिलीवरी चालान', hinglish: 'Delivery Challan', gu: 'ડિલિવરી ચલન', mr: 'डिलिव्हरी चलन', mwr: 'डिलीवरी चालान' },
+  create:    { en: 'Create Delivery Challan', hi: 'डिलीवरी चालान बनाएं', hinglish: 'Delivery Challan banayein', gu: 'ડિલિવરી ચલન બનાવો', mr: 'डिलिव्हरी चलन तयार करा', mwr: 'डिलीवरी चालान बणाओ' },
+  search:    { en: 'Search party or number', hi: 'पार्टी या नंबर खोजें', hinglish: 'Party ya number dhundein', gu: 'પાર્ટી કે નંબર શોધો', mr: 'पार्टी किंवा नंबर शोधा', mwr: 'पार्टी या नंबर ढूंढो' },
+  date:      { en: 'Date', hi: 'तारीख', hinglish: 'Date', gu: 'તારીખ', mr: 'तारीख', mwr: 'तारीख' },
+  number:    { en: 'Delivery Challan Number', hi: 'चालान नंबर', hinglish: 'Delivery Challan Number', gu: 'ચલન નંબર', mr: 'चलन नंबर', mwr: 'चालान नंबर' },
+  party:     { en: 'Party Name', hi: 'पार्टी का नाम', hinglish: 'Party Name', gu: 'પાર્ટીનું નામ', mr: 'पार्टीचे नाव', mwr: 'पार्टी रो नाम' },
+  amount:    { en: 'Amount', hi: 'राशि', hinglish: 'Amount', gu: 'રકમ', mr: 'रक्कम', mwr: 'रकम' },
+  status:    { en: 'Status', hi: 'स्थिति', hinglish: 'Status', gu: 'સ્થિતિ', mr: 'स्थिती', mwr: 'स्थिति' },
+  vehicle:   { en: 'Vehicle', hi: 'गाड़ी', hinglish: 'Vehicle', gu: 'વાહન', mr: 'वाहन', mwr: 'गाडी' },
+  none:      { en: 'No delivery challans here yet.', hi: 'अभी कोई चालान नहीं।', hinglish: 'Abhi koi challan nahi.', gu: 'હજી કોઈ ચલન નથી.', mr: 'अजून चलन नाही.', mwr: 'अबै कोई चालान कोनी।' },
+  view:      { en: 'View / Print', hi: 'देखें / प्रिंट', hinglish: 'Dekhein / Print', gu: 'જુઓ / પ્રિન્ટ', mr: 'पहा / प्रिंट', mwr: 'देखो / प्रिंट' },
+  markDelivered: { en: 'Mark delivered', hi: 'डिलीवर हुआ', hinglish: 'Delivered mark karein', gu: 'ડિલિવર થયું', mr: 'डिलिव्हर झाले', mwr: 'डिलीवर हुयो' },
+  reopen:    { en: 'Mark not delivered', hi: 'वापस खोलें', hinglish: 'Wapas kholein', gu: 'ફરી ખોલો', mr: 'पुन्हा उघडा', mwr: 'फेरूं खोलो' },
+  gstShort:  { en: 'GST Bill', hi: 'जीएसटी बिल', hinglish: 'GST Bill', gu: 'જીએસટી બિલ', mr: 'जीएसटी बिल', mwr: 'जीएसटी बिल' },
+  nonGstShort: { en: 'Non-GST', hi: 'नॉन-जीएसटी', hinglish: 'Non-GST', gu: 'નોન-જીએસટી', mr: 'नॉन-जीएसटी', mwr: 'नॉन-जीएसटी' },
+  toInvoice: { en: 'Convert to GST Bill', hi: 'जीएसटी बिल बनाएं', hinglish: 'GST bill banayein', gu: 'જીએસટી બિલ બનાવો', mr: 'जीएसटी बिल करा', mwr: 'जीएसटी बिल बणाओ' },
+  toCash:    { en: 'Convert to Non-GST Bill', hi: 'नॉन-जीएसटी बिल बनाएं', hinglish: 'Non-GST bill banayein', gu: 'નોન-જીએસટી બિલ બનાવો', mr: 'नॉन-जीएसटी बिल करा', mwr: 'नॉन-जीएसटी बिल बणाओ' },
+  billedAs:  { en: 'Billed as', hi: 'बिल बना', hinglish: 'Billed as', gu: 'બિલ થયું', mr: 'बिल झाले', mwr: 'बिल बण्यो' },
+  failed:    { en: 'Something went wrong', hi: 'कुछ गलत हो गया', hinglish: 'Kuch galat ho gaya', gu: 'કંઈક ખોટું થયું', mr: 'काहीतरी चुकले', mwr: 'कीं गलत हो ग्यो' },
+  done:      { en: 'Updated', hi: 'अपडेट हुआ', hinglish: 'Update ho gaya', gu: 'અપડેટ થયું', mr: 'अपडेट झाले', mwr: 'अपडेट हुयो' },
+  last365:   { en: 'Last 365 Days', hi: 'पिछले 365 दिन', hinglish: 'Last 365 Days', gu: 'છેલ્લા 365 દિવસ', mr: 'मागील 365 दिवस', mwr: 'पाछला 365 दिन' },
+  unbilled:  { en: 'Sent, not yet billed', hi: 'भेजा, बिल बाकी', hinglish: 'Bheja, bill baaki', gu: 'મોકલ્યું, બિલ બાકી', mr: 'पाठवले, बिल बाकी', mwr: 'भेज्यो, बिल बाकी' },
 };
 
-const STATUS_COLORS = { draft: 'var(--text3)', dispatched: 'var(--amber)', delivered: 'var(--green)' };
+/** 'converted' is shown as Billed — that is the word the shop floor uses. */
+const STATUS_LABEL = {
+  open: 'Open', delivered: 'Delivered', converted: 'Billed', all: 'All',
+};
+const STATUS_TONE = {
+  open: 'badge-amber', delivered: 'badge-green', converted: 'badge-blue',
+};
+
+const inr = (n) => '₹' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN');
+const pretty = (iso) => {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-');
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${d} ${MON[Number(m) - 1] || ''} ${y}`;
+};
 
 export default function DeliveryChallansPage() {
   const t = useT(S);
-  const [dcs, setDcs] = useState([]);
-  const [showForm, setShowForm] = useState(false);
-  const [editItem, setEditItem] = useState(null);
-  const [printItem, setPrintItem] = useState(null);
+  const navigate = useNavigate();
+  const [status, setStatus] = useState('open');
   const [q, setQ] = useState('');
-  const [form, setForm] = useState(emptyForm());
-  const [saving, setSaving] = useState(false);
-  const [companyName, setCompanyName] = useState('');
-  const printRef = useRef();
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  // The challan being billed: its priced body, handed to the ordinary invoice
+  // form so nothing about the money is recomputed differently here.
+  const [converting, setConverting] = useState(null);
+  const [menu, setMenu] = useState(null);
 
-  function emptyForm() {
-    return { date: today(), clientName: '', clientId: '', clientAddress: '', invoiceNo: '', invoiceId: '', jobNo: '', jobId: '', vehicleNo: '', driverName: '', items: [{ name: '', qty: 1, unit: 'pcs', description: '' }], notes: '' };
-  }
+  const load = useCallback(async () => {
+    setBusy(true);
+    try { setData(await accountingApi.deliveryChallans({ status })); }
+    catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }
+    finally { setBusy(false); }
+  }, [status, t]);
 
-  const load = () => accountingApi.deliveryChallans().then(setDcs).catch(() => setDcs([]));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    if (!q) return dcs;
-    const s = q.toLowerCase();
-    return dcs.filter((d) => (d.dcNo || '').toLowerCase().includes(s) || (d.clientName || '').toLowerCase().includes(s));
-  }, [dcs, q]);
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = (data && data.rows) || [];
+    if (!needle) return list;
+    return list.filter((r) => `${r.clientName || ''} ${r.invoiceNo || ''}`.toLowerCase().includes(needle));
+  }, [data, q]);
 
-  const countBy = (st) => dcs.filter((d) => d.status === st).length;
+  // A challan is stored in `invoices`, so the invoice viewer already renders
+  // and prints it — it reads the collection by id and does not care which
+  // kind of document it is.
+  const open = (row) => navigate(`/invoice-view?id=${encodeURIComponent(row.id)}`);
 
-  const openNew = () => { setEditItem(null); setForm(emptyForm()); setShowForm(true); };
-  const openEdit = (dc) => {
-    setEditItem(dc);
-    setForm({
-      date: dc.date || today(), clientName: dc.clientName || '', clientId: dc.clientId || '',
-      clientAddress: dc.clientAddress || '', invoiceNo: dc.invoiceNo || '', invoiceId: dc.invoiceId || '',
-      jobNo: dc.jobNo || '', jobId: dc.jobId || '', vehicleNo: dc.vehicleNo || '', driverName: dc.driverName || '',
-      items: (dc.items && dc.items.length > 0 ? dc.items : [{ name: '', qty: 1, unit: 'pcs', description: '' }]),
-      notes: dc.notes || '',
-    });
-    setShowForm(true);
-  };
-
-  const save = async () => {
-    if (!form.clientName || form.items.length === 0) return;
-    setSaving(true);
+  const setStatusOf = async (row, next) => {
     try {
-      if (editItem) { await accountingApi.updateDC(editItem.id, form); }
-      else { await accountingApi.createDC(form); }
-      setShowForm(false); load();
-    } catch (e) { alert(e?.response?.data?.error || 'Save failed'); }
-    setSaving(false);
+      await accountingApi.setChallanStatus(row.id, { status: next });
+      showToast(t('done'), 'success');
+      setMenu(null);
+      await load();
+    } catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }
   };
 
-  const markDispatched = async (id) => {
-    try { await accountingApi.updateDC(id, { status: 'dispatched', dispatchDate: today() }); load(); } catch (e) { alert('Failed'); }
-  };
-
-  const removeDC = async (id) => {
-    if (!window.confirm(t('confirmDelete'))) return;
-    try { await accountingApi.deleteDC(id); load(); } catch (e) { alert('Failed'); }
-  };
-
-  const addItem = () => setForm({ ...form, items: [...form.items, { name: '', qty: 1, unit: 'pcs', description: '' }] });
-  const removeItem = (i) => setForm({ ...form, items: form.items.filter((_, idx) => idx !== i) });
-  const updateItem = (i, key, val) => { const items = [...form.items]; items[i] = { ...items[i], [key]: val }; setForm({ ...form, items }); };
-
-  // Print function
-  const printDC = (dc) => {
-    const w = window.open('', '_blank', 'width=800,height=600');
-    if (!w) return;
-    w.document.write(`<html><head><title>${dc.dcNo}</title><style>
-      body{font-family:Arial,sans-serif;padding:24px;color:#111;font-size:13px}
-      h2{text-align:center;margin:0 0 4px;font-size:18px} .sub{text-align:center;color:#666;font-size:11px;margin-bottom:16px}
-      .row{display:flex;justify-content:space-between;margin-bottom:4px} .lbl{font-weight:600}
-      table{width:100%;border-collapse:collapse;margin:12px 0}
-      th,td{border:1px solid #ccc;padding:5px 8px;text-align:left;font-size:12px}
-      th{background:#f4f4f4;font-weight:700}
-      .sig{display:flex;justify-content:space-between;margin-top:40px;font-size:11px}
-      .sig div{width:40%;border-top:1px solid #999;padding-top:4px;text-align:center}
-    </style></head><body>`);
-    w.document.write(`<h2>${t('printTitle')}</h2>`);
-    w.document.write(`<div class="sub">${dc.dcNo} · ${dc.date}</div>`);
-    w.document.write(`<div class="row"><div><span class="lbl">${t('from')}:</span> ${companyName || '—'}</div><div><span class="lbl">${t('to')}:</span> ${dc.clientName}${dc.clientAddress ? '<br>' + dc.clientAddress : ''}</div></div>`);
-    if (dc.vehicleNo || dc.driverName) w.document.write(`<div class="row"><div><span class="lbl">${t('vehicle')}:</span> ${dc.vehicleNo || '—'}</div><div><span class="lbl">${t('driver')}:</span> ${dc.driverName || '—'}</div></div>`);
-    if (dc.invoiceNo || dc.jobNo) w.document.write(`<div class="row"><div>${dc.invoiceNo ? `<span class="lbl">${t('invoiceNo')}:</span> ${dc.invoiceNo}` : ''}</div><div>${dc.jobNo ? `<span class="lbl">${t('jobNo')}:</span> ${dc.jobNo}` : ''}</div></div>`);
-    w.document.write('<table><thead><tr><th>' + t('sno') + '</th><th>' + t('item') + '</th><th>' + t('quantity') + '</th><th>' + t('desc') + '</th></tr></thead><tbody>');
-    (dc.items || []).forEach((it, i) => {
-      w.document.write(`<tr><td>${i + 1}</td><td>${it.name || '—'}</td><td>${it.qty} ${it.unit || 'pcs'}</td><td>${it.description || ''}</td></tr>`);
-    });
-    w.document.write('</tbody></table>');
-    if (dc.notes) w.document.write(`<div style="margin-top:8px"><b>Notes:</b> ${dc.notes}</div>`);
-    w.document.write(`<div class="sig"><div>${t('sign')}</div><div>${t('receiver')}</div></div>`);
-    w.document.write('</body></html>');
-    w.document.close(); w.focus(); w.print();
+  /**
+   * Open the ordinary invoice form with the challan's priced body in it. The
+   * form POSTs to the usual create route, which is what links the two and
+   * closes the challan — so there is no second copy of invoice creation here.
+   */
+  const convert = async (row, to = 'invoice') => {
+    setMenu(null);
+    try {
+      setConverting({ to, draft: await accountingApi.offerDraft(row.id, to) });
+    } catch (e) {
+      showToast(e.response?.data?.error || t('failed'), 'error');
+    }
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+    <div data-legacy-id="page-accounting-challans">
+      <div className="flex items-center justify-between mb-4" style={{ gap: 10, flexWrap: 'wrap' }}>
         <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
-        <button className="btn btn-primary" onClick={openNew}>+ {t('newDC')}</button>
+        <button className="btn btn-primary btn-sm" data-testid="dc-create"
+          onClick={() => setCreating(true)}>{t('create')}</button>
       </div>
 
-      <KpiGrid>
-        <Kpi label={t('count')} value={dcs.length} icon="🚚" color="var(--text)" />
-        <Kpi label={t('draft')} value={countBy('draft')} icon="📝" color="var(--text3)" />
-        <Kpi label={t('dispatchedCt')} value={countBy('dispatched')} icon="🚛" color="var(--amber)" />
-        <Kpi label={t('deliveredCt')} value={countBy('delivered')} icon="✅" color="var(--green)" />
-      </KpiGrid>
+      <div className="flex items-center mb-4" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input className="input" style={{ maxWidth: 240 }} placeholder={`🔍 ${t('search')}`}
+          value={q} onChange={(e) => setQ(e.target.value)} />
+        <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>📅 {t('last365')}</span>
+        <select className="input" style={{ maxWidth: 220 }} value={status} data-testid="dc-status-filter"
+          onChange={(e) => setStatus(e.target.value)}>
+          {['open', 'delivered', 'converted', 'all'].map((k) => (
+            <option key={k} value={k}>
+              {STATUS_LABEL[k]}{data && data.counts && data.counts[k] !== undefined ? ` (${data.counts[k]})` : ''}
+            </option>
+          ))}
+        </select>
+        {/* The figure that matters here: goods out of the door with no bill
+            against them yet. */}
+        {data && data.openValue > 0 && (
+          <span data-testid="dc-open-value" style={{ fontSize: 12.5, color: 'var(--text2)' }}>
+            {t('unbilled')}: <b style={{ color: 'var(--amber)' }}>{inr(data.openValue)}</b>
+          </span>
+        )}
+        {busy ? <span style={{ fontSize: 12, color: 'var(--text3)' }}>…</span> : null}
+      </div>
 
-      <input type="text" placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)}
-        style={{ width: '100%', maxWidth: 320, padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, marginBottom: 12, boxSizing: 'border-box' }} />
-
-      {filtered.length === 0 ? (
-        <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('noDC')}</div>
-      ) : (
-        <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table table-sm" style={{ minWidth: 700, margin: 0 }}>
-            <thead>
-              <tr>
-                <th>{t('dcNo')}</th><th>{t('date')}</th><th>{t('client')}</th>
-                <th>{t('invoice')}</th><th>{t('vehicle')}</th><th>{t('status')}</th>
-                <th style={{ width: 160 }}>{t('actions')}</th>
-              </tr>
-            </thead>
+      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+        {!rows.length ? (
+          <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>
+        ) : (
+          <table className="crm-table">
+            <thead><tr>
+              <th>{t('date')}</th><th>{t('number')}</th><th>{t('party')}</th>
+              <th>{t('vehicle')}</th><th>{t('amount')}</th><th>{t('status')}</th><th />
+            </tr></thead>
             <tbody>
-              {filtered.map((dc) => (
-                <tr key={dc.id}>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>{dc.dcNo}</td>
-                  <td style={{ fontSize: 12 }}>{dc.date}</td>
-                  <td>{dc.clientName}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{dc.invoiceNo || '—'}</td>
-                  <td style={{ fontSize: 12 }}>{dc.vehicleNo || '—'}</td>
+              {rows.map((r) => (
+                <tr key={r.id} data-testid="dc-row">
+                  <td style={{ whiteSpace: 'nowrap' }}>{pretty(r.date)}</td>
+                  {/* The number is the thing people reach for, so it is what
+                      opens the document. */}
                   <td>
-                    <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 600, background: STATUS_COLORS[dc.status] || 'var(--text3)', color: '#fff' }}>
-                      {t(dc.status || 'draft')}
-                    </span>
+                    <button type="button" className="btn btn-ghost btn-xs" data-testid="dc-open"
+                      style={{ fontFamily: 'monospace', padding: 0, color: 'var(--blue)' }}
+                      onClick={() => open(r)}>
+                      {r.invoiceNo}
+                    </button>
                   </td>
+                  <td>{r.clientName || '—'}</td>
+                  <td style={{ fontSize: 12.5, color: 'var(--text2)' }}>{r.vehicleNo || '—'}</td>
+                  <td style={{ fontWeight: 600 }}>{inr(r.total)}</td>
                   <td>
-                    <button className="btn btn-xs btn-ghost" onClick={() => printDC(dc)}>{t('print')}</button>
-                    {dc.status === 'draft' && <button className="btn btn-xs btn-ghost" style={{ color: 'var(--amber)' }} onClick={() => markDispatched(dc.id)}>{t('dispatch')}</button>}
-                    {dc.status === 'draft' && <button className="btn btn-xs btn-ghost" onClick={() => openEdit(dc)}>{t('edit')}</button>}
-                    <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeDC(dc.id)}>{t('delete')}</button>
+                    {r.status === 'converted' ? (
+                      <span className="badge badge-blue" title={`${t('billedAs')} ${r.convertedToInvoiceNo || ''}`}>
+                        {STATUS_LABEL.converted}
+                      </span>
+                    ) : (
+                      <span className={`badge ${STATUS_TONE[r.status] || 'badge-amber'}`}>
+                        {STATUS_LABEL[r.status]}
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ position: 'relative', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button className="btn btn-xs" data-testid="dc-view-row"
+                      title="Open this delivery challan"
+                      style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
+                      onClick={() => open(r)}>👁 {t('view')}</button>
+                    {r.status === 'converted' ? (
+                      <span style={{ fontSize: 12, color: 'var(--text3)', marginRight: 4 }}>
+                        {t('billedAs')} <b>{r.convertedToInvoiceNo}</b>
+                      </span>
+                    ) : (
+                      <>
+                        {/* Goods are out; billing them is the next thing that
+                            happens, so it sits on the row rather than in a menu. */}
+                        <button className="btn btn-xs" data-testid="dc-to-invoice-row"
+                          title="Raise the GST tax invoice for these goods"
+                          style={{ marginRight: 4, background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 12 }}
+                          onClick={() => convert(r, 'invoice')}>🧾 {t('gstShort')}</button>
+                        <button className="btn btn-xs" data-testid="dc-to-cash-row"
+                          title="Raise a non-GST bill for these goods"
+                          style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
+                          onClick={() => convert(r, 'cash')}>💵 {t('nonGstShort')}</button>
+                      </>
+                    )}
+                    <button className="btn btn-ghost btn-xs" data-testid="dc-menu"
+                      onClick={() => setMenu(menu === r.id ? null : r.id)}>⋮</button>
+                    {menu === r.id && (
+                      <>
+                        <div onClick={() => setMenu(null)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
+                        <div className="card" style={{
+                          position: 'absolute', right: 8, top: '100%', zIndex: 6,
+                          padding: 4, minWidth: 200, textAlign: 'left',
+                        }}>
+                          <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
+                            onClick={() => open(r)}>👁 {t('view')}</button>
+                          {r.status === 'converted' ? (
+                            <div style={{ padding: 8, fontSize: 12.5, color: 'var(--text3)' }}>
+                              {t('billedAs')} <b>{r.convertedToInvoiceNo}</b>
+                            </div>
+                          ) : (
+                            <>
+                              {r.status !== 'delivered' && (
+                                <button className="btn btn-ghost btn-xs" data-testid="dc-mark-delivered"
+                                  style={{ width: '100%', textAlign: 'left' }}
+                                  onClick={() => setStatusOf(r, 'delivered')}>✅ {t('markDelivered')}</button>
+                              )}
+                              {r.status === 'delivered' && (
+                                <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
+                                  onClick={() => setStatusOf(r, 'open')}>↩ {t('reopen')}</button>
+                              )}
+                              <button className="btn btn-ghost btn-xs" data-testid="dc-convert"
+                                style={{ width: '100%', textAlign: 'left', color: 'var(--green)' }}
+                                onClick={() => convert(r, 'invoice')}>🧾 {t('toInvoice')}</button>
+                              <button className="btn btn-ghost btn-xs" data-testid="dc-to-cash"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                onClick={() => convert(r, 'cash')}>💵 {t('toCash')}</button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        )}
+      </div>
+
+      {creating && (
+        <CreateInvoiceFlow
+          forceType="challan"
+          onClose={() => setCreating(false)}
+          onCreated={(dc) => {
+            setCreating(false);
+            load();
+            if (dc && dc.id) navigate('/invoice-view?id=' + encodeURIComponent(dc.id));
+          }}
+        />
       )}
 
-      {/* Modal Form */}
-      {showForm && (
-        <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', zIndex: 1000, padding: '40px 16px 24px', overflowY: 'auto' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}>
-          <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 600, padding: 20, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{editItem ? `${t('edit')} ${editItem.dcNo}` : t('newDC')}</h3>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={() => setShowForm(false)}
-                style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div className="form-group"><label>{t('date')}</label><input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
-              <div className="form-group"><label>{t('clientName')}</label><input className="input" value={form.clientName} onChange={(e) => setForm({ ...form, clientName: e.target.value })} /></div>
-              <div className="form-group" style={{ gridColumn: '1 / -1' }}><label>{t('clientAddr')}</label><input className="input" value={form.clientAddress} onChange={(e) => setForm({ ...form, clientAddress: e.target.value })} /></div>
-              <div className="form-group"><label>{t('invoiceNo')}</label><input className="input" value={form.invoiceNo} onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })} /></div>
-              <div className="form-group"><label>{t('jobNo')}</label><input className="input" value={form.jobNo} onChange={(e) => setForm({ ...form, jobNo: e.target.value })} /></div>
-              <div className="form-group"><label>{t('vehicle')}</label><input className="input" value={form.vehicleNo} onChange={(e) => setForm({ ...form, vehicleNo: e.target.value })} /></div>
-              <div className="form-group"><label>{t('driver')}</label><input className="input" value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} /></div>
-            </div>
-
-            <div style={{ marginBottom: 12 }}>
-              {form.items.map((it, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 2fr auto', gap: 6, marginBottom: 6, alignItems: 'center' }}>
-                  <input className="input" placeholder={t('itemName')} value={it.name} onChange={(e) => updateItem(i, 'name', e.target.value)} />
-                  <input className="input" type="number" min="0" placeholder={t('qty')} value={it.qty} onChange={(e) => updateItem(i, 'qty', e.target.value)} />
-                  <input className="input" placeholder={t('unit')} value={it.unit} onChange={(e) => updateItem(i, 'unit', e.target.value)} />
-                  <input className="input" placeholder={t('desc')} value={it.description} onChange={(e) => updateItem(i, 'description', e.target.value)} />
-                  {form.items.length > 1 && <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeItem(i)}>{t('removeItem')}</button>}
-                </div>
-              ))}
-              <button className="btn btn-xs btn-ghost" onClick={addItem}>+ {t('addItem')}</button>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 14 }}>
-              <label>{t('notes')}</label>
-              <textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowForm(false)}>{t('cancel')}</button>
-              <button className="btn btn-primary" disabled={saving || !form.clientName} onClick={save}>{saving ? '…' : t('save')}</button>
-            </div>
-          </div>
-        </div>
+      {converting && (
+        <CreateInvoiceFlow
+          forceType={converting.to}
+          prefill={converting.draft}
+          onClose={() => setConverting(null)}
+          onCreated={(inv) => {
+            setConverting(null);
+            load();
+            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`);
+          }}
+        />
       )}
     </div>
   );

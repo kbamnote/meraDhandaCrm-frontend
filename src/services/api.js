@@ -522,11 +522,11 @@ export const accountingApi = {
   payPurchaseInvoice:    (id, body) => api.post(`/accounting/purchase-invoice/${id}/payment`, body).then(r => r.data),
   // Client Ledger
   clientLedger:  (clientId) => api.get(`/accounting/client-ledger/${clientId}`).then(r => r.data),
-  // Delivery Challans
-  deliveryChallans: ()        => api.get('/accounting/delivery-challans').then(r => r.data),
-  createDC:      (body)     => api.post('/accounting/delivery-challans', body).then(r => r.data),
-  updateDC:      (id, body) => api.put(`/accounting/delivery-challans/${id}`, body).then(r => r.data),
-  deleteDC:      (id)       => api.delete(`/accounting/delivery-challans/${id}`).then(r => r.data),
+  // Delivery Challans. A challan is stored in `invoices` with type 'challan',
+  // so creating, editing and printing one goes through the ordinary invoice
+  // calls — only the list and the delivery acknowledgement are its own.
+  deliveryChallans: (params) => api.get('/accounting/delivery-challans', { params }).then(r => r.data),
+  setChallanStatus: (id, body) => api.post(`/accounting/challan/${id}/status`, body).then(r => r.data),
   // Recurring Invoices
   recurringInvoices: ()     => api.get('/accounting/recurring-invoices').then(r => r.data),
   createRecurringInvoice: (body) => api.post('/accounting/recurring-invoices', body).then(r => r.data),

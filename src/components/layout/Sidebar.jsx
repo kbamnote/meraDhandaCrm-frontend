@@ -188,7 +188,7 @@ const SECTIONS = [
       { to: '/accounting/gst',   label: '🧮 GST',              legacy: 'page-accounting-gst' },
       { to: '/accounting/credit-notes', label: '📝 Credit Notes', legacy: 'page-accounting-credit-notes' },
       { to: '/accounting/debit-notes',  label: '📝 Debit Notes',  legacy: 'page-accounting-debit-notes' },
-      { to: '/accounting/challans',     label: '🚚 Challans',     legacy: 'page-accounting-challans' },
+      { to: '/accounting/challans',     label: '🚚 Delivery Challan', legacy: 'page-accounting-challans' },
       { to: '/accounting/recurring',    label: '🔁 Recurring',     legacy: 'page-accounting-recurring' },
       { to: '/accounting/branches',     label: '🏬 Branches',      legacy: 'page-accounting-branches' },
       { to: '/accounting/search',       label: '🔍 Search',        legacy: 'page-accounting-search' },

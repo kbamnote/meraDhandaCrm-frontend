@@ -32,14 +32,23 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  * draws the same card.
  */
 /**
- * The kinds that are offers, not bills — the frontend's copy of the
- * backend's NON_LEDGER_KINDS (config/invoiceKinds.js). An offer is priced
- * and printable but nothing is owed on it: it stays out of Total Sales, out
- * of the ledger, and out of the bills a receipt can be allocated to. So it
+ * The kinds that are NOT bills — the frontend's copy of the backend's
+ * NON_LEDGER_KINDS (config/invoiceKinds.js). Such a document is priced and
+ * printable but nothing is owed on it: it stays out of Total Sales, out of
+ * the ledger, and out of the bills a receipt can be allocated to. So it
  * carries no payment status, and no Record payment / Credit note / Debit
  * note button.
+ *
+ * A DELIVERY CHALLAN is here for the same reason from the other direction:
+ * the goods have gone out but the tax invoice has not been raised, so
+ * counting it as a sale would bill the customer twice over in the totals —
+ * once for the delivery and again for the invoice that follows it.
+ *
+ * Two copies of one list is a trap: this one must be changed whenever the
+ * backend's is. challan-verify.js checks the backend half; offerConvert's
+ * test checks this half.
  */
-export const OFFER_KINDS = ['proforma', 'quotation'];
+export const OFFER_KINDS = ['proforma', 'quotation', 'challan'];
 export const isOffer = (kind) => OFFER_KINDS.includes(kind);
 
 export const INVOICE_LIST_FIELDS = [

@@ -17,6 +17,7 @@ const PREFETCH_LOADERS = {
   '/accounting/items': () => import('../pages/accounting/ItemsPage'),
   '/accounting/cash': () => import('../pages/accounting/CashBankPage'),
   '/quotations': () => import('../pages/accounting/QuotationsPage'),
+  '/accounting/challans': () => import('../pages/accounting/DeliveryChallansPage'),
   '/payments/in': () => import('../pages/accounting/PaymentsPage'),
   '/payments/out': () => import('../pages/accounting/PaymentsPage'),
   '/hr-attendance': () => import('../pages/HrAttendancePage'),
