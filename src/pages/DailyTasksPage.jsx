@@ -167,6 +167,18 @@ export default function DailyTasksPage() {
     }
   };
 
+  const deleteTask = async (tk) => {
+    if (!window.confirm(`Delete daily task "${tk.title}"?`)) return;
+    try {
+      await dailyTasksApi.remove(tk.id);
+      showToast('Daily task deleted', 'success');
+      loadTasks();
+      if (isMgr) loadDashboard();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to delete task', 'error');
+    }
+  };
+
   const myTasksForToday = useMemo(() => {
     const uid = user?.uid;
     if (!isMgr || tab === 'my') {
@@ -271,6 +283,7 @@ export default function DailyTasksPage() {
                     onUpdate={() => setUpdatingTask(tk)}
                     onFeedback={() => setFeedbackTask(tk)}
                     onCarryForward={() => carryForwardAll([tk.id])}
+                    onDelete={() => deleteTask(tk)}
                   />
                 ))}
               </div>
@@ -294,6 +307,7 @@ export default function DailyTasksPage() {
                   onStart={() => quickStart(tk)}
                   onUpdate={() => setUpdatingTask(tk)}
                   onFeedback={() => setFeedbackTask(tk)}
+                  onDelete={() => deleteTask(tk)}
                 />
               ))}
             </div>
@@ -372,7 +386,7 @@ function TabBtn({ active, onClick, children }) {
   );
 }
 
-function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward }) {
+function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward, onDelete }) {
   const st = STATUS_META[tk.status] || STATUS_META.pending;
   const od = isOverdue(tk, today);
   return (
@@ -445,6 +459,12 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
           {isMgr && onCarryForward && tk.status !== 'completed' && (
             <button className="btn btn-xs btn-ghost" onClick={onCarryForward} style={{ border: '1px solid var(--border)' }}>
               ↪ Carry Forward
+            </button>
+          )}
+          {isMgr && onDelete && (
+            <button className="btn btn-xs btn-ghost" onClick={onDelete}
+              style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }}>
+              🗑 Delete
             </button>
           )}
         </div>

@@ -226,6 +226,7 @@ export const dailyTasksApi = {
   bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
   updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
   feedback:     (id, body) => api.post(`/daily-tasks/${id}/feedback`, body).then(r => r.data),
+  remove:       (id)       => api.delete(`/daily-tasks/${id}`).then(r => r.data),
   carryForward: (body)     => api.post('/daily-tasks/carry-forward', body).then(r => r.data),
   submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
   dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),

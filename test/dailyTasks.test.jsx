@@ -8,6 +8,7 @@ const carryCalls = [];
 const feedbackCalls = [];
 const reportCalls = [];
 const uploadCalls = [];
+const deleteCalls = [];
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {},
@@ -76,6 +77,7 @@ vi.mock('../src/services/api.js', async () => {
       bulkAssign: vi.fn(async (body) => { bulkCalls.push(body); return { createdCount: 2, tasks: [] }; }),
       updateStatus: vi.fn(async (id, body) => { statusCalls.push({ id, body }); return { id, ...body }; }),
       feedback: vi.fn(async (id, body) => { feedbackCalls.push({ id, body }); return { id, ...body }; }),
+      remove: vi.fn(async (id) => { deleteCalls.push(id); return { ok: true, id }; }),
       carryForward: vi.fn(async (body) => { carryCalls.push(body); return { carriedCount: 1 }; }),
       submitReport: vi.fn(async (body) => { reportCalls.push(body); return { id: 'dr1' }; }),
       dashboard: vi.fn(async () => ({
@@ -189,5 +191,19 @@ describe('Daily Tasks Module QA', () => {
     fireEvent.change(within(fbForm).getByPlaceholderText(/Review comments/), { target: { value: 'Well done' } });
     fireEvent.submit(fbForm);
     await waitFor(() => expect(feedbackCalls[0]).toEqual({ id: 'dt1', body: { qualityRating: 5, managementFeedback: 'Well done' } }));
+  });
+
+  it('allows manager to delete a daily task after confirmation', async () => {
+    deleteCalls.length = 0;
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      renderScreen(DailyTasksPage);
+      await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
+      const delBtns = screen.getAllByText('🗑 Delete');
+      fireEvent.click(delBtns[delBtns.length - 1]);
+      await waitFor(() => expect(deleteCalls).toContain('dt1'));
+    } finally {
+      confirmSpy.mockRestore();
+    }
   });
 });
