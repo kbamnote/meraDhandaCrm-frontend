@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
 const bulkCalls = [];
 const statusCalls = [];
 const carryCalls = [];
+const feedbackCalls = [];
+const reportCalls = [];
+const uploadCalls = [];
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {},
@@ -30,6 +33,12 @@ vi.mock('../src/services/api.js', async () => {
   const actual = await vi.importActual('../src/services/api.js');
   return {
     ...actual,
+    uploadApi: {
+      upload: vi.fn(async (file) => {
+        uploadCalls.push(file.name);
+        return { url: `https://cdn.example.com/${file.name}` };
+      }),
+    },
     dailyTasksApi: {
       list: vi.fn(async () => ({
         tasks: [
@@ -66,9 +75,9 @@ vi.mock('../src/services/api.js', async () => {
       })),
       bulkAssign: vi.fn(async (body) => { bulkCalls.push(body); return { createdCount: 2, tasks: [] }; }),
       updateStatus: vi.fn(async (id, body) => { statusCalls.push({ id, body }); return { id, ...body }; }),
-      feedback: vi.fn(async () => ({})),
+      feedback: vi.fn(async (id, body) => { feedbackCalls.push({ id, body }); return { id, ...body }; }),
       carryForward: vi.fn(async (body) => { carryCalls.push(body); return { carriedCount: 1 }; }),
-      submitReport: vi.fn(async () => ({ id: 'dr1' })),
+      submitReport: vi.fn(async (body) => { reportCalls.push(body); return { id: 'dr1' }; }),
       dashboard: vi.fn(async () => ({
         summary: { period: 'daily', from: '2026-12-10', to: '2026-12-10', total: 2, completed: 1, inProgress: 0, pending: 1, onHold: 0, overdue: 0, completionPct: 50 },
         employees: [{ userId: 'u1', name: 'Ravi', department: 'Design', total: 2, completed: 1, pending: 1, onHold: 0, overdue: 0, completionPct: 50, totalMinutes: 45, avgRating: 4.5, reportSubmitted: true }],
@@ -84,20 +93,62 @@ beforeEach(() => {
   bulkCalls.length = 0;
   statusCalls.length = 0;
   carryCalls.length = 0;
+  feedbackCalls.length = 0;
+  reportCalls.length = 0;
+  uploadCalls.length = 0;
 });
 
-describe('Daily Tasks Module', () => {
+describe('Daily Tasks Module QA', () => {
   it('parses pasted task lines cleanly', () => {
     const out = parseTaskLines('1. Call client\n- Check vinyl stock\n* [ ] Print cards\n\n2) Dispatch order');
     expect(out).toEqual(['Call client', 'Check vinyl stock', 'Print cards', 'Dispatch order']);
   });
 
-  it('shows today tasks and previous pending tasks with carry forward', async () => {
+  it('shows today tasks, quick start, and previous pending tasks with carry forward', async () => {
     renderScreen(DailyTasksPage);
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     expect(screen.getByText('Old pending proof')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByText(/▶ Start/)[0]);
+    await waitFor(() => expect(statusCalls[0]).toEqual({ id: 'dt1', body: { status: 'in_progress' } }));
+
     fireEvent.click(screen.getByText(/Carry Forward All to Today/));
     await waitFor(() => expect(carryCalls.length).toBe(1));
+  });
+
+  it('enforces mandatory reason for Pending/On Hold and saves Completed with file upload & remarks', async () => {
+    renderScreen(DailyTasksPage);
+    await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
+
+    // Open Update Progress modal for dt1
+    const card = screen.getByText('Print flex banner').closest('.card');
+    fireEvent.click(within(card).getByText('Update Progress'));
+    await waitFor(() => expect(screen.getByText('Update Task Progress')).toBeTruthy());
+
+    const form = screen.getByText('Update Task Progress').closest('form');
+    const selects = form.querySelectorAll('select');
+    fireEvent.change(selects[0], { target: { value: 'on_hold' } });
+
+    // Try submitting without reason -> blocked
+    fireEvent.submit(form);
+    expect(statusCalls.length).toBe(0);
+
+    // Switch to Completed, upload file, add remarks & actualMinutes
+    fireEvent.change(selects[0], { target: { value: 'completed' } });
+    const fileInput = form.querySelector('input[type="file"]');
+    const file = new File(['img'], 'proof.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await waitFor(() => expect(uploadCalls).toEqual(['proof.png']));
+
+    fireEvent.change(within(form).getByPlaceholderText(/Progress notes/), { target: { value: 'Finished banner' } });
+    fireEvent.change(within(form).getByPlaceholderText(/Auto-calculated/), { target: { value: '35' } });
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(statusCalls.length).toBe(1));
+    expect(statusCalls[0].body.status).toBe('completed');
+    expect(statusCalls[0].body.remarks).toBe('Finished banner');
+    expect(statusCalls[0].body.actualMinutes).toBe(35);
+    expect(statusCalls[0].body.attachments[0].name).toBe('proof.png');
   });
 
   it('supports copy & paste bulk assignment to multiple employees', async () => {
@@ -114,11 +165,29 @@ describe('Daily Tasks Module', () => {
     expect(bulkCalls[0].assignees).toEqual(['u2', 'u1']);
   });
 
-  it('renders management dashboard with employee and department metrics', async () => {
+  it('renders management dashboard, quality feedback modal, and daily report submission', async () => {
     renderScreen(DailyTasksPage);
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
+
+    // Submit Daily Report modal
+    fireEvent.click(screen.getByText(/Submit Daily Report/));
+    await waitFor(() => expect(screen.getByText(/Submit Daily Work Report/)).toBeTruthy());
+    const repForm = screen.getByText(/Submit Daily Work Report/).closest('form');
+    const textareas = repForm.querySelectorAll('textarea');
+    fireEvent.change(textareas[0], { target: { value: 'Completed flex banner' } });
+    fireEvent.submit(repForm);
+    await waitFor(() => expect(reportCalls.length).toBe(1));
+
+    // Management Dashboard + Feedback modal
     fireEvent.click(screen.getByText(/Management Dashboard/));
     await waitFor(() => expect(screen.getByText(/Employee-wise Performance/)).toBeTruthy());
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByText('Rate / Feedback'));
+    await waitFor(() => expect(screen.getByText(/Work Quality & Feedback/)).toBeTruthy());
+    const fbForm = screen.getByText(/Work Quality & Feedback/).closest('form');
+    fireEvent.change(within(fbForm).getByPlaceholderText(/Review comments/), { target: { value: 'Well done' } });
+    fireEvent.submit(fbForm);
+    await waitFor(() => expect(feedbackCalls[0]).toEqual({ id: 'dt1', body: { qualityRating: 5, managementFeedback: 'Well done' } }));
   });
 });
