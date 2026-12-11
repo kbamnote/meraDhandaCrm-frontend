@@ -64,7 +64,9 @@ vi.mock('../src/services/api.js', async () => {
 
 const { default: PartiesPage } = await import('../src/pages/accounting/PartiesPage.jsx');
 
-const rowFor = (name) => screen.getByText(name).closest('button');
+// The list is a table while nothing is open and a rail of buttons once a
+// party is selected, so the row is whichever of the two encloses the name.
+const rowFor = (name) => screen.getByText(name).closest('tr, button');
 
 beforeEach(() => { askedFor = []; });
 

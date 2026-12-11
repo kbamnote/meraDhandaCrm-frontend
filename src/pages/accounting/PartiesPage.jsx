@@ -160,6 +160,14 @@ const S = {
   openingBalance:{ en: 'Opening Balance', hi: 'शुरुआती बैलेंस', hinglish: 'Opening Balance' },
   toCollect:    { en: 'To Collect', hi: 'लेने हैं', hinglish: 'To Collect' },
   toPay:        { en: 'To Pay', hi: 'देने हैं', hinglish: 'To Pay' },
+  allParties:   { en: 'All Parties', hi: 'सभी पार्टियां', hinglish: 'All Parties', gu: 'બધી પાર્ટીઓ', mr: 'सर्व पार्टी', mwr: 'सगळी पार्टी' },
+  colName:      { en: 'Party Name', hi: 'पार्टी का नाम', hinglish: 'Party Name', gu: 'પાર્ટીનું નામ', mr: 'पार्टीचे नाव', mwr: 'पार्टी रो नाम' },
+  colCategory:  { en: 'Category', hi: 'श्रेणी', hinglish: 'Category', gu: 'શ્રેણી', mr: 'श्रेणी', mwr: 'श्रेणी' },
+  colMobile:    { en: 'Mobile Number', hi: 'मोबाइल नंबर', hinglish: 'Mobile Number', gu: 'મોબાઇલ નંબર', mr: 'मोबाइल नंबर', mwr: 'मोबाइल नंबर' },
+  colType:      { en: 'Party type', hi: 'पार्टी प्रकार', hinglish: 'Party type', gu: 'પાર્ટી પ્રકાર', mr: 'पार्टी प्रकार', mwr: 'पार्टी किसम' },
+  colBalance:   { en: 'Balance', hi: 'बैलेंस', hinglish: 'Balance', gu: 'બેલેન્સ', mr: 'शिल्लक', mwr: 'बैलेंस' },
+  allCategories:{ en: 'All categories', hi: 'सभी श्रेणियां', hinglish: 'All categories', gu: 'બધી શ્રેણીઓ', mr: 'सर्व श्रेणी', mwr: 'सगळी श्रेणी' },
+  remindWa:     { en: 'Remind on WhatsApp', hi: 'व्हाट्सएप पर याद दिलाएं', hinglish: 'WhatsApp par yaad dilayein' },
   gstin:        { en: 'GSTIN', hi: 'GSTIN', hinglish: 'GSTIN' },
   panNumber:    { en: 'PAN Number', hi: 'पैन नंबर', hinglish: 'PAN Number' },
   category:     { en: 'Party Category', hi: 'पार्टी श्रेणी', hinglish: 'Party Category' },
@@ -267,6 +275,21 @@ const STATUS_STYLE = {
   'Invoiced':         { bg: 'rgba(16,185,129,.14)', fg: 'var(--green, #059669)' },
 };
 
+/** One of the three figures at the top of the parties book. */
+function SummaryCard({ icon, label, value, tone, testId }) {
+  return (
+    <div className="card" data-testid={testId} style={{ padding: '14px 16px' }}>
+      <div style={{ fontSize: 12.5, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span aria-hidden="true">{icon}</span>{label}
+      </div>
+      <div data-testid={testId ? `${testId}-value` : undefined}
+        style={{ fontSize: 24, fontWeight: 700, marginTop: 4, color: tone }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
 export default function PartiesPage() {
   const t = useT(S);
   const [clients, setClients] = useState({});
@@ -280,6 +303,7 @@ export default function PartiesPage() {
   const [partyForm, setPartyForm] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
+  const [cat, setCat] = useState('all');
 
   useEffect(() => {
     const a = onValue(ref(db, 'mpw/clients'), (s) => setClients(s.val() || {}));
@@ -318,12 +342,12 @@ export default function PartiesPage() {
   }, [vendorLedger]);
 
   const customerRows = useMemo(() => Object.entries(clients)
-    .map(([id, c]) => ({ id, type: 'client', name: partyName(c), phone: partyPhone(c), gstNo: c.gstNo || c.gstin || '', balance: clientOut[id] || 0, archived: !!c.archived }))
+    .map(([id, c]) => ({ id, type: 'client', name: partyName(c), phone: partyPhone(c), gstNo: c.gstNo || c.gstin || '', category: c.category || c.accountGroup || '', balance: clientOut[id] || 0, archived: !!c.archived }))
     .filter((r) => r.name !== '—')
     .sort((a, b) => a.name.localeCompare(b.name)), [clients, clientOut]);
 
   const supplierRows = useMemo(() => Object.entries(vendors)
-    .map(([id, v]) => ({ id, type: 'vendor', name: partyName(v), phone: partyPhone(v), gstNo: v.gstNo || v.gstin || '', balance: vendorOut[id] || vendorOut[v.name] || 0, archived: !!v.archived }))
+    .map(([id, v]) => ({ id, type: 'vendor', name: partyName(v), phone: partyPhone(v), gstNo: v.gstNo || v.gstin || '', category: v.category || v.accountGroup || '', balance: vendorOut[id] || vendorOut[v.name] || 0, archived: !!v.archived }))
     .filter((r) => r.name !== '—')
     .sort((a, b) => a.name.localeCompare(b.name)), [vendors, vendorOut]);
 
@@ -370,10 +394,60 @@ export default function PartiesPage() {
   const rows = showInactive ? allRows : allRows.filter((r) => !r.archived);
 
   const filtered = useMemo(() => {
-    if (!q) return rows;
-    const s = q.toLowerCase();
-    return rows.filter((r) => r.name.toLowerCase().includes(s) || r.phone.toLowerCase().includes(s) || r.gstNo.toLowerCase().includes(s));
-  }, [rows, q]);
+    const s = q.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (cat !== 'all' && (r.category || '') !== cat) return false;
+      if (!s) return true;
+      return r.name.toLowerCase().includes(s)
+        || r.phone.toLowerCase().includes(s)
+        || r.gstNo.toLowerCase().includes(s);
+    });
+  }, [rows, q, cat]);
+
+  // Only the categories parties actually have — an empty dropdown entry is a
+  // filter that returns nothing and tells you nothing.
+  const categories = useMemo(() => (
+    [...new Set(rows.map((r) => r.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  ), [rows]);
+
+  /**
+   * The three figures at the top.
+   *
+   * To Collect is what customers owe US; To Pay is what we owe SUPPLIERS.
+   * Only positive balances count towards either: a customer sitting on an
+   * advance is money we hold, not money to collect, and netting it off here
+   * would quietly understate the debt that is actually chaseable.
+   *
+   * They follow the same rows the table lists, so a filtered view and its
+   * cards can never disagree.
+   */
+  const summary = useMemo(() => {
+    let collect = 0;
+    let pay = 0;
+    filtered.forEach((r) => {
+      const b = Number(r.balance) || 0;
+      if (b <= 0) return;
+      if (r.type === 'client') collect += b; else pay += b;
+    });
+    return { count: filtered.length, collect: round2(collect), pay: round2(pay) };
+  }, [filtered]);
+
+  /**
+   * Open WhatsApp with a reminder for what this party owes.
+   *
+   * Nothing is sent: it opens the chat with the text ready, so whoever is
+   * chasing reads it and presses send. An automated dun to a customer is
+   * not a thing this screen should be able to do by accident.
+   */
+  const remindOnWhatsApp = (r) => {
+    const digits = String(r.phone || '').replace(/\D/g, '');
+    if (!digits) return;
+    const withCode = digits.length === 10 ? `91${digits}` : digits;
+    const msg = r.type === 'client'
+      ? `Namaste ${r.name}, ${inr(r.balance)} ka payment pending hai. Kripya dekh lijiye. Dhanyawad.`
+      : `Namaste ${r.name}, aapka ${inr(r.balance)} pending hai. Hum jaldi settle kar denge.`;
+    window.open(`https://wa.me/${withCode}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  };
 
   // Creating a party drops you straight into its detail pane — the whole point
   // of the request: "after creating any party it should show its details".
@@ -404,6 +478,97 @@ export default function PartiesPage() {
         </div>
       )}
 
+      {/* ── What the whole book comes to ──────────────────────────────
+          Three figures, following whatever is filtered below, so the cards
+          and the rows can never tell different stories. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 14 }}>
+        <SummaryCard icon="👥" label={t('allParties')} value={String(summary.count)} tone="var(--blue, #2563EB)" testId="party-kpi-count" />
+        <SummaryCard icon="💰" label={t('toCollect')} value={inr(summary.collect)} tone="var(--green, #059669)" testId="party-kpi-collect" />
+        <SummaryCard icon="💸" label={t('toPay')} value={inr(summary.pay)} tone="var(--red, #DC2626)" testId="party-kpi-pay" />
+      </div>
+
+      {/* ── The book itself ───────────────────────────────────────────────
+          A full-width table while nothing is open, because the party list IS
+          the page: name, what they are, how to reach them and what they owe,
+          all readable at a glance. Opening one swaps to the list-and-detail
+          split below, where the narrow rail earns its place by keeping the
+          other parties one click away. */}
+      {!sel && (
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="flex items-center" style={{ gap: 8, padding: 12, borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+            <input className="input" style={{ maxWidth: 260 }} data-testid="party-search"
+              placeholder={'🔍  ' + t('searchParty')} value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className="input" style={{ maxWidth: 200 }} value={cat} data-testid="party-category"
+              onChange={(e) => setCat(e.target.value)} disabled={!categories.length}>
+              <option value="all">{t('allCategories')}</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            {['all', 'customers', 'suppliers'].map((k) => (
+              <button key={k} className="btn btn-xs" onClick={() => setTab(k)} data-testid={`party-tab-${k}`}
+                style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+                {t(k)}
+              </button>
+            ))}
+            {inactiveCount > 0 && (
+              <button className="btn btn-xs" data-testid="toggle-inactive"
+                onClick={() => setShowInactive((v) => !v)}
+                title="Parties retired because they still have history"
+                style={{ background: showInactive ? 'var(--blue, #C05621)' : 'var(--surface2)', color: showInactive ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+                Inactive ({inactiveCount})
+              </button>
+            )}
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            {!filtered.length ? (
+              <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)', fontSize: 13 }}>{t('none')}</div>
+            ) : (
+              <table className="crm-table" style={{ minWidth: 720 }}>
+                <thead><tr>
+                  <th>{t('colName')}</th><th>{t('colCategory')}</th><th>{t('colMobile')}</th>
+                  <th>{t('colType')}</th><th style={{ textAlign: 'right' }}>{t('colBalance')}</th><th />
+                </tr></thead>
+                <tbody>
+                  {filtered.map((r) => {
+                    const owes = r.balance > 0;
+                    return (
+                      <tr key={r.type + r.id} data-testid="party-row"
+                        onClick={() => setSel(r)} style={{ cursor: 'pointer' }}>
+                        <td>
+                          <span style={{ fontWeight: 600, color: r.archived ? 'var(--text3)' : 'var(--text)' }}>{r.name}</span>
+                          {r.archived && <span style={{ fontSize: 11, color: 'var(--text3)' }}> · Inactive</span>}
+                        </td>
+                        <td style={{ color: 'var(--text2)' }}>{r.category || '—'}</td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12.5 }}>{r.phone || '—'}</td>
+                        <td style={{ color: 'var(--text2)' }}>{r.type === 'client' ? t('customer') : t('supplier')}</td>
+                        {/* Down means money coming in, up means money going
+                            out — the arrow carries the direction so the
+                            colour is not doing that job alone. */}
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700,
+                          color: owes ? (r.type === 'client' ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text3)' }}>
+                          {owes ? (r.type === 'client' ? '↓ ' : '↑ ') : ''}{inr(r.balance)}
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {/* Only where there is both a debt and a number to
+                              send it to. A reminder button that opens an
+                              empty chat is worse than no button. */}
+                          {owes && r.phone && (
+                            <button type="button" className="btn btn-xs btn-ghost" data-testid="party-wa"
+                              title={t('remindWa')}
+                              onClick={(e) => { e.stopPropagation(); remindOnWhatsApp(r); }}>💬</button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {sel && (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 300px) minmax(0, 1fr)', gap: 14, alignItems: 'start' }} className="parties-split">
         {/* ── Left rail: party list ─────────────────────────────────────── */}
         <div className="card" style={{ padding: 0, overflow: 'hidden', display: sel ? undefined : undefined }}>
@@ -458,14 +623,11 @@ export default function PartiesPage() {
         </div>
 
         {/* ── Right: party detail ───────────────────────────────────────── */}
-        {sel
-          ? <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => setSel(null)} />
-          : (
-            <div className="card" style={{ padding: 60, textAlign: 'center', color: 'var(--text3)', fontSize: 14 }}>
-              👈 {t('pickOne')}
-            </div>
-          )}
+        {/* The split only renders with a party open, so there is no
+            "pick one" state to show here any more — the table is that. */}
+        <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => setSel(null)} />
       </div>
+      )}
 
       {partyForm && <PartyFormModal type={partyForm.type} t={t} onClose={() => setPartyForm(null)} onCreated={onPartyCreated} />}
     </div>

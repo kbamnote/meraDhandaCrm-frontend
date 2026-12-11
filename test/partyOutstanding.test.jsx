@@ -58,7 +58,9 @@ vi.mock('../src/services/api.js', async () => {
 
 const { default: PartiesPage } = await import('../src/pages/accounting/PartiesPage.jsx');
 
-const rowFor = (name) => screen.getByText(name).closest('button');
+// The list is a table while nothing is open and a rail of buttons once a
+// party is selected, so the row is whichever of the two encloses the name.
+const rowFor = (name) => screen.getByText(name).closest('tr, button');
 
 // MemoryRouter keeps its own history, so the only way to see what the URL
 // became is to read it from a component inside the router.
