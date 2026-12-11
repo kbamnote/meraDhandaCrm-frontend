@@ -51,6 +51,21 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const OFFER_KINDS = ['proforma', 'quotation', 'challan'];
 export const isOffer = (kind) => OFFER_KINDS.includes(kind);
 
+/**
+ * Kinds this screen does not list at all.
+ *
+ * Sales Invoices is the book of bills. A QUOTATION is a price nobody has
+ * accepted and a DELIVERY CHALLAN is goods not yet billed: neither is a
+ * sale, both have a screen of their own, and showing them here made the
+ * list read as work already invoiced. A quotation appears here only once it
+ * has been converted — at which point what appears is the invoice it became,
+ * under its own number.
+ *
+ * A PROFORMA stays, because it has a chip of its own on this screen and
+ * always has; it is excluded from the money the cards add up.
+ */
+export const HIDDEN_KINDS = ['quotation', 'challan'];
+
 export const INVOICE_LIST_FIELDS = [
   'id', 'type', 'invoiceNo', 'invoicePrefix', 'clientName', 'clientId',
   'date', 'dueDate', 'jobNo', 'total', 'subtotal', 'taxTotal', 'paidAmount',
@@ -194,6 +209,7 @@ export default function SalesInvoicesPage() {
   }, [pageView]);
 
   const invList = useMemo(() => Object.entries(invoices).map(([id, v]) => ({ ...v, id }))
+    .filter((i) => !HIDDEN_KINDS.includes(i.type))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [invoices]);
 
   const today = new Date().toISOString().slice(0, 10);

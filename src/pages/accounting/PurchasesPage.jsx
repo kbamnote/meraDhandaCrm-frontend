@@ -170,7 +170,9 @@ export default function PurchasesPage() {
     }
     if (q) {
       const sq = q.toLowerCase();
-      if (!String(pi.poNo || '').toLowerCase().includes(sq)
+      if (!String(pi.purchaseNo || '').toLowerCase().includes(sq)
+        && !String(pi.poNo || '').toLowerCase().includes(sq)
+        && !String(pi.supplierInvoiceNo || '').toLowerCase().includes(sq)
         && !String(pi.vendorName || '').toLowerCase().includes(sq)) return false;
     }
     return true;
@@ -361,9 +363,20 @@ function PurchaseRow({ p, t, highlighted, innerRef, onEdit, onPay, onReceive, on
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
-          <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{p.poNo || p.supplierInvoiceNo || '—'}</span>
+          {/* Our own number leads, because it is the one that is unique in
+              our books and the one two people can quote at each other. The
+              supplier's own number is what you quote back to THEM, so it is
+              kept right underneath rather than replaced. */}
+          <span style={{ fontFamily: 'monospace', fontWeight: 700 }} data-testid="purchase-no">
+            {p.purchaseNo || p.poNo || p.supplierInvoiceNo || '—'}
+          </span>
           <span className={`badge ${TONE[st] || ''}`} style={{ marginLeft: 6 }} data-testid="purchase-standing">{t(st)}</span>
           {p.editedAt && <span className="badge" style={{ marginLeft: 6 }}>edited</span>}
+          {p.purchaseNo && (p.supplierInvoiceNo || p.poNo) && (
+            <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }} data-testid="purchase-supplier-no">
+              Supplier bill: <span style={{ fontFamily: 'monospace' }}>{p.supplierInvoiceNo || p.poNo}</span>
+            </div>
+          )}
           <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{p.vendorName || '—'}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)' }}>
             {p.date}
