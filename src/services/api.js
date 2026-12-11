@@ -505,7 +505,9 @@ export const accountingApi = {
   // or a tax invoice, a proforma into a tax invoice. Returns the priced body
   // to post to the ordinary create route — nothing is created by this call.
   offerDraft: (id, to) => api.get(`/accounting/offer/${id}/convert-draft`, { params: { to } }).then(r => r.data),
-  purchaseOrders: ()        => api.get('/accounting/purchase-orders').then(r => r.data),
+  purchaseOrders: (params)  => api.get('/accounting/purchase-orders', { params }).then(r => r.data),
+  purchaseOrderNumber: ()   => api.get('/accounting/purchase-order-number').then(r => r.data),
+  purchaseOrder: (id)       => api.get(`/accounting/purchase-orders/${id}`).then(r => r.data),
   createPO:      (body)     => api.post('/accounting/purchase-orders', body).then(r => r.data),
   updatePO:      (id, body) => api.put(`/accounting/purchase-orders/${id}`, body).then(r => r.data),
   receivePO:     (id, body) => api.post(`/accounting/purchase-orders/${id}/receive`, body || {}).then(r => r.data),

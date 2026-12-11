@@ -59,11 +59,12 @@ function kpiFontSize(value) {
   return 15;
 }
 
-export function Kpi({ label, value, sub, color, icon, onClick }) {
+export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
   const clickable = typeof onClick === 'function';
   return (
     <div
       className="card"
+      data-testid={testId}
       style={{
         padding: 16,
         // A grid item's default min-width is its content, which is what let a

@@ -42,6 +42,7 @@ const inr = (n) => '₹' + round2(n).toLocaleString('en-IN', { maximumFractionDi
 
 const S = {
   title:    { en: 'Create Purchase Invoice', hi: 'खरीद इनवॉइस बनाएँ', hinglish: 'Purchase Invoice banayein' },
+  titleOrder: { en: 'Create Purchase Order', hi: 'खरीद आदेश बनाएँ', hinglish: 'Purchase Order banayein', gu: 'ખરીદ ઓર્ડર બનાવો', mr: 'खरेदी आदेश तयार करा', mwr: 'खरीद आदेश बणावो' },
   cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
   save:     { en: 'Save', hi: 'सहेजें', hinglish: 'Save' },
   failed:   { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua' },
@@ -100,9 +101,36 @@ function itemsFromPurchase(purchase) {
   }));
 }
 
-export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreated }) {
+/**
+ * One form for both halves of buying something.
+ *
+ * A purchase ORDER and a purchase BILL carry the same lines, the same HSN,
+ * the same discounts, charges and round-off — the order is simply the bill
+ * before the goods arrive. Giving them one form is what guarantees the two
+ * can never price the same job differently, which is the whole reason an
+ * order is worth raising.
+ *
+ * `asOrder` switches which document is being written. The only real
+ * difference is money: nothing has been paid on an order, so the payment
+ * block is not there to fill in.
+ */
+export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose, onCreated }) {
   const isEdit = !!(purchase && purchase.id);
+  const isOrder = !!asOrder;
   const t = useT(S);
+
+  // What this order will be called. Peeked, not reserved: the counter only
+  // moves when something is actually saved, so opening the form and changing
+  // your mind never burns a number.
+  const [nextNo, setNextNo] = useState('');
+  useEffect(() => {
+    if (!isOrder || isEdit) return undefined;
+    let alive = true;
+    accountingApi.purchaseOrderNumber()
+      .then((r) => { if (alive) setNextNo(r.poNo || ''); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [isOrder, isEdit]);
 
   // ── Bill From ──────────────────────────────────────────────────────────────
   const [vendors, setVendors] = useState([]);
@@ -140,6 +168,12 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
     vehicleNo: isEdit ? str(purchase.vehicleNo) : '',
     approvedBy: isEdit ? str(purchase.approvedBy) : '',
     eventType: isEdit ? str(purchase.eventType) : '',
+    salesPerson: isEdit ? str(purchase.salesPerson) : '',
+    deliveryType: isEdit ? str(purchase.deliveryType) : '',
+    // The supplier's own reference for this order. Theirs, not ours — it
+    // never stands in for our number.
+    supplierRef: isEdit ? str(purchase.supplierRef) : '',
+    validTill: isEdit ? str(purchase.validTill) : '',
     branchId: isEdit ? str(purchase.branchId) : '',
     // A saved bill states where supply was; defaulting an edit back to 'auto'
     // would silently re-derive it and could flip CGST/SGST to IGST.
@@ -322,6 +356,10 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
         vehicleNo: trim(form.vehicleNo) || undefined,
         approvedBy: trim(form.approvedBy) || undefined,
         eventType: trim(form.eventType) || undefined,
+        salesPerson: trim(form.salesPerson) || undefined,
+        deliveryType: trim(form.deliveryType) || undefined,
+        supplierRef: trim(form.supplierRef) || undefined,
+        validTill: form.validTill || undefined,
         branchId: form.branchId || undefined,
         placeOfSupply: pos || undefined,
         interState,
@@ -360,10 +398,22 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
         delete body.markFullyPaid; delete body.paidAmount;
         delete body.paymentMode; delete body.bankAccountId;
       }
-      const po = isEdit
-        ? await accountingApi.updatePurchaseInvoice(purchase.id, body)
-        : await accountingApi.createPurchaseInvoice(body);
-      showToast(`Purchase ${po.poNo || ''} ${isEdit ? 'updated' : 'recorded'}`, 'success');
+      // An order has no money against it, so the payment fields would be
+      // meaningless there — and the server does not accept them.
+      if (isOrder) {
+        delete body.markFullyPaid; delete body.paidAmount;
+        delete body.paymentMode; delete body.bankAccountId;
+      }
+      let po;
+      if (isOrder) {
+        po = isEdit ? await accountingApi.updatePO(purchase.id, body) : await accountingApi.createPO(body);
+      } else {
+        po = isEdit
+          ? await accountingApi.updatePurchaseInvoice(purchase.id, body)
+          : await accountingApi.createPurchaseInvoice(body);
+      }
+      const what = isOrder ? 'Purchase order' : 'Purchase';
+      showToast(`${what} ${po.poNo || ''} ${isEdit ? 'updated' : (isOrder ? 'raised' : 'recorded')}`, 'success');
       onCreated?.(po);
       onClose();
     } catch (e) {
@@ -380,7 +430,14 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
       <div className="card" style={{ maxWidth: 1040, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
-            {isEdit ? `Edit Purchase ${purchase.poNo || ''}` : t('title')}
+            {isEdit
+              ? `Edit ${isOrder ? 'Purchase Order' : 'Purchase'} ${purchase.poNo || ''}`
+              : (isOrder ? t('titleOrder') : t('title'))}
+            {!isEdit && isOrder && nextNo && (
+              <span data-testid="po-next-no" style={{ marginLeft: 10, fontSize: 13, fontWeight: 500, color: 'var(--text2)' }}>
+                {nextNo}
+              </span>
+            )}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
@@ -615,6 +672,20 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
             </div>
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}><label>Event Type</label><input className="input" value={form.eventType} onChange={(e) => setF('eventType', e.target.value)} /></div>
+              <div className="form-group" style={{ flex: 1 }}><label>Sales Person</label><input className="input" data-testid="po-sales-person" value={form.salesPerson} onChange={(e) => setF('salesPerson', e.target.value)} /></div>
+              <div className="form-group" style={{ flex: 1 }}><label>Delivery Type</label><input className="input" data-testid="po-delivery-type" value={form.deliveryType} onChange={(e) => setF('deliveryType', e.target.value)} /></div>
+              {isOrder && (
+                <>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>PO Number <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(supplier&rsquo;s)</span></label>
+                    <input className="input" data-testid="po-supplier-ref-input" value={form.supplierRef} onChange={(e) => setF('supplierRef', e.target.value)} />
+                  </div>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Valid Till</label>
+                    <input className="input" type="date" data-testid="po-valid-till" value={form.validTill} onChange={(e) => setF('validTill', e.target.value)} />
+                  </div>
+                </>
+              )}
               <div className="form-group" style={{ flex: 1 }}><label>Branch</label><BranchSelect value={form.branchId} onChange={(v) => setF('branchId', v)} /></div>
             </div>
             <div className="form-group">
@@ -677,13 +748,14 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
             </div>
 
             {/* Payment belongs to creation only: a bill with money against it
-                cannot be edited at all, so an edit has nothing to capture. */}
-            {!isEdit && (
+                cannot be edited at all, so an edit has nothing to capture.
+                An order has nothing paid against it by definition. */}
+            {!isEdit && !isOrder && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13 }}>
               <input type="checkbox" checked={form.markFullyPaid} onChange={(e) => setF('markFullyPaid', e.target.checked)} /> Mark as fully paid
             </label>
             )}
-            {!isEdit && !form.markFullyPaid && (
+            {!isEdit && !isOrder && !form.markFullyPaid && (
               <div className="flex gap-2">
                 <div className="form-group" style={{ flex: 1 }}>
                   <label>Total Amount Paid</label>
@@ -698,7 +770,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, onClose, onCreate
               </div>
             )}
 
-            {!isEdit && (form.markFullyPaid || num(form.paidAmount) > 0) && (
+            {!isEdit && !isOrder && (form.markFullyPaid || num(form.paidAmount) > 0) && (
               <BankAccountSelect
                 label="Paid from"
                 mode={form.paymentMode}

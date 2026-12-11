@@ -1,6 +1,13 @@
 /**
- * Purchase Orders — /purchase-orders. Create, track and receive POs from vendors.
- * Status flow: draft → sent → received (posts to ledger: Dr Inventory + Dr Input-GST, Cr AP).
+ * Purchase Orders — /purchase-orders.
+ *
+ * An order is a bill before the goods arrive, so it is written with the same
+ * form and priced by the same arithmetic. This page used to carry a cut-down
+ * form of its own — item name, qty, rate, nothing else — which could only
+ * produce orders that disagreed with the bills they became. That form is
+ * gone; raising and editing both go through CreatePurchaseFlow.
+ *
+ * Status: open → received (posts to the ledger and moves stock) or cancelled.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,298 +16,185 @@ import { showToast } from '../../components/common/toast';
 import CreatePurchaseFlow from '../../components/common/CreatePurchaseFlow';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
-import BranchSelect from '../../components/common/BranchSelect';
 
-const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
+const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return d.toISOString().slice(0, 10); };
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 
 const S = {
-  title:    { en: 'Purchase Orders', hi: 'खरीद आदेश', hinglish: 'Purchase Orders' },
-  addNew:   { en: 'New PO', hi: 'नया PO', hinglish: 'New PO' },
-  poNo:     { en: 'PO No', hinglish: 'PO No' },
-  date:     { en: 'Date', hi: 'तारीख', hinglish: 'Date' },
-  vendor:   { en: 'Vendor', hi: 'विक्रेता', hinglish: 'Vendor' },
-  amount:   { en: 'Amount', hi: 'राशि', hinglish: 'Amount' },
-  status:   { en: 'Status', hi: 'स्थिति', hinglish: 'Status' },
-  actions:  { en: 'Actions', hi: 'कार्य', hinglish: 'Actions' },
-  draft:    { en: 'Draft', hinglish: 'Draft' },
-  sent:     { en: 'Sent', hinglish: 'Sent' },
+  title:    { en: 'Purchase Orders', hi: 'खरीद आदेश', hinglish: 'Purchase Orders', gu: 'ખરીદ ઓર્ડર', mr: 'खरेदी आदेश', mwr: 'खरीद आदेश' },
+  addNew:   { en: 'Create Purchase Order', hi: 'नया खरीद आदेश', hinglish: 'Naya Purchase Order', gu: 'નવો ખરીદ ઓર્ડર', mr: 'नवीन खरेदी आदेश', mwr: 'नयो खरीद आदेश' },
+  date:     { en: 'Date', hi: 'तारीख', hinglish: 'Date', gu: 'તારીખ', mr: 'तारीख', mwr: 'तारीख' },
+  poNo:     { en: 'Purchase Order Number', hi: 'आदेश संख्या', hinglish: 'Purchase Order Number', gu: 'ઓર્ડર નંબર', mr: 'आदेश क्रमांक', mwr: 'आदेश नंबर' },
+  party:    { en: 'Party Name', hi: 'पार्टी का नाम', hinglish: 'Party Name', gu: 'પાર્ટીનું નામ', mr: 'पार्टीचे नाव', mwr: 'पार्टी रो नाम' },
+  validTill:{ en: 'Valid Till', hi: 'मान्य तक', hinglish: 'Valid Till', gu: 'માન્ય સુધી', mr: 'वैध पर्यंत', mwr: 'मान्य तांई' },
+  amount:   { en: 'Amount', hi: 'राशि', hinglish: 'Amount', gu: 'રકમ', mr: 'रक्कम', mwr: 'रकम' },
+  status:   { en: 'Status', hi: 'स्थिति', hinglish: 'Status', gu: 'સ્થિતિ', mr: 'स्थिती', mwr: 'स्थिति' },
+  receive:  { en: 'Receive', hi: 'प्राप्त करें', hinglish: 'Receive', gu: 'પ્રાપ્ત કરો', mr: 'प्राप्त करा', mwr: 'प्राप्त करो' },
+  edit:     { en: 'Edit', hi: 'संपादित करें', hinglish: 'Edit', gu: 'સંપાદિત કરો', mr: 'संपादित करा', mwr: 'सुधारो' },
+  print:    { en: 'Print / PDF', hi: 'प्रिंट / PDF', hinglish: 'Print / PDF' },
+  cancelPO: { en: 'Cancel order', hi: 'आदेश रद्द करें', hinglish: 'Order cancel karein' },
+  reopen:   { en: 'Reopen', hi: 'फिर खोलें', hinglish: 'Reopen' },
+  noPOs:    { en: 'No purchase orders.', hi: 'कोई खरीद आदेश नहीं।', hinglish: 'Koi purchase order nahi.', gu: 'કોઈ ખરીદ ઓર્ડર નથી.', mr: 'कोणताही खरेदी आदेश नाही.', mwr: 'कोई खरीद आदेश कोनी.' },
+  search:   { en: 'Search orders…', hi: 'आदेश खोजें…', hinglish: 'Order dhundein…' },
+  openOrders:{ en: 'Open orders', hinglish: 'Open orders' },
+  openValue:{ en: 'Open value', hinglish: 'Open value' },
   received: { en: 'Received', hinglish: 'Received' },
-  cancelled:{ en: 'Cancelled', hinglish: 'Cancelled' },
-  receive:  { en: 'Receive', hi: 'प्राप्त', hinglish: 'Receive' },
-  edit:     { en: 'Edit', hi: 'संपादित', hinglish: 'Edit' },
-  delete:   { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete' },
-  save:     { en: 'Save', hi: 'सेव', hinglish: 'Save' },
-  cancel:   { en: 'Cancel', hi: 'रद्द', hinglish: 'Cancel' },
-  total:    { en: 'Total', hi: 'कुल', hinglish: 'Total' },
-  totalPOs: { en: 'Total POs', hinglish: 'Total POs' },
-  pending:  { en: 'Pending', hi: 'लंबित', hinglish: 'Pending' },
-  totalVal: { en: 'Total Value', hinglish: 'Total Value' },
-  receivedAmt: { en: 'Received', hinglish: 'Received' },
-  noPOs:    { en: 'No purchase orders.', hi: 'कोई PO नहीं।', hinglish: 'No POs.' },
-  confirmReceive: { en: 'Mark this PO as received? This will post to the ledger.', hinglish: 'Mark received?' },
-  confirmDelete:  { en: 'Delete this PO?', hinglish: 'Delete this PO?' },
-  vendorName: { en: 'Vendor Name', hinglish: 'Vendor Name' },
-  itemName: { en: 'Item', hinglish: 'Item' },
-  qty:      { en: 'Qty', hinglish: 'Qty' },
-  rate:     { en: 'Rate', hinglish: 'Rate' },
-  taxRate:  { en: 'GST %', hinglish: 'GST %' },
-  addItem:  { en: '+ Item', hinglish: '+ Item' },
-  removeItem: { en: '✕', hinglish: '✕' },
-  interState: { en: 'Inter-State', hinglish: 'Inter-State' },
-  notes:    { en: 'Notes', hinglish: 'Notes' },
-  subtotal: { en: 'Subtotal', hinglish: 'Subtotal' },
-  gstTotal: { en: 'GST', hinglish: 'GST' },
-  search:   { en: 'Search POs…', hinglish: 'Search…' },
+  confirmReceive: { en: 'Mark this order received? It posts to the ledger and moves stock.', hinglish: 'Received mark karein? Ledger aur stock dono move honge.' },
+  confirmCancel:  { en: 'Cancel this order?', hinglish: 'Yeh order cancel karein?' },
 };
 
-// Same badge classes as Sales Invoices, so a status reads the same on both.
-const PO_TONE = { draft: '', sent: 'badge-amber', received: 'badge-green', cancelled: 'badge-red' };
+const STATUS_LABEL = { open: 'Open', received: 'Received', cancelled: 'Cancelled', all: 'All' };
+const STATUS_TONE = { open: 'badge-amber', received: 'badge-green', cancelled: 'badge-red' };
 
 export default function PurchaseOrdersPage() {
   const t = useT(S);
-  const [pos, setPos] = useState([]);
-  const [showForm, setShowForm] = useState(false);
-  const [editItem, setEditItem] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [openValue, setOpenValue] = useState(0);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [form, setForm] = useState(emptyForm());
-  const [saving, setSaving] = useState(false);
-
-  function emptyForm() {
-    return { date: today(), vendorName: '', vendorId: '', vendorGstNo: '', interState: false, branchId: '', items: [{ name: '', qty: 1, rate: 0, taxRate: 18 }], notes: '' };
-  }
-
-  const load = () => accountingApi.purchaseOrders().then(setPos).catch(() => setPos([]));
-  useEffect(() => { load(); }, []);
-
-  const filtered = useMemo(() => pos.filter((p) => {
-    if (filter !== 'all' && String(p.status || 'draft') !== filter) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      if (!(p.poNo || '').toLowerCase().includes(s) && !(p.vendorName || '').toLowerCase().includes(s)) return false;
-    }
-    return true;
-  }), [pos, q, filter]);
-
-  // KPIs — the same four-card shape as Sales Invoices, read from the orders.
-  const open = pos.filter((p) => ['draft', 'sent'].includes(String(p.status || 'draft')));
-  const openValue = round2(open.reduce((s, p) => s + (Number(p.total) || 0), 0));
-  const awaitingCount = pos.filter((p) => p.status === 'sent').length;
-  const receivedOrders = pos.filter((p) => p.status === 'received');
-  const receivedAmt = round2(receivedOrders.reduce((s, p) => s + (Number(p.total) || 0), 0));
-  const draftCount = pos.filter((p) => String(p.status || 'draft') === 'draft').length;
-
-  const openNew = () => { setEditItem(null); setForm(emptyForm()); setShowForm(true); };
+  // Open is what somebody opening this page is here to act on; the rest is
+  // history, one click away.
+  const [status, setStatus] = useState('open');
+  const [from, setFrom] = useState(monthsAgo(12));
+  const [to, setTo] = useState(today());
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [menu, setMenu] = useState(null);
   const navigate = useNavigate();
-  // The full purchase editor, same one the Purchases page and the document
-  // view use — so editing an order looks and behaves like editing a sales
-  // invoice. The basic form below is kept for raising a NEW order, which is a
-  // different thing from recording a supplier's bill.
-  const [editingPurchase, setEditingPurchase] = useState(null);
-  const openFullEdit = async (po) => {
-    try { setEditingPurchase(await accountingApi.getPurchaseInvoice(po.id)); }
-    catch (e) { showToast(describeError(e, 'Could not open this order'), 'error'); }
-  };
+  const openPrint = (po) => navigate(`/purchase-view?id=${po.id}&kind=order`);
 
-  const save = async () => {
-    if (!form.vendorName || form.items.length === 0) return;
-    setSaving(true);
-    try {
-      if (editItem) {
-        await accountingApi.updatePO(editItem.id, form);
-      } else {
-        await accountingApi.createPO(form);
-      }
-      setShowForm(false);
-      load();
-    } catch (e) { alert(e?.response?.data?.error || 'Save failed'); }
-    setSaving(false);
-  };
+  const load = () => accountingApi.purchaseOrders({ from, to, status })
+    .then((r) => {
+      setRows(Array.isArray(r) ? r : (r.list || []));
+      setCounts((r && r.counts) || {});
+      setOpenValue((r && r.openValue) || 0);
+    })
+    .catch(() => { setRows([]); setCounts({}); setOpenValue(0); });
 
-  const receivePO = async (id) => {
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [from, to, status]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter((p) => (p.poNo || '').toLowerCase().includes(s)
+      || (p.vendorName || '').toLowerCase().includes(s)
+      || (p.supplierRef || '').toLowerCase().includes(s));
+  }, [rows, q]);
+
+  const receive = async (po) => {
     if (!window.confirm(t('confirmReceive'))) return;
-    try { await accountingApi.receivePO(id); load(); } catch (e) { alert(e?.response?.data?.error || 'Receive failed'); }
+    try { await accountingApi.receivePO(po.id); showToast(`${po.poNo} received`, 'success'); load(); }
+    catch (e) { showToast(describeError(e, 'Could not receive this order'), 'error'); }
   };
 
-  const removePO = async (id) => {
-    if (!window.confirm(t('confirmDelete'))) return;
-    try { await accountingApi.deletePO(id); load(); } catch (e) { alert(e?.response?.data?.error || 'Delete failed'); }
+  const setStatusOn = async (po, next) => {
+    if (next === 'cancelled' && !window.confirm(t('confirmCancel'))) return;
+    try { await accountingApi.updatePO(po.id, { status: next }); load(); }
+    catch (e) { showToast(describeError(e, 'Could not update this order'), 'error'); }
   };
-
-  const addItem = () => setForm({ ...form, items: [...form.items, { name: '', qty: 1, rate: 0, taxRate: 18 }] });
-  const removeItem = (i) => setForm({ ...form, items: form.items.filter((_, idx) => idx !== i) });
-  const updateItem = (i, key, val) => {
-    const items = [...form.items];
-    items[i] = { ...items[i], [key]: val };
-    setForm({ ...form, items });
-  };
-
-  // Form totals
-  const formCalc = useMemo(() => {
-    let subtotal = 0; let gst = 0;
-    form.items.forEach((it) => {
-      const amt = (Number(it.qty) || 0) * (Number(it.rate) || 0);
-      const tx = (amt * (Number(it.taxRate) || 0)) / 100;
-      subtotal += amt; gst += tx;
-    });
-    return { subtotal: round2(subtotal), gst: round2(gst), total: round2(subtotal + gst) };
-  }, [form.items]);
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
-        <button className="btn btn-primary btn-sm" onClick={openNew}>+ {t('addNew')}</button>
+    <div onClick={() => setMenu(null)}>
+      <div className="flex items-center justify-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+        <h2 style={{ margin: 0 }}>{t('title')}</h2>
+        <button className="btn btn-primary" data-testid="po-new" onClick={() => setCreating(true)}>+ {t('addNew')}</button>
       </div>
 
-      <KpiGrid min={170}>
-        <Kpi label="Open orders" value={inr(openValue)} icon="📦" color="var(--blue)"
-          sub={`${open.length} order${open.length === 1 ? '' : 's'}`} />
-        <Kpi label="Awaiting delivery" value={awaitingCount} icon="🚚" color="var(--amber)" />
-        <Kpi label={t('receivedAmt')} value={inr(receivedAmt)} icon="✅" color="var(--green)"
-          sub={`${receivedOrders.length} order${receivedOrders.length === 1 ? '' : 's'}`} />
-        <Kpi label={t('draft')} value={draftCount} icon="📝" color="var(--text)" />
+      <KpiGrid>
+        <Kpi label={t('openOrders')} value={String(counts.open || 0)} testId="po-open-count" />
+        <Kpi label={t('openValue')} value={inr(openValue)} testId="po-open-value" />
+        <Kpi label={t('received')} value={String(counts.received || 0)} testId="po-received-count" />
       </KpiGrid>
 
-      <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-        {['all', 'draft', 'sent', 'received', 'cancelled'].map((k) => (
-          <button key={k} className="btn btn-xs" onClick={() => setFilter(k)}
-            style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
-            {k === 'all' ? 'All' : t(k)}
-          </button>
-        ))}
-        <input className="input" style={{ marginLeft: 'auto', maxWidth: 240 }} placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="card" style={{ padding: 0, overflow: 'hidden', marginTop: 14 }}>
+        <div className="flex items-center" style={{ gap: 8, padding: 12, borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+          <input className="input" style={{ maxWidth: 220 }} data-testid="po-search"
+            placeholder={'🔍  ' + t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input" style={{ maxWidth: 150 }} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <span style={{ color: 'var(--text3)' }}>→</span>
+          <input className="input" style={{ maxWidth: 150 }} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <select className="input" style={{ maxWidth: 180 }} data-testid="po-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {['open', 'received', 'cancelled', 'all'].map((k) => (
+              <option key={k} value={k}>{STATUS_LABEL[k]}{counts[k] != null ? ` (${counts[k]})` : ''}</option>
+            ))}
+          </select>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          {!filtered.length ? (
+            <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)', fontSize: 13 }}>{t('noPOs')}</div>
+          ) : (
+            <table className="crm-table" style={{ minWidth: 820 }}>
+              <thead><tr>
+                <th>{t('date')}</th><th>{t('poNo')}</th><th>{t('party')}</th>
+                <th>{t('validTill')}</th>
+                <th style={{ textAlign: 'right' }}>{t('amount')}</th>
+                <th>{t('status')}</th><th />
+              </tr></thead>
+              <tbody>
+                {filtered.map((p) => (
+                  <tr key={p.id} data-testid="po-row">
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(p.date)}</td>
+                    <td>
+                      <button type="button" className="btn-link" data-testid="po-no"
+                        style={{ fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--blue, #2563EB)' }}
+                        onClick={(e) => { e.stopPropagation(); openPrint(p); }}>{p.poNo || '—'}</button>
+                      {/* Their reference, where they gave one. Ours is the one
+                          above: a supplier's numbering is not our book. */}
+                      {p.supplierRef && (
+                        <div style={{ fontSize: 11.5, color: 'var(--text3)' }} data-testid="po-supplier-ref">
+                          Supplier ref: {p.supplierRef}
+                        </div>
+                      )}
+                    </td>
+                    <td>{p.vendorName || '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap', color: p.validTill ? 'var(--text)' : 'var(--text3)' }}>
+                      {p.validTill ? fmtDate(p.validTill) : '—'}
+                    </td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(p.total)}</td>
+                    <td><span className={`badge ${STATUS_TONE[p.status] || ''}`}>{STATUS_LABEL[p.status] || p.status}</span></td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {p.status === 'open' && (
+                        <button className="btn btn-xs" data-testid="po-receive-row"
+                          onClick={(e) => { e.stopPropagation(); receive(p); }}>{t('receive')}</button>
+                      )}
+                      <button className="btn btn-xs btn-ghost" data-testid="po-menu"
+                        onClick={(e) => { e.stopPropagation(); setMenu(menu === p.id ? null : p.id); }}>⋮</button>
+                      {menu === p.id && (
+                        <div className="card" style={{ position: 'absolute', right: 20, zIndex: 20, padding: 4, textAlign: 'left' }}
+                          onClick={(e) => e.stopPropagation()}>
+                          <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                            data-testid="po-print" onClick={() => { openPrint(p); setMenu(null); }}>{t('print')}</button>
+                          {p.status !== 'received' && (
+                            <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                              data-testid="po-edit" onClick={() => { setEditing(p); setMenu(null); }}>{t('edit')}</button>
+                          )}
+                          {p.status === 'open' && (
+                            <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                              data-testid="po-cancel" onClick={() => { setStatusOn(p, 'cancelled'); setMenu(null); }}>{t('cancelPO')}</button>
+                          )}
+                          {p.status === 'cancelled' && (
+                            <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                              data-testid="po-reopen" onClick={() => { setStatusOn(p, 'open'); setMenu(null); }}>{t('reopen')}</button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
 
-      {!pos.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('noPOs')}</div>}
-      {pos.length > 0 && !filtered.length && (
-        <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>Nothing matches this filter.</div>
+      {creating && (
+        <CreatePurchaseFlow asOrder onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />
       )}
-
-      {filtered.map((po) => {
-        const st = String(po.status || 'draft');
-        const paidAgainst = Number(po.paidAmount) > 0;
-        return (
-          <div key={po.id} className="card" style={{ marginBottom: 8 }} data-testid="po-row">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ minWidth: 0 }}>
-                <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{po.poNo || '—'}</span>
-                <span className={`badge ${PO_TONE[st] || ''}`} style={{ marginLeft: 6 }}>{t(st)}</span>
-                {po.editedAt && <span className="badge" style={{ marginLeft: 6 }}>edited</span>}
-                <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{po.vendorName || '—'}</div>
-                <div style={{ fontSize: 12, color: 'var(--text2)' }}>
-                  {po.date}{po.receivedDate ? ` · received ${po.receivedDate}` : ''}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 18, fontWeight: 700 }}>{inr(po.total)}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-                  Taxable {inr(po.taxable ?? po.subtotal)} + {inr(po.taxTotal ?? round2((po.cgst || 0) + (po.sgst || 0) + (po.igst || 0)))} GST
-                </div>
-                <div className="flex" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                  <button className="btn btn-sm btn-ghost" onClick={() => navigate(`/purchase-view?id=${encodeURIComponent(po.id)}`)}>View</button>
-                  {/* Editable whatever its stage — a received order is corrected
-                      the way a sales invoice is, with the ledger re-posted and the
-                      stock re-received. Not once cancelled or paid against. */}
-                  {st !== 'cancelled' && !paidAgainst && (
-                    <button className="btn btn-sm btn-ghost" onClick={() => openFullEdit(po)}>{t('edit')}</button>
-                  )}
-                  {st !== 'received' && st !== 'cancelled' && (
-                    <button className="btn btn-sm btn-ghost" style={{ color: 'var(--green)' }} onClick={() => receivePO(po.id)}>{t('receive')}</button>
-                  )}
-                  {st !== 'received' && (
-                    <button className="btn btn-sm btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removePO(po.id)}>{t('delete')}</button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-
-      {showForm && (
-        <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', zIndex: 1000, padding: '40px 16px 24px', overflowY: 'auto' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}>
-          <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 640, padding: 20, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{editItem ? `${t('edit')} ${editItem.poNo}` : t('addNew')}</h3>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                onClick={() => setShowForm(false)}
-                style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div className="form-group">
-                <label>{t('date')}</label>
-                <input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>{t('vendorName')}</label>
-                <input className="input" value={form.vendorName} onChange={(e) => setForm({ ...form, vendorName: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>{t('vendor')} GSTIN</label>
-                <input className="input" value={form.vendorGstNo} onChange={(e) => setForm({ ...form, vendorGstNo: e.target.value })} />
-              </div>
-              <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={form.interState} onChange={(e) => setForm({ ...form, interState: e.target.checked })} />
-                  {t('interState')}
-                </label>
-              </div>
-              <div className="form-group">
-                <label>Branch</label>
-                <BranchSelect value={form.branchId} onChange={(v) => setForm({ ...form, branchId: v })} />
-              </div>
-            </div>
-
-            {/* Line items */}
-            <div style={{ marginBottom: 12 }}>
-              {form.items.map((it, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', gap: 6, marginBottom: 6, alignItems: 'center' }}>
-                  <input className="input" placeholder={t('itemName')} value={it.name} onChange={(e) => updateItem(i, 'name', e.target.value)} />
-                  <input className="input" type="number" min="0" placeholder={t('qty')} value={it.qty} onChange={(e) => updateItem(i, 'qty', e.target.value)} />
-                  <input className="input" type="number" min="0" step="0.01" placeholder={t('rate')} value={it.rate} onChange={(e) => updateItem(i, 'rate', e.target.value)} />
-                  <input className="input" type="number" min="0" max="100" placeholder={t('taxRate')} value={it.taxRate} onChange={(e) => updateItem(i, 'taxRate', e.target.value)} />
-                  {form.items.length > 1 && (
-                    <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeItem(i)}>{t('removeItem')}</button>
-                  )}
-                </div>
-              ))}
-              <button className="btn btn-xs btn-ghost" onClick={addItem}>+ {t('addItem')}</button>
-            </div>
-
-            {/* Totals */}
-            <div style={{ display: 'flex', gap: 16, marginBottom: 12, fontSize: 13 }}>
-              <span>{t('subtotal')}: <b>{inr(formCalc.subtotal)}</b></span>
-              <span>{t('gstTotal')}: <b>{inr(formCalc.gst)}</b></span>
-              <span style={{ fontWeight: 700 }}>{t('total')}: <b style={{ color: 'var(--green)' }}>{inr(formCalc.total)}</b></span>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 12 }}>
-              <label>{t('notes')}</label>
-              <textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowForm(false)}>{t('cancel')}</button>
-              <button className="btn btn-primary" disabled={saving || !form.vendorName} onClick={save}>{saving ? '…' : t('save')}</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {editingPurchase && (
-        <CreatePurchaseFlow
-          purchase={editingPurchase}
-          onClose={() => setEditingPurchase(null)}
-          onCreated={() => { setEditingPurchase(null); load(); }}
-        />
+      {editing && (
+        <CreatePurchaseFlow asOrder purchase={editing}
+          onClose={() => setEditing(null)} onCreated={() => { setEditing(null); load(); }} />
       )}
     </div>
   );

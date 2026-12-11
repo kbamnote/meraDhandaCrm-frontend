@@ -19,6 +19,10 @@ import CreatePurchaseFlow from '../components/common/CreatePurchaseFlow';
 export default function PurchaseViewPage() {
   const [params] = useSearchParams();
   const id = params.get('id');
+  // The same page prints an order and a bill. They are the same document at
+  // two moments in its life, so printing them from one place is what keeps
+  // them agreeing line for line.
+  const asOrder = params.get('kind') === 'order';
   const navigate = useNavigate();
   const [purchase, setPurchase] = useState(null);
   const [err, setErr] = useState('');
@@ -28,12 +32,14 @@ export default function PurchaseViewPage() {
     if (!id) { setErr('No purchase selected.'); return; }
     setErr('');
     try {
-      setPurchase(await accountingApi.getPurchaseInvoice(id));
+      setPurchase(asOrder
+        ? await accountingApi.purchaseOrder(id)
+        : await accountingApi.getPurchaseInvoice(id));
     } catch (e) {
       setPurchase(null);
-      setErr(describeError(e, 'Could not open this purchase'));
+      setErr(describeError(e, asOrder ? 'Could not open this order' : 'Could not open this purchase'));
     }
-  }, [id]);
+  }, [id, asOrder]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -41,9 +47,12 @@ export default function PurchaseViewPage() {
     <div>
       <div className="flex items-center justify-between no-print" style={{ marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
         <div className="flex items-center" style={{ gap: 8 }}>
-          <button className="btn btn-sm btn-ghost" onClick={() => navigate('/accounting/purchases')}>← Purchases</button>
+          <button className="btn btn-sm btn-ghost"
+            onClick={() => navigate(asOrder ? '/accounting/purchase-orders' : '/accounting/purchases')}>
+            ← {asOrder ? 'Purchase Orders' : 'Purchases'}
+          </button>
           <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
-            {purchase ? `Purchase ${purchase.poNo || ''}` : 'Purchase'}
+            {purchase ? `${asOrder ? 'Purchase Order' : 'Purchase'} ${purchase.poNo || ''}` : (asOrder ? 'Purchase Order' : 'Purchase')}
           </h2>
         </div>
         {purchase && (
@@ -53,7 +62,7 @@ export default function PurchaseViewPage() {
               className="btn btn-sm btn-primary"
               onClick={() => setEditing(true)}
               disabled={!purchase.editable}
-              title={purchase.editable ? 'Edit this bill' : (purchase.editBlockedReason || '')}
+              title={purchase.editable ? `Edit this ${asOrder ? 'order' : 'bill'}` : (purchase.editBlockedReason || '')}
             >
               ✏️ Edit
             </button>
@@ -79,11 +88,12 @@ export default function PurchaseViewPage() {
 
       {err && <div className="card" style={{ padding: 16, color: 'var(--red)' }}>{err}</div>}
       {!purchase && !err && <div className="card" style={{ padding: 30, textAlign: 'center', color: 'var(--text3)' }}>Loading…</div>}
-      {purchase && <PurchaseDocument purchase={purchase} />}
+      {purchase && <PurchaseDocument purchase={purchase} asOrder={asOrder} />}
 
       {editing && purchase && (
         <CreatePurchaseFlow
           purchase={purchase}
+          asOrder={asOrder}
           onClose={() => setEditing(false)}
           onCreated={() => { setEditing(false); load(); }}
         />

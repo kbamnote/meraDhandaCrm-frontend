@@ -43,7 +43,18 @@ vi.mock('../src/services/api.js', async () => {
     ledgerApi: { ...actual.ledgerApi, accounts: vi.fn(async () => ledgerAccounts) },
     accountingApi: {
       ...actual.accountingApi,
-      purchaseOrders: vi.fn(async () => poList()),
+      purchaseOrders: vi.fn(async ({ status } = {}) => {
+        const state = (p) => (['draft', 'sent'].includes(p.status) ? 'open' : p.status);
+        const all = poList().map((p) => ({ ...p, status: state(p) }));
+        const counts = { all: all.length, open: 0, received: 0, cancelled: 0 };
+        let openValue = 0;
+        all.forEach((r) => {
+          counts[r.status] = (counts[r.status] || 0) + 1;
+          if (r.status === 'open') openValue += Number(r.total) || 0;
+        });
+        const list = !status || status === 'all' ? all : all.filter((r) => r.status === status);
+        return { list, counts, openValue };
+      }),
       bankAccounts: vi.fn(async () => []),
       payPurchaseInvoice: vi.fn(async (id, body) => { payCalls.push({ id, body }); return {}; }),
     },
@@ -126,25 +137,30 @@ describe('Purchases page', () => {
 });
 
 describe('Purchase Orders page', () => {
-  it('KPIs split open orders from received ones', async () => {
+  it('heads the page with what is still open', async () => {
     renderScreen(PurchaseOrdersPage);
     await screen.findAllByTestId('po-row');
-    expect(kpi('Open orders')).toBe('₹7,777');
-    expect(kpi('Awaiting delivery')).toBe('1');
-    expect(kpi('Received')).toBe('₹1,800');
+    // One order still open, worth 7,777; the three received ones are history.
+    expect(within(screen.getByTestId('po-open-count')).getByText('1')).toBeTruthy();
+    expect(within(screen.getByTestId('po-open-value')).getByText(/7,777/)).toBeTruthy();
+    expect(within(screen.getByTestId('po-received-count')).getByText('3')).toBeTruthy();
   });
 
-  it('status chips filter, and a received order cannot be received or deleted again', async () => {
+  it('opens on what still needs acting on', async () => {
+    renderScreen(PurchaseOrdersPage);
+    // The page lands on Open, because a received order needs nothing done.
+    await waitFor(() => expect(screen.getAllByTestId('po-row')).toHaveLength(1));
+    expect(within(screen.getAllByTestId('po-row')[0]).getByText('PO-9')).toBeTruthy();
+    expect(screen.getByTestId('po-status').value).toBe('open');
+  });
+
+  it('will not offer to receive an order that already arrived', async () => {
     renderScreen(PurchaseOrdersPage);
     await screen.findAllByTestId('po-row');
-    const recv = row('B-1', 'po-row');
-    expect(within(recv).queryByText('Receive')).toBeNull();
-    expect(within(recv).queryByText('Delete')).toBeNull();
-    expect(within(row('B-2', 'po-row')).queryByText('Edit'), 'paid against').toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Sent' }));
-    const rows = screen.getAllByTestId('po-row');
-    expect(rows).toHaveLength(1);
-    expect(within(rows[0]).queryByText('Receive')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('po-status'), { target: { value: 'received' } });
+    await waitFor(() => expect(screen.getAllByTestId('po-row')).toHaveLength(3));
+    // Receiving posts to the ledger and moves stock; twice would do both twice.
+    expect(within(row('B-1', 'po-row')).queryByText('Receive')).toBeNull();
   });
 });
 

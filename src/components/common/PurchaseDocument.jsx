@@ -53,7 +53,15 @@ function toWords(amount) {
   return parts.join(' ') + (paise ? ` and ${two(paise)} Paise` : '');
 }
 
-export default function PurchaseDocument({ purchase }) {
+/**
+ * The printed purchase document.
+ *
+ * `asOrder` prints the same lines as a PURCHASE ORDER rather than as our
+ * record of a supplier's bill. It is one component because the two must
+ * agree line for line — printing an order from separate code is how an
+ * order and its bill end up showing different totals for one job.
+ */
+export default function PurchaseDocument({ purchase, asOrder }) {
   const p = purchase || {};
   const items = Array.isArray(p.items) ? p.items : [];
   const buyer = p.buyer || {};
@@ -130,9 +138,12 @@ export default function PurchaseDocument({ purchase }) {
       <div className="pd-doc">
         <section className="pd-page" data-testid="purchase-document">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <span className="pd-title">PURCHASE INVOICE</span>
-            {/* Says plainly whose document this is a record of. */}
-            <span className="pd-tag">Our record of the supplier&apos;s bill</span>
+            <span className="pd-title">{asOrder ? 'PURCHASE ORDER' : 'PURCHASE INVOICE'}</span>
+            {/* Says plainly whose document this is. An order is ours, issued
+                to them; an invoice is theirs, recorded by us. */}
+            <span className="pd-tag">
+              {asOrder ? 'Our order on the supplier' : 'Our record of the supplier’s bill'}
+            </span>
             {p.editedAt && <span className="pd-tag">Edited</span>}
           </div>
 
@@ -141,7 +152,9 @@ export default function PurchaseDocument({ purchase }) {
             <tbody>
               <tr>
                 <td style={{ width: '58%' }}>
-                  <div style={{ fontSize: 9, color: '#555', textTransform: 'uppercase', marginBottom: 2 }}>Bill From</div>
+                  <div style={{ fontSize: 9, color: '#555', textTransform: 'uppercase', marginBottom: 2 }}>
+                    {asOrder ? 'Order To' : 'Bill From'}
+                  </div>
                   <div className="pd-party">{p.vendorName || '—'}</div>
                   {p.vendorAddress && <div style={{ marginTop: 3 }}>{p.vendorAddress}</div>}
                   <div style={{ marginTop: 3 }}>
@@ -152,12 +165,26 @@ export default function PurchaseDocument({ purchase }) {
                 <td style={{ padding: 0 }}>
                   <table className="pd-t" style={{ border: 'none' }}>
                     <tbody>
-                      <tr><th>Bill No.</th><th>Bill Date</th><th>Due Date</th></tr>
+                      <tr>
+                        <th>{asOrder ? 'PO No.' : 'Bill No.'}</th>
+                        <th>{asOrder ? 'PO Date' : 'Bill Date'}</th>
+                        <th>{asOrder ? 'Valid Till' : 'Due Date'}</th>
+                      </tr>
                       <tr className="pd-c">
                         <td data-testid="bill-no">{p.poNo || p.supplierInvoiceNo || '—'}</td>
                         <td>{fmtDate(p.date)}</td>
-                        <td>{fmtDate(p.dueDate)}</td>
+                        <td>{fmtDate(asOrder ? p.validTill : p.dueDate)}</td>
                       </tr>
+                      {asOrder && (p.supplierRef || p.deliveryType || p.salesPerson) && (
+                        <>
+                          <tr><th>Supplier Ref</th><th>Delivery Type</th><th>Sales Person</th></tr>
+                          <tr className="pd-c">
+                            <td>{p.supplierRef || '—'}</td>
+                            <td>{p.deliveryType || '—'}</td>
+                            <td>{p.salesPerson || '—'}</td>
+                          </tr>
+                        </>
+                      )}
                       <tr><th>Original Inv. No.</th><th>PO No.</th><th>E-Way Bill</th></tr>
                       <tr className="pd-c">
                         <td>{p.originalInvoiceNo || '—'}</td>
@@ -307,11 +334,16 @@ export default function PurchaseDocument({ purchase }) {
                   <td><b>Total Amount</b></td>
                   <td className="pd-r" data-testid="bill-total"><b>₹ {money(p.total)}</b></td>
                 </tr>
-                <tr><td>Paid</td><td className="pd-r">{money(paid)}</td></tr>
-                <tr>
-                  <td><b>Balance Payable</b></td>
-                  <td className="pd-r"><b>₹ {money(balance)}</b></td>
-                </tr>
+                {/* Nothing has been paid on an order, so printing a paid
+                    figure and a balance would state a debt that does not
+                    exist yet. */}
+                {!asOrder && <tr><td>Paid</td><td className="pd-r">{money(paid)}</td></tr>}
+                {!asOrder && (
+                  <tr>
+                    <td><b>Balance Payable</b></td>
+                    <td className="pd-r"><b>₹ {money(balance)}</b></td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -319,6 +351,25 @@ export default function PurchaseDocument({ purchase }) {
           <div style={{ marginTop: 6, border: '1px solid #111', padding: '4px 6px' }}>
             <b>Amount in words:</b> Rupees {toWords(p.total)} Only
           </div>
+
+          {asOrder && (
+            <table className="pd-t" style={{ marginTop: 6 }}>
+              <tbody>
+                <tr>
+                  <td style={{ width: '60%', verticalAlign: 'top' }}>
+                    {p.approvedBy && <div><b>Approved By:</b> {p.approvedBy}</div>}
+                    {p.vehicleNo && <div><b>Vehicle No.:</b> {p.vehicleNo}</div>}
+                    {p.eventType && <div><b>Event:</b> {p.eventType}</div>}
+                  </td>
+                  {/* An order is an instruction to spend money, so it carries
+                      a signature line the way the supplier expects it to. */}
+                  <td style={{ textAlign: 'center', verticalAlign: 'bottom', height: 70 }}>
+                    <div style={{ marginTop: 40 }}>Authorised Signatory</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          )}
 
           {(p.notes || p.terms) && (
             <table className="pd-t" style={{ marginTop: 6 }}>
