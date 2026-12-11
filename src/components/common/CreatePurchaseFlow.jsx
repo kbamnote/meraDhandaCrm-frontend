@@ -116,6 +116,19 @@ function itemsFromPurchase(purchase) {
  */
 export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose, onCreated }) {
   const isEdit = !!(purchase && purchase.id);
+  /*
+   * A CONVERT is a create that starts life filled in.
+   *
+   * `purchase` with an id means edit; `purchase` without one means a draft
+   * to start from — the body the server built out of a purchase order. The
+   * distinction matters because an edit writes back over the order while a
+   * convert must write a NEW bill and leave the order alone.
+   *
+   * So the two share every seeded field and differ only in where the save
+   * goes, which is why `seed` is read for the form's contents and `isEdit`
+   * only for the save path and the supplier's own bill number.
+   */
+  const seed = purchase || null;
   const isOrder = !!asOrder;
   const t = useT(S);
 
@@ -135,7 +148,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
   // ── Bill From ──────────────────────────────────────────────────────────────
   const [vendors, setVendors] = useState([]);
   const [vendorQ, setVendorQ] = useState('');
-  const [party, setParty] = useState(isEdit ? {
+  const [party, setParty] = useState(seed ? {
     vendorId: purchase.vendorId || null,
     vendorName: str(purchase.vendorName),
     vendorPhone: str(purchase.vendorPhone),
@@ -163,7 +176,12 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
     date: isEdit && purchase.date ? String(purchase.date).slice(0, 10) : new Date().toISOString().slice(0, 10),
     paymentTermDays: isEdit ? str(purchase.paymentTermDays) : '',
     dueDate: isEdit ? str(purchase.dueDate) : '',
-    purchaseOrderNo: isEdit ? str(purchase.purchaseOrderNo) : '',
+    // Carried on a convert as well as an edit: it is the whole point of the
+    // link — this bill settles that order.
+    purchaseOrderNo: str(seed && seed.purchaseOrderNo),
+    // Never typed by hand. Set only when the form was opened from an order,
+    // and it is what tells the server to close that order.
+    fromPurchaseOrderId: (seed && seed.fromPurchaseOrderId) || null,
     ewayBillNo: isEdit ? str(purchase.ewayBillNo) : '',
     vehicleNo: isEdit ? str(purchase.vehicleNo) : '',
     approvedBy: isEdit ? str(purchase.approvedBy) : '',
@@ -174,11 +192,11 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
     // never stands in for our number.
     supplierRef: isEdit ? str(purchase.supplierRef) : '',
     validTill: isEdit ? str(purchase.validTill) : '',
-    branchId: isEdit ? str(purchase.branchId) : '',
+    branchId: str(seed && seed.branchId),
     // A saved bill states where supply was; defaulting an edit back to 'auto'
     // would silently re-derive it and could flip CGST/SGST to IGST.
     placeOfSupply: isEdit && purchase.placeOfSupply ? purchase.placeOfSupply : 'auto',
-    discount: isEdit ? str(purchase.discount || 0) : '0',
+    discount: str((seed && seed.discount) || 0),
     tcsAmount: isEdit ? str(purchase.tcsAmount || 0) : '0',
     applyTcs: isEdit ? Number(purchase.tcsAmount) > 0 : false,
     tdsAmount: isEdit ? str(purchase.tdsAmount || 0) : '0',
@@ -192,13 +210,13 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
       ? Number(purchase.roundOff || 0) !== 0 || Number.isInteger(Math.round(Number(purchase.total || 0) * 100) / 100)
       : true,
     markFullyPaid: false, paidAmount: '0', paymentMode: 'Cash', bankAccountId: '',
-    notes: isEdit ? str(purchase.notes) : '', showNotes: isEdit ? !!purchase.notes : false,
-    terms: isEdit ? str(purchase.terms) : '', editingTerms: false,
+    notes: str(seed && seed.notes), showNotes: !!(seed && seed.notes),
+    terms: str(seed && seed.terms), editingTerms: false,
   });
   const setF = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const [items, setItems] = useState(() => (isEdit ? itemsFromPurchase(purchase) : [blankItem()]));
-  const [charges, setCharges] = useState(() => (isEdit && Array.isArray(purchase.additionalCharges)
+  const [items, setItems] = useState(() => (seed ? itemsFromPurchase(seed) : [blankItem()]));
+  const [charges, setCharges] = useState(() => (seed && Array.isArray(seed.additionalCharges)
     ? purchase.additionalCharges.map((c) => ({ label: str(c.label), amount: str(c.amount) }))
     : []));   // [{ label, amount }]
   const [catalog, setCatalog] = useState([]);
@@ -361,6 +379,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
         supplierRef: trim(form.supplierRef) || undefined,
         validTill: form.validTill || undefined,
         branchId: form.branchId || undefined,
+        fromPurchaseOrderId: form.fromPurchaseOrderId || undefined,
         placeOfSupply: pos || undefined,
         interState,
         items: items.filter((it) => trim(it.name)).map((it) => ({

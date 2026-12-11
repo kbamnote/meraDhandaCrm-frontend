@@ -40,6 +40,8 @@ const S = {
   openOrders:{ en: 'Open orders', hinglish: 'Open orders' },
   openValue:{ en: 'Open value', hinglish: 'Open value' },
   received: { en: 'Received', hinglish: 'Received' },
+  toGst:    { en: '🧾 To GST Bill', hi: '🧾 GST बिल बनाएँ', hinglish: '🧾 GST Bill banayein', gu: '🧾 GST બિલ બનાવો', mr: '🧾 GST बिल करा', mwr: '🧾 GST बिल बणावो' },
+  toNonGst: { en: '💵 To Non-GST Bill', hi: '💵 बिना GST बिल', hinglish: '💵 Non-GST Bill banayein', gu: '💵 GST વિના બિલ', mr: '💵 GST शिवाय बिल', mwr: '💵 बिना GST बिल' },
   confirmReceive: { en: 'Mark this order received? It posts to the ledger and moves stock.', hinglish: 'Received mark karein? Ledger aur stock dono move honge.' },
   confirmCancel:  { en: 'Cancel this order?', hinglish: 'Yeh order cancel karein?' },
 };
@@ -61,6 +63,26 @@ export default function PurchaseOrdersPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [menu, setMenu] = useState(null);
+  // An order being turned into a supplier's bill: { to, draft }.
+  const [converting, setConverting] = useState(null);
+
+  /*
+   * Turn this order into the supplier's bill, with tax or without.
+   *
+   * The draft is built on the SERVER, not here, so "non-GST" means one
+   * thing in one place. The form then opens filled in and is saved like
+   * any other bill — nothing is written until the user presses Save, which
+   * is what lets them fix the supplier's real bill number and date first.
+   */
+  const convert = async (p, to) => {
+    setMenu(null);
+    try {
+      const r = await accountingApi.poBillDraft(p.id, to);
+      setConverting({ to, draft: r.draft });
+    } catch (e) {
+      showToast(describeError(e, t('failed')), 'error');
+    }
+  };
   const navigate = useNavigate();
   const openPrint = (po) => navigate(`/purchase-view?id=${po.id}&kind=order`);
 
@@ -170,6 +192,21 @@ export default function PurchaseOrdersPage() {
                             <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
                               data-testid="po-edit" onClick={() => { setEditing(p); setMenu(null); }}>{t('edit')}</button>
                           )}
+                          {/*
+                            * Billing an order is an alternative to receiving
+                            * it, never a step after it: receiving posts the
+                            * ledger and moves stock, and the bill does both
+                            * again. So these show only while the order is
+                            * still open, and the server refuses the rest.
+                            */}
+                          {p.status === 'open' && (
+                            <>
+                              <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                                data-testid="po-to-gst" onClick={() => convert(p, 'gst')}>{t('toGst')}</button>
+                              <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
+                                data-testid="po-to-nongst" onClick={() => convert(p, 'nonGst')}>{t('toNonGst')}</button>
+                            </>
+                          )}
                           {p.status === 'open' && (
                             <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
                               data-testid="po-cancel" onClick={() => { setStatusOn(p, 'cancelled'); setMenu(null); }}>{t('cancelPO')}</button>
@@ -195,6 +232,15 @@ export default function PurchaseOrdersPage() {
       {editing && (
         <CreatePurchaseFlow asOrder purchase={editing}
           onClose={() => setEditing(null)} onCreated={() => { setEditing(null); load(); }} />
+      )}
+      {/*
+        * No `asOrder`: this writes a BILL. The draft carries no id, so the
+        * form creates instead of writing back over the order.
+        */}
+      {converting && (
+        <CreatePurchaseFlow purchase={converting.draft}
+          onClose={() => setConverting(null)}
+          onCreated={() => { setConverting(null); load(); }} />
       )}
     </div>
   );

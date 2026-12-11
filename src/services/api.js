@@ -512,6 +512,10 @@ export const accountingApi = {
   createPO:      (body)     => api.post('/accounting/purchase-orders', body).then(r => r.data),
   updatePO:      (id, body) => api.put(`/accounting/purchase-orders/${id}`, body).then(r => r.data),
   receivePO:     (id, body) => api.post(`/accounting/purchase-orders/${id}/receive`, body || {}).then(r => r.data),
+  // The order rewritten as a bill body. 'gst' keeps the line tax rates,
+  // 'nonGst' zeroes them — the server decides, so the two buttons mean the
+  // same thing wherever they are pressed.
+  poBillDraft:   (id, to)   => api.post(`/accounting/purchase-orders/${id}/bill-draft`, { to }).then(r => r.data),
   deletePO:      (id)       => api.delete(`/accounting/purchase-orders/${id}`).then(r => r.data),
   // A purchase INVOICE is the supplier's bill for goods already received, so
   // unlike a PO it posts to the ledger the moment it is saved.
