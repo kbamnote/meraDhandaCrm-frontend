@@ -90,8 +90,17 @@ describe('a supplier’s balance in the list', () => {
   it('does not hide an advance by flipping its sign', async () => {
     // Paying a supplier more than they billed leaves THEM owing YOU. Showing
     // it as ₹71,237 payable would invent a debt that does not exist.
-    expect(within(rowFor('BREN SERVICES')).getByText(/-/)).toBeTruthy();
-    expect(within(rowFor('BREN SERVICES')).getByText(/71,237/)).toBeTruthy();
+    //
+    // The row used to carry this as a bare "-₹71,237". It now states the
+    // direction instead: a down arrow, the colour for money coming in, and
+    // the word for why — which says the same thing without asking anyone to
+    // notice a minus sign in a column of figures.
+    const row = within(rowFor('BREN SERVICES'));
+    expect(row.getByText(/71,237/)).toBeTruthy();
+    expect(row.getByText(/↓/)).toBeTruthy();
+    expect(row.getByText('Overpaid')).toBeTruthy();
+    // And never as a payable.
+    expect(row.queryByText(/↑/)).toBeNull();
   });
 
   it('stops downloading every purchase order to work it out', async () => {

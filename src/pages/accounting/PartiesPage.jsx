@@ -101,6 +101,9 @@ const S = {
   receivable:{ en: 'You will get', hi: 'आपको मिलेंगे', hinglish: 'Aapko milenge' },
   payable:  { en: 'You will pay', hi: 'आपको देने हैं', hinglish: 'Aapko dene hain' },
   settled:  { en: 'Settled', hi: 'निपटा', hinglish: 'Settled' },
+  advanceHeld: { en: 'Advance held', hi: 'जमा अग्रिम', hinglish: 'Advance held', gu: 'એડવાન્સ જમા', mr: 'आगाऊ रक्कम', mwr: 'पेशगी' },
+  overpaid: { en: 'Overpaid', hi: 'अधिक भुगतान', hinglish: 'Overpaid', gu: 'વધુ ચૂકવ્યું', mr: 'जास्त दिले', mwr: 'ज्यादा दियो' },
+  advances: { en: 'Advances held', hi: 'कुल अग्रिम', hinglish: 'Advances held', gu: 'કુલ એડવાન્સ', mr: 'एकूण आगाऊ', mwr: 'कुल पेशगी' },
   totalSales:{ en: 'Total Sales', hi: 'कुल बिक्री', hinglish: 'Total Sales' },
   totalPaid:{ en: 'Received', hi: 'प्राप्त', hinglish: 'Received' },
   totalPurchased:{ en: 'Total Purchases', hi: 'कुल खरीद', hinglish: 'Total Purchases' },
@@ -275,7 +278,38 @@ const STATUS_STYLE = {
   'Invoiced':         { bg: 'rgba(16,185,129,.14)', fg: 'var(--green, #059669)' },
 };
 
-/** One of the three figures at the top of the parties book. */
+/**
+ * Which way the money moves, and how to show it.
+ *
+ * A balance alone does not say who owes whom: ₹19,000 against a customer
+ * means they owe us, the same ₹19,000 against a supplier means we owe them,
+ * and a NEGATIVE balance means the opposite again — a customer sitting on
+ * an advance is money we are holding, not money we are owed.
+ *
+ * So the sign and the party type together decide the direction, and the
+ * direction decides the arrow and the colour: ↓ green for money coming to
+ * us, ↑ red for money going out. The figure itself is always shown as a
+ * plain positive amount, because "−₹19,000" tells a shopkeeper nothing that
+ * "₹19,000 ↑ Advance" does not tell them faster.
+ *
+ * One function, used by the table and by the rail, so the two can never
+ * show the same party differently.
+ */
+export function balanceView(type, balance) {
+  const bal = Number(balance) || 0;
+  if (!bal) return { amount: 0, arrow: '', color: 'var(--text3)', note: '', incoming: null };
+  const incoming = type === 'client' ? bal > 0 : bal < 0;
+  return {
+    amount: Math.abs(bal),
+    arrow: incoming ? '↓' : '↑',
+    color: incoming ? 'var(--green, #059669)' : 'var(--red, #DC2626)',
+    // Why the balance runs the other way, said in a word.
+    note: bal < 0 ? (type === 'client' ? 'Advance' : 'Overpaid') : '',
+    incoming,
+  };
+}
+
+/** One of the figures at the top of the parties book. */
 function SummaryCard({ icon, label, value, tone, testId }) {
   return (
     <div className="card" data-testid={testId} style={{ padding: '14px 16px' }}>
@@ -424,12 +458,22 @@ export default function PartiesPage() {
   const summary = useMemo(() => {
     let collect = 0;
     let pay = 0;
+    // Customers' money sitting with us against no bill. It is not "to pay"
+    // — we owe them goods, not cash — so it gets its own figure rather than
+    // being folded into either of the other two.
+    let advances = 0;
     filtered.forEach((r) => {
       const b = Number(r.balance) || 0;
-      if (b <= 0) return;
+      if (b < 0) { if (r.type === 'client') advances -= b; return; }
+      if (!b) return;
       if (r.type === 'client') collect += b; else pay += b;
     });
-    return { count: filtered.length, collect: round2(collect), pay: round2(pay) };
+    return {
+      count: filtered.length,
+      collect: round2(collect),
+      pay: round2(pay),
+      advances: round2(advances),
+    };
   }, [filtered]);
 
   /**
@@ -485,6 +529,12 @@ export default function PartiesPage() {
         <SummaryCard icon="👥" label={t('allParties')} value={String(summary.count)} tone="var(--blue, #2563EB)" testId="party-kpi-count" />
         <SummaryCard icon="💰" label={t('toCollect')} value={inr(summary.collect)} tone="var(--green, #059669)" testId="party-kpi-collect" />
         <SummaryCard icon="💸" label={t('toPay')} value={inr(summary.pay)} tone="var(--red, #DC2626)" testId="party-kpi-pay" />
+        {/* Only when there is any. A card reading ₹0 every day teaches
+            people to stop reading the row. */}
+        {summary.advances > 0 && (
+          <SummaryCard icon="🤝" label={t('advances')} value={inr(summary.advances)}
+            tone="var(--blue, #2563EB)" testId="party-kpi-advances" />
+        )}
       </div>
 
       {/* ── The book itself ───────────────────────────────────────────────
@@ -530,7 +580,7 @@ export default function PartiesPage() {
                 </tr></thead>
                 <tbody>
                   {filtered.map((r) => {
-                    const owes = r.balance > 0;
+                    const bv = balanceView(r.type, r.balance);
                     return (
                       <tr key={r.type + r.id} data-testid="party-row"
                         onClick={() => setSel(r)} style={{ cursor: 'pointer' }}>
@@ -544,15 +594,18 @@ export default function PartiesPage() {
                         {/* Down means money coming in, up means money going
                             out — the arrow carries the direction so the
                             colour is not doing that job alone. */}
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700,
-                          color: owes ? (r.type === 'client' ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text3)' }}>
-                          {owes ? (r.type === 'client' ? '↓ ' : '↑ ') : ''}{inr(r.balance)}
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700, color: bv.color }}
+                          data-testid="party-balance">
+                          {bv.arrow && `${bv.arrow} `}{inr(bv.amount)}
+                          {bv.note && (
+                            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)' }}>{bv.note}</div>
+                          )}
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           {/* Only where there is both a debt and a number to
                               send it to. A reminder button that opens an
                               empty chat is worse than no button. */}
-                          {owes && r.phone && (
+                          {r.balance > 0 && r.phone && (
                             <button type="button" className="btn btn-xs btn-ghost" data-testid="party-wa"
                               title={t('remindWa')}
                               onClick={(e) => { e.stopPropagation(); remindOnWhatsApp(r); }}>💬</button>
@@ -597,7 +650,7 @@ export default function PartiesPage() {
             {!filtered.length && <div style={{ textAlign: 'center', padding: 30, color: 'var(--text3)', fontSize: 13 }}>{t('none')}</div>}
             {filtered.map((r) => {
               const active = sel && sel.id === r.id && sel.type === r.type;
-              const owes = r.balance > 0;
+              const bv = balanceView(r.type, r.balance);
               return (
                 <button key={r.type + r.id} type="button" onClick={() => setSel(r)}
                   style={{
@@ -613,8 +666,15 @@ export default function PartiesPage() {
                       {r.archived && ' · Inactive'}
                     </span>
                   </span>
-                  <span style={{ whiteSpace: 'nowrap', fontSize: 13, fontWeight: 700, color: owes ? (r.type === 'client' ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text3)' }}>
-                    {inr(r.balance)} {owes ? (r.type === 'client' ? '↓' : '↑') : '↑'}
+                  {/* The rail used to print "₹0 ↑" for a customer holding a
+                      ₹19,000 advance: a zero, and an arrow pointing the wrong
+                      way, beside a detail pane showing the 19,000. */}
+                  <span style={{ whiteSpace: 'nowrap', textAlign: 'right', fontSize: 13, fontWeight: 700, color: bv.color }}
+                    data-testid="rail-balance">
+                    {inr(bv.amount)} {bv.arrow}
+                    {bv.note && (
+                      <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--text3)' }}>{bv.note}</span>
+                    )}
                   </span>
                 </button>
               );
@@ -790,10 +850,20 @@ function PartyDetail({ party, t, onBack }) {
         {/* Summary tiles */}
         {sum && (
           <div style={{ display: 'flex', gap: 18, marginTop: 12, flexWrap: 'wrap' }}>
+{/* This tile printed "Settled ₹19,000" for a customer holding a
+              ₹19,000 advance: it took the absolute value of a NEGATIVE
+              balance and then labelled it with the word for a balance of
+              nought. Settled means nothing is outstanding, so it may only
+              be said when the figure really is zero. */}
             <Tile
-              label={balance > 0 ? (isClient ? t('receivable') : t('payable')) : t('settled')}
+              label={balance === 0 ? t('settled')
+                : balance > 0 ? (isClient ? t('receivable') : t('payable'))
+                  : (isClient ? t('advanceHeld') : t('overpaid'))}
               value={inr(Math.abs(balance))}
-              color={balance > 0 ? (isClient ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text2)'}
+              color={balance === 0 ? 'var(--text2)'
+                : balance > 0
+                  ? (isClient ? 'var(--green, #059669)' : 'var(--red, #DC2626)')
+                  : (isClient ? 'var(--red, #DC2626)' : 'var(--green, #059669)')}
             />
             <Tile label={isClient ? t('totalSales') : t('totalPurchased')} value={inr(isClient ? sum.invoiced : sum.purchased)} />
             <Tile label={isClient ? t('totalPaid') : t('totalExpensed')} value={inr(isClient ? sum.paid : sum.expensed)} />
