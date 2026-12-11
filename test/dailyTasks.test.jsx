@@ -165,7 +165,9 @@ describe('Daily Tasks Module QA', () => {
     renderScreen(DailyTasksPage);
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     fireEvent.click(screen.getByText(/Assign Tasks \(Bulk/));
-    const ta = screen.getByPlaceholderText(/Follow up with ABC/);
+    // By test id, not placeholder: the placeholder is now a prompt rather
+    // than a worked example, since the format is shown above the box.
+    const ta = screen.getByTestId('assign-paste');
     fireEvent.change(ta, { target: { value: '1. Design brochure\n2. Send proof' } });
     fireEvent.click(screen.getByText(/Parse Lines into Task List/));
     fireEvent.click(screen.getByText('Select All'));

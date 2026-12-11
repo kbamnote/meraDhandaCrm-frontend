@@ -65,6 +65,26 @@ function isOverdue(tk, today) {
   return false;
 }
 
+export function groupTasksByList(tasks) {
+  const groups = [];
+  const byId = new Map();
+  for (const tk of tasks || []) {
+    const key = tk.listId || null;
+    let g = byId.get(key);
+    if (!g) {
+      g = { listId: key, listTitle: key ? (tk.listTitle || 'Assigned tasks') : null, tasks: [] };
+      byId.set(key, g);
+      groups.push(g);
+    }
+    g.tasks.push(tk);
+  }
+  const rank = (t) => (t.listOrder == null ? Number.MAX_SAFE_INTEGER : Number(t.listOrder));
+  groups.forEach((g) => g.tasks.sort((a, b) => rank(a) - rank(b)));
+  // The ungrouped pile last, whatever order the server sent things in.
+  groups.sort((a, b) => (a.listId ? 0 : 1) - (b.listId ? 0 : 1));
+  return groups;
+}
+
 export function parseTaskLines(raw) {
   return String(raw || '')
     .split(/\r?\n/)
@@ -340,20 +360,40 @@ export default function DailyTasksPage() {
               No daily tasks for {date}.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {myTasksForToday.map((tk) => (
-                <TaskRow
-                  key={tk.id}
-                  task={tk}
-                  today={today}
-                  isMgr={isMgr}
-                  onStart={() => quickStart(tk)}
-                  onUpdate={() => setUpdatingTask(tk)}
-                  onFeedback={() => setFeedbackTask(tk)}
-                  onDelete={() => deleteTask(tk)}
-                  onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
-                />
-              ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {groupTasksByList(myTasksForToday).map((grp) => {
+                const done = grp.tasks.filter((t) => t.status === 'completed').length;
+                return (
+                  <div key={grp.listId || '_ungrouped'} data-testid="task-list-group">
+                    {/* The heading the batch went out under. A day's work
+                        arrives as a named list, and reading it without the
+                        name loses what the morning was about. */}
+                    <div className="flex items-center justify-between" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                      <h3 data-testid="task-list-title" style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>
+                        {grp.listTitle || '✋ Added by me'}
+                      </h3>
+                      <span data-testid="task-list-progress" style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
+                        {done} of {grp.tasks.length} done
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      {grp.tasks.map((tk) => (
+                        <TaskRow
+                          key={tk.id}
+                          task={tk}
+                          today={today}
+                          isMgr={isMgr}
+                          onStart={() => quickStart(tk)}
+                          onUpdate={() => setUpdatingTask(tk)}
+                          onFeedback={() => setFeedbackTask(tk)}
+                          onDelete={() => deleteTask(tk)}
+                          onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -566,6 +606,10 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
 }
 
 function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
+  // What the whole batch is called. A day's work is handed over as a named
+  // list, not as ten unrelated lines, and the employee's screen is a great
+  // deal easier to read for having the heading on it.
+  const [listTitle, setListTitle] = useState('');
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD, subtasks: [], showSubtasks: false }]);
   const [date, setDate] = useState(defaultDate || todayStr());
@@ -608,6 +652,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           deadlineTime: r.deadlineTime,
           subtasks: (r.subtasks || []).map((s) => s.trim()).filter(Boolean),
         })),
+        listTitle: listTitle.trim() || undefined,
         assignees: selectedUids,
         department: selectedDept || undefined,
         date,
@@ -624,16 +669,44 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Copy & Paste Box */}
+      {/* Step 1 — what day, and what the list is called. Both before a
+          single task is typed, because they frame everything under them. */}
       <div className="card">
-        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 6px' }}>📋 Copy &amp; Paste Daily Task List</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>1️⃣ Which day, and what is the list called?</h3>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label>Date *</label>
+            <input type="date" className="input" data-testid="assign-date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="form-group" style={{ margin: 0, flex: '1 1 320px' }}>
+            <label>Task list title *</label>
+            <input className="input" data-testid="assign-list-title" value={listTitle}
+              onChange={(e) => setListTitle(e.target.value)}
+              placeholder="Today's Tasks — IT &amp; Development" />
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 8 }}>
+          Everyone you assign gets this one heading, with the tasks below it inside.
+        </div>
+      </div>
+
+      {/* Step 2 — the tasks themselves, with the format spelled out. */}
+      <div className="card">
+        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 6px' }}>2️⃣ Add the tasks — one per line</h3>
+        {/* The format, shown rather than described: somebody pasting from
+            WhatsApp wants to see that their numbering is fine as it is. */}
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>
-          Paste tasks (one per line, bullets or numbers automatically cleaned) and click Parse Lines.
+          <b>Format:</b> one task per line. Numbers and bullets (<code>1.</code> <code>2)</code> <code>-</code> <code>•</code> <code>[ ]</code>)
+          are cleaned off automatically, so paste straight from WhatsApp or a notepad. Blank lines are ignored.
+        </div>
+        <div data-testid="format-example" style={{ fontSize: 12, fontFamily: 'monospace', background: 'var(--bg)', border: '1px dashed var(--border2, var(--border))', borderRadius: 6, padding: '8px 10px', marginBottom: 10, color: 'var(--text2)', whiteSpace: 'pre-line' }}>
+          {'1. Follow up with ABC client\n2. Prepare flex print layout\n3. Check stock for vinyl roll'}
         </div>
         <textarea
           className="input"
-          rows={4}
-          placeholder={'1. Follow up with ABC client\n2. Prepare flex print layout\n- Check stock for vinyl roll'}
+          rows={5}
+          data-testid="assign-paste"
+          placeholder="Paste or type your task list here — one per line…"
           value={pasteText}
           onChange={(e) => setPasteText(e.target.value)}
         />
@@ -649,8 +722,6 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
           <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>✅ Tasks ({validRows.length})</h3>
           <div className="flex items-center" style={{ gap: 8 }}>
-            <label style={{ fontSize: 12, color: 'var(--text2)' }}>Date:</label>
-            <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
             <label style={{ fontSize: 12, color: 'var(--text2)' }}>Default EOD:</label>
             <input type="time" className="input" style={{ width: 'auto' }} value={defaultDeadlineTime} onChange={(e) => setDefaultDeadlineTime(e.target.value)} />
           </div>
