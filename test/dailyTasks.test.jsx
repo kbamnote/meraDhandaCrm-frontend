@@ -57,7 +57,7 @@ vi.mock('../src/services/api.js', async () => {
             assignedTo: 'u1',
             assignedToName: 'Ravi',
             department: 'Design',
-            status: 'pending',
+            status: 'todo',
             assignedAt: Date.now(),
           },
         ],
@@ -72,7 +72,7 @@ vi.mock('../src/services/api.js', async () => {
             assignedTo: 'u1',
             assignedToName: 'Ravi',
             department: 'Design',
-            status: 'on_hold',
+            status: 'not_completed',
             reason: 'Client approval awaited',
             expectedDate: '2026-12-10',
           },
@@ -85,8 +85,8 @@ vi.mock('../src/services/api.js', async () => {
       carryForward: vi.fn(async (body) => { carryCalls.push(body); return { carriedCount: 1 }; }),
       submitReport: vi.fn(async (body) => { reportCalls.push(body); return { id: 'dr1' }; }),
       dashboard: vi.fn(async () => ({
-        summary: { period: 'daily', from: '2026-12-10', to: '2026-12-10', total: 2, completed: 1, inProgress: 0, pending: 1, onHold: 0, overdue: 0, completionPct: 50 },
-        employees: [{ userId: 'u1', name: 'Ravi', department: 'Design', total: 2, completed: 1, pending: 1, onHold: 0, overdue: 0, completionPct: 50, totalMinutes: 45, avgRating: 4.5, reportSubmitted: true }],
+        summary: { period: 'daily', from: '2026-12-10', to: '2026-12-10', total: 2, completed: 1, inProgress: 0, pending: 1, notCompleted: 0, todo: 0, overdue: 0, completionPct: 50 },
+        employees: [{ userId: 'u1', name: 'Ravi', department: 'Design', total: 2, completed: 1, pending: 1, notCompleted: 0, todo: 0, overdue: 0, completionPct: 50, totalMinutes: 45, avgRating: 4.5, reportSubmitted: true }],
         departments: [{ department: 'Design', total: 2, completed: 1, pending: 1, overdue: 0, completionPct: 50 }],
       })),
     },
@@ -122,7 +122,7 @@ describe('Daily Tasks Module QA', () => {
     await waitFor(() => expect(carryCalls.length).toBe(1));
   });
 
-  it('enforces mandatory reason for Pending/On Hold and saves Completed with file upload & remarks', async () => {
+  it('enforces a reason for Pending / Not Completed, and saves Completed with file upload & remarks', async () => {
     renderScreen(DailyTasksPage);
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
 
@@ -133,9 +133,13 @@ describe('Daily Tasks Module QA', () => {
 
     const form = screen.getByText('Update Task Progress').closest('form');
     const selects = form.querySelectorAll('select');
-    fireEvent.change(selects[0], { target: { value: 'on_hold' } });
+    // Both answers that mean "not done" must say why: the reason is what
+    // tomorrow's carried copy is for.
+    fireEvent.change(selects[0], { target: { value: 'not_completed' } });
+    fireEvent.submit(form);
+    expect(statusCalls.length).toBe(0);
 
-    // Try submitting without reason -> blocked
+    fireEvent.change(selects[0], { target: { value: 'pending' } });
     fireEvent.submit(form);
     expect(statusCalls.length).toBe(0);
 

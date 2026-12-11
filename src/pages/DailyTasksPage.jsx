@@ -17,7 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { dailyTasksApi, uploadApi } from '../services/api';
+import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../components/common/toast';
@@ -26,12 +26,25 @@ const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const DEFAULT_EOD = '19:00';
 
+/**
+ * Where a task can stand.
+ *
+ * `todo` is a task nobody has answered yet, and is NOT one of the four the
+ * employee picks from. Mind the word `pending`: here it means STARTED AND
+ * BLOCKED, with a reason — "not yet begun" is `todo`.
+ */
 const STATUS_META = {
-  pending:     { label: 'Pending',     badge: 'badge-amber' },
-  in_progress: { label: 'In Progress', badge: 'badge-blue' },
-  completed:   { label: 'Completed',   badge: 'badge-green' },
-  on_hold:     { label: 'On Hold',     badge: 'badge-red' },
+  todo:          { label: 'To do',         badge: '' },
+  in_progress:   { label: 'In Progress',   badge: 'badge-blue' },
+  completed:     { label: 'Completed',     badge: 'badge-green' },
+  pending:       { label: 'Pending',       badge: 'badge-amber' },
+  not_completed: { label: 'Not Completed', badge: 'badge-red' },
 };
+
+/** The four the employee answers with, in the order they are offered. */
+const OUTCOMES = ['completed', 'in_progress', 'pending', 'not_completed'];
+/** The two that mean the work did not happen, and must say why. */
+const NEEDS_REASON = ['pending', 'not_completed'];
 
 function fmtTime(ts) {
   if (!ts) return '—';
@@ -66,6 +79,7 @@ export default function DailyTasksPage() {
   const [tab, setTab] = useState('my'); // 'my' | 'assign' | 'dashboard'
   const [date, setDate] = useState(todayStr());
   const [statusFilter, setStatusFilter] = useState('all');
+  const [addingMine, setAddingMine] = useState(false);
   const [empFilter, setEmpFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
 
@@ -220,6 +234,12 @@ export default function DailyTasksPage() {
             style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}>
             📝 Submit Daily Report
           </button>
+          {/* Not gated on isMgr: the whole point is that work which never
+              came from a manager can still reach the day's list. */}
+          <button className="btn btn-sm" data-testid="add-my-task" onClick={() => setAddingMine(true)}
+            style={{ border: '1px solid var(--border)' }}>
+            ✋ Add my own task
+          </button>
           {isMgr && (
             <button className="btn btn-primary btn-sm" onClick={() => setTab('assign')}>
               + Assign Bulk Daily Tasks
@@ -242,10 +262,8 @@ export default function DailyTasksPage() {
           {tab === 'my' && (
             <select className="input" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="on_hold">On Hold</option>
+              <option value="todo">To do</option>
+              {OUTCOMES.map((k) => <option key={k} value={k}>{STATUS_META[k].label}</option>)}
             </select>
           )}
           {isMgr && (
@@ -363,6 +381,14 @@ export default function DailyTasksPage() {
         />
       )}
 
+      {addingMine && (
+        <AddMyTaskModal
+          date={date}
+          onClose={() => setAddingMine(false)}
+          onAdded={() => { setAddingMine(false); loadTasks(); }}
+        />
+      )}
+
       {updatingTask && (
         <UpdateProgressModal
           task={updatingTask}
@@ -413,7 +439,8 @@ function TabBtn({ active, onClick, children }) {
 }
 
 function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward, onDelete, onToggleSubtask }) {
-  const st = STATUS_META[tk.status] || STATUS_META.pending;
+  const st = STATUS_META[tk.status] || STATUS_META.todo;
+  const carried = Number(tk.carryCount) || 0;
   const od = isOverdue(tk, today);
   const subtasks = Array.isArray(tk.subtasks) ? tk.subtasks : [];
   const doneSubCount = subtasks.filter((s) => s.done).length;
@@ -427,6 +454,17 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
             {subtasks.length > 0 && (
               <span className={`badge ${doneSubCount === subtasks.length ? 'badge-green' : 'badge-blue'}`}>
                 ☑ {doneSubCount}/{subtasks.length} Done
+              </span>
+            )}
+            {/* Work the person did that nobody asked for still counts, and
+                the day's record is wrong without it. */}
+            {tk.selfAdded && <span className="badge" style={{ background: 'var(--surface2)' }} data-testid="task-self">✋ Added by me</span>}
+            {/* A task on its fifth morning is a different conversation from
+                one on its first, so the list says which. */}
+            {carried > 0 && (
+              <span className="badge badge-amber" data-testid="task-carried"
+                title={tk.originalDate ? `First asked for on ${tk.originalDate}` : undefined}>
+                ↪ Carried {carried > 1 ? `×${carried}` : ''}
               </span>
             )}
             {tk.priority === 'urgent' && <span className="badge badge-red">🔥 Urgent</span>}
@@ -463,9 +501,11 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
             {tk.actualMinutes != null && <span>⏱ {tk.actualMinutes} min</span>}
           </div>
 
-          {(tk.status === 'pending' || tk.status === 'on_hold') && tk.reason && (
-            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
-              <b>Reason:</b> {tk.reason} {tk.expectedDate ? `· Expected: ${tk.expectedDate}` : ''}
+          {tk.reason && tk.status !== 'completed' && (
+            <div data-testid="task-reason-note"
+              style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
+              <b>{carried > 0 && !NEEDS_REASON.includes(tk.status) ? 'Held up by:' : 'Reason:'}</b> {tk.reason}
+              {tk.expectedDate ? ` · Expected: ${tk.expectedDate}` : ''}
             </div>
           )}
 
@@ -495,7 +535,7 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
         </div>
 
         <div className="flex" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          {tk.status === 'pending' && (
+          {tk.status === 'todo' && (
             <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
               ▶ Start
             </button>
@@ -974,10 +1014,72 @@ function KpiCard({ label, value, color }) {
   );
 }
 
+/**
+ * A task the employee sets themselves.
+ *
+ * Deliberately the smallest form on this page: a title, and a date that is
+ * already filled in. Somebody logging the plotter repair they just finished
+ * will not stop to pick a priority and a deadline, and a form that asks
+ * them to is a form they close — leaving the day's record saying they did
+ * nothing.
+ */
+function AddMyTaskModal({ date, onClose, onAdded }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return showToast('What did you do?', 'error');
+    setSaving(true);
+    try {
+      await dailyTasksApi.addMine({ date, title: title.trim(), description: description.trim() || undefined });
+      showToast('Added to your day', 'success');
+      onAdded();
+    } catch (err) {
+      showToast(describeError(err, 'Could not add the task'), 'error');
+    } finally { setSaving(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(ev) => ev.stopPropagation()}
+        style={{ width: '100%', maxWidth: 460, boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>Add my own task</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 0 }}>
+          Something you did that was not on the assigned list — for {date}.
+        </p>
+        <div className="form-group">
+          <label>What did you do? *</label>
+          <input className="input" data-testid="my-task-title" value={title} autoFocus
+            onChange={(ev) => setTitle(ev.target.value)} placeholder="Fixed the plotter feed roller" required />
+        </div>
+        <div className="form-group">
+          <label>Details <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></label>
+          <textarea className="input" rows={2} value={description} onChange={(ev) => setDescription(ev.target.value)} />
+        </div>
+        <div className="flex justify-end" style={{ gap: 8, marginTop: 12 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving}>
+            {saving ? 'Adding…' : 'Add to my day'}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
 function UpdateProgressModal({ task, onClose, onSaved }) {
-  const [status, setStatus] = useState(task.status || 'pending');
+  const [status, setStatus] = useState(task.status || 'todo');
   const [reason, setReason] = useState(task.reason || '');
-  const [expectedDate, setExpectedDate] = useState(task.expectedDate || todayStr());
+  const [expectedDate, setExpectedDate] = useState(task.expectedDate || '');
   const [remarks, setRemarks] = useState(task.remarks || '');
   const [actualMinutes, setActualMinutes] = useState(task.actualMinutes != null ? String(task.actualMinutes) : '');
   const [attachments, setAttachments] = useState(Array.isArray(task.attachments) ? task.attachments : []);
@@ -985,7 +1087,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const needsReason = status === 'pending' || status === 'on_hold';
+  const needsReason = NEEDS_REASON.includes(status);
 
   const handleFiles = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -1009,18 +1111,21 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    // The reason is the whole point of these two answers: without it,
+    // tomorrow's carried copy says only that nobody did the work, which the
+    // list already showed. The expected date stays optional — a blocked job
+    // often has no honest date, and a forced one is worse than none.
     if (needsReason && !reason.trim()) {
-      return showToast('Reason is compulsory for Pending or On Hold tasks', 'error');
-    }
-    if (needsReason && !expectedDate) {
-      return showToast('Expected completion date is compulsory for Pending or On Hold tasks', 'error');
+      return showToast(status === 'pending'
+        ? 'Please say why this is pending.'
+        : 'Please say why this was not completed.', 'error');
     }
     setSaving(true);
     try {
       await dailyTasksApi.updateStatus(task.id, {
         status,
         reason: reason.trim(),
-        expectedDate,
+        expectedDate: expectedDate || '',
         remarks: remarks.trim(),
         actualMinutes: actualMinutes !== '' ? Number(actualMinutes) : undefined,
         attachments,
@@ -1070,23 +1175,24 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
 
         <div className="form-group">
           <label>Status *</label>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="on_hold">On Hold</option>
+          <select className="input" data-testid="task-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            {/* An unanswered task offers its own state so the box is never
+                blank, but it is not something anyone chooses. */}
+            {status === 'todo' && <option value="todo">{STATUS_META.todo.label}</option>}
+            {OUTCOMES.map((k) => <option key={k} value={k}>{STATUS_META[k].label}</option>)}
           </select>
         </div>
 
         {needsReason && (
           <>
             <div className="form-group">
-              <label>Reason (Compulsory for Pending / On Hold) *</label>
-              <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is it pending or on hold?" required />
+              <label>{status === 'pending' ? 'Why is it pending? *' : 'Why was it not completed? *'}</label>
+              <input className="input" data-testid="task-reason" value={reason} onChange={(e) => setReason(e.target.value)}
+                placeholder={status === 'pending' ? 'Waiting on the vinyl…' : 'Machine was down all day…'} required />
             </div>
             <div className="form-group">
-              <label>Expected Completion Date *</label>
-              <input type="date" className="input" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} required />
+              <label>Expect to finish by <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></label>
+              <input type="date" className="input" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
             </div>
           </>
         )}
