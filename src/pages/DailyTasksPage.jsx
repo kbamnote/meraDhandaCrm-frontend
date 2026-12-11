@@ -65,6 +65,13 @@ function isOverdue(tk, today) {
   return false;
 }
 
+export const DAY_OPENS_UPTO = 8;
+
+export function listsStartOpen({ total, filtered }) {
+  if (filtered) return true;
+  return total <= DAY_OPENS_UPTO;
+}
+
 export function groupTasksByList(tasks) {
   const groups = [];
   const byId = new Map();
@@ -100,8 +107,17 @@ export default function DailyTasksPage() {
   const [date, setDate] = useState(todayStr());
   const [statusFilter, setStatusFilter] = useState('all');
   const [addingMine, setAddingMine] = useState(false);
+  // listId -> true/false, set only for headings the user has clicked.
+  // Anything untouched follows the default for the size of the day, so
+  // the day's shape keeps deciding until somebody overrides it.
+  const [openOverride, setOpenOverride] = useState({});
   const [empFilter, setEmpFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
+
+  // Clear the per-heading overrides whenever the day on screen changes.
+  // Yesterday's "I opened that one" should not decide what today's lists
+  // do, and a key collision between two days' lists would be invisible.
+  useEffect(() => { setOpenOverride({}); }, [date, statusFilter, empFilter, deptFilter]);
 
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
@@ -360,23 +376,59 @@ export default function DailyTasksPage() {
               No daily tasks for {date}.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {groupTasksByList(myTasksForToday).length > 1 && (
+                <div className="flex items-center" style={{ gap: 8, justifyContent: 'flex-end', marginBottom: -6 }}>
+                  <button type="button" className="btn btn-ghost btn-xs" data-testid="lists-expand-all"
+                    onClick={() => setOpenOverride(Object.fromEntries(
+                      groupTasksByList(myTasksForToday).map((g) => [g.listId || '_ungrouped', true]),
+                    ))}>Show all</button>
+                  <button type="button" className="btn btn-ghost btn-xs" data-testid="lists-collapse-all"
+                    onClick={() => setOpenOverride(Object.fromEntries(
+                      groupTasksByList(myTasksForToday).map((g) => [g.listId || '_ungrouped', false]),
+                    ))}>Hide all</button>
+                </div>
+              )}
               {groupTasksByList(myTasksForToday).map((grp) => {
                 const done = grp.tasks.filter((t) => t.status === 'completed').length;
+                const key = grp.listId || '_ungrouped';
+                const open = key in openOverride
+                  ? openOverride[key]
+                  : listsStartOpen({
+                    total: myTasksForToday.length,
+                    filtered: statusFilter !== 'all' || !!empFilter || !!deptFilter,
+                  });
                 return (
-                  <div key={grp.listId || '_ungrouped'} data-testid="task-list-group">
-                    {/* The heading the batch went out under. A day's work
-                        arrives as a named list, and reading it without the
-                        name loses what the morning was about. */}
-                    <div className="flex items-center justify-between" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                      <h3 data-testid="task-list-title" style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>
-                        {grp.listTitle || '✋ Added by me'}
-                      </h3>
-                      <span data-testid="task-list-progress" style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
-                        {done} of {grp.tasks.length} done
+                  <div key={key} data-testid="task-list-group">
+                    {/* The heading the batch went out under, and the
+                        control for the list under it. A day's work arrives
+                        as a named list; reading it without the name loses
+                        what the morning was about, and reading every task
+                        of every list at once loses the morning. */}
+                    <button
+                      type="button"
+                      data-testid="task-list-toggle"
+                      aria-expanded={open}
+                      onClick={() => setOpenOverride((m) => ({ ...m, [key]: !open }))}
+                      className="flex items-center justify-between"
+                      style={{ width: '100%', marginBottom: 8, flexWrap: 'wrap', gap: 6, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 12px', cursor: 'pointer', textAlign: 'left' }}
+                    >
+                      <span className="flex items-center" style={{ gap: 8, minWidth: 0 }}>
+                        <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text3)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s', display: 'inline-block' }}>▶</span>
+                        <span data-testid="task-list-title" style={{ fontSize: 14.5, fontWeight: 700 }}>
+                          {grp.listTitle || '✋ Added by me'}
+                        </span>
                       </span>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <span className="flex items-center" style={{ gap: 10 }}>
+                        {/* Shown whether the list is open or shut: closed
+                            must still answer "how much is left here?". */}
+                        <span data-testid="task-list-progress" style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
+                          {done} of {grp.tasks.length} done
+                        </span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{open ? 'Hide' : 'Show'}</span>
+                      </span>
+                    </button>
+                    <div data-testid="task-list-body" hidden={!open} style={{ display: open ? 'flex' : 'none', flexDirection: 'column', gap: 10, marginBottom: 4 }}>
                       {grp.tasks.map((tk) => (
                         <TaskRow
                           key={tk.id}
