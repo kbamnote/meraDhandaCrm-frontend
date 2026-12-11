@@ -15,6 +15,7 @@ import CreateInvoiceFlow from '../components/common/CreateInvoiceFlow';
 import { defaultCopyCount, MAX_COPIES } from '../components/common/invoiceView';
 import { showToast } from '../components/common/toast';
 import PayLinkModal from '../components/common/PayLinkModal';
+import { isOffer } from './accounting/SalesInvoicesPage';
 
 const S = {
   invoiceView: { en: 'Invoice View', hi: 'इनवॉइस व्यू', hinglish: 'Invoice View', gu: 'ઇન્વોઇસ વ્યૂ', mr: 'इनव्हॉइस व्ह्यू', mwr: 'इनवॉइस व्यू' },
@@ -107,6 +108,10 @@ export default function InvoiceViewPage() {
   const [pdfError, setPdfError] = useState(null);
   const [editing, setEditing] = useState(null);
   const [duplicating, setDuplicating] = useState(null);
+  // A quotation open on screen, being turned into the bill it becomes.
+  // Shares the duplicate machinery: both seed a NEW document from this
+  // one, so the only difference is where the seed comes from.
+  const [converting, setConverting] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   // Whether this document was opened by a link from somewhere else (Sales
   // Invoices, a party, a conversion) rather than picked from the list on
@@ -248,6 +253,18 @@ export default function InvoiceViewPage() {
       }
     };
 
+    const handleConvert = async (to) => {
+      if (actionBusy) return;
+      setActionBusy(true);
+      try {
+        setConverting({ to, draft: await accountingApi.offerDraft(doc.id, to) });
+      } catch (e) {
+        showToast(describeError(e, 'Could not prepare the bill'), 'error');
+      } finally {
+        setActionBusy(false);
+      }
+    };
+
     const handleDelete = async () => {
       if (actionBusy) return;
       if (hasPayment && !(await clearReceiptsForDoc('Payments must be undone before deleting', false))) return;
@@ -284,6 +301,24 @@ export default function InvoiceViewPage() {
                 <option key={n} value={n}>{t(`copy${n}`)}</option>
               ))}
             </select>
+            {/* An offer that has not already become something. Converting
+                twice would bill the same work twice, so the server refuses
+                it too — this only keeps the button from being offered. */}
+            {isOffer(doc.type) && !cancelled && !doc.convertedToInvoiceId && (
+              <>
+                <button className="btn btn-sm" data-testid="inv-to-gst"
+                  title="Raise the GST tax invoice from this quotation"
+                  style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none' }}
+                  onClick={() => handleConvert('invoice')} disabled={actionBusy}>
+                  🧾 To GST Bill
+                </button>
+                <button className="btn btn-sm btn-ghost" data-testid="inv-to-cash"
+                  title="Raise a non-GST bill from this quotation"
+                  onClick={() => handleConvert('cash')} disabled={actionBusy}>
+                  💵 To Non-GST
+                </button>
+              </>
+            )}
             {!cancelled && (
               <button className="btn btn-sm btn-ghost" data-testid="inv-edit" onClick={handleEdit} disabled={actionBusy}>
                 ✏️ Edit
@@ -312,6 +347,22 @@ export default function InvoiceViewPage() {
             invoice={editing}
             onClose={() => setEditing(null)}
             onCreated={() => setEditing(null)}
+          />
+        )}
+        {converting && (
+          <CreateInvoiceFlow
+            forceType={converting.to}
+            prefill={converting.draft}
+            onClose={() => setConverting(null)}
+            onCreated={(created) => {
+              setConverting(null);
+              // Land on the bill that was just made, not the quote it came
+              // from: the quote is now closed and the bill is the live one.
+              if (created?.id) {
+                setSelectedId(created.id);
+                setOpenId(created.id);
+              }
+            }}
           />
         )}
         {duplicating && (
