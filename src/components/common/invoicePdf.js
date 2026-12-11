@@ -628,6 +628,13 @@ function oneCashPage(v, images, copy, first) {
   summaryBody.push([{ text: 'Total Amount', bold: true }, { text: money(inv.total), bold: true, alignment: 'right' }]);
   summaryBody.push([{ text: 'Received Amount', color: '#333333' }, { text: money(received), alignment: 'right' }]);
   summaryBody.push([{ text: 'Balance', bold: true }, { text: money(balance), bold: true, alignment: 'right' }]);
+  // The same two rows the screen prints, kept in step with it by hand —
+  // this is a second rendering of one bill, and a row added to only one of
+  // them is a bill that does not match its own PDF.
+  if (inv.previousBalance != null && inv.currentBalance != null) {
+    summaryBody.push([{ text: 'Previous Balance', color: '#333333' }, { text: money(inv.previousBalance), alignment: 'right' }]);
+    summaryBody.push([{ text: 'Current Balance', bold: true }, { text: money(inv.currentBalance), bold: true, alignment: 'right' }]);
+  }
 
   const rightStack = [
     {

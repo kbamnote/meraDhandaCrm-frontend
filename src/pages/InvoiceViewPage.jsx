@@ -16,6 +16,7 @@ import { defaultCopyCount, MAX_COPIES } from '../components/common/invoiceView';
 import { showToast } from '../components/common/toast';
 import PayLinkModal from '../components/common/PayLinkModal';
 import { isOffer } from './accounting/SalesInvoicesPage';
+import { withPreviousBalance, wantsPreviousBalance } from '../components/common/previousBalance';
 
 const S = {
   invoiceView: { en: 'Invoice View', hi: 'इनवॉइस व्यू', hinglish: 'Invoice View', gu: 'ઇન્વોઇસ વ્યૂ', mr: 'इनव्हॉइस व्ह्यू', mwr: 'इनवॉइस व्यू' },
@@ -108,6 +109,10 @@ export default function InvoiceViewPage() {
   const [pdfError, setPdfError] = useState(null);
   const [editing, setEditing] = useState(null);
   const [duplicating, setDuplicating] = useState(null);
+  // The customer's running account, fetched live for a non-GST bill.
+  // Held apart from the bill so a slow lookup never delays the document
+  // appearing: the bill renders at once and the two rows arrive after.
+  const [withBalance, setWithBalance] = useState(null);
   // A quotation open on screen, being turned into the bill it becomes.
   // Shares the duplicate machinery: both seed a NEW document from this
   // one, so the only difference is where the seed comes from.
@@ -150,6 +155,15 @@ export default function InvoiceViewPage() {
     setDeepLinked(true);
   }, [list, urlId]);
 
+  useEffect(() => {
+    const doc = list.find((inv) => inv.id === openId);
+    if (!doc || !wantsPreviousBalance(doc)) { setWithBalance(null); return undefined; }
+    let cancelled = false;
+    withPreviousBalance(doc).then((withIt) => { if (!cancelled) setWithBalance(withIt); });
+    return () => { cancelled = true; };
+    // paidAmount so the rows follow a payment recorded while this is open.
+  }, [openId, list]);
+
   const selected = useMemo(
     () => list.find((inv) => inv.id === selectedId) || null,
     [list, selectedId]
@@ -179,7 +193,7 @@ export default function InvoiceViewPage() {
       setPdfBusy(true);
       try {
         const { downloadInvoicePdf } = await import('../components/common/invoicePdf');
-        await downloadInvoicePdf(doc, copies, pdfName(doc));
+        await downloadInvoicePdf(await withPreviousBalance(doc), copies, pdfName(doc));
       } catch (e) {
         // Nothing was saved, and the person is looking at a button that did
         // nothing — say so, and leave Print as the way out.
@@ -341,7 +355,7 @@ export default function InvoiceViewPage() {
             {t('downloadFailed')}
           </div>
         )}
-        <InvoiceDocument invoice={doc} copies={copies} />
+        <InvoiceDocument invoice={withBalance && withBalance.id === doc.id ? withBalance : doc} copies={copies} />
         {editing && (
           <CreateInvoiceFlow
             invoice={editing}
@@ -401,7 +415,7 @@ export default function InvoiceViewPage() {
                 setPdfError('');
                 try {
                   const { downloadInvoicePdf } = await import('../components/common/invoicePdf');
-                  await downloadInvoicePdf(selected, copyCount || defaultCopyCount(selected), pdfName(selected));
+                  await downloadInvoicePdf(await withPreviousBalance(selected), copyCount || defaultCopyCount(selected), pdfName(selected));
                 } catch (e) {
                   setPdfError(String((e && e.message) || e) || 'failed');
                 } finally {

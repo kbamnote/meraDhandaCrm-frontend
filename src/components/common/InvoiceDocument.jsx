@@ -245,6 +245,23 @@ function NonGstBillPage({ v, copy }) {
                 <td style={{ padding: '4px 0', fontWeight: 700 }}>Balance</td>
                 <td style={{ padding: '4px 0', textAlign: 'right', fontWeight: 700 }}>{money(balance)}</td>
               </tr>
+              {/* The running account, on non-GST bills only — see
+                  previousBalance.js for why these are live and why they are
+                  not on a tax invoice. Absent unless both were attached, so
+                  a failed lookup prints the bill without them rather than
+                  printing a zero the customer would read as "nothing owed". */}
+              {inv.previousBalance != null && inv.currentBalance != null && (
+                <>
+                  <tr data-testid="inv-prev-balance">
+                    <td style={{ padding: '4px 0', color: '#333' }}>Previous Balance</td>
+                    <td style={{ padding: '4px 0', textAlign: 'right' }}>{money(inv.previousBalance)}</td>
+                  </tr>
+                  <tr data-testid="inv-current-balance" style={{ borderBottom: '1px solid #6b7280' }}>
+                    <td style={{ padding: '4px 0', fontWeight: 700 }}>Current Balance</td>
+                    <td style={{ padding: '4px 0', textAlign: 'right', fontWeight: 700 }}>{money(inv.currentBalance)}</td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
 

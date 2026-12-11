@@ -597,8 +597,11 @@ export function InvoiceRow({ inv, t }) {
                 try {
                   const full = await dbApi.get('invoices', inv.id);
                   const { downloadInvoicePdf } = await import('../../components/common/invoicePdf');
+                  const { withPreviousBalance } = await import('../../components/common/previousBalance');
                   const name = [full?.clientName, full?.invoiceNo].filter(Boolean).join(' - ') || full?.invoiceNo || 'invoice';
-                  await downloadInvoicePdf(full, undefined, name);
+                  // Same bill as the view screen prints, so the PDF taken
+                  // from the list carries the running account too.
+                  await downloadInvoicePdf(await withPreviousBalance(full), undefined, name);
                 } catch (e) {
                   showToast(describeError(e, t('failed')), 'error');
                 } finally { setPaying(false); }
