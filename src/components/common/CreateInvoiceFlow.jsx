@@ -456,6 +456,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
       ? seed.items.map((it) => ({
         ...blankItem(),
         name: it.name || '', hsn: it.hsn || '',
+        description: it.description || '',
+        unit: it.unit || '',
+        extras: Array.isArray(it.extras) ? it.extras.map((x) => ({
+          label: x.label || '', value: x.value || '',
+          amount: x.amount != null && x.amount !== '' ? String(x.amount) : '',
+        })) : [],
         qty: it.qty != null ? String(it.qty) : '',
         rate: it.rate != null ? String(it.rate) : '',
         // Area is derived, so it is not carried back — only what was typed.
