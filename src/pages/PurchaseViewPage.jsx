@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { accountingApi, describeError } from '../services/api';
+import ShareToChat from '../components/common/ShareToChat';
 import PurchaseDocument from '../components/common/PurchaseDocument';
 import CreatePurchaseFlow from '../components/common/CreatePurchaseFlow';
 
@@ -57,6 +58,17 @@ export default function PurchaseViewPage() {
         </div>
         {purchase && (
           <div className="flex" style={{ gap: 8 }}>
+            {/*
+              * An order and a supplier bill live in one collection and
+              * are told apart by docType, so the share has to say which
+              * it is — the same page renders both.
+              */}
+            <ShareToChat
+              kind={asOrder ? 'purchase_order' : 'purchase_invoice'}
+              id={purchase.id}
+              title={`${purchase.purchaseNo || purchase.poNo || ''} ${purchase.vendorName ? `— ${purchase.vendorName}` : ''}`.trim()}
+              compact
+            />
             <button className="btn btn-sm btn-ghost" onClick={() => window.print()}>🖨 Print</button>
             <button
               className="btn btn-sm btn-primary"

@@ -237,6 +237,9 @@ export const dailyTasksApi = {
   // A department head signing work off, or sending it back.
   review:       (id, body) => api.post(`/daily-tasks/${id}/review`, body).then(r => r.data),
   juniors:      ()         => api.get('/daily-tasks/juniors').then(r => r.data),
+  // The previous-day reporting gate: am I held, and the manager override.
+  reportingGate:    ()          => api.get('/daily-tasks/reporting-gate').then(r => r.data),
+  gateOverride:     (userId, note) => api.post('/daily-tasks/reporting-gate/override', { userId, note }).then(r => r.data),
   delegate:     (id, body) => api.post(`/daily-tasks/${id}/delegate`, body).then(r => r.data),
   fromMessage:  (body)     => api.post('/daily-tasks/from-message', body).then(r => r.data),
   // Weekly and monthly reports: the draft, filing it, and the list.
@@ -702,6 +705,10 @@ export const chatApi = {
   // Pinned for everyone in the conversation, not just the pinner.
   pin:         (id, pinned)  => api.post(`/chat/messages/${id}/pin`, { pinned }).then(r => r.data),
   pinned:      (convId)      => api.get(`/chat/pinned/${convId}`).then(r => r.data),
+  // Put a quotation, bill or job card in a chat. Only the kind and the
+  // id go up: the server loads the document and builds the card, so a
+  // card can never say something the document does not.
+  shareDoc:    (body)        => api.post('/chat/share', body).then(r => r.data),
   // Every message that named you, newest first.
   mentions:    ()            => api.get('/chat/mentions').then(r => r.data),
   // Promote, demote, or hand the group over outright.

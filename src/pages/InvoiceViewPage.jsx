@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
 import { accountingApi, dbApi, describeError } from '../services/api';
+import ShareToChat from '../components/common/ShareToChat';
 import { useT } from '../i18n/LanguageContext';
 import InvoiceDocument from '../components/common/InvoiceDocument';
 import CreateInvoiceFlow from '../components/common/CreateInvoiceFlow';
@@ -347,6 +348,17 @@ export default function InvoiceViewPage() {
             <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf} disabled={pdfBusy}>
               {pdfBusy ? t('preparing') : t('download')}
             </button>
+            {/*
+              * The document types share one collection and are told apart
+              * by `type`, so that is what the share needs — sending it as
+              * "invoice" regardless would head a quotation as a tax invoice.
+              */}
+            <ShareToChat
+              kind={doc.type || 'invoice'}
+              id={doc.id}
+              title={`${doc.invoiceNo || ''} ${doc.clientName ? `— ${doc.clientName}` : ''}`.trim()}
+              compact
+            />
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
           </div>
         </div>

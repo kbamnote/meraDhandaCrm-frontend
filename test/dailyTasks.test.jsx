@@ -41,6 +41,10 @@ vi.mock('../src/services/api.js', async () => {
       }),
     },
     dailyTasksApi: {
+      // The page asks whether this person is held by the reporting gate
+      // on every render. Not held, so these tests see the page as before.
+      reportingGate: vi.fn(async () => ({ enabled: false, blocked: false })),
+      gateOverride: vi.fn(async () => ({ ok: true })),
       list: vi.fn(async () => ({
         tasks: [
           {

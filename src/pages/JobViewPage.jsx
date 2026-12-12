@@ -16,6 +16,7 @@ import { ref, onValue, db } from '../services/realtime';
 import { useT } from '../i18n/LanguageContext';
 import JobFullDetail from '../components/common/JobFullDetail';
 import JobStagePanel from '../components/common/JobStagePanel';
+import ShareToChat from '../components/common/ShareToChat';
 
 const S = {
   back: { en: '← Back', hi: '← वापस', hinglish: '← Back', gu: '← પાછળ', mr: '← मागे', mwr: '← पाछो' },
@@ -78,6 +79,16 @@ export default function JobViewPage() {
           {t('back')}
         </button>
         <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('jobView')}</h2>
+        {/* Only once it has loaded: this header also renders while
+            loading and when the job was not found. */}
+        {job && (
+          <ShareToChat
+            kind="job"
+            id={id}
+            title={`${job.jobNo || ''} ${job.clientName ? `— ${job.clientName}` : ''}`.trim()}
+            compact
+          />
+        )}
       </div>
 
       {loading ? (

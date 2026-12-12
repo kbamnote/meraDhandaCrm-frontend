@@ -24,6 +24,7 @@ import { showToast } from '../components/common/toast';
 // Copy / share / print / download, all formatting the report through one
 // function so the printed copy cannot drift from the forwarded one.
 import { copyReport, shareReport, printReport, downloadReport } from '../components/common/reportShare';
+import ReportingGateBanner from '../components/common/ReportingGateBanner';
 
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -293,8 +294,37 @@ export default function DailyTasksPage() {
 
   const today = todayStr();
 
+  /*
+   * Let one person past the reporting gate for today.
+   *
+   * The reason is asked for here and required by the server: an
+   * override with no reason is indistinguishable from the gate not
+   * working, and months later nobody can tell which it was.
+   */
+  const grantOverride = async (emp) => {
+    const note = window.prompt(
+      `Why is ${emp.name} being allowed to carry on without their report?\n\n` +
+      'This clears today only. The report is still owed, and this is recorded against your name.',
+    );
+    if (note === null) return;
+    if (!note.trim()) {
+      showToast('A reason is needed', 'error');
+      return;
+    }
+    try {
+      await dailyTasksApi.gateOverride(emp.userId, note.trim());
+      showToast(`${emp.name} can carry on today`, 'success');
+      loadDashboard();
+    } catch (e) {
+      showToast(describeError(e, 'Could not grant the override'), 'error');
+    }
+  };
+
   return (
     <div>
+      {/* Shown here because this is the screen the gate never holds —
+          the person it is about can always reach this page. */}
+      <ReportingGateBanner onGoToReport={() => setShowReportModal(true)} />
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>📌 Daily Tasks</h2>
@@ -531,6 +561,7 @@ export default function DailyTasksPage() {
       {/* TAB 3: MANAGEMENT DASHBOARD */}
       {tab === 'dashboard' && isMgr && (
         <ManagementDashboardTab
+          onOverride={grantOverride}
           data={dashData}
           loading={dashLoading}
           tasks={tasks}
@@ -1506,7 +1537,7 @@ function PeriodReportsTab({ isMgr, tenantName }) {
   );
 }
 
-function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarryForwardAll, onFeedback }) {
+function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride }) {
   const s = data?.summary || {};
   const employees = data?.employees || [];
   const departments = data?.departments || [];
@@ -1608,6 +1639,7 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
               <th style={thStyle}>Time Spent</th>
               <th style={thStyle}>Quality</th>
               <th style={thStyle}>Daily Report</th>
+              <th style={thStyle}>Override</th>
             </tr>
           </thead>
           <tbody>
@@ -1630,6 +1662,23 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
                   <span className={`badge ${e.reportSubmitted ? 'badge-green' : 'badge-amber'}`}>
                     {e.reportSubmitted ? '✓ Submitted' : '⏳ Pending'}
                   </span>
+                </td>
+                {/*
+                  * The emergency override, on the row for the person it
+                  * concerns. It clears TODAY only and the report is still
+                  * owed, so it is a way past the door rather than a way
+                  * out of the work, and the reason goes against the name.
+                  */}
+                <td style={tdStyle}>
+                  {!e.reportSubmitted && (
+                    <button type="button" className="btn btn-xs btn-ghost"
+                      data-testid="gate-override"
+                      title={`Let ${e.name} carry on today despite a pending report`}
+                      onClick={() => onOverride && onOverride(e)}
+                      style={{ border: '1px solid var(--border)', fontSize: 11 }}>
+                      🔓 Allow today
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

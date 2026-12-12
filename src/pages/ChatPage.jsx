@@ -11,6 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ref, onValue, db, socket } from '../services/realtime';
+import { useNavigate } from 'react-router-dom';
+import { inr } from '../components/common/DashboardCharts';
 import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
 import { useAuth } from '../context/AuthContext';
@@ -515,6 +517,55 @@ function ConvRow({ avatar, name, sub, time, unread, active, onClick }) {
   );
 }
 
+/**
+ * A shared quotation, bill or job card inside a message.
+ *
+ * The number, party and total are the snapshot the server took when it
+ * was shared, so the line still reads correctly months later even if
+ * the document has since been edited. Clicking opens the live document,
+ * where the reader's own permissions apply — the card is a reference,
+ * not a grant.
+ */
+export function DocCard({ doc, mine }) {
+  const navigate = useNavigate();
+  if (!doc) return null;
+  const open = (e) => {
+    e.stopPropagation();
+    if (doc.route && doc.id) navigate(`${doc.route}?id=${encodeURIComponent(doc.id)}`);
+  };
+  return (
+    <div
+      data-testid="doc-card" role="button" tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } }}
+      title={`Open ${doc.label}${doc.number ? ` ${doc.number}` : ''}`}
+      style={{
+        display: 'block', cursor: 'pointer', textAlign: 'left',
+        background: mine ? 'rgba(255,255,255,.15)' : 'var(--surface2)',
+        border: `1px solid ${mine ? 'rgba(255,255,255,.3)' : 'var(--border)'}`,
+        borderRadius: 9, padding: '8px 10px', minWidth: 190, maxWidth: 260,
+      }}>
+      <div style={{ fontSize: 11, opacity: .8, fontWeight: 700, letterSpacing: .2 }}>{doc.label}</div>
+      {doc.number && (
+        <div data-testid="doc-number" style={{ fontSize: 13.5, fontWeight: 700, marginTop: 1 }}>{doc.number}</div>
+      )}
+      {doc.party && <div style={{ fontSize: 12.5, marginTop: 1 }}>{doc.party}</div>}
+      {/*
+        * A job often carries no figure at all, so the amount is shown
+        * only when there is one. Printing ₹0 on a job that simply has
+        * no price recorded would be read as "free".
+        */}
+      {doc.amount !== null && doc.amount !== undefined && (
+        <div data-testid="doc-amount" style={{ fontSize: 13, fontWeight: 700, marginTop: 3 }}>{inr(doc.amount)}</div>
+      )}
+      {doc.note && <div style={{ fontSize: 11.5, opacity: .85, marginTop: 2 }}>{doc.note}</div>}
+      {doc.status && (
+        <div style={{ fontSize: 11, opacity: .8, marginTop: 3, textTransform: 'capitalize' }}>{doc.status}</div>
+      )}
+    </div>
+  );
+}
+
 function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, onEdit, onDelete, onForward, onPin, onMakeTask, canPin }) {
   const [menu, setMenu] = useState(false);
   const isImg = m.media && typeof m.media === 'object' && String(m.media.type || '').startsWith('image');
@@ -591,6 +642,14 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
 
         {m.deleted ? (
           <span data-testid="deleted-note">🚫 {t('deleted')}</span>
+        ) : m.doc ? (
+          <>
+            <DocCard doc={m.doc} mine={mine} />
+            {/* The sharer's own words sit under the card, not instead of it. */}
+            {m.text && (
+              <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>{m.text}</div>
+            )}
+          </>
         ) : isVoice ? (
           <VoiceBubble media={m.media} mine={mine} />
         ) : isImg ? (
