@@ -43,6 +43,7 @@ const MyLeavesPage           = lazy(() => import('./pages/MyLeavesPage'));
 const MyAttendancePage       = lazy(() => import('./pages/MyAttendancePage'));
 const ProfilePage            = lazy(() => import('./pages/ProfilePage'));
 const AnalyticsPage          = lazy(() => import('./pages/AnalyticsPage'));
+const CommandCentrePage      = lazy(() => import('./pages/CommandCentrePage'));
 const HrDashboardPage        = lazy(() => import('./pages/HrDashboardPage'));
 const HrLeavesPage           = lazy(() => import('./pages/HrLeavesPage'));
 const HrPayrollPage          = lazy(() => import('./pages/HrPayrollPage'));
@@ -152,6 +153,7 @@ const CUSTOM_PAGES = {
   'my-attendance': MyAttendancePage,
   'profile': ProfilePage,
   'analytics': AnalyticsPage,
+  'command-centre': CommandCentrePage,
   'hr-dashboard': HrDashboardPage,
   'hr-leaves': HrLeavesPage,
   'hr-payroll': HrPayrollPage,

@@ -21,6 +21,9 @@ import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../components/common/toast';
+// Copy / share / print / download, all formatting the report through one
+// function so the printed copy cannot drift from the forwarded one.
+import { copyReport, shareReport, printReport, downloadReport } from '../components/common/reportShare';
 
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -39,6 +42,9 @@ const STATUS_META = {
   completed:     { label: 'Completed',     badge: 'badge-green' },
   pending:       { label: 'Pending',       badge: 'badge-amber' },
   not_completed: { label: 'Not Completed', badge: 'badge-red' },
+  // Called off by a manager. Grey rather than red: it is not a failure of
+  // the person it was assigned to, and should not read like one.
+  cancelled:     { label: 'Cancelled',     badge: '' },
 };
 
 /** The four the employee answers with, in the order they are offered. */
@@ -102,6 +108,9 @@ export function parseTaskLines(raw) {
 export default function DailyTasksPage() {
   const { profile, user } = useAuth();
   const isMgr = !!(profile && (MANAGER_ROLES.has(profile.role) || profile.permissions?.tasks?.manage));
+  // Who I am, for "is this task mine to pass on?" — the same test the
+  // server applies, so no button is offered that it will refuse.
+  const myId = (profile && profile.id) || (user && user.uid) || null;
 
   const [tab, setTab] = useState('my'); // 'my' | 'assign' | 'dashboard'
   const [date, setDate] = useState(todayStr());
@@ -127,6 +136,10 @@ export default function DailyTasksPage() {
   // Modals
   const [updatingTask, setUpdatingTask] = useState(null);
   const [feedbackTask, setFeedbackTask] = useState(null);
+  const [editingTask, setEditingTask] = useState(null);
+  const [reviewingTask, setReviewingTask] = useState(null);
+  const [delegatingTask, setDelegatingTask] = useState(null);
+  const [addingToList, setAddingToList] = useState(null);
   const [showReportModal, setShowReportModal] = useState(false);
 
   // Dashboard state
@@ -199,6 +212,30 @@ export default function DailyTasksPage() {
     });
     return () => unsub();
   }, [loadTasks, loadDashboard, tab, isMgr]);
+
+  /*
+   * Call the work off.
+   *
+   * The reason is compulsory — the server rejects a cancel without one —
+   * and that is deliberate rather than bureaucratic: a task that simply
+   * vanishes off somebody's list is what teaches staff the list cannot be
+   * trusted. One line is enough, and it stays on the task.
+   */
+  const cancelTask = async (tk) => {
+    const reason = window.prompt(`Cancel "${tk.title}"?\n\nSay why, so the person it was assigned to can see what happened:`);
+    if (reason === null) return;            // they backed out
+    if (!reason.trim()) {
+      showToast('Please say why it is being cancelled', 'error');
+      return;
+    }
+    try {
+      await dailyTasksApi.updateStatus(tk.id, { status: 'cancelled', reason: reason.trim() });
+      showToast('Task cancelled', 'success');
+      loadTasks();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Failed to cancel task', 'error');
+    }
+  };
 
   const quickStart = async (tk) => {
     try {
@@ -288,6 +325,7 @@ export default function DailyTasksPage() {
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
         <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>📋 Daily Tasks ({myTasksForToday.length})</TabBtn>
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>➕ Assign Tasks (Bulk / Paste)</TabBtn>}
+        <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>📄 Weekly / Monthly Report</TabBtn>
         {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}>📊 Management Dashboard</TabBtn>}
       </div>
 
@@ -357,10 +395,13 @@ export default function DailyTasksPage() {
                     task={tk}
                     today={today}
                     isMgr={isMgr}
+                    me={myId}
                     onStart={() => quickStart(tk)}
+                    onDelegate={() => setDelegatingTask(tk)}
                     onUpdate={() => setUpdatingTask(tk)}
                     onFeedback={() => setFeedbackTask(tk)}
                     onCarryForward={() => carryForwardAll([tk.id])}
+                    onCancel={() => cancelTask(tk)}
                     onDelete={() => deleteTask(tk)}
                     onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
                   />
@@ -428,6 +469,21 @@ export default function DailyTasksPage() {
                         <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{open ? 'Hide' : 'Show'}</span>
                       </span>
                     </button>
+
+                    {/* A manager remembers something at eleven o'clock.
+                        Adding it to THIS list keeps the morning reading as
+                        one list; a second assignment would show up as a
+                        separate heading for the same day's work. */}
+                    {isMgr && grp.listId && open ? (
+                      <div style={{ marginBottom: 8 }}>
+                        <button className="btn btn-xs btn-ghost" data-testid="task-list-add"
+                          style={{ border: '1px dashed var(--border)' }}
+                          onClick={() => setAddingToList({ listId: grp.listId, listTitle: grp.listTitle })}>
+                          ＋ Add a task to this list
+                        </button>
+                      </div>
+                    ) : null}
+
                     <div data-testid="task-list-body" hidden={!open} style={{ display: open ? 'flex' : 'none', flexDirection: 'column', gap: 10, marginBottom: 4 }}>
                       {grp.tasks.map((tk) => (
                         <TaskRow
@@ -435,9 +491,14 @@ export default function DailyTasksPage() {
                           task={tk}
                           today={today}
                           isMgr={isMgr}
+                          me={myId}
                           onStart={() => quickStart(tk)}
+                          onDelegate={() => setDelegatingTask(tk)}
                           onUpdate={() => setUpdatingTask(tk)}
                           onFeedback={() => setFeedbackTask(tk)}
+                          onCancel={() => cancelTask(tk)}
+                          onEdit={() => setEditingTask(tk)}
+                          onReview={() => setReviewingTask(tk)}
                           onDelete={() => deleteTask(tk)}
                           onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
                         />
@@ -459,6 +520,12 @@ export default function DailyTasksPage() {
           defaultDate={date}
           onAssigned={() => { setTab('my'); loadTasks(); }}
         />
+      )}
+
+      {/* TAB: WEEKLY / MONTHLY REPORT — everyone files their own, so
+          unlike Assign and Dashboard this is not manager-only. */}
+      {tab === 'reports' && (
+        <PeriodReportsTab isMgr={isMgr} tenantName={profile && profile.tenantName} />
       )}
 
       {/* TAB 3: MANAGEMENT DASHBOARD */}
@@ -486,6 +553,41 @@ export default function DailyTasksPage() {
           task={updatingTask}
           onClose={() => setUpdatingTask(null)}
           onSaved={() => { setUpdatingTask(null); loadTasks(); }}
+        />
+      )}
+
+      {addingToList && (
+        <AddToListModal
+          list={addingToList}
+          date={date}
+          staffList={staffList}
+          onClose={() => setAddingToList(null)}
+          onAdded={() => { setAddingToList(null); loadTasks(); }}
+        />
+      )}
+
+      {editingTask && (
+        <EditTaskModal
+          task={editingTask}
+          staffList={staffList}
+          onClose={() => setEditingTask(null)}
+          onSaved={() => { setEditingTask(null); loadTasks(); }}
+        />
+      )}
+
+      {delegatingTask && (
+        <DelegateModal
+          task={delegatingTask}
+          onClose={() => setDelegatingTask(null)}
+          onDone={() => { setDelegatingTask(null); loadTasks(); }}
+        />
+      )}
+
+      {reviewingTask && (
+        <ReviewModal
+          task={reviewingTask}
+          onClose={() => setReviewingTask(null)}
+          onSaved={() => { setReviewingTask(null); loadTasks(); }}
         />
       )}
 
@@ -530,7 +632,112 @@ function TabBtn({ active, onClick, children }) {
   );
 }
 
-function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarryForward, onDelete, onToggleSubtask }) {
+/**
+ * Passing a task down the line.
+ *
+ * Offered to whoever the task was GIVEN to — not only to managers. The
+ * real staff list has people with role `staff` who have juniors
+ * reporting to them; a senior on the floor is not a manager by title but
+ * the work genuinely passes through them.
+ *
+ * The wording is "pass to", never "reassign", because the task does not
+ * move: the person it was given to stays answerable for it. That is
+ * stated on the modal so nobody uses this expecting it to clear their
+ * own list.
+ */
+function DelegateModal({ task, onClose, onDone }) {
+  const [juniors, setJuniors] = useState(null);
+  const [pick, setPick] = useState(task.delegatedTo || '');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    dailyTasksApi.juniors()
+      .then((r) => { if (alive) setJuniors(Array.isArray(r.juniors) ? r.juniors : []); })
+      .catch(() => { if (alive) setJuniors([]); });
+    return () => { alive = false; };
+  }, []);
+
+  const save = async (to) => {
+    setBusy(true);
+    try {
+      await dailyTasksApi.delegate(task.id, { to, note: note.trim() || undefined });
+      showToast(to ? 'Passed on' : 'Taken back', 'success');
+      onDone();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not pass it on', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '48px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>↳ Pass this on</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{task.title}</div>
+        <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 12 }}>
+          It stays on {task.assignedToName || 'their'} list — passing it on shares the work, it does not hand over the responsibility.
+        </div>
+
+        {task.delegatedTo ? (
+          <div data-testid="delegate-current"
+            style={{ padding: '8px 10px', background: 'var(--surface2)', borderRadius: 8, fontSize: 12, marginBottom: 12 }}>
+            Currently with <b>{task.delegatedToName}</b>
+            <button type="button" className="btn btn-xs btn-ghost" data-testid="delegate-take-back"
+              disabled={busy} onClick={() => save(null)}
+              style={{ marginLeft: 8, border: '1px solid var(--border)' }}>
+              Take it back
+            </button>
+          </div>
+        ) : null}
+
+        {juniors === null ? (
+          <div style={{ fontSize: 12, color: 'var(--text3)' }}>Loading…</div>
+        ) : juniors.length === 0 ? (
+          /* Not an error. Most people have nobody under them, and saying
+             so plainly beats an empty dropdown. */
+          <div data-testid="delegate-none" style={{ fontSize: 12, color: 'var(--text2)' }}>
+            Nobody reports to you, so there is no one to pass this to. Ask a manager to set the reporting line under Staff.
+          </div>
+        ) : (
+          <>
+            <div className="form-group">
+              <label>Pass to</label>
+              <select className="input" data-testid="delegate-pick" value={pick} onChange={(e) => setPick(e.target.value)}>
+                <option value="">Choose someone…</option>
+                {juniors.map((j) => (
+                  <option key={j.id} value={j.id}>{j.name}{j.department ? ` · ${j.department}` : ''}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Anything to tell them (optional)</label>
+              <input className="input" data-testid="delegate-note" value={note}
+                onChange={(e) => setNote(e.target.value)} placeholder="e.g. material is in the godown" />
+            </div>
+            <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
+              <button type="button" className="btn btn-primary" data-testid="delegate-save"
+                disabled={busy || !pick} onClick={() => save(pick)}>
+                {busy ? 'Passing…' : 'Pass it on'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask }) {
   const st = STATUS_META[tk.status] || STATUS_META.todo;
   const carried = Number(tk.carryCount) || 0;
   const od = isOverdue(tk, today);
@@ -627,6 +834,36 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
         </div>
 
         <div className="flex" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {/* What the review decided, and whether the task has been moved
+            about since it was assigned — both readable without opening
+            anything. */}
+        {tk.reviewState === 'approved' && (
+          <span className="badge badge-green" data-testid="task-approved">✓ Approved</span>
+        )}
+        {Number(tk.reopenCount) > 0 && (
+          <span className="badge badge-red" data-testid="task-reopened" title={tk.reviewNote || ''}>
+            {'↩ Sent back ×' + tk.reopenCount}
+          </span>
+        )}
+        {/* Where the work went. Without this a manager sees a task
+            sitting on one person’s list with no sign that somebody
+            else is actually doing it. */}
+        {tk.delegatedTo && (
+          <span className="badge badge-blue" data-testid="task-delegated"
+            title={tk.delegatedByName ? `Passed on by ${tk.delegatedByName}` : undefined}>
+            {'↳ ' + (tk.delegatedToName || 'passed on')}
+          </span>
+        )}
+        {Array.isArray(tk.history) && tk.history.length > 0 && (
+          <span className="badge" data-testid="task-edited" title="Changed since it was assigned">
+            {'✎ ' + tk.history.length}
+          </span>
+        )}
+        {tk.workProofRequired && tk.status !== 'cancelled' && (
+            <span className="badge badge-amber" data-testid="task-proof-required" title="A photo or document is needed before this can be marked done">
+              📎 Proof needed
+            </span>
+          )}
           {tk.status === 'todo' && (
             <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
               ▶ Start
@@ -635,9 +872,37 @@ function TaskRow({ task: tk, today, isMgr, onStart, onUpdate, onFeedback, onCarr
           <button className="btn btn-xs btn-primary" onClick={onUpdate}>
             Update Progress
           </button>
+          {/* Verifying comes FIRST for finished work, because that is the
+              manager's actual next action on a completed task — the star
+              rating is a nicety, signing it off is the decision. */}
+          {isMgr && onReview && tk.status === 'completed' && (
+            <button className="btn btn-xs btn-primary" data-testid="task-review" onClick={onReview}>
+              {tk.reviewState === 'approved' ? '✓ Approved' : '✓ Verify'}
+            </button>
+          )}
+          {onDelegate && (isMgr || tk.assignedTo === me) && tk.status !== 'completed' && tk.status !== 'cancelled' && (
+            <button className="btn btn-xs btn-ghost" data-testid="task-delegate" onClick={onDelegate}
+              style={{ border: '1px solid var(--border)' }}>
+              ↳ {tk.delegatedTo ? 'Passed on' : 'Pass on'}
+            </button>
+          )}
+          {isMgr && onEdit && (
+            <button className="btn btn-xs btn-ghost" data-testid="task-edit" onClick={onEdit}
+              style={{ border: '1px solid var(--border)' }}>
+              ✎ Edit
+            </button>
+          )}
           {isMgr && (
             <button className="btn btn-xs btn-ghost" onClick={onFeedback} style={{ border: '1px solid var(--border)' }}>
               ⭐ Feedback
+            </button>
+          )}
+          {/* Calling work off is the manager's decision, so it only shows
+              for them, and only while there is still work to call off. */}
+          {isMgr && onCancel && tk.status !== 'completed' && tk.status !== 'cancelled' && (
+            <button className="btn btn-xs btn-ghost" data-testid="task-cancel" onClick={onCancel}
+              style={{ border: '1px solid var(--border)', color: 'var(--text2)' }}>
+              ✕ Cancel task
             </button>
           )}
           {isMgr && onCarryForward && tk.status !== 'completed' && (
@@ -662,6 +927,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   // list, not as ten unrelated lines, and the employee's screen is a great
   // deal easier to read for having the heading on it.
   const [listTitle, setListTitle] = useState('');
+  const [workProofRequired, setWorkProofRequired] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD, subtasks: [], showSubtasks: false }]);
   const [date, setDate] = useState(defaultDate || todayStr());
@@ -705,6 +971,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           subtasks: (r.subtasks || []).map((s) => s.trim()).filter(Boolean),
         })),
         listTitle: listTitle.trim() || undefined,
+        workProofRequired,
         assignees: selectedUids,
         department: selectedDept || undefined,
         date,
@@ -740,6 +1007,20 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 8 }}>
           Everyone you assign gets this one heading, with the tasks below it inside.
         </div>
+        {/* One switch for the list. Per-task control exists in the API, but
+            a checkbox per line would be in the way of the thing this tab is
+            actually for, which is getting ten tasks out in one paste. */}
+        <label className="flex" style={{ gap: 8, alignItems: 'center', marginTop: 10, cursor: 'pointer' }}>
+          <input type="checkbox" data-testid="assign-work-proof"
+            checked={workProofRequired}
+            onChange={(e) => setWorkProofRequired(e.target.checked)} />
+          <span style={{ fontSize: 13 }}>
+            <b>Work proof required</b>
+            <span style={{ color: 'var(--text2)' }}>
+              {' '}— these tasks cannot be marked done without a photo or document attached.
+            </span>
+          </span>
+        </label>
       </div>
 
       {/* Step 2 — the tasks themselves, with the format spelled out. */}
@@ -935,6 +1216,293 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Weekly and monthly reports.
+ *
+ * The draft arrives already written from the period's tasks — the same
+ * trick that makes the daily report get filed at all. Nobody starts a
+ * weekly summary from an empty box on a Saturday evening, so a weekly
+ * report that demanded one simply would not exist.
+ *
+ * Everything is editable before filing, and what the employee types wins
+ * over the draft: somebody who rewrote their week in their own words must
+ * not have it replaced by generated text.
+ */
+function PeriodReportsTab({ isMgr, tenantName }) {
+  const [period, setPeriod] = useState('week');
+  const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
+  const [draft, setDraft] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [rows, setRows] = useState([]);
+
+  // Only set once the user actually types, so a re-fetched draft is not
+  // blocked by an empty string the user never entered.
+  const [edited, setEdited] = useState({});
+
+  const loadDraft = useCallback(async () => {
+    setLoading(true);
+    try {
+      const d = await dailyTasksApi.periodDraft({ period, date: anchor });
+      setDraft(d);
+      setEdited({});
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not load the draft', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [period, anchor]);
+
+  const loadFiled = useCallback(async () => {
+    try {
+      const r = await dailyTasksApi.periodReports({ period });
+      setRows(r?.rows || []);
+    } catch (e) { /* the list is secondary; the draft is the point */ }
+  }, [period]);
+
+  useEffect(() => { loadDraft(); loadFiled(); }, [loadDraft, loadFiled]);
+
+  const val = (key) => (edited[key] !== undefined
+    ? edited[key]
+    : (draft && draft.draft && draft.draft[key]) || '');
+  const set = (key) => (e) => setEdited((p) => ({ ...p, [key]: e.target.value }));
+
+  /*
+   * The form to draw. A server that has not been restarted yet sends
+   * no template at all, so there is a fallback here rather than a
+   * blank screen — the two fields it names are the ones that existed
+   * before templates did.
+   */
+  const tpl = (draft && draft.template) || {
+    key: 'general',
+    name: '',
+    fields: [
+      { id: 'completedTasks', label: 'What was completed', long: true, auto: true },
+      { id: 'blockers', label: 'Still outstanding', long: true, auto: true },
+    ],
+  };
+  // Re-opening a filed report must show what was written in it, not an
+  // empty form that silently wipes those answers on the next save.
+  const filedFields = (draft && draft.submitted && draft.submitted.fields) || {};
+
+  const file = async () => {
+    setSaving(true);
+    try {
+      await dailyTasksApi.submitPeriod({
+        period,
+        date: anchor,
+        completedTasks: val('completedTasks'),
+        blockers: val('blockers'),
+        planNext: edited.planNext || '',
+        // Everything the department’s own form asked for. The server
+        // keeps only the ids its template declares, so this cannot
+        // write stray keys onto a filed report.
+        fields: Object.fromEntries(
+          (tpl.fields || [])
+            .filter((f) => f.id !== 'completedTasks' && f.id !== 'blockers')
+            .map((f) => [f.id, edited[f.id] !== undefined ? edited[f.id] : (filedFields[f.id] || '')])
+            .filter(([, v]) => String(v).trim()),
+        ),
+      });
+      showToast('Report filed', 'success');
+      await loadDraft();
+      await loadFiled();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not file the report', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const act = async (kind, r) => {
+    if (kind === 'copy') {
+      const ok = await copyReport(r, tenantName);
+      showToast(ok ? 'Copied' : 'Could not copy', ok ? 'success' : 'error');
+      return;
+    }
+    if (kind === 'share') {
+      const how = await shareReport(r, tenantName);
+      if (how === 'shared') showToast('Shared', 'success');
+      else if (how === 'copied') showToast('Copied — paste it where you need it', 'success');
+      return;
+    }
+    if (kind === 'download') { downloadReport(r, tenantName); return; }
+    if (kind === 'print' && !printReport(r, tenantName)) {
+      showToast('Allow pop-ups to print', 'error');
+    }
+  };
+
+  const stats = (draft && draft.draft && draft.draft.taskStats) || {};
+
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="flex" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="form-group" style={{ margin: 0, flex: '0 0 150px' }}>
+            <label>Period</label>
+            <select className="input" data-testid="period-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+              <option value="week">This week</option>
+              <option value="month">This month</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ margin: 0, flex: '0 0 170px' }}>
+            <label>Any date inside it</label>
+            <input type="date" className="input" data-testid="period-anchor" value={anchor}
+              onChange={(e) => setAnchor(e.target.value)} />
+          </div>
+          {draft ? (
+            <div style={{ fontSize: 13, color: 'var(--text2)', paddingBottom: 6 }}>
+              {/* Spelled out, because "this week" means different things to
+                  different people and the report covers one exact window. */}
+              Covering <b>{draft.from}</b> to <b>{draft.to}</b> · {draft.taskCount} task(s)
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {loading ? <div className="card">Loading…</div> : null}
+
+      {!loading && draft ? (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>
+              {draft.submitted ? 'Already filed — edit and file again to replace it' : 'Draft, written from your tasks'}
+            </strong>
+            {Object.keys(stats).length ? (
+              <span style={{ fontSize: 12, color: 'var(--text2)' }}>
+                {stats.completed}/{stats.total} done · {stats.completionPct}%
+                {stats.cancelled ? ` · ${stats.cancelled} cancelled` : ''}
+                {stats.daysWorked ? ` · ${stats.daysWorked} day(s) with tasks` : ''}
+              </span>
+            ) : null}
+          </div>
+
+          {/* The form the server chose for this department. */}
+          {tpl.name && tpl.key !== 'general' ? (
+            <div data-testid="period-template" style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 8 }}>
+              {tpl.name} report form{draft.department ? ` · ${draft.department}` : ''}
+            </div>
+          ) : null}
+
+          {tpl.fields.map((f) => {
+            // The two fields every template shares keep their own ids,
+            // because the draft fills them in and a filed report has
+            // carried them since before templates existed.
+            const shared = f.id === 'completedTasks' || f.id === 'blockers';
+            const value = shared
+              ? val(f.id)
+              : (edited[f.id] !== undefined ? edited[f.id] : (filedFields[f.id] || ''));
+            const onChange = shared
+              ? set(f.id)
+              : (e) => setEdited((p) => ({ ...p, [f.id]: e.target.value }));
+            return (
+              <div className="form-group" key={f.id}>
+                <label>{f.label}</label>
+                {f.long ? (
+                  <textarea
+                    className="input" rows={f.id === 'completedTasks' ? 6 : 3}
+                    data-testid={`period-field-${f.id}`}
+                    value={value} onChange={onChange} placeholder={f.hint || ''}
+                  />
+                ) : (
+                  <input
+                    className="input" data-testid={`period-field-${f.id}`}
+                    value={value} onChange={onChange} placeholder={f.hint || ''}
+                  />
+                )}
+                {f.auto ? (
+                  <div style={{ fontSize: 10.5, color: 'var(--text3)', marginTop: 2 }}>
+                    Filled in from your tasks — change it freely, what you write is what is filed.
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+
+          <div className="form-group">
+            <label>Plan for next {period === 'week' ? 'week' : 'month'}</label>
+            <textarea className="input" rows={3} data-testid="period-plan"
+              value={edited.planNext || ''} onChange={set('planNext')}
+              placeholder="What you intend to get through…" />
+          </div>
+
+          {draft.draft && draft.draft.cancelled ? (
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10, borderLeft: '2px solid var(--border)', paddingLeft: 10 }}>
+              {/* Listed, but not as a blocker: making somebody explain in
+                  writing work that was taken off them is unfair. */}
+              <b>Cancelled in this period</b>
+              <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{draft.draft.cancelled}</pre>
+            </div>
+          ) : null}
+
+          <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" data-testid="period-file" disabled={saving} onClick={file}>
+              {saving ? 'Filing…' : (draft.submitted ? 'File again' : 'File this report')}
+            </button>
+            {draft.submitted ? (
+              <>
+                <button className="btn btn-ghost" data-testid="period-copy"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => act('copy', draft.submitted)}>
+                  Copy
+                </button>
+                <button className="btn btn-ghost" data-testid="period-share"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => act('share', draft.submitted)}>
+                  Share
+                </button>
+                <button className="btn btn-ghost" data-testid="period-print"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => act('print', draft.submitted)}>
+                  Print
+                </button>
+                <button className="btn btn-ghost" data-testid="period-download"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => act('download', draft.submitted)}>
+                  Download
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="card">
+        <strong style={{ fontSize: 14 }}>
+          {isMgr ? 'Filed reports (whole shop)' : 'Your filed reports'} ({rows.length})
+        </strong>
+        {rows.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 8 }}>Nothing filed yet.</div>
+        ) : null}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+          {rows.map((r) => (
+            <div key={r._id || r.id} data-testid="filed-report"
+              style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+              <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>
+                    {r.userName} · {r.from} → {r.to}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>
+                    {(r.taskStats || {}).completed}/{(r.taskStats || {}).total} done
+                    {(r.taskStats || {}).completionPct != null ? ` · ${r.taskStats.completionPct}%` : ''}
+                  </div>
+                </div>
+                <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <button className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}
+                    onClick={() => act('copy', r)}>Copy</button>
+                  <button className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}
+                    onClick={() => act('share', r)}>Share</button>
+                  <button className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}
+                    onClick={() => act('print', r)}>Print</button>
+                  <button className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}
+                    onClick={() => act('download', r)}>Download</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1350,6 +1918,365 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save Update'}</button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Change a task that has already gone out, and show what has been changed
+ * before.
+ *
+ * The history is in the same window as the fields on purpose. A manager
+ * about to move a deadline for the third time should be able to see that
+ * it has already moved twice — that is the information that changes the
+ * decision, and putting it on a separate screen means nobody looks.
+ */
+/**
+ * Add one more task to a list that is already on people's screens.
+ *
+ * Deliberately smaller than the bulk assign tab: at this point the date,
+ * the heading and usually the people are already decided, so asking for
+ * them again would be asking the manager to re-enter what they are
+ * looking at. Passing the existing listId is what keeps the morning
+ * reading as one list rather than two.
+ */
+function AddToListModal({ list, date, staffList, onClose, onAdded }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState('normal');
+  const [deadlineTime, setDeadlineTime] = useState(DEFAULT_EOD);
+  const [picked, setPicked] = useState([]);
+  const [proof, setProof] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.concat([id])));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) { showToast('What is the task?', 'error'); return; }
+    if (!picked.length) { showToast('Who is it for?', 'error'); return; }
+    setSaving(true);
+    try {
+      await dailyTasksApi.bulkAssign({
+        listId: list.listId,          // joins the existing list
+        listTitle: list.listTitle || undefined,
+        date,
+        assignees: picked,
+        workProofRequired: proof,
+        tasks: [{
+          title: title.trim(),
+          description: description.trim(),
+          priority,
+          deadlineTime,
+        }],
+      });
+      showToast('Added to the list', 'success');
+      onAdded();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Could not add the task', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 480, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>＋ Add to this list</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>
+          {list.listTitle || 'This list'} · {date}
+        </div>
+
+        <div className="form-group">
+          <label>Task *</label>
+          <input className="input" data-testid="addto-title" value={title}
+            onChange={(e) => setTitle(e.target.value)} placeholder="Cut 4x8 acrylic for the wedding board" />
+        </div>
+        <div className="form-group">
+          <label>Instructions</label>
+          <textarea className="input" rows={2} data-testid="addto-description" value={description}
+            onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <div className="flex" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <div className="form-group" style={{ flex: '1 1 140px' }}>
+            <label>Priority</label>
+            <select className="input" value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <option value="normal">Normal</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ flex: '1 1 140px' }}>
+            <label>By time</label>
+            <input type="time" className="input" value={deadlineTime} onChange={(e) => setDeadlineTime(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>Who gets it? *</label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {staffList.map((u) => (
+              <button type="button" key={u.id} data-testid="addto-staff"
+                className={`btn btn-xs ${picked.includes(u.id) ? 'btn-primary' : 'btn-ghost'}`}
+                style={picked.includes(u.id) ? undefined : { border: '1px solid var(--border)' }}
+                onClick={() => toggle(u.id)}>
+                {u.name || u.email || u.id}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="flex" style={{ gap: 8, alignItems: 'center', marginBottom: 12, cursor: 'pointer' }}>
+          <input type="checkbox" data-testid="addto-work-proof" checked={proof} onChange={(e) => setProof(e.target.checked)} />
+          <span style={{ fontSize: 13 }}>Work proof required</span>
+        </label>
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" data-testid="addto-save" disabled={saving}>
+            {saving ? 'Adding…' : 'Add task'}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+function EditTaskModal({ task, staffList, onClose, onSaved }) {
+  const [title, setTitle] = useState(task.title || '');
+  const [description, setDescription] = useState(task.description || '');
+  const [priority, setPriority] = useState(task.priority === 'urgent' ? 'urgent' : 'normal');
+  const [deadlineDate, setDeadlineDate] = useState(task.deadlineDate || '');
+  const [deadlineTime, setDeadlineTime] = useState(task.deadlineTime || '');
+  const [assignedTo, setAssignedTo] = useState(task.assignedTo || '');
+  const [proof, setProof] = useState(!!task.workProofRequired);
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const history = Array.isArray(task.history) ? task.history.slice().reverse() : [];
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) { showToast('A task needs a title', 'error'); return; }
+    setSaving(true);
+    try {
+      // Everything is sent, and the server works out what actually moved —
+      // so an unchanged form records nothing and the history stays
+      // readable.
+      const saved = await dailyTasksApi.edit(task.id, {
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        deadlineDate: deadlineDate || '',
+        deadlineTime: deadlineTime || '',
+        assignedTo,
+        workProofRequired: proof,
+        note: note.trim(),
+      });
+      showToast('Task updated', 'success');
+      onSaved(saved);
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to update task', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>✎ Edit task</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="form-group">
+          <label>Task *</label>
+          <input className="input" data-testid="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label>Instructions</label>
+          <textarea className="input" rows={3} data-testid="edit-description" value={description}
+            onChange={(e) => setDescription(e.target.value)} placeholder="What exactly is wanted…" />
+        </div>
+
+        <div className="flex" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <div className="form-group" style={{ flex: '1 1 150px' }}>
+            <label>Priority</label>
+            <select className="input" data-testid="edit-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <option value="normal">Normal</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ flex: '1 1 150px' }}>
+            <label>Deadline date</label>
+            <input type="date" className="input" data-testid="edit-deadline-date" value={deadlineDate}
+              onChange={(e) => setDeadlineDate(e.target.value)} />
+          </div>
+          <div className="form-group" style={{ flex: '1 1 120px' }}>
+            <label>By time</label>
+            <input type="time" className="input" data-testid="edit-deadline-time" value={deadlineTime}
+              onChange={(e) => setDeadlineTime(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>Assigned to</label>
+          <select className="input" data-testid="edit-assignee" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
+            {!staffList.some((u) => u.id === assignedTo) && assignedTo ? (
+              <option value={assignedTo}>{task.assignedToName || assignedTo}</option>
+            ) : null}
+            {staffList.map((u) => (
+              <option key={u.id} value={u.id}>{u.name || u.email || u.id}</option>
+            ))}
+          </select>
+          {assignedTo !== task.assignedTo ? (
+            <div style={{ fontSize: 12, color: 'var(--amber, #b45309)', marginTop: 4 }}>
+              {/* Both people are told, so nobody keeps working on a task
+                  that is no longer theirs. */}
+              Moving this off {task.assignedToName || 'them'} — both will be notified.
+            </div>
+          ) : null}
+        </div>
+
+        <label className="flex" style={{ gap: 8, alignItems: 'center', marginBottom: 10, cursor: 'pointer' }}>
+          <input type="checkbox" data-testid="edit-work-proof" checked={proof} onChange={(e) => setProof(e.target.checked)} />
+          <span style={{ fontSize: 13 }}>Work proof required to mark this done</span>
+        </label>
+
+        <div className="form-group">
+          <label>Why the change? (optional, kept with the history)</label>
+          <input className="input" data-testid="edit-note" value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Customer moved the delivery date" />
+        </div>
+
+        {history.length ? (
+          <div style={{ marginTop: 4, marginBottom: 12 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              What has changed ({history.length})
+            </div>
+            <div data-testid="edit-history" style={{ maxHeight: 180, overflowY: 'auto', borderLeft: '2px solid var(--border)', paddingLeft: 10 }}>
+              {history.map((h) => (
+                <div key={h.id || `${h.at}-${h.field}`} style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>
+                  <b>{h.label || h.field}</b>: {h.from} → {h.to}
+                  <div style={{ color: 'var(--text3)' }}>
+                    {h.byName} · {fmtTime(h.at)}{h.note ? ` · ${h.note}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" data-testid="edit-save" disabled={saving}>
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Sign finished work off, or send it back.
+ *
+ * Before this, "completed" meant only that the employee had said so —
+ * there was a star rating and a comment box, but nothing recorded whether
+ * the work was ACCEPTED, and no way to put a wrongly-finished job back on
+ * somebody's list without a manager editing the status by hand.
+ *
+ * Sending back demands a note. A reviewer who can reject work without
+ * saying why stops being trusted within about a week.
+ */
+function ReviewModal({ task, onClose, onSaved }) {
+  const [decision, setDecision] = useState('approved');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const mustSayWhy = decision === 'reopened';
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (mustSayWhy && !note.trim()) { showToast('Please say what needs redoing', 'error'); return; }
+    setSaving(true);
+    try {
+      await dailyTasksApi.review(task.id, { decision, note: note.trim() });
+      showToast(decision === 'approved' ? 'Approved' : 'Sent back', 'success');
+      onSaved();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Failed to save review', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 440 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>✓ Verify work</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
+          {task.title} — {task.assignedToName}
+        </div>
+
+        <div className="flex" style={{ gap: 8, marginBottom: 12 }}>
+          <button type="button" data-testid="review-approve"
+            className={`btn btn-sm ${decision === 'approved' ? 'btn-primary' : 'btn-ghost'}`}
+            style={decision === 'approved' ? undefined : { border: '1px solid var(--border)' }}
+            onClick={() => setDecision('approved')}>
+            Approve
+          </button>
+          <button type="button" data-testid="review-reopen"
+            className={`btn btn-sm ${decision === 'reopened' ? 'btn-primary' : 'btn-ghost'}`}
+            style={decision === 'reopened' ? undefined : { border: '1px solid var(--border)' }}
+            onClick={() => setDecision('reopened')}>
+            Send back for redo
+          </button>
+        </div>
+
+        <div className="form-group">
+          <label>{mustSayWhy ? 'What needs redoing? *' : 'Note (optional)'}</label>
+          <textarea className="input" rows={3} data-testid="review-note" value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={mustSayWhy ? 'The cut is 2mm short on the left edge' : 'Good work'} />
+        </div>
+
+        {mustSayWhy ? (
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
+            {/* Not back to "not started": the work was begun, and telling
+                somebody to start from nothing is both wrong and galling. */}
+            This goes back on their list as In Progress.
+          </div>
+        ) : null}
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" data-testid="review-save" disabled={saving}>
+            {saving ? 'Saving…' : (decision === 'approved' ? 'Approve' : 'Send back')}
+          </button>
         </div>
       </form>
     </div>,

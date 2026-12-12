@@ -231,6 +231,18 @@ export const dailyTasksApi = {
   addMine:      (body)     => api.post('/daily-tasks/mine', body).then(r => r.data),
   submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
   dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),
+  // Editing a task that has already gone out. Management only; every
+  // change lands in the task's own history.
+  edit:         (id, body) => api.patch(`/daily-tasks/${id}`, body).then(r => r.data),
+  // A department head signing work off, or sending it back.
+  review:       (id, body) => api.post(`/daily-tasks/${id}/review`, body).then(r => r.data),
+  juniors:      ()         => api.get('/daily-tasks/juniors').then(r => r.data),
+  delegate:     (id, body) => api.post(`/daily-tasks/${id}/delegate`, body).then(r => r.data),
+  fromMessage:  (body)     => api.post('/daily-tasks/from-message', body).then(r => r.data),
+  // Weekly and monthly reports: the draft, filing it, and the list.
+  periodDraft:  (params)   => api.get('/daily-tasks/period-report', { params }).then(r => r.data),
+  submitPeriod: (body)     => api.post('/daily-tasks/period-report', body).then(r => r.data),
+  periodReports:(params)   => api.get('/daily-tasks/period-reports', { params }).then(r => r.data),
 };
 
 export const opsApi = {
@@ -666,6 +678,7 @@ export const analyticsApi = {
   overview: (params) => api.get('/analytics/overview', { params }).then(r => r.data),
   // Live job-pipeline tile strip (stage counts + approval + online staff).
   pipeline: () => api.get('/analytics/pipeline').then(r => r.data),
+  commandCentre: (params) => api.get('/analytics/command-centre', { params }).then(r => r.data),
 };
 
 export const chatApi = {
@@ -678,11 +691,21 @@ export const chatApi = {
   editMessage: (id, text) => api.patch(`/chat/messages/${id}`, { text }).then(r => r.data),
   deleteMessage: (id)     => api.delete(`/chat/messages/${id}`).then(r => r.data),
   react:       (id, emoji) => api.post(`/chat/messages/${id}/react`, { emoji }).then(r => r.data),
-  search:      (q)        => api.get('/chat/search', { params: { q } }).then(r => r.data),
+  search:      (q, params) => api.get('/chat/search', { params: { q, ...(params || {}) } }).then(r => r.data),
   groups:      ()         => api.get('/chat/groups').then(r => r.data),
   createGroup: (body)     => api.post('/chat/groups', body).then(r => r.data),
   updateGroup: (id, body) => api.patch(`/chat/groups/${id}`, body).then(r => r.data),
   leaveGroup:  (id)       => api.post(`/chat/groups/${id}/leave`).then(r => r.data),
+  // Send a message on to other conversations. A copy per target, so each
+  // one can be replied to and deleted on its own.
+  forward:     (id, targets) => api.post(`/chat/messages/${id}/forward`, { targets }).then(r => r.data),
+  // Pinned for everyone in the conversation, not just the pinner.
+  pin:         (id, pinned)  => api.post(`/chat/messages/${id}/pin`, { pinned }).then(r => r.data),
+  pinned:      (convId)      => api.get(`/chat/pinned/${convId}`).then(r => r.data),
+  // Every message that named you, newest first.
+  mentions:    ()            => api.get('/chat/mentions').then(r => r.data),
+  // Promote, demote, or hand the group over outright.
+  groupAdmins: (id, body)    => api.post(`/chat/groups/${id}/admins`, body).then(r => r.data),
 };
 
 // ── Module 14 — Super Admin ─────────────────────────────────────────────────

@@ -53,6 +53,9 @@ const SECTION_S = {
   '🤝 Parties':           { en: '🤝 Parties',           hi: '🤝 पार्टी',               hinglish: '🤝 Parties',            gu: '🤝 પાર્ટી',              mr: '🤝 पार्टी',              mwr: '🤝 पार्टी' },
   '📊 Reports':           { en: '📊 Reports',           hi: '📊 रिपोर्ट',              hinglish: '📊 Reports',            gu: '📊 રિપોર્ટ',             mr: '📊 रिपोर्ट',             mwr: '📊 रिपोर्ट' },
   '🧮 GST':               { en: '🧮 GST',               hi: '🧮 जीएसटी',               hinglish: '🧮 GST',                gu: '🧮 જીએસટી',              mr: '🧮 जीएसटी',              mwr: '🧮 जीएसटी' },
+  // A sales return is not a separate document here — it is one of the
+  // reasons a credit note is raised — so both words are in the label.
+  '📝 Sales Return / Credit Note': { en: '📝 Sales Return / Credit Note', hi: '📝 सेल्स रिटर्न / क्रेडिट नोट', hinglish: '📝 Sales Return / Credit Note', gu: '📝 સેલ્સ રિટર્ન / ક્રેડિટ નોટ', mr: '📝 सेल्स रिटर्न / क्रेडिट नोट', mwr: '📝 सेल्स रिटर्न / क्रेडिट नोट' },
   '📝 Debit Notes':       { en: '📝 Debit Notes',       hi: '📝 डेबिट नोट',           hinglish: '📝 Debit Notes',        gu: '📝 ડેબિટ નોટ',            mr: '📝 डेबिट नोट',            mwr: '📝 डेबिट नोट' },
   '💵 Cash & Bank':       { en: '💵 Cash & Bank',       hi: '💵 कैश / बैंक',           hinglish: '💵 Cash & Bank',        gu: '💵 કેશ / બેંક',           mr: '💵 कॅश / बँक',           mwr: '💵 कैश / बैंक' },
   '🏦 Bank Recon':         { en: '🏦 Bank Recon',         hi: '🏦 बैंक मिलान',           hinglish: '🏦 Bank Recon',         gu: '🏦 બેંક મેળ',            mr: '🏦 बँक मिलाफ',           mwr: '🏦 बैंक मिलान' },
@@ -125,6 +128,7 @@ const SECTIONS = [
       // { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },
       { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
+      { to: '/command-centre', label: '🧭 Command Centre',    legacy: 'page-command-centre', roles: ['admin','superadmin','owner','manager','floor_manager','hr'] },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],
   },
@@ -165,18 +169,33 @@ const SECTIONS = [
     title: 'Accounting',
     items: [
       { to: '/accounting',       label: '💰 Dashboard',        legacy: 'page-accounting' },
-      { to: '/quotations',       label: '📄 Quotation / Estimate', legacy: 'page-quotations' },
+
+      // Parties first, and Party Outstanding with it. Who you deal with
+      // and what they owe is the question this section gets asked most,
+      // so it is not buried below ten document types.
+      { to: '/accounting/parties', label: '🤝 Parties',        legacy: 'page-accounting-parties' },
+      { to: '/reports/party-outstanding', label: '📊 Party Outstanding', legacy: 'page-reports-party-outstanding' },
+
+      // Then the sale, in the order it actually happens: quote, bill,
+      // money in, and the documents that follow from it.
       { to: '/accounting/sales', label: '🧾 Sales Invoices',   legacy: 'page-accounting-sales' },
+      { to: '/quotations',       label: '📄 Quotation / Estimate', legacy: 'page-quotations' },
+      { to: '/payments/in',      label: '💲 Payment In',       legacy: 'page-payment-in' },
+      // A sales return IS a credit note here — 'Sales Return' is one of
+      // the reasons you raise one, not a separate document — so this is
+      // one entry named so both words find it.
+      { to: '/accounting/credit-notes', label: '📝 Sales Return / Credit Note', legacy: 'page-accounting-credit-notes' },
+      { to: '/accounting/challans',     label: '🚚 Delivery Challan', legacy: 'page-accounting-challans' },
       { to: '/accounting/proforma', label: '📄 Proforma Invoices', legacy: 'page-accounting-proforma' },
+
       // Sits next to Sales because it IS a sale — just one with no GST on it.
       // Not to be confused with 'Cash & Bank' further down, which is accounts.
       { to: '/accounting/cash-bills', label: '💵 Non-GST Bills', legacy: 'page-accounting-cash-bills' },
-      { to: '/payments/in',      label: '💲 Payment In',       legacy: 'page-payment-in' },
+
+      // Everything else, in the order it was already in.
       { to: '/payments/out',     label: '💲 Payment Out',      legacy: 'page-payment-out' },
       { to: '/invoice-view',     label: '🧾 Invoice View',     legacy: 'page-invoice-view' },
       { to: '/accounting/items', label: '📦 Items',            legacy: 'page-accounting-items' },
-      { to: '/accounting/parties', label: '🤝 Parties',        legacy: 'page-accounting-parties' },
-      { to: '/reports/party-outstanding', label: '📊 Party Outstanding', legacy: 'page-reports-party-outstanding' },
       { to: '/expenses',         label: '🧾 Expenses',         legacy: 'page-expenses' },
       { to: '/purchase-orders',  label: '📦 Purchase Orders',  legacy: 'page-purchase-orders' },
       { to: '/accounting/purchases', label: '📦 Purchase Invoices',     legacy: 'page-accounting-purchases' },
@@ -186,12 +205,11 @@ const SECTIONS = [
       // second list to keep in step with it.
       { to: '/reports',          label: '📊 Reports',          legacy: 'page-reports' },
       { to: '/accounting/gst',   label: '🧮 GST',              legacy: 'page-accounting-gst' },
-      { to: '/accounting/credit-notes', label: '📝 Credit Notes', legacy: 'page-accounting-credit-notes' },
       { to: '/accounting/debit-notes',  label: '📝 Debit Notes',  legacy: 'page-accounting-debit-notes' },
-      { to: '/accounting/challans',     label: '🚚 Delivery Challan', legacy: 'page-accounting-challans' },
       { to: '/accounting/recurring',    label: '🔁 Recurring',     legacy: 'page-accounting-recurring' },
       { to: '/accounting/branches',     label: '🏬 Branches',      legacy: 'page-accounting-branches' },
       { to: '/accounting/search',       label: '🔍 Search',        legacy: 'page-accounting-search' },
+
       // Phase 2 — visible so users see the roadmap; the routes render stubs.
       { to: '/accounting/cash',      label: '💵 Cash & Bank',  legacy: 'page-accounting-cash' },
       { to: '/accounting/recon',     label: '🏦 Bank Recon',   legacy: 'page-accounting-recon' },

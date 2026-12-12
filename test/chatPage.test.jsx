@@ -21,7 +21,13 @@ const USERS = {
 let conversations = [];
 let messages = [];
 let searchHits = [];
-const calls = { sent: [], read: [], react: [], edit: [], del: [] };
+const calls = {
+  sent: [], read: [], react: [], edit: [], del: [],
+  pinned: [], pin: [], forward: [], updateGroup: [], groupAdmins: [], leave: [],
+};
+// Empty by default: the pinned strip only appears when there is something
+// pinned, so every existing assertion about the thread stays as it was.
+let pins = [];
 
 vi.mock('../src/services/realtime.js', () => ({
   db: { __backend: 'test' },
@@ -49,6 +55,15 @@ vi.mock('../src/services/api.js', async () => {
       deleteMessage: vi.fn(async (id) => { calls.del.push(id); return {}; }),
       search: vi.fn(async () => searchHits),
       createGroup: vi.fn(async (b) => ({ id: 'g2', ...b })),
+      // The thread loads its pinned messages on open, so these have to be
+      // here even for tests that never pin anything.
+      pinned: vi.fn(async (convId) => { calls.pinned.push(convId); return pins; }),
+      pin: vi.fn(async (id, pinned) => { calls.pin.push({ id, pinned }); return {}; }),
+      forward: vi.fn(async (id, targets) => { calls.forward.push({ id, targets }); return { forwarded: targets.length, refused: [] }; }),
+      mentions: vi.fn(async () => []),
+      updateGroup: vi.fn(async (id, b) => { calls.updateGroup.push({ id, b }); return { id, ...b }; }),
+      groupAdmins: vi.fn(async (id, b) => { calls.groupAdmins.push({ id, b }); return { id }; }),
+      leaveGroup: vi.fn(async (id) => { calls.leave.push(id); return { id, left: true }; }),
     },
     uploadApi: { ...actual.uploadApi, upload: vi.fn(async () => ({ url: 'https://x/pic.png' })) },
   };

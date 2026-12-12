@@ -178,8 +178,18 @@ export default function PurchaseOrdersPage() {
                     <td><span className={`badge ${STATUS_TONE[p.status] || ''}`}>{STATUS_LABEL[p.status] || p.status}</span></td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {p.status === 'open' && (
-                        <button className="btn btn-xs" data-testid="po-receive-row"
-                          onClick={(e) => { e.stopPropagation(); receive(p); }}>{t('receive')}</button>
+                        <>
+                          <button className="btn btn-xs btn-ghost" data-testid="po-to-gst-row"
+                            title={t('toGst')}
+                            style={{ border: '1px solid var(--border)', color: 'var(--green, #16A34A)', fontWeight: 600, marginRight: 4 }}
+                            onClick={(e) => { e.stopPropagation(); convert(p, 'gst'); }}>🧾 GST Bill</button>
+                          <button className="btn btn-xs btn-ghost" data-testid="po-to-nongst-row"
+                            title={t('toNonGst')}
+                            style={{ border: '1px solid var(--border)', fontWeight: 600, marginRight: 4 }}
+                            onClick={(e) => { e.stopPropagation(); convert(p, 'nonGst'); }}>💵 Non-GST</button>
+                          <button className="btn btn-xs" data-testid="po-receive-row"
+                            onClick={(e) => { e.stopPropagation(); receive(p); }}>{t('receive')}</button>
+                        </>
                       )}
                       <button className="btn btn-xs btn-ghost" data-testid="po-menu"
                         onClick={(e) => { e.stopPropagation(); setMenu(menu === p.id ? null : p.id); }}>⋮</button>

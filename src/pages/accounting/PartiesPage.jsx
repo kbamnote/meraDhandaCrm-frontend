@@ -1010,6 +1010,9 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
   const [busyId, setBusyId] = useState(null);
   // The draft for an offer being turned into a tax invoice.
   const [converting, setConverting] = useState(null);
+  // Held apart from `converting` because a purchase order becomes a
+  // purchase bill, which is a different flow from a sales invoice.
+  const [billingPo, setBillingPo] = useState(null);
   // Only a sales invoice moves. A payment follows the bill it settles, and a
   // purchase belongs to the supplier who sent it.
   const canMove = (r) => !!party && party.type === 'client' && r.collectionName === 'invoices' && !r.voided;
@@ -1035,6 +1038,32 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
    */
   const canConvert = (r) => !!party && party.type === 'client' && r.offer
     && !r.convertedToInvoiceNo && !r.voided;
+
+  /*
+   * A purchase order can be billed from the supplier's ledger too.
+   *
+   * Gated on `open` for the same reason the Purchase Orders page is:
+   * billing an order is an ALTERNATIVE to receiving it, not a step
+   * after it. Receiving posts the ledger and moves stock, and the bill
+   * does both again — so an order already received must not offer it.
+   * The server refuses it anyway; this stops us showing a button whose
+   * only outcome is an error.
+   */
+  const canBillPo = (r) => !!r
+    && r.collectionName === 'purchaseOrders'
+    && String(r.status || '').toLowerCase() === 'open';
+
+  const billPo = async (r, to) => {
+    setBusyId(r.id);
+    try {
+      const res = await accountingApi.poBillDraft(r.id, to);
+      // A purchase order becomes a PURCHASE bill, so this opens the
+      // purchase flow — not the sales flow the offers above use.
+      setBillingPo({ to, draft: res.draft });
+    } catch (e) {
+      showToast(describeError(e, e.response?.data?.error || 'Could not convert'), 'error');
+    } finally { setBusyId(null); }
+  };
 
   const convertTxn = async (r, to = 'invoice') => {
     setBusyId(r.id);
@@ -1240,6 +1269,26 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
                       )}
                     </>
                   )}
+                  {canBillPo(r) && (
+                    <>
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-po-to-gst"
+                        title="Bill this purchase order with GST"
+                        disabled={busyId === r.id}
+                        onClick={(e) => { e.stopPropagation(); billPo(r, 'gst'); }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        style={{ padding: '2px 7px', color: 'var(--green, #16A34A)', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                        {busyId === r.id ? '…' : '🧾 GST Bill'}
+                      </button>
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-po-to-nongst"
+                        title="Bill this purchase order without GST"
+                        disabled={busyId === r.id}
+                        onClick={(e) => { e.stopPropagation(); billPo(r, 'nonGst'); }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        style={{ padding: '2px 7px', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                        {busyId === r.id ? '…' : '💵 Non-GST'}
+                      </button>
+                    </>
+                  )}
                   {canMove(r) && (
                     <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-move"
                       title="Move this invoice to another party"
@@ -1263,6 +1312,19 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
           })}
         </div>
       </div>
+
+      {billingPo && (
+        <CreatePurchaseFlow
+          purchase={billingPo.draft}
+          onClose={() => setBillingPo(null)}
+          onCreated={() => {
+            setBillingPo(null);
+            // The order is now a bill, so the ledger it sits in has
+            // changed — reload rather than leave a stale Open row.
+            if (onChanged) onChanged();
+          }}
+        />
+      )}
 
       {converting && (
         <CreateInvoiceFlow

@@ -9,8 +9,10 @@
  * to the raw Socket.IO `data:change` events and re-fetches the path that moved.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ref, onValue, db, socket } from '../services/realtime';
-import { chatApi, uploadApi } from '../services/api';
+import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
+import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
@@ -73,6 +75,8 @@ export default function ChatPage() {
   const { profile } = useAuth();
   const t = useT(S);
   const me = profile?.id;
+  const isMgr = !!(profile && (['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager'].includes(profile.role)
+    || profile.permissions?.tasks?.manage));
 
   const [usersMap, setUsersMap] = useState({});
   const [convs, setConvs] = useState([]);          // server-computed rows
@@ -84,6 +88,15 @@ export default function ChatPage() {
   const [showNewGroup, setShowNewGroup] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [forwarding, setForwarding] = useState(null);
+  // What is pinned in the conversation on screen, and whether the strip
+  // is expanded. Collapsed by default: a pinned list that takes half the
+  // window is a list people close and stop using.
+  const [pins, setPins] = useState([]);
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [showGroupSettings, setShowGroupSettings] = useState(false);
+  const [makingTask, setMakingTask] = useState(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -113,9 +126,18 @@ export default function ChatPage() {
       .then(() => chatApi.markRead(convId).then(loadConvs).catch(() => {}))
       .catch(() => setMessages([]));
 
+  // Pins are fetched separately rather than filtered out of the loaded
+  // messages: a pin from three weeks ago is the one most worth having,
+  // and it is long past the window the thread view loads.
+  const loadPins = (convId) => chatApi.pinned(convId)
+    .then((p) => setPins(Array.isArray(p) ? p : []))
+    .catch(() => setPins([]));
+
   useEffect(() => {
-    if (!active) { setMessages([]); return undefined; }
+    if (!active) { setMessages([]); setPins([]); return undefined; }
     loadMessages(active.convId);
+    loadPins(active.convId);
+    setPinsOpen(false);
     const onChange = (msg) => {
       if (String(msg?.path || '').includes(`chat/messages/${active.convId}`)) loadMessages(active.convId);
     };
@@ -170,7 +192,7 @@ export default function ChatPage() {
     if (c) { openConv(c); setSearch(''); }
   };
 
-  const send = async (text, media) => {
+  const send = async (text, media, mentions) => {
     if (!active) return;
     try {
       if (editing) {
@@ -183,6 +205,7 @@ export default function ChatPage() {
         to: active.id, isGroup: active.type === 'group',
         text: text || null, media: media || null,
         replyTo: replyTo ? { id: replyTo.id } : undefined,
+        mentions: Array.isArray(mentions) && mentions.length ? mentions : undefined,
       });
       setReplyTo(null);
       setMessages((m) => [...m, saved]);
@@ -197,6 +220,21 @@ export default function ChatPage() {
     catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }
   };
 
+  /*
+   * Pin or unpin for everyone in the conversation.
+   *
+   * A pin is a property of the CONVERSATION, not of the person who
+   * tapped it — the point of pinning the godown address is that
+   * everybody can find it.
+   */
+  const pin = async (m) => {
+    try {
+      await chatApi.pin(m.id, !m.pinnedAt);
+      loadMessages(active.convId);
+      loadPins(active.convId);
+    } catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }
+  };
+
   const remove = async (m) => {
     if (!window.confirm(t('delConfirm'))) return;
     try { await chatApi.deleteMessage(m.id); loadMessages(active.convId); loadConvs(); }
@@ -204,6 +242,30 @@ export default function ChatPage() {
   };
 
   const unreadTotal = convs.reduce((s, c) => s + (c.unread || 0), 0);
+
+  // Only an admin may pin in a group, so the button is not offered to
+  // somebody it would only refuse. In a DM either person may.
+  const activeGroup = active && active.type === 'group'
+    ? groups.find((g) => g.id === active.id)
+    : null;
+  const canPin = !active ? false : (active.type !== 'group'
+    ? true
+    : !!(activeGroup && [activeGroup.admin, ...(activeGroup.admins || [])].includes(me)));
+
+  /*
+   * Who can be named here.
+   *
+   * The group's own members, never the whole staff list — the server
+   * drops a mention of somebody outside the group anyway, and offering
+   * the name would promise a ping that never arrives. In a DM there is
+   * nobody to name: the other person is already reading it.
+   */
+  const mentionables = useMemo(() => {
+    if (!active || active.type !== 'group' || !activeGroup) return [];
+    return (activeGroup.members || [])
+      .filter((id) => id !== me)
+      .map((id) => ({ ...(usersMap[id] || {}), id }));
+  }, [active, activeGroup, usersMap, me]);
 
   return (
     <div>
@@ -268,13 +330,54 @@ export default function ChatPage() {
             <>
               <div style={{ padding: 12, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button className="btn btn-ghost btn-xs chat-back" onClick={() => setActive(null)} style={{ display: 'none' }}>←</button>
-                <div style={{ fontWeight: 600 }}>{active.type === 'group' ? '👥 ' : ''}{active.name}</div>
+                <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
+                  {active.type === 'group' ? '👥 ' : ''}{active.name}
+                </div>
+                <button type="button" className="btn btn-ghost btn-xs" data-testid="media-toggle"
+                  onClick={() => setMediaOpen((p) => !p)} title="Files in this chat"
+                  style={{ border: '1px solid var(--border)' }}>📁</button>
                 {active.type === 'group' && (
-                  <span style={{ fontSize: 11, color: 'var(--text3)' }}>
-                    {(groups.find((g) => g.id === active.id)?.members || []).length} {t('members')}
-                  </span>
+                  <button type="button" data-testid="group-settings-btn"
+                    onClick={() => setShowGroupSettings(true)}
+                    style={{ fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
+                    {(activeGroup?.members || []).length} {t('members')}
+                  </button>
                 )}
               </div>
+
+              {mediaOpen && (
+                <MediaPanel
+                  convId={active.convId}
+                  usersMap={usersMap}
+                  onClose={() => setMediaOpen(false)}
+                />
+              )}
+
+              {/* Collapsed to one line by default. A pinned list that
+                  takes half the window is a list people close and then
+                  stop using — but the count has to be visible, or nobody
+                  knows there is anything pinned at all. */}
+              {pins.length > 0 && (
+                <div data-testid="pinned-strip" style={{ borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                  <button type="button" data-testid="pinned-toggle"
+                    onClick={() => setPinsOpen((o) => !o)}
+                    style={{ width: '100%', textAlign: 'left', padding: '7px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text2)' }}>
+                    📌 {pins.length} pinned · {pinsOpen ? 'hide' : 'show'}
+                  </button>
+                  {pinsOpen && (
+                    <div style={{ maxHeight: 150, overflowY: 'auto', padding: '0 12px 8px' }}>
+                      {pins.map((p) => (
+                        <div key={p.id} data-testid="pinned-item" style={{ fontSize: 12.5, padding: '5px 0', borderTop: '1px solid var(--border)' }}>
+                          <div style={{ color: 'var(--text3)', fontSize: 11 }}>
+                            {userLabel(usersMap[p.from])} · {hhmm(p.timestamp)}
+                          </div>
+                          <div>{p.text || '📎 attachment'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {!messages.length && <div style={{ margin: 'auto', color: 'var(--text3)' }}>{t('noMessages')}</div>}
@@ -298,6 +401,12 @@ export default function ChatPage() {
                       onReact={(e) => react(m, e)}
                       onEdit={() => setEditing(m)}
                       onDelete={() => remove(m)}
+                      onForward={() => setForwarding(m)}
+                      onPin={() => pin(m)}
+                      onMakeTask={() => setMakingTask(m)}
+                      // So the second tick can mean "everyone", not "somebody".
+                      members={activeGroup ? activeGroup.members : null}
+                      canPin={canPin}
                     />
                   </div>
                 ))}
@@ -312,6 +421,7 @@ export default function ChatPage() {
                 editing={editing}
                 onCancelEdit={() => setEditing(null)}
                 usersMap={usersMap}
+                mentionables={mentionables}
               />
             </>
           )}
@@ -324,6 +434,49 @@ export default function ChatPage() {
           onClose={() => setShowNewGroup(false)}
           onCreated={(g) => { setShowNewGroup(false); loadGroups(); loadConvs(); openGroup(g); }}
           t={t}
+        />
+      )}
+
+      {makingTask && (
+        <MakeTaskModal
+          message={makingTask}
+          people={people}
+          usersMap={usersMap}
+          me={me}
+          isMgr={isMgr}
+          onClose={() => setMakingTask(null)}
+          onDone={() => setMakingTask(null)}
+        />
+      )}
+
+      {showGroupSettings && activeGroup && (
+        <GroupSettingsModal
+          group={activeGroup}
+          people={people}
+          usersMap={usersMap}
+          me={me}
+          onClose={() => setShowGroupSettings(false)}
+          onSaved={(left) => {
+            setShowGroupSettings(false);
+            loadGroups();
+            loadConvs();
+            // Leaving closes the thread too: staying in a conversation
+            // you have just left would only show an empty screen on the
+            // next refresh.
+            if (left) setActive(null);
+          }}
+        />
+      )}
+
+      {forwarding && (
+        <ForwardModal
+          message={forwarding}
+          convs={convs}
+          groups={groups}
+          usersMap={usersMap}
+          me={me}
+          onClose={() => setForwarding(null)}
+          onDone={() => { setForwarding(null); loadConvs(); }}
         />
       )}
     </div>
@@ -362,13 +515,35 @@ function ConvRow({ avatar, name, sub, time, unread, active, onClick }) {
   );
 }
 
-function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, onDelete }) {
+function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, onEdit, onDelete, onForward, onPin, onMakeTask, canPin }) {
   const [menu, setMenu] = useState(false);
   const isImg = m.media && typeof m.media === 'object' && String(m.media.type || '').startsWith('image');
+  // A voice note is a kind of attachment, flagged rather than guessed
+  // at from the mime type, which varies by browser.
+  const isVoice = !!(m.media && typeof m.media === 'object' && m.media.voice);
   const senderName = userLabel(usersMap[m.from]);
-  // Read by anyone other than the sender — the second tick.
-  const seen = Object.keys(m.seenBy || {}).some((uid) => uid !== m.from);
+  /*
+   * In a DM, one other person can read it, so "somebody has read this"
+   * is the whole answer. In a group of nine it is not: turning both
+   * ticks blue the moment ONE person opens the thread tells the sender
+   * their message landed with everybody when eight have not seen it.
+   * So in a group the second tick means everyone has, and the count is
+   * on the tooltip for the in-between case.
+   */
+  const readers = Object.keys(m.seenBy || {}).filter((uid) => uid !== m.from);
+  const others = isGroup
+    ? (Array.isArray(members) ? members.filter((u) => u !== m.from) : [])
+    : [];
+  const seen = isGroup
+    ? (others.length > 0 && others.every((u) => readers.includes(u)))
+    : readers.length > 0;
+  const tickTitle = isGroup && others.length
+    ? `Read by ${readers.filter((u) => others.includes(u)).length} of ${others.length}`
+    : (seen ? 'Read' : 'Sent');
   const reactions = Object.entries(m.reactions || {});
+  // In a group that runs all day, being named is the one thing you
+  // cannot afford to scroll past, so a message naming you is marked.
+  const namesMe = Array.isArray(m.mentions) && m.mentions.includes(me);
 
   return (
     <div
@@ -381,12 +556,25 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, o
         <div style={{ fontSize: 10, color: 'var(--text3)', margin: '0 0 2px 8px' }}>{senderName}</div>
       )}
 
+      {/* Said out loud, so a forwarded line is never mistaken for the
+          forwarder's own words. */}
+      {m.forwarded && !m.deleted && (
+        <div data-testid="forwarded-note" style={{ fontSize: 10, color: 'var(--text3)', margin: '0 0 2px 8px', fontStyle: 'italic' }}>
+          ↪ Forwarded{m.forwardedFrom ? ` from ${userLabel(usersMap[m.forwardedFrom.from])}` : ''}
+        </div>
+      )}
+
+      {m.pinnedAt && !m.deleted && (
+        <div data-testid="pinned-note" style={{ fontSize: 10, color: 'var(--text3)', margin: '0 0 2px 8px' }}>📌 Pinned</div>
+      )}
+
       <div style={{
         background: m.deleted ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
         border: m.deleted ? '1px dashed var(--border)' : 'none',
         color: m.deleted ? 'var(--text3)' : (mine ? '#fff' : 'var(--text)'),
         padding: isImg ? 4 : '8px 12px', borderRadius: 14,
         borderBottomRightRadius: mine ? 4 : 14, borderBottomLeftRadius: mine ? 14 : 4,
+        outline: namesMe && !m.deleted ? '2px solid var(--amber, #f59e0b)' : 'none',
         fontStyle: m.deleted ? 'italic' : 'normal',
       }}>
         {/* The quoted line is a snapshot taken when the reply was sent, so it
@@ -403,6 +591,8 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, o
 
         {m.deleted ? (
           <span data-testid="deleted-note">🚫 {t('deleted')}</span>
+        ) : isVoice ? (
+          <VoiceBubble media={m.media} mine={mine} />
         ) : isImg ? (
           <a href={m.media.url} target="_blank" rel="noreferrer">
             <img src={m.media.url} alt={m.media.name || 'image'} style={{ maxWidth: 240, borderRadius: 10, display: 'block' }} />
@@ -426,7 +616,12 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, o
         {hhmm(m.timestamp)}
         {m.editedAt && !m.deleted ? ` · ${t('edited')}` : ''}
         {/* One tick sent, two when somebody has read it. */}
-        {mine && !m.deleted ? <span data-testid="tick" style={{ marginLeft: 4, color: seen ? 'var(--blue, #2563EB)' : 'var(--text3)' }}>{seen ? '✓✓' : '✓'}</span> : null}
+        {mine && !m.deleted ? (
+          <span data-testid="tick" title={tickTitle}
+            style={{ marginLeft: 4, color: seen ? 'var(--blue, #2563EB)' : 'var(--text3)' }}>
+            {seen ? '✓✓' : '✓'}
+          </span>
+        ) : null}
       </div>
 
       {menu && !m.deleted && (
@@ -439,6 +634,26 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, o
               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, padding: '0 2px' }}>{e}</button>
           ))}
           <button className="btn btn-ghost btn-xs" data-testid="reply-btn" onClick={onReply}>↩</button>
+          {/* Forwarding is offered on ANY message, not only your own:
+              passing on what somebody else wrote is the normal case. */}
+          {!m.deleted && onForward && (
+            <button className="btn btn-ghost btn-xs" data-testid="forward-btn" onClick={onForward} title="Forward">↪</button>
+          )}
+          {/* In a group only an admin may pin, because a pin anyone can
+              change is one nobody can rely on. */}
+          {!m.deleted && onPin && canPin && (
+            <button className="btn btn-ghost btn-xs" data-testid="pin-btn" onClick={onPin}
+              title={m.pinnedAt ? 'Unpin' : 'Pin for everyone'}>
+              {m.pinnedAt ? '📌̶' : '📌'}
+            </button>
+          )}
+          {/* Work arrives in the group chat all day and then lives
+              nowhere. Offered on anybody’s message, because the
+              request almost always comes from somebody else. */}
+          {!m.deleted && onMakeTask && (
+            <button className="btn btn-ghost btn-xs" data-testid="make-task-btn" onClick={onMakeTask}
+              title="Make a task out of this">📌</button>
+          )}
           {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="edit-btn" onClick={onEdit}>✏️</button>}
           {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="delete-btn" onClick={onDelete}>🗑</button>}
         </div>
@@ -447,9 +662,14 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, onReply, onReact, onEdit, o
   );
 }
 
-function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, usersMap }) {
+function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, usersMap, mentionables }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  // Who has been named, by id. Held separately from the text because
+  // the ids are what the server stores — see the send route for why it
+  // refuses to parse "@ravi" itself when two people share a name.
+  const [named, setNamed] = useState([]);
+  const [picker, setPicker] = useState(false);
 
   // Editing loads the message into the box; cancelling puts it back as it was.
   useEffect(() => { setText(editing ? (editing.text || '') : ''); }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -458,9 +678,42 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
     const v = text.trim();
     if (!v) return;
     setBusy(true);
-    await onSend(v, null);
+    // Only people still written into the line count. Naming somebody and
+    // then deleting their name should not ping them.
+    const stillThere = named.filter((u) => {
+      const who = mentionables.find((p) => p.id === u);
+      return who && v.includes(`@${userLabel(who)}`);
+    });
+    await onSend(v, null, stillThere);
     setText('');
+    setNamed([]);
+    setPicker(false);
     setBusy(false);
+  };
+
+  const mention = (p) => {
+    setText((x) => `${x}${x && !x.endsWith(' ') ? ' ' : ''}@${userLabel(p)} `);
+    setNamed((n) => (n.includes(p.id) ? n : n.concat([p.id])));
+    setPicker(false);
+  };
+
+  const sendVoice = async (blob, seconds) => {
+    setBusy(true);
+    try {
+      /*
+       * Deliberately no upload preset. The presets are image
+       * transformations — handing an audio file the `photo` preset
+       * would ask Cloudinary to resize something that has no width.
+       */
+      const file = new File([blob], `voice-${Date.now()}.webm`, { type: blob.type || 'audio/webm' });
+      const r = await uploadApi.upload(file);
+      await onSend(null, {
+        url: r.url, type: r.type || file.type, name: file.name, size: file.size,
+        voice: true, seconds,
+      });
+    } catch (err) {
+      showToast(err.response?.data?.error || t('failed'), 'error');
+    } finally { setBusy(false); }
   };
 
   const attach = async (e) => {
@@ -478,6 +731,19 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
 
   return (
     <div style={{ borderTop: '1px solid var(--border)' }}>
+      {/* Offered only where there is somebody to name: in a DM the other
+          person is already reading it, so an @ there is just noise. */}
+      {picker && mentionables.length > 0 && (
+        <div data-testid="mention-picker" style={{ maxHeight: 160, overflowY: 'auto', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
+          {mentionables.map((p) => (
+            <button key={p.id} type="button" data-testid="mention-option" onClick={() => mention(p)}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>
+              @{userLabel(p)}
+            </button>
+          ))}
+        </div>
+      )}
+
       {(replyTo || editing) && (
         <div data-testid="composer-banner" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: 'var(--surface2)' }}>
           <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--text2)' }}>
@@ -495,6 +761,19 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           📎
           <input type="file" style={{ display: 'none' }} onChange={attach} disabled={busy} />
         </label>
+        {mentionables.length > 0 && (
+          <button type="button" className="btn btn-ghost btn-sm" data-testid="mention-btn"
+            onClick={() => setPicker((p) => !p)} title="Mention someone" disabled={busy}>@</button>
+        )}
+        {/* Half the shop types slowly in English and not at all in
+            Hindi, so a fifteen-second note is the difference between an
+            instruction being given and being skipped. Hidden entirely
+            where the browser cannot record — see VoiceRecorder. */}
+        <VoiceRecorder
+          disabled={busy}
+          onError={(msg) => showToast(msg, 'error')}
+          onDone={sendVoice}
+        />
         <input
           className="input"
           data-testid="chat-input"
@@ -510,6 +789,477 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Pick where a message is going.
+ *
+ * Deliberately multi-select: the usual reason to forward a customer's
+ * artwork is that three people need it, and sending it three times over
+ * is where somebody gets missed.
+ */
+function ForwardModal({ message, convs, groups, usersMap, me, onClose, onDone }) {
+  const [picked, setPicked] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  // Groups you are in, plus people you already have a conversation with —
+  // the places you can actually send to, rather than the whole staff list.
+  const targets = useMemo(() => {
+    const out = [];
+    groups.forEach((g) => out.push({ key: `g:${g.id}`, to: g.id, isGroup: true, label: `👥 ${g.name || 'Group'}` }));
+    convs.filter((c) => !c.isGroup && c.otherId && c.otherId !== me)
+      .forEach((c) => out.push({ key: `d:${c.otherId}`, to: c.otherId, isGroup: false, label: userLabel(usersMap[c.otherId]) }));
+    // The message's own conversation is left in: forwarding back into the
+    // same thread is a real thing people do to re-surface something.
+    return out;
+  }, [convs, groups, usersMap, me]);
+
+  const toggle = (key) => setPicked((p) => (p.includes(key) ? p.filter((x) => x !== key) : p.concat([key])));
+
+  const send = async () => {
+    if (!picked.length) return;
+    setBusy(true);
+    try {
+      const chosen = targets.filter((x) => picked.includes(x.key)).map((x) => ({ to: x.to, isGroup: x.isGroup }));
+      const r = await chatApi.forward(message.id, chosen);
+      // The server reports what it refused rather than failing the lot, so
+      // say so instead of claiming everything went.
+      if (r && r.refused && r.refused.length) {
+        showToast(`Sent to ${r.forwarded}; ${r.refused.length} could not be reached`, 'error');
+      } else {
+        showToast(`Forwarded to ${(r && r.forwarded) || chosen.length}`, 'success');
+      }
+      onDone();
+    } catch (e) {
+      showToast(e.response?.data?.error || 'Could not forward', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>↪ Forward to…</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>
+          {message.text || '📎 attachment'}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+          {targets.map((x) => (
+            <label key={x.key} data-testid="forward-target" className="flex items-center"
+              style={{ gap: 8, padding: '6px 4px', cursor: 'pointer' }}>
+              <input type="checkbox" checked={picked.includes(x.key)} onChange={() => toggle(x.key)} />
+              <span style={{ fontSize: 13 }}>{x.label}</span>
+            </label>
+          ))}
+          {targets.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--text2)' }}>Nowhere to forward to yet.</div>
+          ) : null}
+        </div>
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" data-testid="forward-send"
+            disabled={busy || !picked.length} onClick={send}>
+            {busy ? 'Sending…' : `Forward${picked.length ? ` (${picked.length})` : ''}`}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Group settings: name, photo, members, admins, and the way out.
+ *
+ * None of this had a screen before. The endpoints to rename a group, change
+ * its members and leave it all existed, so a group created with the wrong
+ * name or the wrong people stayed that way — and the only admin was
+ * whoever happened to create it, which locks a group the moment that
+ * person is on leave.
+ */
+/**
+ * Turning a chat line into a task.
+ *
+ * The task keeps a link back to the message, so whoever does it can read
+ * the conversation around the request rather than the one line somebody
+ * copied out.
+ */
+function MakeTaskModal({ message, people, usersMap, me, isMgr, onClose, onDone }) {
+  const raw = String(message.text || '').trim();
+  const firstLine = raw.split('\n')[0].trim();
+  const [title, setTitle] = useState(
+    firstLine.length > 90 ? `${firstLine.slice(0, 87)}…` : (firstLine || 'Task from chat'),
+  );
+  const [who, setWho] = useState(me);
+  const [when, setWhen] = useState(() => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+  const [time, setTime] = useState('19:00');
+  const [urgent, setUrgent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (!title.trim()) { showToast('Give the task a name', 'error'); return; }
+    setBusy(true);
+    try {
+      await dailyTasksApi.fromMessage({
+        messageId: message.id,
+        assignedTo: who,
+        title: title.trim(),
+        date: when,
+        deadlineTime: time,
+        priority: urgent ? 'urgent' : 'normal',
+      });
+      showToast('Task made', 'success');
+      onDone();
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not make the task', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '48px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>📌 Make this a task</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ padding: '8px 10px', background: 'var(--surface2)', borderRadius: 8, marginBottom: 12, fontSize: 12 }}>
+          <b>{userLabel(usersMap[message.from])}</b>
+          <div style={{ color: 'var(--text2)', whiteSpace: 'pre-wrap', maxHeight: 90, overflowY: 'auto' }}>
+            {raw || (message.media ? `📎 ${message.media.name || 'attachment'}` : '')}
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>Task</label>
+          <input className="input" data-testid="mt-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <div style={{ fontSize: 10.5, color: 'var(--text3)', marginTop: 2 }}>
+            The whole message is kept as the instructions, so nothing is lost here.
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>For</label>
+          {/* Assigning to somebody else is a manager's call, so everyone
+              else gets their own name and no dropdown to be refused at. */}
+          {isMgr ? (
+            <select className="input" data-testid="mt-who" value={who} onChange={(e) => setWho(e.target.value)}>
+              <option value={me}>Myself</option>
+              {people.filter((p) => p.id !== me).map((p) => (
+                <option key={p.id} value={p.id}>{userLabel(p)}</option>
+              ))}
+            </select>
+          ) : (
+            <input className="input" data-testid="mt-who" value="Myself" disabled />
+          )}
+        </div>
+
+        <div className="flex" style={{ gap: 8 }}>
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>Day</label>
+            <input type="date" className="input" data-testid="mt-date" value={when} onChange={(e) => setWhen(e.target.value)} />
+          </div>
+          <div className="form-group" style={{ flex: 1 }}>
+            <label>By</label>
+            <input type="time" className="input" data-testid="mt-time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+        </div>
+
+        <label className="flex items-center" style={{ gap: 6, fontSize: 13, marginBottom: 12, cursor: 'pointer' }}>
+          <input type="checkbox" data-testid="mt-urgent" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
+          Urgent
+        </label>
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" data-testid="mt-save" disabled={busy} onClick={save}>
+            {busy ? 'Making…' : 'Make the task'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * The files in a conversation.
+ *
+ * What people look for in a shop chat is as often a FILE as a sentence —
+ * "the artwork Asha sent", "woh rate list". Those messages have no text,
+ * so the old text-only search could never find them however well you
+ * remembered them.
+ */
+function MediaPanel({ convId, onClose, usersMap }) {
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    // An empty q is allowed here — this is "show me the files", not a
+    // search, so it must not be held to the two-character floor.
+    chatApi.search(q.trim(), { kind: 'media', convId })
+      .then((r) => { if (alive) setRows(Array.isArray(r) ? r : []); })
+      .catch(() => { if (alive) setRows([]); });
+    return () => { alive = false; };
+  }, [q, convId]);
+
+  return (
+    <div data-testid="media-panel" style={{
+      borderBottom: '1px solid var(--border)', background: 'var(--surface2)',
+      maxHeight: 260, overflowY: 'auto', padding: '8px 10px',
+    }}>
+      <div className="flex items-center" style={{ gap: 8, marginBottom: 6 }}>
+        <input
+          className="input" data-testid="media-search" value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder="Search files in this chat…" style={{ flex: 1, height: 30, fontSize: 12 }}
+        />
+        <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+      </div>
+      {rows === null ? (
+        <div style={{ fontSize: 12, color: 'var(--text3)' }}>Loading…</div>
+      ) : rows.length === 0 ? (
+        <div data-testid="media-empty" style={{ fontSize: 12, color: 'var(--text3)' }}>
+          {q.trim() ? 'No file here by that name.' : 'No files in this chat yet.'}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 4 }}>
+          {rows.map((r) => {
+            const md = r.media || {};
+            const img = String(md.type || '').startsWith('image');
+            return (
+              <a
+                key={r.id} href={md.url} target="_blank" rel="noreferrer" data-testid="media-item"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px',
+                  background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8,
+                  textDecoration: 'none', color: 'var(--text)', fontSize: 12,
+                }}
+              >
+                <span style={{ width: 28, height: 28, borderRadius: 6, overflow: 'hidden', flexShrink: 0, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {img ? <img src={md.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : md.voice ? '🎤' : '📎'}
+                </span>
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {md.voice ? `Voice note${md.seconds ? ` · ${md.seconds}s` : ''}` : (md.name || 'file')}
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text3)', flexShrink: 0 }}>
+                  {userLabel(usersMap[r.from])}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
+  const [name, setName] = useState(group.name || '');
+  const [photo, setPhoto] = useState(group.photo || '');
+  const [members, setMembers] = useState(group.members || []);
+  const [busy, setBusy] = useState(false);
+
+  const owner = group.admin;
+  const admins = useMemo(
+    () => Array.from(new Set([owner, ...(group.admins || [])].filter(Boolean))),
+    [owner, group.admins],
+  );
+  const iAmAdmin = admins.includes(me);
+
+  const label = (id) => userLabel(usersMap[id] || { id });
+
+  const toggleMember = (id) => {
+    if (id === owner) return;          // the owner is not removable here
+    setMembers((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.concat([id])));
+  };
+
+  const pickPhoto = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      // Through the same shrinking preset the rest of the app uses, so a
+      // camera original does not become the group's avatar at full size.
+      const r = await uploadApi.upload(f, 'photo');
+      setPhoto(r.url);
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Could not upload', 'error');
+    } finally { setBusy(false); }
+  };
+
+  const save = async () => {
+    if (!name.trim()) { showToast('A group needs a name', 'error'); return; }
+    setBusy(true);
+    try {
+      await chatApi.updateGroup(group.id, {
+        name: name.trim(),
+        photo: photo || null,
+        members,
+      });
+      showToast('Group updated', 'success');
+      onSaved();
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Could not save', 'error');
+    } finally { setBusy(false); }
+  };
+
+  const admin = async (uid, body, confirmText) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true);
+    try {
+      await chatApi.groupAdmins(group.id, { uid, ...body });
+      onSaved();
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Could not change admins', 'error');
+    } finally { setBusy(false); }
+  };
+
+  const leave = async () => {
+    if (!window.confirm(`Leave ${group.name || 'this group'}?`)) return;
+    setBusy(true);
+    try {
+      await chatApi.leaveGroup(group.id);
+      onSaved(true);
+    } catch (err) {
+      // The server refuses if you are the owner, which is the right answer
+      // — a group left ownerless cannot be administered by anybody.
+      showToast(err.response?.data?.error || 'Could not leave', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card" onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 460, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>👥 Group settings</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="flex items-center" style={{ gap: 12, marginBottom: 12 }}>
+          <div style={{
+            width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
+            background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 20, color: 'var(--text3)',
+          }}>
+            {photo
+              ? <img src={photo} alt="" data-testid="group-photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : '👥'}
+          </div>
+          {iAmAdmin ? (
+            <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <label className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)', cursor: 'pointer' }}>
+                {photo ? 'Change photo' : 'Add photo'}
+                <input type="file" accept="image/*" data-testid="group-photo-input"
+                  style={{ display: 'none' }} onChange={pickPhoto} disabled={busy} />
+              </label>
+              {photo ? (
+                <button type="button" className="btn btn-xs btn-ghost" data-testid="group-photo-clear"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => setPhoto('')}>Remove</button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="form-group">
+          <label>Group name</label>
+          <input className="input" data-testid="group-name" value={name} disabled={!iAmAdmin}
+            onChange={(e) => setName(e.target.value)} />
+        </div>
+
+        <div className="form-group">
+          <label>Members ({members.length})</label>
+          <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
+            {members.map((id) => (
+              <div key={id} data-testid="group-member" className="flex items-center justify-between"
+                style={{ gap: 8, padding: '7px 10px', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: 13, minWidth: 0 }}>
+                  {label(id)}
+                  {id === owner ? <span className="badge badge-amber" style={{ marginLeft: 6 }}>Owner</span> : null}
+                  {id !== owner && admins.includes(id)
+                    ? <span className="badge badge-blue" data-testid="group-admin-badge" style={{ marginLeft: 6 }}>Admin</span>
+                    : null}
+                </span>
+                {iAmAdmin ? (
+                  <span className="flex" style={{ gap: 4, flexWrap: 'wrap' }}>
+                    {id !== owner && !admins.includes(id) ? (
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="group-promote"
+                        style={{ border: '1px solid var(--border)' }} disabled={busy}
+                        onClick={() => admin(id, {})}>Make admin</button>
+                    ) : null}
+                    {id !== owner && admins.includes(id) ? (
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="group-demote"
+                        style={{ border: '1px solid var(--border)' }} disabled={busy}
+                        onClick={() => admin(id, { remove: true })}>Remove admin</button>
+                    ) : null}
+                    {id !== owner && me === owner ? (
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="group-transfer"
+                        style={{ border: '1px solid var(--border)' }} disabled={busy}
+                        onClick={() => admin(id, { transfer: true },
+                          `Hand ${label(id)} ownership of this group? You stay an admin.`)}>
+                        Hand over
+                      </button>
+                    ) : null}
+                    {id !== owner ? (
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="group-remove-member"
+                        style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }}
+                        onClick={() => toggleMember(id)}>Remove</button>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {iAmAdmin ? (
+          <div className="form-group">
+            <label>Add someone</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {people.filter((p) => !members.includes(p.id)).map((p) => (
+                <button type="button" key={p.id} className="btn btn-xs btn-ghost" data-testid="group-add-member"
+                  style={{ border: '1px solid var(--border)' }} onClick={() => toggleMember(p.id)}>
+                  + {userLabel(p)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex" style={{ gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost" data-testid="group-leave" disabled={busy}
+            style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }} onClick={leave}>
+            Leave group
+          </button>
+          <span className="flex" style={{ gap: 8 }}>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
+            {iAmAdmin ? (
+              <button type="button" className="btn btn-primary" data-testid="group-save" disabled={busy} onClick={save}>
+                {busy ? 'Saving…' : 'Save'}
+              </button>
+            ) : null}
+          </span>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -81,6 +81,41 @@ describe('the two options on an open order', () => {
   });
 });
 
+/*
+ * Receiving and billing are the two ways an open order ends, and they
+ * are alternatives to each other — so showing one on the row while the
+ * other hid inside the ⋮ made the wrong one look like the only one.
+ */
+describe('billing on the row itself', () => {
+  it('offers both bills beside Receive, without opening the menu', async () => {
+    renderScreen(PurchaseOrdersPage, { auth: OWNER });
+    await waitFor(() => expect(screen.getByText(/INVPO\/26-27\/1/)).toBeTruthy());
+    expect(screen.getByTestId('po-to-gst-row')).toBeTruthy();
+    expect(screen.getByTestId('po-to-nongst-row')).toBeTruthy();
+    expect(screen.getByTestId('po-receive-row')).toBeTruthy();
+  });
+
+  it('asks for the same draft the menu does', async () => {
+    renderScreen(PurchaseOrdersPage, { auth: OWNER });
+    await waitFor(() => expect(screen.getByText(/INVPO\/26-27\/1/)).toBeTruthy());
+    fireEvent.click(screen.getByTestId('po-to-nongst-row'));
+    await waitFor(() => expect(calls.draft).toEqual([{ id: 'po1', to: 'nonGst' }]));
+  });
+
+  it('is gone once the order is received', async () => {
+    // The row buttons must follow the same rule as the menu ones, or
+    // the guard simply moved to a place nobody looks.
+    const { accountingApi } = await import('../src/services/api.js');
+    accountingApi.purchaseOrders = async () => ({
+      list: [{ ...PO, status: 'received' }], counts: { all: 1, received: 1 }, openValue: 0,
+    });
+    renderScreen(PurchaseOrdersPage, { auth: OWNER });
+    await waitFor(() => expect(screen.getByText(/INVPO\/26-27\/1/)).toBeTruthy());
+    expect(screen.queryByTestId('po-to-gst-row')).toBeNull();
+    expect(screen.queryByTestId('po-to-nongst-row')).toBeNull();
+    expect(screen.queryByTestId('po-receive-row')).toBeNull();
+  });
+});
 describe('a received order', () => {
   it('offers neither, because the ledger and the stock already moved', async () => {
     // Billing it as well would count the purchase twice in both.
