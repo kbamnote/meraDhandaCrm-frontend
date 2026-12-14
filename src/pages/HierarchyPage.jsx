@@ -40,6 +40,29 @@ const ROLE_COLOR = {
 };
 const roleColor = (r) => ROLE_COLOR[r] || '#6b7280';
 
+/*
+ * Who sits above whom when two people share a level.
+ *
+ * `director` is listed although it is not one of the stored roles: it
+ * is written as a customRole, and it is the title this chart is read
+ * for. Anything unlisted lands mid-table rather than at either end, so
+ * a new role never silently jumps to the top.
+ */
+const ROLE_RANK = {
+  director: 0, owner: 1, superadmin: 1, admin: 2,
+  manager: 3, floor_manager: 3, hr: 3,
+  accountant: 4, cashier: 4, inventory: 4,
+  designer: 5, jobsetter: 5, sales: 5,
+  staff: 6, viewer: 7, pending: 8,
+};
+const roleRank = (node) => {
+  if (!node) return 6;
+  const custom = String(node.customRole || '').toLowerCase();
+  if (ROLE_RANK[custom] !== undefined) return ROLE_RANK[custom];
+  const role = String(node.role || '').toLowerCase();
+  return ROLE_RANK[role] !== undefined ? ROLE_RANK[role] : 6;
+};
+
 /* ─── avatar initials ─────────────────────────────────────────────────────── */
 function initials(name, email) {
   const src = name || email || '?';
@@ -61,9 +84,21 @@ function buildTree(usersObj) {
       roots.push(node);
     }
   });
-  // Sort each level by name
+  /*
+   * Seniority first, then name.
+   *
+   * Sorting every level alphabetically put whoever was called "Abid"
+   * above the Director — on an ORG CHART, where the order down the page
+   * is the only thing saying who reports to whom among people at the
+   * same level. Name remains the tie-break inside a rank, so a row of
+   * designers still reads alphabetically.
+   */
   const sort = (nodes) => {
-    nodes.sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''));
+    nodes.sort((a, b) => {
+      const r = roleRank(a) - roleRank(b);
+      if (r !== 0) return r;
+      return (a.name || a.email || '').localeCompare(b.name || b.email || '');
+    });
     nodes.forEach((n) => sort(n.children));
   };
   sort(roots);

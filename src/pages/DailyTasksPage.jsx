@@ -114,6 +114,9 @@ export default function DailyTasksPage() {
   const myId = (profile && profile.id) || (user && user.uid) || null;
 
   const [tab, setTab] = useState('my'); // 'my' | 'assign' | 'dashboard'
+  // Tasks ticked for deletion. Ids rather than objects, so a list that
+  // reloads underneath does not resurrect a stale copy of a task.
+  const [pickedIds, setPickedIds] = useState([]);
   const [date, setDate] = useState(todayStr());
   const [statusFilter, setStatusFilter] = useState('all');
   const [addingMine, setAddingMine] = useState(false);
@@ -145,6 +148,10 @@ export default function DailyTasksPage() {
 
   // Dashboard state
   const [period, setPeriod] = useState('daily');
+  // Both ends of a custom range. Empty means "not chosen yet"; the
+  // server falls back to the single day rather than the whole table.
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [dashData, setDashData] = useState({ summary: {}, employees: [], departments: [] });
   const [dashLoading, setDashLoading] = useState(false);
 
@@ -191,6 +198,10 @@ export default function DailyTasksPage() {
     setDashLoading(true);
     try {
       const params = { period, date };
+      if (period === 'custom') {
+        if (customFrom) params.from = customFrom;
+        if (customTo) params.to = customTo;
+      }
       if (deptFilter) params.department = deptFilter;
       if (empFilter) params.assignedTo = empFilter;
       const res = await dailyTasksApi.dashboard(params);
@@ -200,7 +211,7 @@ export default function DailyTasksPage() {
     } finally {
       setDashLoading(false);
     }
-  }, [isMgr, period, date, deptFilter, empFilter]);
+  }, [isMgr, period, date, deptFilter, empFilter, customFrom, customTo]);
 
   useEffect(() => { loadTasks(); }, [loadTasks]);
   useEffect(() => { if (tab === 'dashboard' && isMgr) loadDashboard(); }, [tab, isMgr, loadDashboard]);
@@ -301,6 +312,35 @@ export default function DailyTasksPage() {
    * override with no reason is indistinguishable from the gate not
    * working, and months later nobody can tell which it was.
    */
+  const togglePick = (id) => setPickedIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.concat([id])));
+
+  /*
+   * Delete everything ticked.
+   *
+   * The confirmation says the COUNT and names the people whose work it
+   * is, because "delete 23 tasks?" is impossible to sanity-check and
+   * this is the one action that can empty somebody's whole day.
+   */
+  const deletePicked = async () => {
+    if (!pickedIds.length) return;
+    const picked = myTasksForToday.filter((t) => pickedIds.includes(t.id));
+    const people = [...new Set(picked.map((t) => t.assignedToName || t.assignedTo).filter(Boolean))];
+    const ok = window.confirm(
+      `Delete ${pickedIds.length} task(s)?\n\n` +
+      `They belong to: ${people.join(', ') || 'nobody'}.\n\n` +
+      'This cannot be undone. It is recorded against your name.',
+    );
+    if (!ok) return;
+    try {
+      const r = await dailyTasksApi.bulkDelete(pickedIds);
+      showToast(`Deleted ${r.deleted}`, 'success');
+      setPickedIds([]);
+      loadTasks();
+    } catch (e) {
+      showToast(describeError(e, 'Could not delete'), 'error');
+    }
+  };
+
   const grantOverride = async (emp) => {
     const note = window.prompt(
       `Why is ${emp.name} being allowed to carry on without their report?\n\n` +
@@ -325,6 +365,24 @@ export default function DailyTasksPage() {
       {/* Shown here because this is the screen the gate never holds —
           the person it is about can always reach this page. */}
       <ReportingGateBanner onGoToReport={() => setShowReportModal(true)} />
+
+      {/* Only once something is ticked: an always-present delete bar is
+          a standing invitation to an accident. */}
+      {isMgr && pickedIds.length > 0 && (
+        <div className="card" data-testid="bulk-bar"
+          style={{ padding: '9px 13px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <strong data-testid="bulk-count" style={{ fontSize: 13.5 }}>{pickedIds.length} selected</strong>
+          <button type="button" className="btn btn-xs btn-ghost" data-testid="bulk-select-all"
+            onClick={() => setPickedIds(myTasksForToday.map((t) => t.id))}>
+            Select All ({myTasksForToday.length})
+          </button>
+          <button type="button" className="btn btn-xs btn-ghost" data-testid="bulk-clear"
+            onClick={() => setPickedIds([])}>Clear</button>
+          <button type="button" className="btn btn-xs" data-testid="bulk-delete"
+            style={{ background: 'var(--red)', color: '#fff', border: 'none', marginLeft: 'auto' }}
+            onClick={deletePicked}>🗑 Delete selected</button>
+        </div>
+      )}
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>📌 Daily Tasks</h2>
@@ -390,13 +448,27 @@ export default function DailyTasksPage() {
             </>
           )}
           {tab === 'dashboard' && (
-            <div className="flex" style={{ gap: 4, marginLeft: 'auto' }}>
-              {['daily', 'weekly', 'monthly'].map((p) => (
+            <div className="flex" style={{ gap: 4, marginLeft: 'auto', flexWrap: 'wrap', alignItems: 'center' }}>
+              {['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'].map((p) => (
                 <button key={p} className={`btn btn-xs ${period === p ? 'btn-primary' : 'btn-ghost'}`}
+                  data-testid={`period-${p}`}
                   onClick={() => setPeriod(p)} style={{ textTransform: 'capitalize' }}>
                   {p}
                 </button>
               ))}
+              {/* Both ends only when they are actually in use, so the row
+                  does not carry two dead date boxes the rest of the time. */}
+              {period === 'custom' && (
+                <span className="flex items-center" style={{ gap: 4, marginLeft: 4 }}>
+                  <input type="date" className="input" data-testid="period-from"
+                    value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
+                    style={{ padding: '2px 6px', fontSize: 12 }} />
+                  <span style={{ fontSize: 12, color: 'var(--text3)' }}>→</span>
+                  <input type="date" className="input" data-testid="period-to"
+                    value={customTo} onChange={(e) => setCustomTo(e.target.value)}
+                    style={{ padding: '2px 6px', fontSize: 12 }} />
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -434,6 +506,8 @@ export default function DailyTasksPage() {
                     onCancel={() => cancelTask(tk)}
                     onDelete={() => deleteTask(tk)}
                     onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
+                    picked={pickedIds.includes(tk.id)}
+                    onPick={togglePick}
                   />
                 ))}
               </div>
@@ -531,6 +605,8 @@ export default function DailyTasksPage() {
                           onReview={() => setReviewingTask(tk)}
                           onDelete={() => deleteTask(tk)}
                           onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
+                          picked={pickedIds.includes(tk.id)}
+                          onPick={togglePick}
                         />
                       ))}
                     </div>
@@ -768,7 +844,7 @@ function DelegateModal({ task, onClose, onDone }) {
   );
 }
 
-function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask }) {
+function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
   const st = STATUS_META[tk.status] || STATUS_META.todo;
   const carried = Number(tk.carryCount) || 0;
   const od = isOverdue(tk, today);
@@ -779,6 +855,15 @@ function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, on
       <div className="flex items-start justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
           <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {/* Managers only: selecting work to delete is not something
+                the person doing it should be offered. */}
+            {isMgr && onPick && (
+              <input type="checkbox" data-testid="task-pick"
+                checked={!!picked}
+                onChange={() => onPick(tk.id)}
+                aria-label={`Select ${tk.title}`}
+                style={{ marginRight: 2, cursor: 'pointer' }} />
+            )}
             <strong style={{ fontSize: 14.5 }}>{tk.title}</strong>
             <span className={`badge ${st.badge}`}>{st.label}</span>
             {subtasks.length > 0 && (

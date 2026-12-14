@@ -238,6 +238,9 @@ export const dailyTasksApi = {
   review:       (id, body) => api.post(`/daily-tasks/${id}/review`, body).then(r => r.data),
   juniors:      ()         => api.get('/daily-tasks/juniors').then(r => r.data),
   // The previous-day reporting gate: am I held, and the manager override.
+  // Ids go in the body: a query string long enough for a day of tasks
+  // gets truncated somewhere and deletes a different set than intended.
+  bulkDelete:       (ids)      => api.post('/daily-tasks/bulk-delete', { ids }).then(r => r.data),
   reportingGate:    ()          => api.get('/daily-tasks/reporting-gate').then(r => r.data),
   gateOverride:     (userId, note) => api.post('/daily-tasks/reporting-gate/override', { userId, note }).then(r => r.data),
   delegate:     (id, body) => api.post(`/daily-tasks/${id}/delegate`, body).then(r => r.data),

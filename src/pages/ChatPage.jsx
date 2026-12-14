@@ -620,10 +620,10 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
       )}
 
       <div style={{
-        background: m.deleted ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
+        background: (m.deleted || isImg) ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
         border: m.deleted ? '1px dashed var(--border)' : 'none',
         color: m.deleted ? 'var(--text3)' : (mine ? '#fff' : 'var(--text)'),
-        padding: isImg ? 4 : '8px 12px', borderRadius: 14,
+        padding: isImg ? 0 : '8px 12px', borderRadius: 14,
         borderBottomRightRadius: mine ? 4 : 14, borderBottomLeftRadius: mine ? 14 : 4,
         outline: namesMe && !m.deleted ? '2px solid var(--amber, #f59e0b)' : 'none',
         fontStyle: m.deleted ? 'italic' : 'normal',
@@ -654,7 +654,11 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
           <VoiceBubble media={m.media} mine={mine} />
         ) : isImg ? (
           <a href={m.media.url} target="_blank" rel="noreferrer">
-            <img src={m.media.url} alt={m.media.name || 'image'} style={{ maxWidth: 240, borderRadius: 10, display: 'block' }} />
+            <img src={m.media.url} alt={m.media.name || 'image'}
+              style={{
+                maxWidth: 240, maxHeight: 280, width: 'auto', height: 'auto',
+                objectFit: 'contain', borderRadius: 12, display: 'block',
+              }} />
           </a>
         ) : m.media ? (
           <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: mine ? '#fff' : 'var(--blue)' }}>📎 {m.media.name || 'file'}</a>
@@ -1128,6 +1132,8 @@ function MediaPanel({ convId, onClose, usersMap }) {
 function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
   const [name, setName] = useState(group.name || '');
   const [photo, setPhoto] = useState(group.photo || '');
+  // An announcement group: everyone reads, only admins post.
+  const [adminsOnly, setAdminsOnly] = useState(!!group.adminsOnly);
   const [members, setMembers] = useState(group.members || []);
   const [busy, setBusy] = useState(false);
 
@@ -1167,6 +1173,7 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
       await chatApi.updateGroup(group.id, {
         name: name.trim(),
         photo: photo || null,
+        adminsOnly,
         members,
       });
       showToast('Group updated', 'success');
@@ -1242,6 +1249,21 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
           <input className="input" data-testid="group-name" value={name} disabled={!iAmAdmin}
             onChange={(e) => setName(e.target.value)} />
         </div>
+
+        {/* Restricts posting, never reading: every member still sees the
+            group, which is what separates this from removing them. */}
+        <label className="flex items-center"
+          style={{ gap: 8, fontSize: 13.5, margin: '2px 0 12px', cursor: iAmAdmin ? 'pointer' : 'default' }}>
+          <input type="checkbox" data-testid="group-admins-only"
+            checked={adminsOnly} disabled={!iAmAdmin}
+            onChange={(e) => setAdminsOnly(e.target.checked)} />
+          <span>
+            Only admins can send messages
+            <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text2)' }}>
+              Everyone still reads the group
+            </span>
+          </span>
+        </label>
 
         <div className="form-group">
           <label>Members ({members.length})</label>
