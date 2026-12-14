@@ -61,7 +61,7 @@ const S = {
   currentDue:   { en: 'Currently outstanding', hi: 'अभी बकाया', hinglish: 'Currently outstanding' },
   willSettle:   { en: 'This will settle', hi: 'यह निपटाएगा', hinglish: 'Yeh settle karega' },
   onAccount:    { en: 'held on account', hi: 'खाते में जमा', hinglish: 'account mein jama' },
-  saveReceipt:  { en: 'Save', hi: 'सेव', hinglish: 'Save' },
+  saveReceipt:  { en: 'Save', hi: 'सेव', hinglish: 'Save', gu: 'સાચવો', mr: 'जतन करा', mwr: 'सेव करो' },
   amountGt0:    { en: 'Enter an amount greater than 0', hi: '0 से बड़ी राशि दें', hinglish: 'Amount 0 se bada dein' },
   // Tabs
   tabTxns:   { en: 'Transactions', hi: 'लेन-देन', hinglish: 'Transactions' },
@@ -143,8 +143,8 @@ const S = {
   // Misc
   loading:  { en: 'Loading…', hi: '…', hinglish: 'Loading…' },
   failed:   { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua' },
-  save:     { en: 'Save', hi: 'सेव', hinglish: 'Save' },
-  cancel:   { en: 'Cancel', hi: 'रद्द', hinglish: 'Cancel' },
+  save:     { en: 'Save', hi: 'सेव', hinglish: 'Save', gu: 'સાચવો', mr: 'जतन करा', mwr: 'सेव करो' },
+  cancel:   { en: 'Cancel', hi: 'रद्द', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   adding:   { en: 'Saving…', hi: '…', hinglish: 'Saving…' },
   nameReq:  { en: 'Name is required', hi: 'नाम जरूरी है', hinglish: 'Naam required' },
   addCustomer: { en: 'New Customer', hi: 'नया ग्राहक', hinglish: 'Naya Customer' },

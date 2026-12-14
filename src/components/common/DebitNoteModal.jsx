@@ -24,7 +24,7 @@ const S = {
   amountNote: { en: 'In addition to the invoice total — the customer owes this extra.', hi: 'इनवॉइस कुल के अतिरिक्त', hinglish: 'Invoice total ke upar extra' },
   reason:   { en: 'Reason for debit note', hi: 'डेबिट नोट का कारण', hinglish: 'Debit note reason' },
   reasonPH: { en: 'e.g. Undercharge, rate difference, extra charges…', hi: 'जैसे कम चार्ज, रेट अंतर, अतिरिक्त शुल्क…', hinglish: 'Undercharge, rate difference, extra charges…' },
-  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   issue:    { en: 'Raise Debit Note', hi: 'डेबिट नोट जारी करें', hinglish: 'Debit Note jari karein' },
   issuing:  { en: 'Raising…', hi: 'जारी हो रहा है…', hinglish: 'Jari ho raha hai…' },
   ok:       { en: 'Debit note issued', hi: 'डेबिट नोट जारी हो गया', hinglish: 'Debit note jari ho gaya' },

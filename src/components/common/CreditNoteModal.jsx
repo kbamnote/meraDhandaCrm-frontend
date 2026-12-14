@@ -23,7 +23,7 @@ const S = {
   reasonPH: { en: 'e.g. Goods returned, price adjustment…', hi: 'जैसे माल वापस, मूल्य समायोजन…', hinglish: 'Goods returned, price adjustment…' },
   fullCred: { en: 'Full outstanding amount', hi: 'पूरा बकाया', hinglish: 'Full outstanding' },
   customAmt:{ en: 'Custom amount', hi: 'कस्टम राशि', hinglish: 'Custom amount' },
-  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   issue:    { en: 'Issue Credit Note', hi: 'क्रेडिट नोट जारी करें', hinglish: 'Issue Credit Note' },
   issuing:  { en: 'Issuing…', hi: 'जारी हो रहा है…', hinglish: 'Issuing…' },
   ok:       { en: 'Credit note issued', hi: 'क्रेडिट नोट जारी हो गया', hinglish: 'Credit note issued' },

@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import JobAlertPopup from '../common/JobAlertPopup';
+import PaymentReminderPopup from '../common/PaymentReminderPopup';
 import { useAuth } from '../../context/AuthContext';
 import { prefetchCoreRoutes } from '../../utils/prefetch';
 
@@ -45,6 +46,9 @@ export default function AppLayout() {
       {/* Global so a designer sees a new pool job from any page, not just the
           designer panel. Renders nothing unless an alert actually arrives. */}
       <JobAlertPopup />
+      {/* The accountant's chase list. Silent unless a manager has switched
+          it on, there is something to chase, and they have not seen it today. */}
+      <PaymentReminderPopup />
     </div>
   );
 }

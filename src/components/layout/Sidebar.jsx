@@ -85,6 +85,9 @@ const SECTION_S = {
   '💸 My Salary':          { en: '💸 My Salary',          hi: '💸 मेरी सैलरी',          hinglish: '💸 My Salary',          gu: '💸 મારો પગાર',           mr: '💸 माझा पगार',           mwr: '💸 म्हारी सैलरी' },
   '🗓 Work Calendar':      { en: '🗓 Work Calendar',      hi: '🗓 कार्य कैलेंडर',        hinglish: '🗓 Work Calendar',      gu: '🗓 કાર્ય કૅલેન્ડર',        mr: '🗓 कार्य कॅलेंडर',        mwr: '🗓 काम रो कैलेंडर' },
   '🔧 Machine Service QR': { en: '🔧 Machine Service QR', hi: '🔧 मशीन सर्विस QR', hinglish: '🔧 Machine Service QR', gu: '🔧 મશીન સર્વિસ QR', mr: '🔧 मशीन सर्व्हिस QR', mwr: '🔧 मशीन सर्विस QR' },
+  '📞 Payment Follow-ups': { en: '📞 Payment Follow-ups', hi: '📞 पेमेंट फॉलो-अप', hinglish: '📞 Payment Follow-ups', gu: '📞 પેમેન્ટ ફોલો-અપ', mr: '📞 पेमेंट फॉलो-अप', mwr: '📞 पेमेंट रो फॉलो-अप' },
+  '📍 Location & Privacy': { en: '📍 Location & Privacy', hi: '📍 लोकेशन और प्राइवेसी', hinglish: '📍 Location & Privacy', gu: '📍 લોકેશન અને પ્રાઇવસી', mr: '📍 लोकेशन आणि प्रायव्हसी', mwr: '📍 लोकेशन अर प्राइवेसी' },
+  '🔔 Auto Reminders': { en: '🔔 Auto Reminders', hi: '🔔 ऑटो रिमाइंडर', hinglish: '🔔 Auto Reminders', gu: '🔔 ઓટો રિમાઇન્ડર', mr: '🔔 ऑटो रिमाइंडर', mwr: '🔔 ऑटो रिमाइंडर' },
   '🏢 Depts':              { en: '🏢 Depts',              hi: '🏢 विभाग',               hinglish: '🏢 Depts',              gu: '🏢 વિભાગો',              mr: '🏢 विभाग',               mwr: '🏢 विभाग' },
   '🗂  Manage Depts':      { en: '🗂  Manage Depts',      hi: '🗂  विभाग प्रबंधन',       hinglish: '🗂  Manage Depts',      gu: '🗂  વિભાગ સંચાલન',        mr: '🗂  विभाग व्यवस्थापन',     mwr: '🗂  विभाग प्रबंधन' },
   '🙂 Customer':           { en: '🙂 Customer',           hi: '🙂 ग्राहक',              hinglish: '🙂 Customer',           gu: '🙂 ગ્રાહક',              mr: '🙂 ग्राहक',              mwr: '🙂 ग्राहक' },
@@ -158,6 +161,7 @@ const SECTIONS = [
       { to: '/tracking',      label: '📍 Team Map',          legacy: 'page-tracking' },
       { to: '/visits',        label: '🏪 Shop Visits',       legacy: 'page-visits' },
       { to: '/tracking/route', label: '🛣 Route History',    legacy: 'page-tracking-route' },
+      { to: '/location-privacy', label: '📍 Location & Privacy', legacy: 'page-location-privacy' },
       { to: '/sales-panel',   label: '💼 Sales Panel',       legacy: 'page-sales-panel' },
       { to: '/sales-admin',   label: '👔 Sales Admin',       legacy: 'page-sales-admin' },
       { to: '/enquiry',       label: '❓ Enquiry',           legacy: 'page-enquiry' },
@@ -177,6 +181,8 @@ const SECTIONS = [
       // and what they owe is the question this section gets asked most,
       // so it is not buried below ten document types.
       { to: '/accounting/parties', label: '🤝 Parties',        legacy: 'page-accounting-parties' },
+      { to: '/accounting/payment-reminders', label: '📞 Payment Follow-ups', legacy: 'page-payment-reminders', roles: ['admin','superadmin','owner','manager','accountant','cashier'] },
+      { to: '/accounting/reminder-campaign', label: '🔔 Auto Reminders', legacy: 'page-reminder-campaign', roles: ['admin','superadmin','owner','manager','accountant','cashier'] },
       { to: '/reports/party-outstanding', label: '📊 Party Outstanding', legacy: 'page-reports-party-outstanding' },
 
       // Then the sale, in the order it actually happens: quote, bill,

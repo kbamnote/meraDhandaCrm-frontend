@@ -269,6 +269,41 @@ export const opsApi = {
  * These four hit /api/public, which takes no token. They are listed
  * together so it is obvious which calls are unauthenticated.
  */
+/*
+ * The accountant's chase list (#17). See the backend service for why it
+ * does not simply read dueDate — most bills on this book do not have one.
+ */
+/*
+ * Location notice, consent and the access log (#13).
+ *
+ * accessLog() with no argument reads your OWN log — the record of who has
+ * looked at where you were. That is the one every employee can see.
+ */
+/* Automatic payment reminders (#14-#16). preview() never sends. */
+export const reminderCampaignApi = {
+  preview:  ()  => api.get('/accounting/reminder-campaign/preview').then(r => r.data),
+  send:     (b) => api.post('/accounting/reminder-campaign/send', b || {}).then(r => r.data),
+  history:  ()  => api.get('/accounting/reminder-campaign/history').then(r => r.data),
+  settings: ()  => api.get('/accounting/reminder-campaign/settings').then(r => r.data),
+  saveSettings: (b) => api.post('/accounting/reminder-campaign/settings', b).then(r => r.data),
+  setNoReminders: (id, on) => api.post('/accounting/parties/' + id + '/no-reminders', { on }).then(r => r.data),
+};
+
+export const locationPrivacyApi = {
+  notice:      ()      => api.get('/tracking/notice').then(r => r.data),
+  setConsent:  (given) => api.post('/tracking/consent', { given }).then(r => r.data),
+  accessLog:   (userId) => api.get('/tracking/access-log', { params: userId ? { userId } : {} }).then(r => r.data),
+  consentStatus: ()    => api.get('/tracking/consent-status').then(r => r.data),
+  saveSettings: (b)    => api.post('/tracking/privacy-settings', b).then(r => r.data),
+};
+
+export const paymentRemindersApi = {
+  list:        (params) => api.get('/accounting/payment-reminders', { params }).then(r => r.data),
+  followUp:    (invoiceId, body) => api.post(`/accounting/payment-reminders/${invoiceId}/follow-up`, body).then(r => r.data),
+  settings:    ()   => api.get('/accounting/payment-reminder-settings').then(r => r.data),
+  saveSettings:(b)  => api.post('/accounting/payment-reminder-settings', b).then(r => r.data),
+};
+
 export const machineQrApi = {
   machine:  (token)        => api.get(`/public/machine/${token}`).then(r => r.data),
   requestOtp: (token, mobile) => api.post(`/public/machine/${token}/otp`, { mobile }).then(r => r.data),

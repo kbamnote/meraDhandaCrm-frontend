@@ -23,7 +23,7 @@ const S = {
   total:    { en: 'Total', hinglish: 'Total' },
   count:    { en: 'Notes', hinglish: 'Notes' },
   save:     { en: 'Issue Credit Note', hinglish: 'Issue Credit Note' },
-  cancel:   { en: 'Cancel', hinglish: 'Cancel' },
+  cancel:   { en: 'Cancel', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   del:      { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete' },
   delAsk:   {
     en: 'Delete credit note {no} for {amt}?\n\nThe customer will owe that amount again on {inv}, and the ledger entry is reversed. This cannot be undone.',

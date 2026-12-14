@@ -97,7 +97,7 @@ export const INVOICE_STRINGS = {
   sales:    { en: 'Sales', hi: 'सेल्स', hinglish: 'Sales' },
   overdues: { en: 'Overdue', hi: 'अतिदेय', hinglish: 'Overdue' },
   taxable:  { en: 'Taxable', hi: 'कर योग्य', hinglish: 'Taxable' },
-  voidInv:  { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  voidInv:  { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   whyCancelled: {
     en: 'This bill is already cancelled.',
     hi: 'यह बिल पहले ही रद्द हो चुका है।',

@@ -25,7 +25,7 @@ const S = {
   total:    { en: 'Total', hi: 'कुल', hinglish: 'Total' },
   count:    { en: 'Notes', hi: 'नोट', hinglish: 'Notes' },
   save:     { en: 'Raise Debit Note', hi: 'डेबिट नोट जारी करें', hinglish: 'Debit Note jari karein' },
-  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel' },
+  cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   del:      { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete' },
   delAsk:   {
     en: 'Delete debit note {no} for {amt}?\n\nIt comes off {inv} and off the customer\u2019s balance, and its ledger entry is reversed. This cannot be undone.',

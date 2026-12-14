@@ -55,6 +55,9 @@ const S = {
   balance:  { en: 'Balance', hi: 'बैलेंस', hinglish: 'Balance' },
   balanced: { en: 'Balanced', hi: 'संतुलित', hinglish: 'Balanced' },
   unbalanced: { en: 'Not balanced', hi: 'असंतुलित', hinglish: 'Unbalanced' },
+  difference: { en: 'Out by', hi: 'अंतर', hinglish: 'Out by', gu: 'તફાવત', mr: 'फरक', mwr: 'फरक' },
+  totals:     { en: 'Totals', hi: 'कुल', hinglish: 'Totals', gu: 'કુલ', mr: 'एकूण', mwr: 'कुल' },
+  needTwo:    { en: 'An entry needs at least two lines with amounts.', hinglish: 'An entry needs at least two lines with amounts.' },
   opening:  { en: 'Opening', hinglish: 'Opening' },
   stock:    { en: 'Stock', hinglish: 'Stock' },
   purchase: { en: 'Purchase', hinglish: 'Purchase' },
@@ -141,7 +144,7 @@ export default function EntriesPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('newVoucher')}</button>
+        <button className="btn btn-primary btn-sm" data-testid="new-voucher" onClick={() => setShowNew(true)}>{t('newVoucher')}</button>
       </div>
 
       <div className="flex gap-2 mb-4" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -295,7 +298,14 @@ function VoucherModal({ t, accounts, entry, onClose, onSaved }) {
   const totalCr = round2(lines.reduce((s, l) => s + l.cr, 0));
   const nonZero = lines.filter((l) => l.dr > 0 || l.cr > 0);
   const balanced = nonZero.length >= 2 && totalDr === totalCr;
+  /*
+   * The number somebody actually needs when an entry will not balance.
+   * "Not balanced" tells them there is a problem; the amount tells them
+   * what to look for, and its sign says which side is short.
+   */
+  const difference = round2(totalDr - totalCr);
   const dirty = rows.some((r) => r.account || Number(r.dr) || Number(r.cr));
+  const addLine = () => setRows((rs) => [...rs, { account: '', dr: '', cr: '' }]);
 
   const save = async () => {
     if (!balanced) { showToast(t('noLines'), 'error'); return; }
@@ -350,11 +360,11 @@ function VoucherModal({ t, accounts, entry, onClose, onSaved }) {
           <div className="form-group" style={{ margin: 0, flex: 1, minWidth: 200 }}><label>{t('memo')}</label><input className="input" value={memo} placeholder={t('memo')} onChange={(e) => setMemo(e.target.value)} /></div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 32px', gap: 8, padding: '8px 10px', fontSize: 11, textTransform: 'uppercase', color: 'var(--text3)', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 130px 130px 40px', gap: 8, padding: '8px 10px', fontSize: 11, textTransform: 'uppercase', color: 'var(--text3)', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
           <div>{t('account')}</div><div style={{ textAlign: 'right' }}>{t('dr')}</div><div style={{ textAlign: 'right' }}>{t('cr')}</div><div />
         </div>
         {rows.map((r, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 32px', gap: 8, padding: '6px 10px', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 130px 130px 40px', gap: 8, padding: '6px 10px', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
             <select className="input" value={r.account} onChange={(e) => setRow(i, { account: e.target.value })}>
               <option value="">{t('selectAcct')}</option>
               {groups.map(({ g, items }) => (
@@ -363,18 +373,42 @@ function VoucherModal({ t, accounts, entry, onClose, onSaved }) {
                 </optgroup>
               ))}
             </select>
-            <input className="input" type="number" placeholder="0" value={r.dr} onChange={(e) => setRow(i, { dr: parse(e.target.value) })} />
-            <input className="input" type="number" placeholder="0" value={r.cr} onChange={(e) => setRow(i, { cr: parse(e.target.value) })} />
+            {/*
+              * Typing in one side clears the other. A line carrying both a
+              * debit and a credit is not a thing in double-entry, but the
+              * form used to allow it and quietly fold both into the totals.
+              */}
+            <input className="input" type="number" inputMode="decimal" placeholder="0"
+              data-testid="line-dr" style={{ textAlign: 'right' }} value={r.dr}
+              onChange={(e) => setRow(i, { dr: parse(e.target.value), cr: '' })}
+              onKeyDown={(e) => { if (e.key === 'Enter') addLine(); }} />
+            <input className="input" type="number" inputMode="decimal" placeholder="0"
+              data-testid="line-cr" style={{ textAlign: 'right' }} value={r.cr}
+              onChange={(e) => setRow(i, { cr: parse(e.target.value), dr: '' })}
+              onKeyDown={(e) => { if (e.key === 'Enter') addLine(); }} />
             <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} disabled={rows.length <= 2} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>{t('remove')}</button>
           </div>
         ))}
         <div style={{ padding: '8px 10px' }}>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRows((rs) => [...rs, { account: '', dr: '', cr: '' }])}>{t('addLine')}</button>
+          <button type="button" className="btn btn-sm btn-ghost" data-testid="add-line" onClick={addLine}>{t('addLine')}</button>
         </div>
 
-        <div className="flex items-center justify-between" style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', marginTop: 4 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: balanced ? 'var(--green)' : 'var(--red)' }}>
-            {t('balance')}: {inr(totalDr)} {balanced ? '✓ ' + t('balanced') : '≠ ' + t('unbalanced')}
+        {/* Column totals sit under their own columns, so the eye can run
+            straight down from the figures it is checking. */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 130px 130px 40px', gap: 8, padding: '8px 10px', borderTop: '2px solid var(--border)', fontWeight: 700, fontSize: 13 }}>
+          <div>{t('totals')}</div>
+          <div style={{ textAlign: 'right' }} data-testid="total-dr">{inr(totalDr)}</div>
+          <div style={{ textAlign: 'right' }} data-testid="total-cr">{inr(totalCr)}</div>
+          <div />
+        </div>
+
+        <div className="flex items-center justify-between" style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', marginTop: 4, flexWrap: 'wrap', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: balanced ? 'var(--green)' : 'var(--red)' }} data-testid="balance-state">
+            {balanced
+              ? '✓ ' + t('balanced')
+              : (nonZero.length < 2
+                ? t('needTwo')
+                : `≠ ${t('unbalanced')} — ${t('difference')} ${inr(Math.abs(difference))} ${difference > 0 ? '(Dr)' : '(Cr)'}`)}
           </span>
           <div className="flex" style={{ gap: 6 }}>
             <button className="btn btn-sm btn-ghost" onClick={onClose}>{t('close')}</button>

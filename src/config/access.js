@@ -25,6 +25,10 @@ export const PERM_OF = {
   // A receipt is money against a bill, so it follows the same grant as
   // the bills themselves rather than needing one of its own.
   '/payments/in': 'invoices',
+  // Chasing a bill is reading what was billed and what is still owed, so it
+  // rides on the same grant as the bills rather than inventing a new one.
+  '/accounting/payment-reminders': 'invoices',
+  '/accounting/reminder-campaign': 'invoices',
   // The voucher itself can be either side, so it follows whichever
   // grant already lets you see payments at all.
   '/payment-view': ['invoices', 'purchases'],

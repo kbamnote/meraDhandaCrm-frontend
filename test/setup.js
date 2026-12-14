@@ -54,6 +54,27 @@ window.scrollTo = window.scrollTo || (() => {});
 global.ResizeObserver = global.ResizeObserver || class {
   observe() {} unobserve() {} disconnect() {}
 };
+/*
+ * This jsdom build ships no localStorage, so any screen that remembers
+ * something between visits (a dismissed popup, a chosen tab) could not be
+ * tested at all — the code would simply no-op and the test would pass for
+ * the wrong reason. A plain in-memory implementation is enough.
+ */
+if (!window.localStorage) {
+  const mem = new Map();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => (mem.has(String(k)) ? mem.get(String(k)) : null),
+      setItem: (k, v) => { mem.set(String(k), String(v)); },
+      removeItem: (k) => { mem.delete(String(k)); },
+      clear: () => mem.clear(),
+      key: (i) => [...mem.keys()][i] ?? null,
+      get length() { return mem.size; },
+    },
+  });
+}
+
 if (!window.URL.createObjectURL) window.URL.createObjectURL = () => 'blob:test';
 if (!window.URL.revokeObjectURL) window.URL.revokeObjectURL = () => {};
 
