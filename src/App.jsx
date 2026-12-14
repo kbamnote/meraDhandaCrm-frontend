@@ -44,6 +44,11 @@ const MyAttendancePage       = lazy(() => import('./pages/MyAttendancePage'));
 const ProfilePage            = lazy(() => import('./pages/ProfilePage'));
 const AnalyticsPage          = lazy(() => import('./pages/AnalyticsPage'));
 const CommandCentrePage      = lazy(() => import('./pages/CommandCentrePage'));
+const WorkCalendarPage       = lazy(() => import('./pages/WorkCalendarPage'));
+const MachineQrPage          = lazy(() => import('./pages/MachineQrPage'));
+// Reached by scanning a sticker, with no login — routed outside the
+// protected tree below, next to /pay/:token.
+const MachineServicePage     = lazy(() => import('./pages/MachineServicePage'));
 const HrDashboardPage        = lazy(() => import('./pages/HrDashboardPage'));
 const HrLeavesPage           = lazy(() => import('./pages/HrLeavesPage'));
 const HrPayrollPage          = lazy(() => import('./pages/HrPayrollPage'));
@@ -154,6 +159,8 @@ const CUSTOM_PAGES = {
   'profile': ProfilePage,
   'analytics': AnalyticsPage,
   'command-centre': CommandCentrePage,
+  'work-calendar': WorkCalendarPage,
+  'machine-qr': MachineQrPage,
   'hr-dashboard': HrDashboardPage,
   'hr-leaves': HrLeavesPage,
   'hr-payroll': HrPayrollPage,
@@ -265,6 +272,7 @@ const STUB_ROUTES = [
   ['dispatch',        '🚚 Dispatch',          'page-dispatch',        'mpw/dispatch'],
   ['machines',        '⚙️  Machines',          'page-machines',        'mpw/machines'],
   ['machine-history', '🕐 Machine History',   'page-machine-history', 'mpw/machineHistory'],
+  ['machine-qr',      '🔧 Machine Service QR','page-machine-qr',      'mpw/machines'],
 
   // Field tracking. Both are real pages (CUSTOM_PAGES above); they are listed
   // here so SectionGuard gates them by the 'tracking' module like every other
@@ -338,6 +346,7 @@ const STUB_ROUTES = [
   ['my-attendance',   '⏱  My Attendance',     'page-my-attendance',   'mpw/attendance'],
   ['my-salary',       '💸 My Salary',         'page-my-salary',       'mpw/payroll'],
   ['dept-mgmt',       '🏢 Departments',       'page-dept-mgmt',       'mpw/departments'],
+  ['work-calendar',   '🗓 Work Calendar',     'page-work-calendar',   'mpw/holidays'],
   ['manage-depts',    '🗂  Manage Depts',     'page-manage-depts',    'mpw/departments'],
 
   ['cust-dashboard',  '🙂 Customer',          'page-cust-dashboard',  'mpw/clients'],
@@ -406,6 +415,8 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/pay/:token" element={<PublicPayPage />} />
+              {/* A service engineer scanning a machine. No account, by design. */}
+              <Route path="/service/:token" element={<MachineServicePage />} />
               <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
 
               <Route element={<ProtectedRoute><RequireOnboarded><AppLayout /></RequireOnboarded></ProtectedRoute>}>

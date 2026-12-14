@@ -162,3 +162,25 @@ describe('the dashboard ranges', () => {
     expect(dashCalls[dashCalls.length - 1].period).toBe('yearly');
   });
 });
+
+describe('the dashboard export row', () => {
+  const openDash = async () => {
+    renderScreen(DailyTasksPage, { auth: OWNER });
+    await waitFor(() => expect(screen.getByText(/Management Dashboard/)).toBeTruthy());
+    fireEvent.click(screen.getByText(/Management Dashboard/));
+  };
+
+  it('offers Excel, PDF and Print on the dashboard', async () => {
+    await openDash();
+    // Two rows — one under the department table, one under the employee table.
+    await waitFor(() => expect(screen.getAllByTestId('report-excel').length).toBe(2));
+    expect(screen.getAllByTestId('report-print').length).toBe(2);
+  });
+
+  it('disables the buttons when there is nothing to export', async () => {
+    // A spreadsheet with only headers looks like the data was lost.
+    await openDash();
+    await waitFor(() => expect(screen.getAllByTestId('report-excel').length).toBe(2));
+    screen.getAllByTestId('report-excel').forEach((b) => expect(b.disabled).toBe(true));
+  });
+});

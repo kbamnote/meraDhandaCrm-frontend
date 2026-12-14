@@ -263,8 +263,49 @@ export const opsApi = {
   dailySummary:       (date)     => api.get('/ops/daily-summary', { params: { date } }).then(r => r.data),
 };
 
+/*
+ * The machine QR flow, for the engineer who has no login.
+ *
+ * These four hit /api/public, which takes no token. They are listed
+ * together so it is obvious which calls are unauthenticated.
+ */
+export const machineQrApi = {
+  machine:  (token)        => api.get(`/public/machine/${token}`).then(r => r.data),
+  requestOtp: (token, mobile) => api.post(`/public/machine/${token}/otp`, { mobile }).then(r => r.data),
+  verifyOtp: (token, mobile, code) => api.post(`/public/machine/${token}/verify`, { mobile, code }).then(r => r.data),
+  fileService: (token, body) => api.post(`/public/machine/${token}/service`, body).then(r => r.data),
+  /*
+   * The engineer has no login, so the ordinary /upload route is closed to
+   * them. This one takes its authority from the verified machine session.
+   */
+  uploadPhoto: (token, file, sessionToken) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('sessionToken', sessionToken);
+    return api.post(`/upload/machine/${token}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      .then(r => r.data);
+  },
+};
+
+/** The shop side of the same feature: issuing stickers and reading history. */
+export const machineAdminApi = {
+  issueQr:  (id)   => api.post(`/operations/machines/${id}/qr`).then(r => r.data),
+  revokeQr: (id)   => api.delete(`/operations/machines/${id}/qr`).then(r => r.data),
+  history:  (id)   => api.get(`/operations/machines/${id}/service-history`).then(r => r.data),
+  otpOutbox:()     => api.get('/operations/machine-otp-outbox').then(r => r.data),
+};
+
 export const hrApi = {
   leaveDecision:   (id, body) => api.post(`/hr/leaves/${id}/decision`, body).then(r => r.data),
+  // The working calendar: which days the shop is shut, which festivals it
+  // closes for, and how much paid leave each type carries.
+  workCalendar:    ()        => api.get('/hr/work-calendar').then(r => r.data),
+  saveWorkCalendar:(body)    => api.post('/hr/work-calendar', body).then(r => r.data),
+  holidays:        (year)    => api.get('/hr/holidays', { params: year ? { year } : {} }).then(r => r.data),
+  addHoliday:      (body)    => api.post('/hr/holidays', body).then(r => r.data),
+  removeHoliday:   (id)      => api.delete(`/hr/holidays/${id}`).then(r => r.data),
+  workingDays:     (from,to) => api.get('/hr/working-days', { params: { from, to } }).then(r => r.data),
+  leaveBalance:    (uid,yr)  => api.get(`/hr/leave-balance/${uid}`, { params: yr ? { year: yr } : {} }).then(r => r.data),
   // Either a month ('2026-09') or a custom range ({ from, to, workingDays? }).
   payrollCompute:  (p)        => api.get('/hr/payroll/compute', { params: typeof p === 'string' ? { month: p } : p }).then(r => r.data),
   // Which day of the month the pay cycle opens on (1 = calendar month).

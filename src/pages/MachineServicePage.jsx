@@ -1,0 +1,291 @@
+/**
+ * The engineer's page — reached by scanning the sticker on a machine.
+ *
+ * NO LOGIN. The person holding the phone is a service engineer who has
+ * never had an account here, so the page has to be obvious: which machine,
+ * prove your number, say what you did.
+ *
+ * Three steps, one at a time. A single long form asking for a mobile
+ * number, a code and a service report all at once reads as a trap to
+ * somebody who was expecting to sign a paper docket.
+ */
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { machineQrApi } from '../services/api';
+
+const card = {
+  background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12,
+  padding: 18, marginBottom: 14, boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+};
+const label = { fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 };
+const input = {
+  width: '100%', padding: '10px 12px', fontSize: 15, borderRadius: 8,
+  border: '1px solid #d1d5db', boxSizing: 'border-box',
+};
+const btn = (primary) => ({
+  padding: '11px 18px', fontSize: 15, fontWeight: 600, borderRadius: 8, cursor: 'pointer',
+  border: primary ? 'none' : '1px solid #d1d5db',
+  background: primary ? '#C05621' : '#fff',
+  color: primary ? '#fff' : '#374151',
+});
+
+export default function MachineServicePage() {
+  const { token } = useParams();
+  const [machine, setMachine] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [step, setStep] = useState('mobile');   // mobile → code → form → done
+  const [mobile, setMobile] = useState('');
+  const [code, setCode] = useState('');
+  const [session, setSession] = useState(null);
+  const [engineer, setEngineer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [form, setForm] = useState({
+    serviceDate: today, complaint: '', workDone: '', remarks: '', nextServiceDate: '',
+  });
+  const [parts, setParts] = useState([]);
+  const [photos, setPhotos] = useState([]);
+
+  useEffect(() => {
+    machineQrApi.machine(token)
+      .then((d) => setMachine(d.machine))
+      .catch((e) => setLoadError(e.response?.data?.error || 'This QR code is not valid'));
+  }, [token]);
+
+  const askForCode = async () => {
+    setErr(''); setBusy(true);
+    try {
+      const r = await machineQrApi.requestOtp(token, mobile);
+      // The server says the same thing whether or not the number is known,
+      // so the page must not pretend to more certainty than that.
+      setMsg(r.message || 'If that number is registered, a code is on its way.');
+      setStep('code');
+    } catch (e) {
+      setErr(e.response?.data?.error || 'Could not request a code');
+    } finally { setBusy(false); }
+  };
+
+  const verify = async () => {
+    setErr(''); setBusy(true);
+    try {
+      const r = await machineQrApi.verifyOtp(token, mobile, code);
+      setSession(r.sessionToken);
+      setEngineer(r.engineerName || '');
+      setMsg('');
+      setStep('form');
+    } catch (e) {
+      setErr(e.response?.data?.error || 'That code was not accepted');
+    } finally { setBusy(false); }
+  };
+
+  const addPhoto = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    setBusy(true);
+    try {
+      const r = await machineQrApi.uploadPhoto(token, f, session);
+      setPhotos((p) => p.concat([{ url: r.url, name: f.name }]).slice(0, 6));
+    } catch {
+      setErr('Could not attach that photo');
+    } finally { setBusy(false); e.target.value = ''; }
+  };
+
+  const submit = async () => {
+    setErr('');
+    if (!form.workDone.trim()) { setErr('Please say what work was done'); return; }
+    setBusy(true);
+    try {
+      await machineQrApi.fileService(token, {
+        ...form,
+        sessionToken: session,
+        partsReplaced: parts.filter((p) => p.name.trim()),
+        photos,
+      });
+      setStep('done');
+    } catch (e) {
+      setErr(e.response?.data?.error || 'Could not file the report');
+    } finally { setBusy(false); }
+  };
+
+  if (loadError) {
+    return (
+      <div style={{ maxWidth: 520, margin: '40px auto', padding: 16 }}>
+        <div style={{ ...card, textAlign: 'center' }} data-testid="qr-invalid">
+          <div style={{ fontSize: 40 }}>🚫</div>
+          <h2 style={{ fontSize: 18 }}>{loadError}</h2>
+          <p style={{ fontSize: 13, color: '#6b7280' }}>
+            Ask the office for a current code. A sticker stops working once it has been replaced.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!machine) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading…</div>;
+
+  return (
+    <div style={{ maxWidth: 520, margin: '0 auto', padding: 16, background: '#f8fafc', minHeight: '100vh' }}>
+      <div style={{ ...card, background: '#C05621', color: '#fff', border: 'none' }}>
+        <div style={{ fontSize: 11, opacity: 0.85, letterSpacing: 0.5 }}>MACHINE SERVICE REPORT</div>
+        <h1 style={{ fontSize: 20, margin: '4px 0 2px' }} data-testid="machine-name">{machine.name}</h1>
+        <div style={{ fontSize: 13, opacity: 0.9 }}>
+          {machine.number ? `${machine.number} · ` : ''}{machine.dept || ''}
+        </div>
+        {machine.lastServiceDate && (
+          <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
+            Last serviced {machine.lastServiceDate}
+            {machine.nextDueDate ? ` · next due ${machine.nextDueDate}` : ''}
+          </div>
+        )}
+      </div>
+
+      {err && (
+        <div data-testid="error" style={{ ...card, background: '#fef2f2', borderColor: '#fecaca', color: '#991b1b', fontSize: 14 }}>
+          {err}
+        </div>
+      )}
+
+      {step === 'mobile' && (
+        <div style={card}>
+          <h3 style={{ fontSize: 15, marginTop: 0 }}>Confirm who you are</h3>
+          <p style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>
+            Enter the mobile number the shop has registered for you. We will send a six-digit code to it.
+          </p>
+          <label style={label}>Mobile number</label>
+          <input style={input} type="tel" inputMode="numeric" data-testid="mobile-input"
+            placeholder="10-digit mobile" value={mobile}
+            onChange={(e) => setMobile(e.target.value)} />
+          <div style={{ marginTop: 14 }}>
+            <button style={btn(true)} data-testid="request-otp"
+              onClick={askForCode} disabled={busy || mobile.replace(/\D/g, '').length < 10}>
+              {busy ? 'Sending…' : 'Send me a code'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'code' && (
+        <div style={card}>
+          <h3 style={{ fontSize: 15, marginTop: 0 }}>Enter the code</h3>
+          {msg && <p data-testid="otp-message" style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>{msg}</p>}
+          <label style={label}>Six-digit code</label>
+          <input style={{ ...input, letterSpacing: 6, fontSize: 20, textAlign: 'center' }}
+            type="tel" inputMode="numeric" maxLength={6} data-testid="code-input"
+            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+          <div className="flex" style={{ marginTop: 14, gap: 8 }}>
+            <button style={btn(true)} data-testid="verify-otp"
+              onClick={verify} disabled={busy || code.length !== 6}>
+              {busy ? 'Checking…' : 'Verify'}
+            </button>
+            <button style={btn(false)} data-testid="back-to-mobile"
+              onClick={() => { setStep('mobile'); setCode(''); setErr(''); }} disabled={busy}>
+              Change number
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'form' && (
+        <>
+          <div style={{ ...card, background: '#ecfdf5', borderColor: '#a7f3d0' }}>
+            <div style={{ fontSize: 13, color: '#065f46' }} data-testid="verified-as">
+              ✓ Verified as <strong>{engineer}</strong>
+            </div>
+          </div>
+
+          <div style={card}>
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Service date</label>
+              <input style={input} type="date" data-testid="service-date" value={form.serviceDate}
+                onChange={(e) => setForm({ ...form, serviceDate: e.target.value })} />
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Complaint / reported fault</label>
+              <textarea style={{ ...input, minHeight: 60 }} data-testid="complaint" value={form.complaint}
+                placeholder="What was the machine doing?"
+                onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Work performed *</label>
+              <textarea style={{ ...input, minHeight: 80 }} data-testid="work-done" value={form.workDone}
+                placeholder="What did you actually do?"
+                onChange={(e) => setForm({ ...form, workDone: e.target.value })} />
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Parts replaced</label>
+              {parts.map((p, i) => (
+                <div key={i} className="flex" style={{ gap: 6, marginBottom: 6 }}>
+                  <input style={{ ...input, flex: 1 }} data-testid="part-name" placeholder="Part name"
+                    value={p.name}
+                    onChange={(e) => setParts(parts.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                  <input style={{ ...input, width: 70 }} type="number" min="1" data-testid="part-qty"
+                    value={p.qty}
+                    onChange={(e) => setParts(parts.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) || 1 } : x)))} />
+                  <button style={btn(false)} onClick={() => setParts(parts.filter((_, j) => j !== i))}>×</button>
+                </div>
+              ))}
+              {parts.length < 20 && (
+                <button style={{ ...btn(false), fontSize: 13, padding: '7px 12px' }} data-testid="add-part"
+                  onClick={() => setParts(parts.concat([{ name: '', qty: 1 }]))}>+ Add a part</button>
+              )}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Photographs ({photos.length}/6)</label>
+              <div className="flex" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                {photos.map((p) => (
+                  <img key={p.url} src={p.url} alt="" data-testid="service-photo"
+                    style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid #e5e7eb' }} />
+                ))}
+              </div>
+              {photos.length < 6 && (
+                <label style={{ ...btn(false), fontSize: 13, padding: '7px 12px', display: 'inline-block' }}>
+                  📷 Add a photo
+                  <input type="file" accept="image/*" data-testid="photo-input"
+                    style={{ display: 'none' }} onChange={addPhoto} disabled={busy} />
+                </label>
+              )}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={label}>Remarks</label>
+              <textarea style={{ ...input, minHeight: 60 }} data-testid="remarks" value={form.remarks}
+                placeholder="Anything the shop should know"
+                onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+            </div>
+            <div style={{ marginBottom: 4 }}>
+              <label style={label}>Recommended next service</label>
+              <input style={input} type="date" data-testid="next-service" value={form.nextServiceDate}
+                onChange={(e) => setForm({ ...form, nextServiceDate: e.target.value })} />
+              <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>
+                This updates the machine&apos;s next-service date.
+              </div>
+            </div>
+          </div>
+
+          <button style={{ ...btn(true), width: '100%' }} data-testid="submit-service"
+            onClick={submit} disabled={busy}>
+            {busy ? 'Filing…' : 'File the service report'}
+          </button>
+          <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'center', margin: '10px 0 30px' }}>
+            Filed against your verified number. It cannot be edited afterwards.
+          </div>
+        </>
+      )}
+
+      {step === 'done' && (
+        <div style={{ ...card, textAlign: 'center' }} data-testid="service-done">
+          <div style={{ fontSize: 44 }}>✅</div>
+          <h2 style={{ fontSize: 18, margin: '6px 0' }}>Report filed</h2>
+          <p style={{ fontSize: 13, color: '#6b7280' }}>
+            Thank you. {machine.name} has been updated and the office can see your report.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

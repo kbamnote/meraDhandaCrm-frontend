@@ -83,6 +83,8 @@ const SECTION_S = {
   '🌴 My Leaves':          { en: '🌴 My Leaves',          hi: '🌴 मेरी छुट्टियां',       hinglish: '🌴 My Leaves',          gu: '🌴 મારી રજાઓ',           mr: '🌴 माझ्या रजा',          mwr: '🌴 म्हारी छुट्टियां' },
   '⏱  My Attendance':      { en: '⏱  My Attendance',      hi: '⏱  मेरी हाजिरी',          hinglish: '⏱  My Attendance',      gu: '⏱  મારી હાજરી',          mr: '⏱  माझी हजेरी',          mwr: '⏱  म्हारी हाजरी' },
   '💸 My Salary':          { en: '💸 My Salary',          hi: '💸 मेरी सैलरी',          hinglish: '💸 My Salary',          gu: '💸 મારો પગાર',           mr: '💸 माझा पगार',           mwr: '💸 म्हारी सैलरी' },
+  '🗓 Work Calendar':      { en: '🗓 Work Calendar',      hi: '🗓 कार्य कैलेंडर',        hinglish: '🗓 Work Calendar',      gu: '🗓 કાર્ય કૅલેન્ડર',        mr: '🗓 कार्य कॅलेंडर',        mwr: '🗓 काम रो कैलेंडर' },
+  '🔧 Machine Service QR': { en: '🔧 Machine Service QR', hi: '🔧 मशीन सर्विस QR', hinglish: '🔧 Machine Service QR', gu: '🔧 મશીન સર્વિસ QR', mr: '🔧 मशीन सर्व्हिस QR', mwr: '🔧 मशीन सर्विस QR' },
   '🏢 Depts':              { en: '🏢 Depts',              hi: '🏢 विभाग',               hinglish: '🏢 Depts',              gu: '🏢 વિભાગો',              mr: '🏢 विभाग',               mwr: '🏢 विभाग' },
   '🗂  Manage Depts':      { en: '🗂  Manage Depts',      hi: '🗂  विभाग प्रबंधन',       hinglish: '🗂  Manage Depts',      gu: '🗂  વિભાગ સંચાલન',        mr: '🗂  विभाग व्यवस्थापन',     mwr: '🗂  विभाग प्रबंधन' },
   '🙂 Customer':           { en: '🙂 Customer',           hi: '🙂 ग्राहक',              hinglish: '🙂 Customer',           gu: '🙂 ગ્રાહક',              mr: '🙂 ग्राहक',              mwr: '🙂 ग्राहक' },
@@ -146,6 +148,7 @@ const SECTIONS = [
       { to: '/dispatch',          label: '🚚 Dispatch',          legacy: 'page-dispatch' },
       { to: '/machines',          label: '⚙️  Machines',          legacy: 'page-machines' },
       { to: '/machine-history',   label: '🕐 Machine History',   legacy: 'page-machine-history' },
+      { to: '/machine-qr',        label: '🔧 Machine Service QR', legacy: 'page-machine-qr', roles: ['admin','superadmin','owner','manager','floor_manager'] },
     ],
   },
   {
@@ -237,6 +240,7 @@ const SECTIONS = [
       { to: '/my-attendance', label: '⏱  My Attendance',     legacy: 'page-my-attendance' },
       { to: '/my-salary',     label: '💸 My Salary',         legacy: 'page-my-salary' },
       { to: '/dept-mgmt',     label: '🏢 Depts',             legacy: 'page-dept-mgmt',    roles: ['admin','superadmin','owner','hr','manager'] },
+      { to: '/work-calendar', label: '🗓 Work Calendar',     legacy: 'page-work-calendar', roles: ['admin','superadmin','owner','hr','manager'] },
       // '/manage-depts' is an alias of '/dept-mgmt' (see RESOURCE_ALIASES in
       // App.jsx) — it rendered the identical Departments page, so it's no longer
       // listed. The route still resolves for anyone holding an old link.
@@ -315,7 +319,7 @@ const PLATFORM_SECTIONS = [
 // turned it off during onboarding (settings.modules[key] === false).
 const MODULE_OF = {
   '/designers': 'designers', '/designer': 'designers', '/designers-view': 'designers', '/jobsetter': 'designers',
-  '/machines': 'machines', '/machine-history': 'machines',
+  '/machines': 'machines', '/machine-history': 'machines', '/machine-qr': 'machines',
   '/qc': 'qcDispatch', '/dispatch': 'qcDispatch',
   '/hr-dashboard': 'hr', '/hr-staff': 'hr', '/hr-leaves': 'hr', '/hr-payroll': 'hr',
   '/hr-attendance': 'hr', '/attendance': 'hr', '/productivity': 'hr', '/my-leaves': 'hr', '/my-attendance': 'hr',

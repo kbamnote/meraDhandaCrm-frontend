@@ -24,6 +24,10 @@ import { showToast } from '../components/common/toast';
 // Copy / share / print / download, all formatting the report through one
 // function so the printed copy cannot drift from the forwarded one.
 import { copyReport, shareReport, printReport, downloadReport } from '../components/common/reportShare';
+// The shared export row — CSV, Excel, PDF, Print — already used by the
+// accounting reports. The dashboard builds the same { headers, rows } grid
+// so a downloaded dashboard looks like every other download in the app.
+import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
 
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
@@ -1626,6 +1630,35 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
   const s = data?.summary || {};
   const employees = data?.employees || [];
   const departments = data?.departments || [];
+
+  /*
+   * The exported grids, built from the same arrays the tables render.
+   *
+   * Percentages and times go out as plain numbers rather than "82%" and
+   * "45 min": a spreadsheet cannot total a column of strings, and totalling
+   * it is the first thing anyone does with a downloaded report. The unit
+   * moves into the column heading instead.
+   */
+  const empGrid = {
+    headers: ['Employee', 'Department', 'Assigned', 'Completed', 'Pending/Hold', 'Overdue',
+      'Completion %', 'Time Spent (min)', 'Quality', 'Daily Report'],
+    rows: employees.map((e) => [
+      e.name || '', e.department || '', e.total ?? 0, e.completed ?? 0,
+      (e.pending ?? 0) + (e.onHold ?? 0), e.overdue ?? 0,
+      e.completionPct ?? 0, e.totalMinutes ?? 0, e.avgRating ?? '',
+      e.reportSubmitted ? 'Submitted' : 'Pending',
+    ]),
+  };
+  const deptGrid = {
+    headers: ['Department', 'Assigned', 'Completed', 'Pending', 'Overdue', 'Completion %'],
+    rows: departments.map((d) => [
+      d.department || d.name || '', d.total ?? 0, d.completed ?? 0,
+      d.pending ?? 0, d.overdue ?? 0, d.completionPct ?? 0,
+    ]),
+  };
+  // The filters that produced these figures belong in the filename, or
+  // three downloads in a morning are indistinguishable in the folder.
+  const span = `${s.from || ''}-to-${s.to || ''}`;
   const thStyle = {
     padding: '10px 14px',
     textAlign: 'left',
@@ -1704,6 +1737,13 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
             ))}
           </tbody>
         </table>
+        <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
+          <ExportButtons
+            title={`Department-wise performance (${s.period || 'daily'}: ${s.from} to ${s.to})`}
+            grid={deptGrid}
+            fileBase={`department-report-${span}`}
+            size="xs" />
+        </div>
       </div>
 
       {/* Employee Performance Comparison */}
@@ -1769,6 +1809,13 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
             ))}
           </tbody>
         </table>
+        <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
+          <ExportButtons
+            title={`Employee-wise performance (${s.period || 'daily'}: ${s.from} to ${s.to})`}
+            grid={empGrid}
+            fileBase={`employee-report-${span}`}
+            size="xs" />
+        </div>
       </div>
 
       {/* Task Review List */}
