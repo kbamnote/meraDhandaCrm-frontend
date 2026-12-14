@@ -59,7 +59,7 @@ const S = {
   of:       { en: 'of', hinglish: 'of' },
   totalsRow:{ en: 'Total of the rows shown', hinglish: 'Total of the rows shown' },
   clear:    { en: 'Clear filters', hinglish: 'Clear filters' },
-  loading:  { en: 'Loading…', hinglish: 'Loading…' },
+  loading:  { en: 'Loading…', hinglish: 'Loading…', gu: 'લોડ થઈ રહ્યું છે…', mr: 'लोड होत आहे…' },
   failed:   { en: 'Could not load the GST report.', hinglish: 'Could not load the GST report.' },
   retry:    { en: 'Try again', hinglish: 'Try again' },
 };

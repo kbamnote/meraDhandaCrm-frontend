@@ -24,7 +24,7 @@ const S = {
   title:     { en: '🧾 TDS', hi: '🧾 टीडीएस', hinglish: '🧾 TDS' },
   vouchersTab:{ en: 'Vouchers', hi: 'वाउचर', hinglish: 'Vouchers' },
   reportTab: { en: 'Challan Report', hi: 'चालान रिपोर्ट', hinglish: 'Challan Report' },
-  refresh:   { en: 'Refresh', hi: 'रिफ्रेश', hinglish: 'Refresh' },
+  refresh:   { en: 'Refresh', hi: 'रिफ्रेश', hinglish: 'Refresh', gu: 'રિફ્રેશ', mr: 'रिफ्रेश' },
   addTitle:  { en: 'New TDS Voucher', hi: 'नया टीडीएस वाउचर', hinglish: 'Naya TDS Voucher' },
   section:   { en: 'Section', hi: 'सेक्शन', hinglish: 'Section' },
   rate:      { en: 'Rate %', hi: 'दर %', hinglish: 'Rate %' },
@@ -38,7 +38,7 @@ const S = {
   mode:      { en: 'Payment Mode', hi: 'भुगतान माध्यम', hinglish: 'Payment Mode' },
   cash:      { en: 'Cash', hi: 'नकद', hinglish: 'Cash' },
   bank:      { en: 'Bank', hi: 'बैंक', hinglish: 'Bank' },
-  date:      { en: 'Date', hi: 'तारीख', hinglish: 'Date' },
+  date:      { en: 'Date', hi: 'तारीख', hinglish: 'Date', gu: 'તારીખ', mr: 'तारीख' },
   memo:      { en: 'Memo', hi: 'मेमो', hinglish: 'Memo' },
   memoPh:    { en: 'Optional note', hi: 'वैकल्पिक नोट', hinglish: 'Optional note' },
   save:      { en: 'Save Voucher', hi: 'वाउचर सेव करें', hinglish: 'Voucher Save Karo' },
@@ -49,7 +49,7 @@ const S = {
   fillReq:   { en: 'Choose a section, rate and gross amount.', hi: 'सेक्शन, दर और कुल राशि चुनें।', hinglish: 'Section, rate aur gross amount chuno.' },
   voucherList:{ en: 'TDS Vouchers', hi: 'टीडीएस वाउचर', hinglish: 'TDS Vouchers' },
   noVouchers:{ en: 'No TDS vouchers yet.', hi: 'अभी कोई टीडीएस वाउचर नहीं।', hinglish: 'Abhi koi TDS voucher nahi.' },
-  delete:    { en: 'Delete', hi: 'हटाएं', hinglish: 'Delete' },
+  delete:    { en: 'Delete', hi: 'हटाएं', hinglish: 'Delete', gu: 'મિટાવો', mr: 'हटवा' },
   confirmDel:{ en: 'Delete this TDS voucher? Its journal entry will be removed too.', hi: 'यह टीडीएस वाउचर हटाएं? जर्नल प्रविष्टि भी हटेगी।', hinglish: 'Ye TDS voucher delete? Journal entry bhi hat jayega.' },
   saved:     { en: 'TDS voucher saved', hi: 'टीडीएस वाउचर सेव हुआ', hinglish: 'TDS voucher saved' },
   deleted:   { en: 'TDS voucher deleted', hi: 'टीडीएस वाउचर हटाया गया', hinglish: 'TDS voucher deleted' },
@@ -68,7 +68,7 @@ const S = {
   count:     { en: 'Count', hi: 'गिनती', hinglish: 'Count' },
   noReport:  { en: 'No vouchers in this period.', hi: 'इस अवधि में कोई वाउचर नहीं।', hinglish: 'Is period me koi voucher nahi.' },
   detail:    { en: 'Voucher Detail', hi: 'वाउचर विवरण', hinglish: 'Voucher Detail' },
-  colRate:   { en: 'Rate', hi: 'दर', hinglish: 'Rate' },
+  colRate:   { en: 'Rate', hi: 'दर', hinglish: 'Rate', gu: 'દર', mr: 'दर' },
 };
 
 const fmtAmt = (n) => inr(Number(n) || 0);

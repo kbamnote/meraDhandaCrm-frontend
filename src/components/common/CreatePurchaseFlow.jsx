@@ -45,7 +45,7 @@ const S = {
   titleOrder: { en: 'Create Purchase Order', hi: 'खरीद आदेश बनाएँ', hinglish: 'Purchase Order banayein', gu: 'ખરીદ ઓર્ડર બનાવો', mr: 'खरेदी आदेश तयार करा', mwr: 'खरीद आदेश बणावो' },
   cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   save:     { en: 'Save', hi: 'सहेजें', hinglish: 'Save', gu: 'સાચવો', mr: 'जतन करा', mwr: 'सेव करो' },
-  failed:   { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua' },
+  failed:   { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua', gu: 'અસફળ', mr: 'अयशस्वी' },
 };
 
 const GST_RATES = ['0', '5', '12', '18', '28'];

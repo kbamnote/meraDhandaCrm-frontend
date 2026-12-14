@@ -52,7 +52,7 @@ const S = {
   searchPi:  { en: 'Search no / client…', hi: 'खोजें…', hinglish: 'Search…' },
   allTime:   { en: 'All Time', hi: 'सब समय', hinglish: 'All Time' },
   customPeriod: { en: 'Custom…', hi: 'कस्टम…', hinglish: 'Custom…' },
-  clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear' },
+  clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear', gu: 'સાફ', mr: 'साफ करा' },
   docs:      { en: 'proformas', hi: 'प्रोफॉर्मा', hinglish: 'proformas' },
   ofTotal:   { en: 'of', hi: 'में से', hinglish: 'of' },
   toInvoice: { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Invoice banayein' },

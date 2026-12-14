@@ -9,7 +9,7 @@ import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 
 const S = {
-  title:     { en: 'Search', hinglish: 'Search' },
+  title:     { en: 'Search', hinglish: 'Search', gu: 'શોધો', mr: 'शोध' },
   placeholder: { en: 'Search clients, invoices, jobs, products…', hinglish: 'Clients, invoices, jobs, products search karo…' },
   hint:      { en: 'Type at least 2 characters.', hinglish: '2 letters type karo.' },
   noResults: { en: 'No matches found.', hinglish: 'Kuch nahi mila.' },

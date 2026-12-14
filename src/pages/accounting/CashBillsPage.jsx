@@ -40,7 +40,7 @@ const S = {
   ...INVOICE_STRINGS,
   title:     { en: 'Non-GST Bills', hi: 'नॉन-जीएसटी बिल', hinglish: 'Non-GST Bills' },
   newBill:   { en: '+ New non-GST bill', hi: '+ नया नॉन-जीएसटी बिल', hinglish: '+ Naya non-GST bill' },
-  sales:     { en: 'Total', hi: 'कुल', hinglish: 'Total' },
+  sales:     { en: 'Total', hi: 'कुल', hinglish: 'Total', gu: 'કુલ', mr: 'एकूण' },
   received:  { en: 'Received', hi: 'प्राप्त', hinglish: 'Received' },
   outstanding: { en: 'Outstanding', hi: 'बकाया', hinglish: 'Outstanding' },
   billCount: { en: 'Bills', hi: 'बिल', hinglish: 'Bills' },
@@ -49,7 +49,7 @@ const S = {
   searchCb:  { en: 'Search no / client…', hi: 'खोजें…', hinglish: 'Search…' },
   allTime:   { en: 'All Time', hi: 'सब समय', hinglish: 'All Time' },
   customPeriod: { en: 'Custom…', hi: 'कस्टम…', hinglish: 'Custom…' },
-  clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear' },
+  clear:     { en: 'Clear', hi: 'हटाएँ', hinglish: 'Clear', gu: 'સાફ', mr: 'साफ करा' },
   docs:      { en: 'bills', hi: 'बिल', hinglish: 'bills' },
   ofTotal:   { en: 'of', hi: 'में से', hinglish: 'of' },
   isASale:   {

@@ -17,7 +17,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const S = {
   title:    { en: 'Create Credit Note', hi: 'क्रेडिट नोट बनाएं', hinglish: 'Credit Note banao' },
   against:  { en: 'Against Invoice', hi: 'इनवॉइस के विरुद्ध', hinglish: 'Against Invoice' },
-  client:   { en: 'Client', hi: 'क्लाइंट', hinglish: 'Client' },
+  client:   { en: 'Client', hi: 'क्लाइंट', hinglish: 'Client', gu: 'ગ્રાહક', mr: 'ग्राहक' },
   amount:   { en: 'Credit Amount (₹)', hi: 'क्रेडिट राशि (₹)', hinglish: 'Credit Amount (₹)' },
   reason:   { en: 'Reason for credit note', hi: 'क्रेडिट नोट का कारण', hinglish: 'Credit note reason' },
   reasonPH: { en: 'e.g. Goods returned, price adjustment…', hi: 'जैसे माल वापस, मूल्य समायोजन…', hinglish: 'Goods returned, price adjustment…' },
@@ -31,8 +31,8 @@ const S = {
   outstanding:{ en: 'Outstanding', hi: 'बकाया', hinglish: 'Outstanding' },
   items:    { en: 'Line Items', hi: 'लाइन आइटम', hinglish: 'Line Items' },
   qty:      { en: 'Qty', hi: 'मात्रा', hinglish: 'Qty' },
-  rate:     { en: 'Rate', hi: 'रेट', hinglish: 'Rate' },
-  amt:      { en: 'Amount', hi: 'राशि', hinglish: 'Amount' },
+  rate:     { en: 'Rate', hi: 'रेट', hinglish: 'Rate', gu: 'દર', mr: 'दर' },
+  amt:      { en: 'Amount', hi: 'राशि', hinglish: 'Amount', gu: 'રકમ', mr: 'रक्कम' },
   tax:      { en: 'Tax', hi: 'टैक्स', hinglish: 'Tax' },
 };
 

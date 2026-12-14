@@ -24,7 +24,7 @@ const today = () => iso(new Date());
 
 const S = {
   title:    { en: 'Day Book', hi: 'दिन-बही', hinglish: 'Day Book' },
-  today:    { en: 'Today', hi: 'आज', hinglish: 'Aaj' },
+  today:    { en: 'Today', hi: 'आज', hinglish: 'Aaj', gu: 'આજે', mr: 'आज' },
   yesterday:{ en: 'Yesterday', hi: 'कल', hinglish: 'Kal' },
   last7:    { en: 'Last 7 days', hi: 'पिछले 7 दिन', hinglish: 'Last 7 days' },
   thisMonth:{ en: 'This month', hi: 'इस महीने', hinglish: 'This month' },
@@ -34,10 +34,10 @@ const S = {
   vchType:  { en: 'Voucher Type', hi: 'वाउचर प्रकार', hinglish: 'Voucher Type' },
   particulars:{ en: 'Particulars', hi: 'विवरण', hinglish: 'Particulars' },
   reference:{ en: 'Reference', hi: 'संदर्भ', hinglish: 'Reference' },
-  debit:    { en: 'Debit', hi: 'डेबिट', hinglish: 'Debit' },
-  credit:   { en: 'Credit', hi: 'क्रेडिट', hinglish: 'Credit' },
+  debit:    { en: 'Debit', hi: 'डेबिट', hinglish: 'Debit', gu: 'ઉધાર', mr: 'नावे' },
+  credit:   { en: 'Credit', hi: 'क्रेडिट', hinglish: 'Credit', gu: 'જમા', mr: 'जमा' },
   none:     { en: 'Nothing was posted in this period.', hi: 'इस अवधि में कुछ नहीं।', hinglish: 'Is period mein kuch post nahi hua.' },
-  loading:  { en: 'Loading…', hi: '…', hinglish: 'Loading…' },
+  loading:  { en: 'Loading…', hi: '…', hinglish: 'Loading…', gu: 'લોડ થઈ રહ્યું છે…', mr: 'लोड होत आहे…' },
   vouchers: { en: 'vouchers', hi: 'वाउचर', hinglish: 'vouchers' },
   dayTotal: { en: 'Day total', hi: 'दिन का कुल', hinglish: 'Day total' },
   grand:    { en: 'Total for the period', hi: 'अवधि का कुल', hinglish: 'Period total' },

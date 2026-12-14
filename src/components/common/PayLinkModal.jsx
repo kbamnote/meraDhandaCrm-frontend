@@ -17,7 +17,7 @@ const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const S = {
   title:     { en: '🔗 Payment Link', hi: '🔗 भुगतान लिंक', hinglish: '🔗 Payment Link' },
   link:      { en: 'Share this link — the customer opens it, sees the invoice and pays via UPI.', hi: 'यह लिंक शेयर करें — ग्राहक इसे खोलकर इनवॉइस देखेगा और UPI से भुगतान करेगा।', hinglish: 'Ye link share karo - customer ise khol ke invoice dekhega aur UPI se pay karega.' },
-  copy:      { en: 'Copy', hi: 'कॉपी', hinglish: 'Copy' },
+  copy:      { en: 'Copy', hi: 'कॉपी', hinglish: 'Copy', gu: 'નકલ', mr: 'कॉपी' },
   copied:    { en: 'Link copied', hi: 'लिंक कॉपी हुआ', hinglish: 'Link copied' },
   scan:      { en: 'Scan to open', hi: 'खोलने के लिए स्कैन करें', hinglish: 'Scan to open' },
   linkOpened:{ en: 'Link opened', hi: 'लिंक खोला गया', hinglish: 'Link opened' },
@@ -31,7 +31,7 @@ const S = {
   recorded:  { en: 'Payment recorded', hi: 'भुगतान दर्ज हुआ', hinglish: 'Payment recorded' },
   emptyPhone:{ en: 'No customer phone on this invoice', hi: 'इस इनवॉइस पर ग्राहक का फोन नहीं है', hinglish: 'Is invoice pe customer ka phone nahi hai' },
   failed:    { en: 'Something went wrong', hi: 'कुछ गलत हुआ', hinglish: 'Kuch galat hua' },
-  close:     { en: 'Close', hi: 'बंद करें', hinglish: 'Close' },
+  close:     { en: 'Close', hi: 'बंद करें', hinglish: 'Close', gu: 'બંધ', mr: 'बंद' },
 };
 
 function phoneDigits(p) {

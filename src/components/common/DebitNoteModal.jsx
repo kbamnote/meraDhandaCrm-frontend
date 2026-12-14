@@ -18,7 +18,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const S = {
   title:    { en: 'Create Debit Note', hi: 'डेबिट नोट बनाएं', hinglish: 'Debit Note banao' },
   against:  { en: 'Against Invoice', hi: 'इनवॉइस के विरुद्ध', hinglish: 'Against Invoice' },
-  client:   { en: 'Client', hi: 'क्लाइंट', hinglish: 'Client' },
+  client:   { en: 'Client', hi: 'क्लाइंट', hinglish: 'Client', gu: 'ગ્રાહક', mr: 'ग्राहक' },
   invoiceTotal: { en: 'Invoice Total', hi: 'इनवॉइस कुल', hinglish: 'Invoice Total' },
   amount:   { en: 'Debit Amount (₹)', hi: 'डेबिट राशि (₹)', hinglish: 'Debit Amount (₹)' },
   amountNote: { en: 'In addition to the invoice total — the customer owes this extra.', hi: 'इनवॉइस कुल के अतिरिक्त', hinglish: 'Invoice total ke upar extra' },
