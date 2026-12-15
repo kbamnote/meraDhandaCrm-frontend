@@ -30,7 +30,7 @@ import { PaymentForm } from './RecordPaymentPage';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-const S = {
+export const S = {
   title:    { en: 'Parties', hi: 'पार्टी', hinglish: 'Parties' },
   all:      { en: 'All', hi: 'सभी', hinglish: 'All', gu: 'બધા', mr: 'सर्व' },
   customers:{ en: 'Customers', hi: 'ग्राहक', hinglish: 'Customers' },
@@ -1627,7 +1627,7 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
   const fileBase = `statement-${String(party.name || 'party').replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const docTitle = `${t('statement')} - ${party.name || ''}`;
   const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
-  const COLS = '95px minmax(120px, 1.1fr) 80px minmax(125px, 1fr) minmax(105px, 0.9fr) 100px 100px 115px 135px';
+  const COLS = 'minmax(68px, 0.85fr) minmax(88px, 1.15fr) minmax(70px, 0.9fr) minmax(74px, 0.95fr) minmax(72px, 0.9fr) minmax(68px, 0.85fr) minmax(68px, 0.85fr) minmax(78px, 0.95fr) minmax(70px, 0.85fr)';
 
   return (
     <div>
@@ -1658,9 +1658,9 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
-        <div style={{ minWidth: 980 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '10px 12px', fontSize: 11.5, color: 'var(--text2)', fontWeight: 700, background: 'var(--surface2, #f8fafc)', borderBottom: '1px solid var(--border)' }}>
+      <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
+        <div style={{ width: '100%' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 6, padding: '8px 8px', fontSize: 11, color: 'var(--text2)', fontWeight: 700, background: 'var(--surface2, #f8fafc)', borderBottom: '1px solid var(--border)', alignItems: 'center' }}>
             <div>{t('date')}</div><div>{t('voucher')}</div><div>{t('srNo')}</div><div>{t('origInvNo')}</div><div>{t('paymentMode')}</div>
             <div style={{ textAlign: 'right' }}>{t('credit')}</div>
             <div style={{ textAlign: 'right' }}>{t('debit')}</div>
@@ -1676,16 +1676,16 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
           )}
 
           {rows.list.map((r) => (
-            <div key={r.collectionName + r.id} style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--border)', fontSize: 12.5, alignItems: 'center' }}>
-              <div style={{ color: 'var(--text2)' }}>{fmtDate(r.date) || '-'}</div>
-              <div style={{ fontWeight: 600 }}>{r.label}</div>
-              <div style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.number || '-'}</div>
-              <div style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.origNo || '-'}</div>
-              <div style={{ color: 'var(--text3)' }}>{r.mode || '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)' }}>{r.credit ? inr(r.credit) : '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>{r.debit ? inr(r.debit) : '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: 700 }}>{fmtBal(r.balance)}</div>
-              <div style={{ fontSize: 11.5 }}>
+            <div key={r.collectionName + r.id} style={{ display: 'grid', gridTemplateColumns: COLS, gap: 6, padding: '8px 8px', borderBottom: '1px solid var(--border)', fontSize: 12, alignItems: 'center' }}>
+              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{fmtDate(r.date) || '-'}</div>
+              <div style={{ fontWeight: 600, wordBreak: 'break-word' }}>{r.label}</div>
+              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{r.number || '-'}</div>
+              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{r.origNo || '-'}</div>
+              <div style={{ color: 'var(--text3)', wordBreak: 'break-word' }}>{r.mode || '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)', whiteSpace: 'nowrap' }}>{r.credit ? inr(r.credit) : '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)', whiteSpace: 'nowrap' }}>{r.debit ? inr(r.debit) : '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{fmtBal(r.balance)}</div>
+              <div style={{ fontSize: 11.5, wordBreak: 'break-word' }}>
                 {r.isPaid ? (
                   <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
                 ) : r.dueDate && r.overdueBy > 0 ? (
@@ -1712,8 +1712,8 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
 function StatementRow({ cells, cols, bold, muted }) {
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: cols, gap: 8, padding: '10px 12px',
-      borderBottom: '1px solid var(--border)', fontSize: 12.5,
+      display: 'grid', gridTemplateColumns: cols, gap: 6, padding: '8px 8px',
+      borderBottom: '1px solid var(--border)', fontSize: 12,
       fontWeight: bold ? 700 : 400,
       background: muted ? 'var(--surface2)' : undefined,
     }}>

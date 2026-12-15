@@ -4,9 +4,10 @@
  * and a party statement from the double-entry ledger.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { accountingApi, ledgerApi } from '../../services/api';
+import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
+import { LedgerTab, S as PARTIES_S } from './PartiesPage';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 
@@ -53,10 +54,11 @@ const S = {
 
 export default function ClientLedgerPage() {
   const t = useT(S);
+  const tParty = useT(PARTIES_S);
   const [clients, setClients] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [ledger, setLedger] = useState(null);
-  const [partyStmt, setPartyStmt] = useState(null);
+  const [partyDetail, setPartyDetail] = useState(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('invoices');
 
@@ -65,9 +67,9 @@ export default function ClientLedgerPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedId) { setLedger(null); setPartyStmt(null); return; }
+    if (!selectedId) { setLedger(null); setPartyDetail(null); return; }
     accountingApi.clientLedger(selectedId).then(setLedger).catch(() => setLedger(null));
-    ledgerApi.party(selectedId, 'client').then(setPartyStmt).catch(() => setPartyStmt(null));
+    accountingApi.party(selectedId, 'client').then(setPartyDetail).catch(() => setPartyDetail(null));
   }, [selectedId]);
 
   const filtered = useMemo(() => {
@@ -249,31 +251,16 @@ export default function ClientLedgerPage() {
             </div>
           )}
 
-          {/* Party statement (from double-entry ledger) */}
+          {/* Party statement (same 9-column Ledger format as Parties) */}
           {tab === 'party' && (
-            <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-              {!partyStmt ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>…</div> : (
-                <>
-                  {partyStmt.entries && partyStmt.entries.length > 0 ? (
-                    <table className="table table-sm" style={{ minWidth: 500, margin: 0 }}>
-                      <thead><tr><th>{t('date')}</th><th>{t('type')}</th><th>{t('reference')}</th><th style={{ textAlign: 'right' }}>{t('dr')}</th><th style={{ textAlign: 'right' }}>{t('cr')}</th><th style={{ textAlign: 'right' }}>{t('running')}</th></tr></thead>
-                      <tbody>
-                        {partyStmt.entries.map((e, i) => (
-                          <tr key={i}>
-                            <td style={{ fontSize: 12 }}>{e.date}</td>
-                            <td>{e.type}</td>
-                            <td style={{ fontSize: 11 }}>{e.ref ? `${e.ref.collection} ${String(e.ref.id).slice(0, 8)}` : '—'}</td>
-                            <td style={{ textAlign: 'right' }}>{e.dr ? inr(e.dr) : ''}</td>
-                            <td style={{ textAlign: 'right' }}>{e.cr ? inr(e.cr) : ''}</td>
-                            <td style={{ textAlign: 'right', fontWeight: 600 }}>{inr(e.running)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('noData')}</div>
-                  )}
-                </>
+            <div className="card" style={{ padding: 14 }}>
+              {!partyDetail ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>…</div> : (
+                <LedgerTab
+                  party={{ id: selectedId, name: selectedClient?.clientName || partyDetail?.profile?.name || '', type: 'client' }}
+                  t={tParty}
+                  feed={partyDetail.transactions || []}
+                  openingBalance={partyDetail.openingBalance || 0}
+                />
               )}
             </div>
           )}
