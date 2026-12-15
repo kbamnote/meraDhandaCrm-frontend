@@ -53,6 +53,12 @@ const S = {
   bTodo:           { en: '📋 To do', hi: '📋 करना है', hinglish: '📋 To do' },
   bPending:        { en: '⏸ Pending', hi: '⏸ रुके हुए', hinglish: '⏸ Pending' },
   bDone:           { en: '✓ Done', hi: '✓ हो गया', hinglish: '✓ Done' },
+  bMine:           { en: '✋ Added by me', hi: '✋ मेरा जोड़ा हुआ', hinglish: '✋ Added by me' },
+  emptyMine:       { en: 'You have not added anything of your own today.', hi: 'आपने आज अपना कोई काम नहीं जोड़ा।', hinglish: 'You have not added anything of your own today.' },
+  bCarriedHelp:    { en: 'Work from earlier days, oldest first.', hi: 'पिछले दिनों का काम, सबसे पुराना पहले।', hinglish: 'Work from earlier days, oldest first.' },
+  dayOne:          { en: 'since yesterday', hi: 'कल से', hinglish: 'since yesterday' },
+  daysWord:        { en: 'days old', hi: 'दिन पुराना', hinglish: 'days old' },
+  carriedWord:     { en: 'Carried', hi: 'पिछला', hinglish: 'Carried' },
   bPendingHelp:    { en: 'Started, then blocked — each one has a reason.', hi: 'शुरू हुआ, फिर अटक गया — हर एक की वजह दर्ज है।', hinglish: 'Started, then blocked — each one has a reason.' },
   emptyCarried:    { en: 'Nothing carried over. Yesterday finished clean.', hi: 'कुछ नहीं बचा। कल का काम पूरा हुआ।', hinglish: 'Nothing carried over. Yesterday finished clean.' },
   emptyTodo:       { en: 'Nothing left to start.', hi: 'शुरू करने को कुछ नहीं बचा।', hinglish: 'Nothing left to start.' },
@@ -146,9 +152,54 @@ const STATUS_META = {
  * Carried work comes first because it has already been late once; done
  * comes last because it is the one you rarely need to open.
  */
-const BUCKETS = ['carried', 'todo', 'pending', 'done'];
-const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', done: 'bDone' };
-const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', done: 'emptyDone' };
+const BUCKETS = ['carried', 'todo', 'pending', 'mine', 'done'];
+const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', mine: 'bMine', done: 'bDone' };
+const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', mine: 'emptyMine', done: 'emptyDone' };
+
+/** Finished or called off: either way nobody is waiting on it. */
+const isClosed = (x) => x.status === 'completed' || x.status === 'cancelled';
+
+/**
+ * Did this task start life on an earlier day?
+ *
+ * carryCount is the count the carry-forward writes, and originalDate is the
+ * day it was first asked for. Either one on its own is enough: a task moved
+ * by hand may carry the date without the count.
+ */
+const isCarried = (x) => Number(x.carryCount) > 0
+  || (!!x.originalDate && !!x.date && x.originalDate < x.date);
+
+/**
+ * How many days a task has been going, counted from the day it was first
+ * asked for rather than from the carry count.
+ *
+ * The count only moves on a day somebody runs the carry-forward. The date
+ * does not need anybody, so a task that sat through a week where nobody
+ * ran it still reads seven days rather than one.
+ */
+function daysRolling(x, today) {
+  const from = x.originalDate || x.carriedFromDate;
+  if (!from || !today) return 0;
+  const d = Math.round((new Date(today) - new Date(from)) / 86400000);
+  return Number.isFinite(d) && d > 0 ? d : 0;
+}
+
+/**
+ * The one pile a task belongs in.
+ *
+ * Order matters, because a task is often several of these at once — the
+ * four on a manager's screen were carried AND blocked AND somebody's own.
+ * Finished wins first, since nobody is waiting on it whatever its history.
+ * Carried comes next: work that has already rolled over is the thing worth
+ * isolating, and leaving it in To do is what hid it in the first place.
+ */
+function bucketOf(x) {
+  if (isClosed(x)) return 'done';
+  if (isCarried(x)) return 'carried';
+  if (x.selfAdded) return 'mine';
+  if (x.status === 'pending' || x.status === 'not_completed') return 'pending';
+  return 'todo';
+}
 
 /** The four the employee answers with, in the order they are offered. */
 const OUTCOMES = ['completed', 'in_progress', 'pending', 'not_completed'];
@@ -423,14 +474,36 @@ export default function DailyTasksPage() {
    * with not_completed because both are work that did not happen for a
    * stated reason, and both are what a manager needs to look at.
    */
-  const buckets = useMemo(() => ({
-    carried: previousPending,
-    todo: myTasksForToday.filter((x) => x.status === 'todo' || x.status === 'in_progress'),
-    pending: myTasksForToday.filter((x) => x.status === 'pending' || x.status === 'not_completed'),
-    done: myTasksForToday.filter((x) => x.status === 'completed' || x.status === 'cancelled'),
-  }), [myTasksForToday, previousPending]);
+  const buckets = useMemo(() => {
+    const out = { carried: [], todo: [], pending: [], mine: [], done: [] };
+    myTasksForToday.forEach((x) => { out[bucketOf(x)].push(x); });
+    /*
+     * Work still sitting on an old date, which nobody has moved yet.
+     *
+     * It belongs with the rest of the carried work: from where the day is
+     * read it is the same thing — asked for before today, still not done.
+     * Whether somebody has pressed carry-forward on it is an accident of
+     * housekeeping, not a difference the person reading the list cares for.
+     */
+    previousPending.forEach((x) => { if (!isClosed(x)) out.carried.push(x); });
+    // Oldest first: the one on its fifth morning is the one to look at.
+    out.carried.sort((a, b) => String(a.originalDate || a.date || '')
+      .localeCompare(String(b.originalDate || b.date || '')));
+    return out;
+  }, [myTasksForToday, previousPending]);
 
   const bucketTasks = buckets[bucket] || [];
+
+  /*
+   * The carried pile holds two different things, and only one of them can
+   * be carried forward.
+   *
+   * Most of it has already been moved to today and is merely marked with
+   * where it came from. Pressing carry-forward on those would ask the
+   * server to move today's work to today. Only the rows still sitting on
+   * an older date have anywhere to go.
+   */
+  const stranded = bucketTasks.filter((x) => x.date && x.date < date);
 
   /*
    * How much of each list is done, counted over the whole day.
@@ -696,7 +769,7 @@ export default function DailyTasksPage() {
             })}
           </div>
 
-          {bucket === 'carried' && bucketTasks.length > 0 && isMgr && (
+          {bucket === 'carried' && stranded.length > 0 && isMgr && (
             <div className="card" style={{ marginBottom: 14, padding: '10px 12px', borderLeft: '4px solid var(--amber, #f59e0b)' }}>
               <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{t('carriedOver')}</div>
@@ -704,9 +777,15 @@ export default function DailyTasksPage() {
                   type="button"
                   className="btn btn-xs btn-primary"
                   data-testid="carry-all"
-                  onClick={() => carryForwardAll(bucketTasks.map((p) => p.id))}
+                  onClick={() => carryForwardAll(stranded.map((p) => p.id))}
                 >{t('carryAllToday')}</button>
               </div>
+            </div>
+          )}
+
+          {bucket === 'carried' && bucketTasks.length > 0 && (
+            <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 10 }} data-testid="carried-help">
+              {t('bCarriedHelp')}
             </div>
           )}
 
@@ -1053,6 +1132,7 @@ function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, on
   const t = useT(S);
   const st = STATUS_META[tk.status] || STATUS_META.todo;
   const carried = Number(tk.carryCount) || 0;
+  const rollingDays = daysRolling(tk, today);
   const od = isOverdue(tk, today);
   const subtasks = Array.isArray(tk.subtasks) ? tk.subtasks : [];
   const doneSubCount = subtasks.filter((s) => s.done).length;
@@ -1080,12 +1160,19 @@ function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, on
             {/* Work the person did that nobody asked for still counts, and
                 the day's record is wrong without it. */}
             {tk.selfAdded && <span className="badge" style={{ background: 'var(--surface2)' }} data-testid="task-self">{t('addedByMe')}</span>}
-            {/* A task on its fifth morning is a different conversation from
-                one on its first, so the list says which. */}
-            {carried > 0 && (
-              <span className="badge badge-amber" data-testid="task-carried"
-                title={tk.originalDate ? `First asked for on ${tk.originalDate}` : undefined}>
-                ↪ Carried {carried > 1 ? `×${carried}` : ''}
+{/* A task on its fifth morning is a different conversation from
+                one on its first, so the list says which — in days, which is
+                what somebody asking "how long has this been going?" means.
+                The redder it gets, the longer it has been sitting. */}
+            {(carried > 0 || rollingDays > 0) && (
+              <span
+                className={`badge ${rollingDays >= 7 ? 'badge-red' : 'badge-amber'}`}
+                data-testid="task-carried"
+                title={tk.originalDate ? `First asked for on ${tk.originalDate}` : undefined}
+              >
+                ↪ {rollingDays > 0
+                  ? (rollingDays === 1 ? t('dayOne') : `${rollingDays} ${t('daysWord')}`)
+                  : t('carriedWord')}
               </span>
             )}
             {tk.priority === 'urgent' && <span className="badge badge-red">{t('urgent')}</span>}

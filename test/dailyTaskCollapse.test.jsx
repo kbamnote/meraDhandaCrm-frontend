@@ -100,7 +100,9 @@ describe('the heading on screen', () => {
   });
 
   it('opens and shuts every list at once', async () => {
-    await show([...Array.from({ length: 12 }, (_, i) => task(i)), task(50, { listId: null, listTitle: null, selfAdded: true })]);
+    // Ungrouped, but NOT self-added: work somebody added for themselves
+    // has its own tab now, and this test is about two lists in one pile.
+    await show([...Array.from({ length: 12 }, (_, i) => task(i)), task(50, { listId: null, listTitle: null })]);
     expect(screen.getAllByTestId('task-list-group')).toHaveLength(2);
     fireEvent.click(screen.getByTestId('lists-expand-all'));
     await waitFor(() => {

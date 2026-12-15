@@ -84,6 +84,7 @@ beforeEach(() => { statusCalls.length = 0; mineCalls.length = 0; });
 describe('answering a task', () => {
   it('offers exactly the four answers', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     const opts = [...within(form).getByTestId('task-status').options].map((o) => o.value);
@@ -95,6 +96,7 @@ describe('answering a task', () => {
 
   it('will not take Pending without a reason', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
@@ -104,6 +106,7 @@ describe('answering a task', () => {
 
   it('takes Pending once the reason is there, and does not demand a date', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
@@ -119,6 +122,7 @@ describe('answering a task', () => {
 
   it('asks the same of Not Completed', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'not_completed' } });
@@ -131,6 +135,7 @@ describe('answering a task', () => {
 
   it('lets Completed through with nothing to explain', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'completed' } });
@@ -141,11 +146,22 @@ describe('answering a task', () => {
 });
 
 describe('work that came from somewhere else', () => {
-  it('says how many mornings a task has been pushed along', async () => {
+  it('says how many days a task has been pushed along', async () => {
     renderScreen(DailyTasksPage);
+    // It came from an earlier day, so it is in the carried pile.
+    await goTo('carried');
     await waitFor(() => expect(screen.getByText('Mount acrylic letters')).toBeTruthy());
     const badge = within(cardFor('Mount acrylic letters')).getByTestId('task-carried');
-    expect(badge.textContent).toMatch(/×3/);
+    /*
+     * Seven days, not three carries.
+     *
+     * This task was first asked for on the 8th and the carry-forward has
+     * run three times since. The count answers "how many times did someone
+     * press the button", which nobody is asking. The days answer "how long
+     * has this been going", which is the question — and they only differ
+     * like this because the carry-forward did not run every day.
+     */
+    expect(badge.textContent).toMatch(/7 days old/);
     // And why it stalled, so nobody has to re-type it every morning.
     expect(within(cardFor('Mount acrylic letters')).getByText(/Waiting on the vinyl/)).toBeTruthy();
   });
