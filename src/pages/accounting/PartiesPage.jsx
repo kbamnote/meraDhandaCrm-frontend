@@ -48,6 +48,7 @@ export const S = {
   createInvoice:{ en: 'Create Sales Invoice', hi: 'सेल्स इनवॉइस बनाएं', hinglish: 'Create Sales Invoice' },
   createQuotation:{ en: 'Create Quotation', hi: 'कोटेशन बनाएं', hinglish: 'Create Quotation' },
   createPurchase:{ en: 'Create Purchase', hi: 'खरीद दर्ज करें', hinglish: 'Purchase banayein' },
+  createPurchaseOrder:{ en: 'Create Purchase Order', hi: 'खरीद आदेश बनाएँ', hinglish: 'Create Purchase Order' },
   paymentIn:    { en: 'Payment In', hi: 'भुगतान प्राप्त', hinglish: 'Payment In' },
   onAccountTile:{ en: 'On Account', hi: 'खाते में जमा', hinglish: 'On Account' },
   paymentOut:   { en: 'Payment Out', hi: 'भुगतान किया', hinglish: 'Payment Out' },
@@ -737,6 +738,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
   const [editingParty, setEditingParty] = useState(null);
   const [paying, setPaying] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const [removing, setRemoving] = useState(false);
   // Advance held by this party, surfaced so an unapplied receipt is visible
   // rather than just quietly lowering the balance.
@@ -873,13 +875,15 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
                 </button>
               </>
             ) : (
-              // A supplier gets a PURCHASE, not a sales invoice — you don't
-              // invoice the people you buy from. The button was simply absent
-              // before, which read as a missing feature rather than a
-              // deliberate distinction.
-              <button className="btn btn-primary btn-sm" onClick={() => setPurchasing(true)}>
-                📦 {t('createPurchase')}
-              </button>
+              <>
+                <button className="btn btn-ghost btn-sm" data-testid="party-create-purchase-order"
+                  onClick={() => setOrdering(true)}>
+                  📝 {t('createPurchaseOrder')}
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={() => setPurchasing(true)}>
+                  📦 {t('createPurchase')}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -955,6 +959,16 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
             address: p.billingAddress || p.address, gstNo: p.gstNo,
           }}
           onClose={() => { setPurchasing(false); refreshAfterEntry(); }}
+        />
+      )}
+      {ordering && p && (
+        <CreatePurchaseFlow
+          asOrder
+          vendor={{
+            id: p.id, name: p.name, phone: p.phone,
+            address: p.billingAddress || p.address, gstNo: p.gstNo,
+          }}
+          onClose={() => { setOrdering(false); refreshAfterEntry(); }}
         />
       )}
       {paying && (
