@@ -52,11 +52,11 @@ const mount = (feed = FEED, openingBalance = 0) => render(
  * either way.
  */
 const statement = () => [...document.querySelectorAll('div')]
-  .filter((d) => d.style.display === 'grid' && d.children.length === 8)
+  .filter((d) => d.style.display === 'grid' && d.children.length === 9)
   .map((d) => [...d.children].map((c) => c.textContent.trim()))
   .filter((c) => c[0] !== 'date')                       // drop the header
-  .map(([date, voucher, no, mode, debit, credit, balance]) =>
-    ({ date, voucher, no, mode, debit, credit, balance }));
+  .map(([date, voucher, no, origNo, mode, credit, debit, balance, due]) =>
+    ({ date, voucher, no, origNo, mode, credit, debit, balance, due }));
 
 const rowNo = (no) => statement().find((r) => r.no === no);
 // A summary tile's value, by its label.
@@ -86,7 +86,7 @@ describe('Party statement credits the relief, not the cash', () => {
   it('the invoices are untouched: they still debit their own amount', () => {
     mount();
     expect(rowNo('MW-24-25-7').debit).toBe('₹47,578');
-    expect(rowNo('MW-24-25-7').credit).toBe('');
+    expect(rowNo('MW-24-25-7').credit).toBe('-');
     expect(rowNo('MW-24-25-19').debit).toBe('₹19,470');
   });
 

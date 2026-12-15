@@ -116,15 +116,21 @@ const S = {
   statement:      { en: 'Statement', hi: 'स्टेटमेंट', hinglish: 'Statement' },
   voucher:        { en: 'Voucher', hi: 'वाउचर', hinglish: 'Voucher' },
   vchNo:          { en: 'Voucher No', hi: 'वाउचर नं', hinglish: 'Voucher No' },
+  srNo:           { en: 'Sr No', hi: 'क्र.सं.', hinglish: 'Sr No' },
+  origInvNo:      { en: 'Original invoice no', hi: 'मूल इनवॉइस नं.', hinglish: 'Original invoice no' },
   mode:           { en: 'Mode', hi: 'माध्यम', hinglish: 'Mode' },
+  paymentMode:    { en: 'Payment Mode', hi: 'भुगतान माध्यम', hinglish: 'Payment Mode' },
   dueDate:        { en: 'Due Date', hi: 'देय तिथि', hinglish: 'Due Date' },
+  dueOverdue:     { en: 'Due Date (Overdue by)', hi: 'देय तिथि (बकाया)', hinglish: 'Due Date (Overdue by)' },
   overdue:        { en: 'overdue', hi: 'विलंबित', hinglish: 'overdue' },
   closingBalance: { en: 'Closing Balance', hi: 'अंतिम बैलेंस', hinglish: 'Closing Balance', gu: 'આખરી બાકી', mr: 'अखेरची शिल्लक' },
-  totalReceivable:{ en: 'Total Receivable', hi: 'कुल प्राप्य', hinglish: 'Total Receivable' },
-  totalPayable:   { en: 'Total Payable', hi: 'कुल देय', hinglish: 'Total Payable' },
+  totalReceivable:{ en: 'Total Receivable Amount', hi: 'कुल प्राप्य राशि', hinglish: 'Total Receivable Amount' },
+  totalPayable:   { en: 'Total Payable Amount', hi: 'कुल देय राशि', hinglish: 'Total Payable Amount' },
   overdueAmount:  { en: 'Overdue Amount', hi: 'विलंबित राशि', hinglish: 'Overdue Amount' },
-  totalInvoiced:  { en: 'Total Invoiced', hi: 'कुल इनवॉइस', hinglish: 'Total Invoiced' },
-  totalReceived:  { en: 'Total Received', hi: 'कुल प्राप्त', hinglish: 'Total Received' },
+  totalInvoiced:  { en: 'Total Sales Amount', hi: 'कुल बिक्री राशि', hinglish: 'Total Sales Amount' },
+  totalReceived:  { en: 'Total Received Amount', hi: 'कुल प्राप्त राशि', hinglish: 'Total Received Amount' },
+  totalPurchaseAmt:{ en: 'Total Purchase Amount', hi: 'कुल खरीद राशि', hinglish: 'Total Purchase Amount' },
+  totalPaidAmt:   { en: 'Total Paid Amount', hi: 'कुल भुगतान राशि', hinglish: 'Total Paid Amount' },
   last365:        { en: 'Last 365 days', hi: 'पिछले 365 दिन', hinglish: 'Last 365 days' },
   print:          { en: 'Print', hi: 'प्रिंट', hinglish: 'Print' },
   // Item wise
@@ -1561,28 +1567,23 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
     // For a customer an invoice or debit note DEBITS them (they owe more) and a
-    // receipt or credit note CREDITS them. A supplier is the mirror.
-    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_in', 'expense'];
+    // receipt or credit note CREDITS them. A supplier is the mirror: purchases
+    // CREDIT them (we owe more) and payment_out / expense DEBITS them.
+    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'payment_in', 'expense'];
     const today = isoDate(new Date());
 
     let balance = round2(openingBalance || 0);
     const out = list.map((r) => {
       const isDebit = debitTypes.includes(r.docType);
-      // What this row moves the party's balance BY — which for a receipt is
-      // the RELIEF, not the cash. TDS the customer withheld and anything
-      // written off clear the bill just as the money does, and the ledger
-      // credits their account by all three. Crediting only the cash left the
-      // statement showing a balance the customer did not owe — tax they had
-      // already paid the government on our behalf — and made the closing
-      // balance disagree with the ledger by exactly that. Rows that carry no
-      // relief (invoices, notes, and receipts from before this) are their own
-      // amount, as they always were.
       const amt = round2((r.relief != null ? r.relief : r.amount) || 0);
       balance = round2(balance + (isDebit ? amt : -amt));
       const overdueBy = r.dueDate && r.unpaid > 0 && r.dueDate < today
         ? Math.floor((new Date(today) - new Date(r.dueDate)) / 86400000)
         : 0;
-      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, balance, overdueBy };
+      const isBill = ['invoice', 'cash', 'purchase_order', 'purchase', 'purchase_bill'].includes(r.docType);
+      const isPaid = String(r.status || '').toLowerCase() === 'paid' || (isBill && r.countsToBalance !== false && Number(r.unpaid) === 0);
+      const origNo = r.originalInvoiceNo || r.supplierInvoiceNo || (isBill ? (r.number || '-') : '-');
+      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, balance, overdueBy, isPaid, origNo };
     });
     return { list: out, closing: balance };
   }, [feed, range, openingBalance, isClient]);
@@ -1590,42 +1591,56 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
   const totals = useMemo(() => ({
     invoiced: round2(rows.list.filter((r) => ['invoice', 'cash'].includes(r.docType)).reduce((s, r) => s + r.amount, 0)),
     received: round2(rows.list.filter((r) => r.docType === 'payment_in').reduce((s, r) => s + r.amount, 0)),
+    purchased: round2(rows.list.filter((r) => ['purchase_order', 'purchase', 'purchase_bill'].includes(r.docType)).reduce((s, r) => s + r.amount, 0)),
+    paidOut: round2(rows.list.filter((r) => ['payment_out', 'expense'].includes(r.docType)).reduce((s, r) => s + r.amount, 0)),
     overdue: round2(rows.list.reduce((s, r) => s + (r.overdueBy > 0 ? r.unpaid : 0), 0)),
     receivable: round2(Math.max(0, rows.closing)),
+    payable: round2(Math.max(0, -rows.closing)),
   }), [rows]);
+
+  const fmtBal = (v) => (v < 0 ? `- ${inr(Math.abs(v))}` : inr(v));
+  const openAmt = round2(openingBalance || 0);
+  const openCredit = openAmt < 0 ? inr(Math.abs(openAmt)) : '-';
+  const openDebit = openAmt > 0 ? inr(openAmt) : '-';
+  const dueText = (r) => {
+    if (r.isPaid) return 'Paid';
+    if (r.dueDate && r.overdueBy > 0) return `${fmtDate(r.dueDate)} (${r.overdueBy}d ${t('overdue')})`;
+    if (r.dueDate) return fmtDate(r.dueDate);
+    return '-';
+  };
 
   // The exact grid handed to the export helpers, so what downloads is what is on
   // screen rather than a second implementation that can drift from it.
   const grid = useMemo(() => ({
-    headers: [t('date'), t('voucher'), t('vchNo'), t('mode'), t('debit'), t('credit'), t('balance'), t('dueDate')],
+    headers: [t('date'), t('voucher'), t('srNo'), t('origInvNo'), t('paymentMode'), t('credit'), t('debit'), t('balance'), t('dueOverdue')],
     rows: [
-      ['', t('openingBalance'), '', '', '', '', inr(openingBalance || 0), ''],
+      ['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-'],
       ...rows.list.map((r) => [
-        fmtDate(r.date), r.label, r.number || '', r.mode || '',
-        r.debit ? inr(r.debit) : '', r.credit ? inr(r.credit) : '', inr(r.balance),
-        r.dueDate ? (r.overdueBy > 0 ? `${fmtDate(r.dueDate)} (${r.overdueBy}d overdue)` : fmtDate(r.dueDate)) : '',
+        fmtDate(r.date) || '-', r.label, r.number || '-', r.origNo || '-', r.mode || '-',
+        r.credit ? inr(r.credit) : '-', r.debit ? inr(r.debit) : '-', fmtBal(r.balance),
+        dueText(r),
       ]),
-      ['', t('closingBalance'), '', '', '', '', inr(rows.closing), ''],
+      ['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-'],
     ],
   }), [rows, openingBalance]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fileBase = `statement-${String(party.name || 'party').replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const docTitle = `${t('statement')} - ${party.name || ''}`;
   const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
-  const COLS = '95px minmax(110px, 1fr) minmax(120px, 1fr) 90px 105px 105px 115px 130px';
+  const COLS = '95px minmax(120px, 1.1fr) 80px minmax(125px, 1fr) minmax(105px, 0.9fr) 100px 100px 115px 135px';
 
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16, marginBottom: 14 }}>
         <Tile
           label={isClient ? t('totalReceivable') : t('totalPayable')}
-          value={inr(totals.receivable)}
-          color={totals.receivable > 0 ? (isClient ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text2)'}
+          value={inr(isClient ? totals.receivable : totals.payable)}
+          color={(isClient ? totals.receivable : totals.payable) > 0 ? (isClient ? 'var(--green, #059669)' : 'var(--red, #DC2626)') : 'var(--text2)'}
         />
         <Tile label={t('overdueAmount')} value={inr(totals.overdue)}
           color={totals.overdue > 0 ? 'var(--red, #DC2626)' : 'var(--text2)'} />
-        <Tile label={t('totalInvoiced')} value={inr(totals.invoiced)} />
-        <Tile label={t('totalReceived')} value={inr(totals.received)} />
+        <Tile label={isClient ? t('totalInvoiced') : t('totalPurchaseAmt')} value={inr(isClient ? totals.invoiced : totals.purchased)} />
+        <Tile label={isClient ? t('totalReceived') : t('totalPaidAmt')} value={inr(isClient ? totals.received : totals.paidOut)} />
       </div>
 
       <div className="flex items-center" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
@@ -1639,46 +1654,53 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
         {range === 'custom' && <CustomRange value={custom} onChange={setCustom} t={t} />}
         <div style={{ marginLeft: 'auto' }}>
           <ExportButtons title={docTitle} grid={grid} fileBase={fileBase} size="xs"
-            labels={{ excel: 'Excel', print: `🖨 ${t('print')}` }} />
+            labels={{ excel: 'Download Excel', print: `🖨 Print PDF` }} />
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: 900 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '8px 10px', fontSize: 11, textTransform: 'uppercase', color: 'var(--text3)', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-            <div>{t('date')}</div><div>{t('voucher')}</div><div>{t('vchNo')}</div><div>{t('mode')}</div>
-            <div style={{ textAlign: 'right' }}>{t('debit')}</div>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
+        <div style={{ minWidth: 980 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '10px 12px', fontSize: 11.5, color: 'var(--text2)', fontWeight: 700, background: 'var(--surface2, #f8fafc)', borderBottom: '1px solid var(--border)' }}>
+            <div>{t('date')}</div><div>{t('voucher')}</div><div>{t('srNo')}</div><div>{t('origInvNo')}</div><div>{t('paymentMode')}</div>
             <div style={{ textAlign: 'right' }}>{t('credit')}</div>
+            <div style={{ textAlign: 'right' }}>{t('debit')}</div>
             <div style={{ textAlign: 'right' }}>{t('balance')}</div>
-            <div>{t('dueDate')}</div>
+            <div>{t('dueOverdue')}</div>
           </div>
 
           <StatementRow cols={COLS} bold muted
-            cells={['', t('openingBalance'), '', '', '', '', inr(openingBalance || 0), '']} />
+            cells={['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-']} />
 
           {!rows.list.length && (
             <div style={{ padding: 26, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>{t('empty')}</div>
           )}
 
           {rows.list.map((r) => (
-            <div key={r.collectionName + r.id} style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '9px 10px', borderBottom: '1px solid var(--border)', fontSize: 12.5, alignItems: 'center' }}>
-              <div style={{ color: 'var(--text2)' }}>{fmtDate(r.date)}</div>
+            <div key={r.collectionName + r.id} style={{ display: 'grid', gridTemplateColumns: COLS, gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--border)', fontSize: 12.5, alignItems: 'center' }}>
+              <div style={{ color: 'var(--text2)' }}>{fmtDate(r.date) || '-'}</div>
               <div style={{ fontWeight: 600 }}>{r.label}</div>
-              <div style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.number || '—'}</div>
-              <div style={{ color: 'var(--text3)' }}>{r.mode || ''}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.debit ? 600 : 400 }}>{r.debit ? inr(r.debit) : ''}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : undefined }}>{r.credit ? inr(r.credit) : ''}</div>
-              <div style={{ textAlign: 'right', fontWeight: 700 }}>{inr(r.balance)}</div>
+              <div style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.number || '-'}</div>
+              <div style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.origNo || '-'}</div>
+              <div style={{ color: 'var(--text3)' }}>{r.mode || '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)' }}>{r.credit ? inr(r.credit) : '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>{r.debit ? inr(r.debit) : '-'}</div>
+              <div style={{ textAlign: 'right', fontWeight: 700 }}>{fmtBal(r.balance)}</div>
               <div style={{ fontSize: 11.5 }}>
-                {r.dueDate && (r.overdueBy > 0
-                  ? <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
-                  : <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>)}
+                {r.isPaid ? (
+                  <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
+                ) : r.dueDate && r.overdueBy > 0 ? (
+                  <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
+                ) : r.dueDate ? (
+                  <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>
+                ) : (
+                  <span style={{ color: 'var(--text3)' }}>-</span>
+                )}
               </div>
             </div>
           ))}
 
           <StatementRow cols={COLS} bold
-            cells={['', t('closingBalance'), '', '', '', '', inr(rows.closing), '']} />
+            cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />
         </div>
       </div>
     </div>
@@ -1690,13 +1712,13 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
 function StatementRow({ cells, cols, bold, muted }) {
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: cols, gap: 8, padding: '9px 10px',
+      display: 'grid', gridTemplateColumns: cols, gap: 8, padding: '10px 12px',
       borderBottom: '1px solid var(--border)', fontSize: 12.5,
       fontWeight: bold ? 700 : 400,
       background: muted ? 'var(--surface2)' : undefined,
     }}>
       {cells.map((c, i) => (
-        <div key={i} style={{ textAlign: i >= 4 && i <= 6 ? 'right' : 'left' }}>{c}</div>
+        <div key={i} style={{ textAlign: i >= 5 && i <= 7 ? 'right' : 'left' }}>{c}</div>
       ))}
     </div>
   );
