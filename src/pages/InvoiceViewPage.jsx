@@ -102,6 +102,15 @@ export default function InvoiceViewPage() {
   const [showPayLink, setShowPayLink] = useState(false);
   const appliedDeepLink = useRef(null);         // ?id= applied exactly once
   const navigate = useNavigate();
+  // A document can be opened from a bookmark or a fresh tab. In that case
+  // there is no useful in-app history entry to return to, so keep Back inside
+  // the accounting area instead of letting the browser land on an unrelated
+  // page (or the app's root redirect).
+  const backFromDocument = () => {
+    const idx = window.history.state && window.history.state.idx;
+    if (typeof idx === 'number' && idx > 0) navigate(-1);
+    else navigate('/accounting/sales', { replace: true });
+  };
   // How many sheets to print. null = whatever the document kind does by
   // default (three for a tax invoice, one for a cash bill).
   const [copyCount, setCopyCount] = useState(null);
@@ -288,7 +297,7 @@ export default function InvoiceViewPage() {
       try {
         await accountingApi.deleteInvoice(doc.id);
         showToast('Bill deleted', 'success');
-        if (deepLinked) navigate(-1);
+        if (deepLinked) backFromDocument();
         else setOpenId(null);
       } catch (e) {
         showToast(describeError(e, 'Failed to delete bill'), 'error');
@@ -301,7 +310,7 @@ export default function InvoiceViewPage() {
       <div data-legacy-id="page-invoice-view">
         <div className="flex items-center justify-between mb-2 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost btn-sm" data-testid="inv-back"
-            onClick={() => (deepLinked ? navigate(-1) : setOpenId(null))}>
+            onClick={() => (deepLinked ? backFromDocument() : setOpenId(null))}>
             {deepLinked ? t('back') : '← Back to list'}
           </button>
           <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>

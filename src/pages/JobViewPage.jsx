@@ -38,6 +38,11 @@ export default function JobViewPage() {
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const goBack = () => {
+    const idx = window.history.state && window.history.state.idx;
+    if (typeof idx === 'number' && idx > 0) navigate(-1);
+    else navigate('/job-cards', { replace: true });
+  };
   const id = params.get('id');
   const canMove = params.get('manage') === '1';
 
@@ -75,7 +80,7 @@ export default function JobViewPage() {
   return (
     <div data-legacy-id="page-job-view">
       <div className="flex items-center gap-3 mb-4">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}>
+        <button className="btn btn-ghost btn-sm" onClick={goBack}>
           {t('back')}
         </button>
         <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('jobView')}</h2>
