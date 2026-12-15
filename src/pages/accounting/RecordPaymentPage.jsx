@@ -743,9 +743,21 @@ export default function RecordPaymentPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editId = params.get('id');
-  // After editing, back to the voucher it came from rather than the list:
-  // you came here to check a figure, so you should land on it.
-  const back = () => navigate(editId ? `/payment-view?id=${encodeURIComponent(editId)}` : `/payments/${direction}`);
+  // Return to the screen that opened this form. This matters for edits: pushing
+  // the voucher route here left the editor underneath it in browser history,
+  // so the browser Back button reopened the editor. Direct links still have a
+  // useful in-app destination.
+  const back = () => {
+    const idx = window.history.state && window.history.state.idx;
+    if (typeof idx === 'number' && idx > 0) {
+      navigate(-1);
+      return;
+    }
+    const fallback = editId
+      ? `/payment-view?id=${encodeURIComponent(editId)}`
+      : `/payments/${direction}`;
+    navigate(fallback, { replace: true });
+  };
   return <PaymentForm direction={direction} editId={editId} onCancel={back} onSaved={back} />;
 }
 
@@ -766,9 +778,18 @@ function ApplyToBillModal({ bill, kind, sections, onSectionsChanged, current, on
   const isTds = kind === 'tds';
   // What a TDS rate is taken on: the pre-GST share of what this bill still
   // owes, which on a fully open bill is simply its taxable value. Older API
-  // responses (and a cached bundle talking to a new server) carry no such
-  // figure, and there the outstanding amount is the only base there is.
-  const tdsBase = bill.dueExGst != null ? R2(bill.dueExGst) : bill.due;
+  // responses may omit dueExGst, so derive the same share from the taxable
+  // amount (explicit exGst or total less tax) before falling back to due.
+  const billTotal = Number(bill.total) || 0;
+  const billTaxable = bill.exGst != null
+    ? Math.max(0, Number(bill.exGst) || 0)
+    : bill.tax != null && billTotal > 0
+      ? Math.max(0, billTotal - (Number(bill.tax) || 0))
+      : null;
+  const derivedDueExGst = billTaxable != null && billTotal > 0
+    ? R2(Math.min(bill.due, (billTaxable * bill.due) / billTotal))
+    : bill.due;
+  const tdsBase = bill.dueExGst != null ? R2(bill.dueExGst) : derivedDueExGst;
   // TDS is deducted in WHOLE RUPEES — that is how the certificate and the
   // challan read, and it is what keeps the receipt a round figure: ₹19,529
   // less ₹331 is ₹19,198, where an unrounded ₹330.58 would have asked the

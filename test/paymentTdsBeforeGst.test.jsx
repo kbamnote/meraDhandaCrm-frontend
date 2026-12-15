@@ -95,14 +95,14 @@ describe('Apply TDS takes the rate on the value before GST', () => {
     expect(v).toBeLessThan(9529);
   });
 
-  it('falls back to the outstanding amount when the server sends no pre-GST figure', async () => {
-    // An older API, or a bill with no GST on it at all.
+  it('derives the pre-GST outstanding amount when the server omits dueExGst', async () => {
+    // Older API response: total and tax are present, but the derived helper
+    // field is not. TDS still uses the taxable share, not the GST-inclusive due.
     const { dueExGst, exGst, ...noExGst } = BILL;
     openBills.mockResolvedValue({ rows: [noExGst], totalDue: BILL.due });
     const select = await openTdsModal();
     fireEvent.change(select, { target: { value: '0' } });
-    // The whole GST-inclusive total, 2% of it rounded to the rupee.
-    expect(Number(screen.getByTestId('apply-amount').value)).toBe(391);
+    expect(Number(screen.getByTestId('apply-amount').value)).toBe(331);
   });
 });
 
