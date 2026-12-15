@@ -1627,7 +1627,15 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
   const fileBase = `statement-${String(party.name || 'party').replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const docTitle = `${t('statement')} - ${party.name || ''}`;
   const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
-  const COLS = 'minmax(68px, 0.85fr) minmax(88px, 1.15fr) minmax(70px, 0.9fr) minmax(74px, 0.95fr) minmax(72px, 0.9fr) minmax(68px, 0.85fr) minmax(68px, 0.85fr) minmax(78px, 0.95fr) minmax(70px, 0.85fr)';
+  const COL_WIDTHS = ['9%', '13%', '10%', '12%', '11%', '10%', '10%', '12%', '13%'];
+  const cellLine = (i, right = false) => ({
+    padding: '8px 8px',
+    borderBottom: '1px solid var(--border)',
+    borderRight: i < 8 ? '1px solid var(--border)' : 'none',
+    textAlign: right ? 'right' : 'left',
+    wordBreak: 'break-word',
+    verticalAlign: 'middle',
+  });
 
   return (
     <div>
@@ -1659,49 +1667,67 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
       </div>
 
       <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
-        <div style={{ width: '100%' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: COLS, gap: 6, padding: '8px 8px', fontSize: 11, color: 'var(--text2)', fontWeight: 700, background: 'var(--surface2, #f8fafc)', borderBottom: '1px solid var(--border)', alignItems: 'center' }}>
-            <div>{t('date')}</div><div>{t('voucher')}</div><div>{t('srNo')}</div><div>{t('origInvNo')}</div><div>{t('paymentMode')}</div>
-            <div style={{ textAlign: 'right' }}>{t('credit')}</div>
-            <div style={{ textAlign: 'right' }}>{t('debit')}</div>
-            <div style={{ textAlign: 'right' }}>{t('balance')}</div>
-            <div>{t('dueOverdue')}</div>
-          </div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' }}>
+          <colgroup>
+            {COL_WIDTHS.map((w, i) => <col key={i} style={{ width: w }} />)}
+          </colgroup>
+          <thead>
+            <tr style={{ background: 'var(--surface2, #f8fafc)', color: 'var(--text2)', fontSize: 11.5, fontWeight: 700 }}>
+              <th style={cellLine(0)}>{t('date')}</th>
+              <th style={cellLine(1)}>{t('voucher')}</th>
+              <th style={cellLine(2)}>{t('srNo')}</th>
+              <th style={cellLine(3)}>{t('origInvNo')}</th>
+              <th style={cellLine(4)}>{t('paymentMode')}</th>
+              <th style={cellLine(5, true)}>{t('credit')}</th>
+              <th style={cellLine(6, true)}>{t('debit')}</th>
+              <th style={cellLine(7, true)}>{t('balance')}</th>
+              <th style={cellLine(8)}>{t('dueOverdue')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <StatementRow bold muted cellLine={cellLine}
+              cells={['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-']} />
 
-          <StatementRow cols={COLS} bold muted
-            cells={['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-']} />
+            {!rows.list.length && (
+              <tr>
+                <td colSpan={9} style={{ padding: 26, textAlign: 'center', color: 'var(--text3)', fontSize: 13, borderBottom: '1px solid var(--border)' }}>
+                  {t('empty')}
+                </td>
+              </tr>
+            )}
 
-          {!rows.list.length && (
-            <div style={{ padding: 26, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>{t('empty')}</div>
-          )}
+            {rows.list.map((r) => (
+              <tr key={r.collectionName + r.id}>
+                <td style={{ ...cellLine(0), color: 'var(--text2)' }}>{fmtDate(r.date) || '-'}</td>
+                <td style={{ ...cellLine(1), fontWeight: 600 }}>{r.label}</td>
+                <td style={{ ...cellLine(2), color: 'var(--text2)' }}>{r.number || '-'}</td>
+                <td style={{ ...cellLine(3), color: 'var(--text2)' }}>{r.origNo || '-'}</td>
+                <td style={{ ...cellLine(4), color: 'var(--text3)' }}>{r.mode || '-'}</td>
+                <td style={{ ...cellLine(5, true), fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)' }}>
+                  {r.credit ? inr(r.credit) : '-'}
+                </td>
+                <td style={{ ...cellLine(6, true), fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>
+                  {r.debit ? inr(r.debit) : '-'}
+                </td>
+                <td style={{ ...cellLine(7, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
+                <td style={{ ...cellLine(8), fontSize: 11.5 }}>
+                  {r.isPaid ? (
+                    <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
+                  ) : r.dueDate && r.overdueBy > 0 ? (
+                    <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
+                  ) : r.dueDate ? (
+                    <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>
+                  ) : (
+                    <span style={{ color: 'var(--text3)' }}>-</span>
+                  )}
+                </td>
+              </tr>
+            ))}
 
-          {rows.list.map((r) => (
-            <div key={r.collectionName + r.id} style={{ display: 'grid', gridTemplateColumns: COLS, gap: 6, padding: '8px 8px', borderBottom: '1px solid var(--border)', fontSize: 12, alignItems: 'center' }}>
-              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{fmtDate(r.date) || '-'}</div>
-              <div style={{ fontWeight: 600, wordBreak: 'break-word' }}>{r.label}</div>
-              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{r.number || '-'}</div>
-              <div style={{ color: 'var(--text2)', wordBreak: 'break-word' }}>{r.origNo || '-'}</div>
-              <div style={{ color: 'var(--text3)', wordBreak: 'break-word' }}>{r.mode || '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)', whiteSpace: 'nowrap' }}>{r.credit ? inr(r.credit) : '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)', whiteSpace: 'nowrap' }}>{r.debit ? inr(r.debit) : '-'}</div>
-              <div style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{fmtBal(r.balance)}</div>
-              <div style={{ fontSize: 11.5, wordBreak: 'break-word' }}>
-                {r.isPaid ? (
-                  <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
-                ) : r.dueDate && r.overdueBy > 0 ? (
-                  <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
-                ) : r.dueDate ? (
-                  <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>
-                ) : (
-                  <span style={{ color: 'var(--text3)' }}>-</span>
-                )}
-              </div>
-            </div>
-          ))}
-
-          <StatementRow cols={COLS} bold
-            cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />
-        </div>
+            <StatementRow bold cellLine={cellLine}
+              cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -1709,18 +1735,16 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
 
 // Opening / Closing lines, rendered from the same plain arrays the export grid
 // uses so the two cannot drift apart.
-function StatementRow({ cells, cols, bold, muted }) {
+function StatementRow({ cells, bold, muted, cellLine }) {
   return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: cols, gap: 6, padding: '8px 8px',
-      borderBottom: '1px solid var(--border)', fontSize: 12,
+    <tr style={{
       fontWeight: bold ? 700 : 400,
-      background: muted ? 'var(--surface2)' : undefined,
+      background: muted ? 'var(--surface2, #f8fafc)' : undefined,
     }}>
       {cells.map((c, i) => (
-        <div key={i} style={{ textAlign: i >= 5 && i <= 7 ? 'right' : 'left' }}>{c}</div>
+        <td key={i} style={cellLine(i, i >= 5 && i <= 7)}>{c}</td>
       ))}
-    </div>
+    </tr>
   );
 }
 

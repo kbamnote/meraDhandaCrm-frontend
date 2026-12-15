@@ -51,10 +51,9 @@ const mount = (feed = FEED, openingBalance = 0) => render(
  * ₹54,422 is also what the two invoices come to and would be "on screen"
  * either way.
  */
-const statement = () => [...document.querySelectorAll('div')]
-  .filter((d) => d.style.display === 'grid' && d.children.length === 9)
-  .map((d) => [...d.children].map((c) => c.textContent.trim()))
-  .filter((c) => c[0] !== 'date')                       // drop the header
+const statement = () => [...document.querySelectorAll('table tbody tr')]
+  .filter((tr) => tr.children.length === 9)
+  .map((tr) => [...tr.children].map((c) => c.textContent.trim()))
   .map(([date, voucher, no, origNo, mode, credit, debit, balance, due]) =>
     ({ date, voucher, no, origNo, mode, credit, debit, balance, due }));
 
