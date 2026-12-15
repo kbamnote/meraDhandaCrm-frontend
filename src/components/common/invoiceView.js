@@ -38,7 +38,7 @@ export const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
 export const CHALLAN_COPIES = ['ORIGINAL FOR CONSIGNEE', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR CONSIGNOR'];
 
 /** How many sheets this kind prints when nobody has chosen. */
-export const defaultCopyCount = (inv) => ((inv && inv.type === 'cash') ? 1 : 3);
+export const defaultCopyCount = (inv) => (isNonGstDoc(inv) ? 1 : 3);
 
 export const MAX_COPIES = 3;
 
@@ -64,9 +64,27 @@ export function upiQrUrl(inv) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(intent)}`;
 }
 
+/**
+ * Whether this document charges GST — the half of the rule that decides how
+ * it is DRAWN.
+ *
+ * It must agree with `isNonGstDoc` in the backend's config/invoiceKinds.js.
+ * A cash bill never charges GST. An offer — a quotation or a proforma —
+ * charges it or not according to what was chosen when it was raised, and
+ * that choice is stored on the document, so a reprint shows what was sent.
+ *
+ * Without this a flat-priced quotation still printed CGST and SGST rows and
+ * an HSN summary, every figure in them zero.
+ */
+const OFFER_KINDS = ['proforma', 'quotation', 'challan'];
+export const isNonGstDoc = (inv) => {
+  const d = inv || {};
+  return d.type === 'cash' || (OFFER_KINDS.includes(d.type) && d.nonGst === true);
+};
+
 /** The sheets to print, and what each one calls itself. */
 export function copyLabels(inv, copiesWanted) {
-  const isCash = inv && inv.type === 'cash';
+  const isCash = isNonGstDoc(inv);
   const isChallan = inv && inv.type === 'challan';
   const n = Math.round(Number(copiesWanted));
   const labels = isCash ? PLAIN_COPIES : (isChallan ? CHALLAN_COPIES : COPIES);
@@ -86,7 +104,7 @@ export function copyLabels(inv, copiesWanted) {
  */
 export function deriveInvoiceView(invoice, copiesWanted) {
   const inv = invoice || {};
-  const isCash = inv.type === 'cash';
+  const isCash = isNonGstDoc(inv);
   // A cancelled invoice still prints (it is part of the series) but must not
   // be mistakable for a live bill.
   const cancelled = inv.status === 'void' || inv.voided === true;
@@ -236,7 +254,9 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   // later leaves (or joins) the composition scheme. Older invoices predate the
   // field, hence the fallback.
   const title = inv.docTitle
-    || (inv.type === 'proforma' ? 'PROFORMA INVOICE' : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
+    || (inv.type === 'proforma' ? 'PROFORMA INVOICE'
+      : inv.type === 'quotation' ? 'QUOTATION / ESTIMATE'
+        : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
 
   // How many sheets, and what each one calls itself. Left alone this is what
   // it always was — three designated copies of a tax invoice, one of a cash

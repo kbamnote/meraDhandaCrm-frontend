@@ -39,6 +39,12 @@ const S = {
   cancel:   { en: 'Cancel', hi: 'रद्द करें', hinglish: 'Cancel', gu: 'રદ કરો', mr: 'रद्द करा', mwr: 'रद्द करो' },
   failed:   { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua', gu: 'નિષ્ફળ', mr: 'अयशस्वी', mwr: 'कोनी हुयो' },
   // Type-picker
+  chooseGst:   { en: 'Is this quotation with GST?', hi: 'क्या यह कोटेशन GST के साथ है?', hinglish: 'Ye quotation GST ke saath hai?', gu: 'શું આ ક્વોટેશન GST સાથે છે?', mr: 'हे कोटेशन GST सह आहे का?', mwr: 'का यो कोटेशन GST रै साथै है?' },
+  gstQuote:    { en: 'With GST', hi: 'GST के साथ', hinglish: 'GST ke saath', gu: 'GST સાથે', mr: 'GST सह', mwr: 'GST रै साथै' },
+  gstQuoteDesc: { en: 'Tax is shown separately, with CGST / SGST and an HSN summary. The customer can claim it.', hi: 'टैक्स अलग दिखेगा, CGST / SGST और HSN सारांश के साथ। ग्राहक उसका क्लेम ले सकता है।', hinglish: 'Tax alag dikhega, CGST / SGST aur HSN summary ke saath. Customer claim le sakta hai.', gu: 'ટેક્સ અલગ દેખાશે, CGST / SGST અને HSN સારાંશ સાથે. ગ્રાહક દાવો કરી શકે.', mr: 'कर वेगळा दिसेल, CGST / SGST आणि HSN सारांशासह. ग्राहक दावा करू शकतो.', mwr: 'टैक्स अळगो दीखैला, CGST / SGST अर HSN सारांश रै साथै।' },
+  flatQuote:   { en: 'Without GST', hi: 'GST के बिना', hinglish: 'GST ke bina', gu: 'GST વગર', mr: 'GST शिवाय', mwr: 'GST रै बिना' },
+  flatQuoteDesc: { en: 'One flat price, no tax rows and no HSN summary. Use this when you quote an all-in rate.', hi: 'एक सीधा भाव, न टैक्स की लाइनें न HSN सारांश। जब सब मिलाकर भाव देना हो तब यह चुनें।', hinglish: 'Ek flat rate, tax rows nahi aur HSN summary nahi. Jab all-in rate dena ho tab ye.', gu: 'એક સીધો ભાવ, ટેક્સ લાઇન નહીં અને HSN સારાંશ નહીં.', mr: 'एकच सरळ भाव, कर ओळी नाहीत आणि HSN सारांश नाही.', mwr: 'एक सीधो भाव, न टैक्स री लाइना न HSN सारांश।' },
+  gstChangeable: { en: 'You can still change this on the form.', hi: 'इसे फ़ॉर्म पर बदला भी जा सकता है।', hinglish: 'Ise form par badla bhi ja sakta hai.', gu: 'આ ફોર્મ પર બદલી શકાય છે.', mr: 'हे फॉर्मवर बदलता येते.', mwr: 'इणनै फ़ॉर्म पर बदळ सकै।' },
   chooseType:  { en: 'Choose invoice type', hi: 'इनवॉइस प्रकार चुनें', hinglish: 'Invoice type chunein', gu: 'ઇન્વોઇસ પ્રકાર પસંદ કરો', mr: 'इनव्हॉइस प्रकार निवडा', mwr: 'इनवॉइस प्रकार चुणो' },
   proformaTitle: { en: 'Proforma Invoice', hi: 'प्रोफॉर्मा इनवॉइस', hinglish: 'Proforma Invoice', gu: 'પ્રોફોર્મા ઇન્વોઇસ', mr: 'प्रोफॉर्मा इनव्हॉइस', mwr: 'प्रोफॉर्मा इनवॉइस' },
   proformaDesc:  { en: 'Estimate / quotation — before final billing. No payment demand.', hi: 'अनुमान / कोटेशन — फाइनल बिलिंग से पहले। पेमेंट की मांग नहीं।', hinglish: 'Estimate / quotation — final billing se pehle. Payment demand nahi.', gu: 'અંદાજ / ક્વોટેશન — અંતિમ બિલિંગ પહેલાં. પેમેન્ટ માગણી નહીં.', mr: 'अंदाज / कोटेशन — अंतिम बिलिंगपूर्वी. पेमेंट मागणी नाही.', mwr: 'अंदाज / कोटेशन — फाइनल बिलिंग सूं पैली। पेमेंट री मांग कोनी।' },
@@ -63,6 +69,16 @@ const EMPTY_PARTY = {
   // The customer's saved delivery addresses, to pick from rather than retype.
   shipOptions: [],
 };
+
+/*
+ * An offer can be raised either way; a tax invoice cannot.
+ *
+ * Mirrors isNonGstDoc in the backend's config/invoiceKinds.js and in
+ * components/common/invoiceView.js. A quotation is a price put to a
+ * customer, and the shop quotes flat rates as often as GST ones.
+ */
+const GST_OPTIONAL_KINDS = ['proforma', 'quotation', 'challan'];
+const gstIsOptional = (k) => GST_OPTIONAL_KINDS.includes(k);
 
 const TYPE_CARDS = [
   { type: 'proforma', icon: '📝', titleKey: 'proformaTitle', descKey: 'proformaDesc' },
@@ -278,13 +294,36 @@ export default function CreateInvoiceFlow({
     invoice ? (invoice.type || 'invoice') : (forceType || null),
   );
 
+  /*
+   * Whether this offer carries GST. null means nobody has said yet.
+   *
+   * Editing keeps what the document was issued as, and raising one FROM
+   * another carries the earlier answer forward, so converting a flat quote
+   * does not silently turn it into a GST one.
+   */
+  const [nonGst, setNonGst] = useState(
+    invoice ? invoice.nonGst === true
+      : (prefill && prefill.nonGst !== undefined ? prefill.nonGst === true : null),
+  );
+
   if (!type) {
     return <InvoiceTypePicker t={t} onCancel={onClose} onPick={setType} />;
+  }
+
+  /*
+   * The quotation form used to go straight to a GST layout, so a flat-rate
+   * quote still went out with CGST and SGST rows and an HSN summary, every
+   * figure in them zero. There is no sensible default here — the shop does
+   * both — so it is asked rather than guessed.
+   */
+  if (type === 'quotation' && nonGst === null) {
+    return <QuotationGstPicker t={t} onCancel={onClose} onPick={setNonGst} />;
   }
   return (
     <NewInvoiceModal
       t={t}
       initialType={type}
+      initialNonGst={nonGst === true}
       job={job}
       party={forParty}
       invoice={invoice}
@@ -292,6 +331,52 @@ export default function CreateInvoiceFlow({
       onClose={onClose}
       onCreated={onCreated}
     />
+  );
+}
+
+/**
+ * Two cards: a quotation with GST, or one without.
+ *
+ * Deliberately the same shape as the invoice-type picker, because it is the
+ * same kind of question asked one step later, and a different-looking
+ * dialog in the middle of one flow reads as a different flow.
+ */
+function QuotationGstPicker({ onPick, onCancel, t }) {
+  const cards = [
+    { nonGst: false, icon: '🧾', titleKey: 'gstQuote', descKey: 'gstQuoteDesc', testid: 'quote-with-gst' },
+    { nonGst: true, icon: '💵', titleKey: 'flatQuote', descKey: 'flatQuoteDesc', testid: 'quote-without-gst' },
+  ];
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}>
+      <div className="card" style={{ maxWidth: 520, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }} data-testid="quote-gst-picker">
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0 }}>{t('chooseGst')}</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onCancel}
+            style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {cards.map((c) => (
+            <button
+              key={c.testid}
+              className="card"
+              data-testid={c.testid}
+              onClick={() => onPick(c.nonGst)}
+              style={{ textAlign: 'left', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--surface2)', display: 'flex', gap: 12, alignItems: 'flex-start', padding: 14 }}
+            >
+              <span style={{ fontSize: 26, lineHeight: 1 }}>{c.icon}</span>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>{t(c.titleKey)}</span>
+                <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text2)', marginTop: 3 }}>{t(c.descKey)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 12 }}>{t('gstChangeable')}</div>
+        <div className="flex gap-2" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
+          <button className="btn btn-ghost" onClick={onCancel}>{t('cancel')}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -343,7 +428,7 @@ function Row({ label, value, bold, color }) {
   );
 }
 
-function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, party: forParty, invoice, prefill }) {
+function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initialNonGst = false, job, party: forParty, invoice, prefill }) {
   const isEdit = !!invoice;
   // What the form OPENS with. Editing seeds from the invoice itself;
   // `prefill` seeds a NEW document from an existing one (a quotation
@@ -366,7 +451,24 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
   // ask for them when setting up a new vendor, so it is a tick rather than a
   // hunt through email — but only on the bills that need it, not every one.
   const [attachKyc, setAttachKyc] = useState(!!(seed && seed.attachKyc));
-  const isCash = type === 'cash';
+  /*
+   * An offer the user chose to raise without GST.
+   *
+   * Kept beside `type` because the Document Type dropdown can still be
+   * changed on the form: switching a flat quotation to a tax invoice must
+   * bring the tax back, so the flag is only honoured for the kinds that may
+   * decline GST in the first place.
+   */
+  const [nonGst, setNonGst] = useState(initialNonGst === true);
+  const noGstChosen = nonGst && gstIsOptional(type);
+
+  /*
+   * "This document charges no GST" — which is all this flag has ever meant
+   * at its eleven call sites: no Place of Supply, no tax column, no HSN
+   * summary, no CGST/SGST rows. A cash bill is one. So, now, is a quotation
+   * raised without GST.
+   */
+  const isCash = type === 'cash' || noGstChosen;
   const isQuote = type === 'quotation';
   // Goods sent, nothing billed yet. The money is priced exactly as the bill
   // will be, but asking what was RECEIVED against it is meaningless — there is
@@ -827,6 +929,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
       const agreedRate = lineRates.size === 1 ? [...lineRates][0] : (Number(billRate) || 0);
       const body = {
         type,
+        // Snapshotted on the document, so a reprint draws it the way it was
+        // sent rather than the way today's default would draw it.
+        ...(gstIsOptional(type) ? { nonGst: !!nonGst } : {}),
         // Only a quotation has a shelf life. The server defaults to 7 days.
         ...(type === 'quotation' && validDays ? { validDays: Number(validDays) } : {}),
         attachKyc,
@@ -1620,6 +1725,19 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', job, 
                 {DOC_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               </select>
             </div>
+            {/* Answered on the way in, and changeable here — somebody who
+                picks wrong should not have to throw the form away. */}
+            {gstIsOptional(type) && (
+              <div className="form-group">
+                <label>GST</label>
+                <select className="input" data-testid="quote-gst-mode"
+                  value={nonGst ? 'none' : 'gst'}
+                  onChange={(e) => setNonGst(e.target.value === 'none')}>
+                  <option value="gst">{t('gstQuote')}</option>
+                  <option value="none">{t('flatQuote')}</option>
+                </select>
+              </div>
+            )}
             {!isCash && (
               <div className="form-group">
                 <label>Place of Supply</label>
