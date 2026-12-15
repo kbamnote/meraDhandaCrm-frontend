@@ -97,6 +97,16 @@ vi.mock('../src/services/api.js', async () => {
   };
 });
 
+
+/*
+ * The day is split into tabs now, so a test has to say which pile it is
+ * looking at. The page opens on the first one that has anything in it.
+ */
+const goTo = async (b) => {
+  await waitFor(() => expect(screen.getByTestId(`bucket-${b}`)).toBeTruthy());
+  fireEvent.click(screen.getByTestId(`bucket-${b}`));
+};
+
 const { default: DailyTasksPage, parseTaskLines } = await import('../src/pages/DailyTasksPage.jsx');
 
 beforeEach(() => {
@@ -114,20 +124,29 @@ describe('Daily Tasks Module QA', () => {
     expect(out).toEqual(['Call client', 'Check vinyl stock', 'Print cards', 'Dispatch order']);
   });
 
-  it('shows today tasks, quick start, and previous pending tasks with carry forward', async () => {
+  it('opens on the work carried over, and carries it forward from there', async () => {
     renderScreen(DailyTasksPage);
+    // Not today's list: there is something here that was already late, and
+    // that is what the screen should open on.
+    await waitFor(() => expect(screen.getByText('Old pending proof')).toBeTruthy());
+    expect(screen.queryByText('Print flex banner')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('carry-all'));
+    await waitFor(() => expect(carryCalls.length).toBe(1));
+  });
+
+  it('starts a task from the to-do pile', async () => {
+    renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
-    expect(screen.getByText('Old pending proof')).toBeTruthy();
 
     fireEvent.click(screen.getAllByText(/▶ Start/)[0]);
     await waitFor(() => expect(statusCalls[0]).toEqual({ id: 'dt1', body: { status: 'in_progress' } }));
-
-    fireEvent.click(screen.getByText(/Carry Forward All to Today/));
-    await waitFor(() => expect(carryCalls.length).toBe(1));
   });
 
   it('enforces a reason for Pending / Not Completed, and saves Completed with file upload & remarks', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
 
     // Open Update Progress modal for dt1
@@ -167,6 +186,7 @@ describe('Daily Tasks Module QA', () => {
 
   it('supports copy & paste bulk assignment to multiple employees', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     fireEvent.click(screen.getByText(/Assign Tasks \(Bulk/));
     // By test id, not placeholder: the placeholder is now a prompt rather
@@ -183,6 +203,7 @@ describe('Daily Tasks Module QA', () => {
 
   it('renders management dashboard, quality feedback modal, and daily report submission', async () => {
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
 
     // Submit Daily Report modal
@@ -212,6 +233,7 @@ describe('Daily Tasks Module QA', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     try {
       renderScreen(DailyTasksPage);
+      await goTo('todo');
       await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
       const delBtns = screen.getAllByText('🗑 Delete');
       fireEvent.click(delBtns[delBtns.length - 1]);
@@ -224,6 +246,7 @@ describe('Daily Tasks Module QA', () => {
   it('allows employee to check completed sub-tasks inside a task while keeping remaining items', async () => {
     statusCalls.length = 0;
     renderScreen(DailyTasksPage);
+    await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     expect(screen.getByText(/☑ 1\/2 Done/)).toBeTruthy();
     const cb = screen.getByLabelText('Print vinyl roll');

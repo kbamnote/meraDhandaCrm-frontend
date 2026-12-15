@@ -15,6 +15,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
+/*
+ * The day is split into tabs now, so a test has to say which pile it is
+ * looking at. The page opens on the first one that has anything in it.
+ */
+const goTo = async (b) => {
+  await waitFor(() => expect(screen.getByTestId(`bucket-${b}`)).toBeTruthy());
+  fireEvent.click(screen.getByTestId(`bucket-${b}`));
+};
+
+
 const { statusCalls, mineCalls } = vi.hoisted(() => ({ statusCalls: [], mineCalls: [] }));
 
 const TASKS = [
@@ -142,6 +152,8 @@ describe('work that came from somewhere else', () => {
 
   it('marks what the employee added themselves', async () => {
     renderScreen(DailyTasksPage);
+    // Self-added and finished, so it is in the done pile.
+    await goTo('done');
     await waitFor(() => expect(screen.getByText('Fixed the plotter feed roller')).toBeTruthy());
     expect(within(cardFor('Fixed the plotter feed roller')).getByTestId('task-self')).toBeTruthy();
   });

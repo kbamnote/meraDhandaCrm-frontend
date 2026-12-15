@@ -15,7 +15,7 @@
  *    timestamps & actual time spent, quality rating & feedback, daily report
  *    status, and Carry Forward for previous pending tasks.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
@@ -49,7 +49,16 @@ const S = {
   addOwnTask:      { en: '✋ Add my own task', hi: '✋ अपना काम जोड़ें', hinglish: '✋ Add my own task' },
   addOwnPlain:     { en: 'Add my own task', hi: 'अपना काम जोड़ें', hinglish: 'Add my own task' },
   deleteSel:       { en: '🗑 Delete selected', hi: '🗑 चुने हुए मिटाएँ', hinglish: '🗑 Delete selected' },
-  allStatuses:     { en: 'All Statuses', hi: 'सभी स्थितियाँ', hinglish: 'All Statuses' },
+  bCarried:        { en: '⚠️ Carried forward', hi: '⚠️ पिछले बचे काम', hinglish: '⚠️ Carried forward' },
+  bTodo:           { en: '📋 To do', hi: '📋 करना है', hinglish: '📋 To do' },
+  bPending:        { en: '⏸ Pending', hi: '⏸ रुके हुए', hinglish: '⏸ Pending' },
+  bDone:           { en: '✓ Done', hi: '✓ हो गया', hinglish: '✓ Done' },
+  bPendingHelp:    { en: 'Started, then blocked — each one has a reason.', hi: 'शुरू हुआ, फिर अटक गया — हर एक की वजह दर्ज है।', hinglish: 'Started, then blocked — each one has a reason.' },
+  emptyCarried:    { en: 'Nothing carried over. Yesterday finished clean.', hi: 'कुछ नहीं बचा। कल का काम पूरा हुआ।', hinglish: 'Nothing carried over. Yesterday finished clean.' },
+  emptyTodo:       { en: 'Nothing left to start.', hi: 'शुरू करने को कुछ नहीं बचा।', hinglish: 'Nothing left to start.' },
+  emptyPending:    { en: 'Nothing is stuck.', hi: 'कुछ भी अटका नहीं है।', hinglish: 'Nothing is stuck.' },
+  emptyDone:       { en: 'Nothing finished yet today.', hi: 'आज अभी कुछ पूरा नहीं हुआ।', hinglish: 'Nothing finished yet today.' },
+  carryAllToday:   { en: '↪ Carry all forward to today', hi: '↪ सब आज में ले आएँ', hinglish: '↪ Carry all forward to today' },
   allDepts:        { en: 'All Departments', hi: 'सभी विभाग', hinglish: 'All Departments' },
   allEmps:         { en: 'All Employees', hi: 'सभी कर्मचारी', hinglish: 'All Employees' },
   todo:            { en: 'To do', hi: 'करना है', hinglish: 'To do' },
@@ -131,6 +140,16 @@ const STATUS_META = {
   cancelled:     { label: 'Cancelled',     badge: '' },
 };
 
+/**
+ * The four piles the day is split into, in the order they are shown.
+ *
+ * Carried work comes first because it has already been late once; done
+ * comes last because it is the one you rarely need to open.
+ */
+const BUCKETS = ['carried', 'todo', 'pending', 'done'];
+const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', done: 'bDone' };
+const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', done: 'emptyDone' };
+
 /** The four the employee answers with, in the order they are offered. */
 const OUTCOMES = ['completed', 'in_progress', 'pending', 'not_completed'];
 /** The two that mean the work did not happen, and must say why. */
@@ -202,7 +221,15 @@ export default function DailyTasksPage() {
   // reloads underneath does not resurrect a stale copy of a task.
   const [pickedIds, setPickedIds] = useState([]);
   const [date, setDate] = useState(todayStr());
-  const [statusFilter, setStatusFilter] = useState('all');
+  /*
+   * Which pile of work is on screen.
+   *
+   * This used to be a status dropdown that went back to the server on
+   * every change, so you could not see how many were stuck without
+   * first asking for them. Everything for the day is fetched once now
+   * and split here, which makes the counts on the tabs possible.
+   */
+  const [bucket, setBucket] = useState('todo');
   const [addingMine, setAddingMine] = useState(false);
   // listId -> true/false, set only for headings the user has clicked.
   // Anything untouched follows the default for the size of the day, so
@@ -214,7 +241,7 @@ export default function DailyTasksPage() {
   // Clear the per-heading overrides whenever the day on screen changes.
   // Yesterday's "I opened that one" should not decide what today's lists
   // do, and a key collision between two days' lists would be invisible.
-  useEffect(() => { setOpenOverride({}); }, [date, statusFilter, empFilter, deptFilter]);
+  useEffect(() => { setOpenOverride({}); }, [date, bucket, empFilter, deptFilter]);
 
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
@@ -263,8 +290,9 @@ export default function DailyTasksPage() {
   const loadTasks = useCallback(async () => {
     setLoading(true);
     try {
+      // No status here on purpose: the tabs split what comes back, and a
+      // tab cannot show a count for work it never asked for.
       const params = { date, includePreviousPending: 1 };
-      if (statusFilter !== 'all') params.status = statusFilter;
       if (isMgr && empFilter) params.assignedTo = empFilter;
       if (isMgr && deptFilter) params.department = deptFilter;
       const res = await dailyTasksApi.list(params);
@@ -275,7 +303,7 @@ export default function DailyTasksPage() {
     } finally {
       setLoading(false);
     }
-  }, [date, statusFilter, isMgr, empFilter, deptFilter]);
+  }, [date, isMgr, empFilter, deptFilter]);
 
   const loadDashboard = useCallback(async () => {
     if (!isMgr) return;
@@ -386,6 +414,81 @@ export default function DailyTasksPage() {
     }
     return tasks;
   }, [tasks, isMgr, tab, user?.uid]);
+
+  /*
+   * The day split four ways.
+   *
+   * 'pending' here is not 'not started' — it means somebody began the
+   * work and hit something, and the app made them say what. It sits
+   * with not_completed because both are work that did not happen for a
+   * stated reason, and both are what a manager needs to look at.
+   */
+  const buckets = useMemo(() => ({
+    carried: previousPending,
+    todo: myTasksForToday.filter((x) => x.status === 'todo' || x.status === 'in_progress'),
+    pending: myTasksForToday.filter((x) => x.status === 'pending' || x.status === 'not_completed'),
+    done: myTasksForToday.filter((x) => x.status === 'completed' || x.status === 'cancelled'),
+  }), [myTasksForToday, previousPending]);
+
+  const bucketTasks = buckets[bucket] || [];
+
+  /*
+   * How much of each list is done, counted over the whole day.
+   *
+   * The tabs cut a list in two: four of its tasks are still to do and
+   * the other thirty-three are done. Counting only what the open tab
+   * holds would head that list "0 of 4 done", which is false about the
+   * list and reads as lost work. The heading is about the list, so it
+   * is counted over the list.
+   */
+  const listProgress = useMemo(() => {
+    const by = {};
+    [...myTasksForToday, ...previousPending].forEach((x) => {
+      const k = x.listId || '_ungrouped';
+      if (!by[k]) by[k] = { done: 0, total: 0 };
+      by[k].total += 1;
+      if (x.status === 'completed') by[k].done += 1;
+    });
+    return by;
+  }, [myTasksForToday, previousPending]);
+
+  /*
+   * Open on the first pile that has something in it.
+   *
+   * BUCKETS is in the order that matters — work carried over has already
+   * been late once, done is the one you rarely need — so the first
+   * non-empty one is the right place to land.
+   *
+   * Landing on a fixed tab instead would mean a day whose work is all
+   * finished opens on an empty "To do" reading "Nothing left to start",
+   * which is indistinguishable from the page failing to load. Falling
+   * through to the last pile means the screen always opens on something
+   * real, and the counts say what is in the others.
+   *
+   * Runs once per date, not on every render, so it never drags somebody
+   * back out of a tab they chose themselves.
+   */
+  const landedOn = useRef(null);
+  useEffect(() => {
+    if (loading || landedOn.current === date) return;
+    landedOn.current = date;
+    const firstWithWork = BUCKETS.find((b) => buckets[b].length);
+    setBucket(firstWithWork || 'todo');
+  }, [date, loading, buckets]);
+
+  /*
+   * A tab the person picked themselves, which the landing rule must not
+   * undo.
+   *
+   * The tabs are on screen while the day is still loading, so a click can
+   * land before the data does. Marking the date as already-landed is what
+   * stops the rule above from firing afterwards and throwing them back to
+   * a tab they did not ask for.
+   */
+  const chooseBucket = (b) => {
+    landedOn.current = date;
+    setBucket(b);
+  };
 
   const today = todayStr();
 
@@ -501,13 +604,6 @@ export default function DailyTasksPage() {
       {tab !== 'assign' && (
         <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
-          {tab === 'my' && (
-            <select className="input" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="all">{t('allStatuses')}</option>
-              <option value="todo">{t('todo')}</option>
-              {OUTCOMES.map((k) => <option key={k} value={k}>{STATUS_META[k].label}</option>)}
-            </select>
-          )}
           {isMgr && (
             <>
               <select className="input" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => {
@@ -557,71 +653,99 @@ export default function DailyTasksPage() {
       {/* TAB 1: DAILY TASKS LIST */}
       {tab === 'my' && (
         <div>
-          {previousPending.length > 0 && (
-            <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid var(--amber, #f59e0b)' }}>
-              <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <strong style={{ fontSize: 14 }}>⚠️ Previous Pending Tasks ({previousPending.length})</strong>
-                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>{t('carriedOver')}</div>
-                </div>
-                {isMgr && (
-                  <button className="btn btn-xs btn-primary" onClick={() => carryForwardAll(previousPending.map((p) => p.id))}>
-                    ↪ Carry Forward All to Today
-                  </button>
-                )}
+          {/* The day, split four ways.
+
+              The count on each tab is the point of the change: "4 stuck"
+              and "5 carried over" are what somebody needs to see on the way
+              in, and the status dropdown this replaces could not show them
+              without being opened one value at a time. */}
+          <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 14 }} data-testid="bucket-tabs">
+            {BUCKETS.map((b) => {
+              const on = bucket === b;
+              const n = buckets[b].length;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  data-testid={`bucket-${b}`}
+                  aria-pressed={on}
+                  onClick={() => chooseBucket(b)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 7,
+                    padding: '7px 13px', borderRadius: 999, cursor: 'pointer',
+                    fontSize: 13.5, fontWeight: on ? 700 : 500,
+                    background: on ? 'var(--primary, #2563eb)' : 'var(--surface)',
+                    color: on ? '#fff' : 'var(--text2)',
+                    border: `1px solid ${on ? 'var(--primary, #2563eb)' : 'var(--border)'}`,
+                  }}
+                >
+                  <span>{t(BUCKET_LABEL[b])}</span>
+                  {/* Shown even at zero: "nothing is stuck" is information,
+                      and a count that vanishes makes you wonder instead. */}
+                  <span
+                    data-testid={`count-${b}`}
+                    style={{
+                      minWidth: 20, padding: '1px 6px', borderRadius: 999,
+                      fontSize: 11.5, fontWeight: 700, textAlign: 'center',
+                      background: on ? 'rgba(255,255,255,.22)' : 'var(--bg2, rgba(0,0,0,.06))',
+                      color: on ? '#fff' : 'var(--text3)',
+                    }}
+                  >{n}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {bucket === 'carried' && bucketTasks.length > 0 && isMgr && (
+            <div className="card" style={{ marginBottom: 14, padding: '10px 12px', borderLeft: '4px solid var(--amber, #f59e0b)' }}>
+              <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{t('carriedOver')}</div>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-primary"
+                  data-testid="carry-all"
+                  onClick={() => carryForwardAll(bucketTasks.map((p) => p.id))}
+                >{t('carryAllToday')}</button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {previousPending.map((tk) => (
-                  <TaskRow
-                    key={tk.id}
-                    task={tk}
-                    today={today}
-                    isMgr={isMgr}
-                    me={myId}
-                    onStart={() => quickStart(tk)}
-                    onDelegate={() => setDelegatingTask(tk)}
-                    onUpdate={() => setUpdatingTask(tk)}
-                    onFeedback={() => setFeedbackTask(tk)}
-                    onCarryForward={() => carryForwardAll([tk.id])}
-                    onCancel={() => cancelTask(tk)}
-                    onDelete={() => deleteTask(tk)}
-                    onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
-                    picked={pickedIds.includes(tk.id)}
-                    onPick={togglePick}
-                  />
-                ))}
-              </div>
+            </div>
+          )}
+
+          {/* Said once, above the list, rather than on every row: 'pending'
+              is a word people read as 'not started', and here it is not. */}
+          {bucket === 'pending' && bucketTasks.length > 0 && (
+            <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 10 }} data-testid="pending-help">
+              {t('bPendingHelp')}
             </div>
           )}
 
           {loading ? (
             <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('loadingTasks')}</div>
-          ) : !myTasksForToday.length ? (
-            <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>
-              No daily tasks for {date}.
+          ) : !bucketTasks.length ? (
+            <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }} data-testid="bucket-empty">
+              {t(BUCKET_EMPTY[bucket])}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {groupTasksByList(myTasksForToday).length > 1 && (
+              {groupTasksByList(bucketTasks).length > 1 && (
                 <div className="flex items-center" style={{ gap: 8, justifyContent: 'flex-end', marginBottom: -6 }}>
                   <button type="button" className="btn btn-ghost btn-xs" data-testid="lists-expand-all"
                     onClick={() => setOpenOverride(Object.fromEntries(
-                      groupTasksByList(myTasksForToday).map((g) => [g.listId || '_ungrouped', true]),
+                      groupTasksByList(bucketTasks).map((g) => [g.listId || '_ungrouped', true]),
                     ))}>{t('showAll')}</button>
                   <button type="button" className="btn btn-ghost btn-xs" data-testid="lists-collapse-all"
                     onClick={() => setOpenOverride(Object.fromEntries(
-                      groupTasksByList(myTasksForToday).map((g) => [g.listId || '_ungrouped', false]),
+                      groupTasksByList(bucketTasks).map((g) => [g.listId || '_ungrouped', false]),
                     ))}>{t('hideAll')}</button>
                 </div>
               )}
-              {groupTasksByList(myTasksForToday).map((grp) => {
-                const done = grp.tasks.filter((t) => t.status === 'completed').length;
+              {groupTasksByList(bucketTasks).map((grp) => {
                 const key = grp.listId || '_ungrouped';
+                const tally = listProgress[key] || { done: 0, total: grp.tasks.length };
                 const open = key in openOverride
                   ? openOverride[key]
                   : listsStartOpen({
-                    total: myTasksForToday.length,
-                    filtered: statusFilter !== 'all' || !!empFilter || !!deptFilter,
+                    total: bucketTasks.length,
+                    filtered: bucket !== 'todo' || !!empFilter || !!deptFilter,
                   });
                 return (
                   <div key={key} data-testid="task-list-group">
@@ -648,7 +772,7 @@ export default function DailyTasksPage() {
                         {/* Shown whether the list is open or shut: closed
                             must still answer "how much is left here?". */}
                         <span data-testid="task-list-progress" style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
-                          {done} of {grp.tasks.length} done
+                          {tally.done} of {tally.total} done
                         </span>
                         <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{open ? 'Hide' : 'Show'}</span>
                       </span>

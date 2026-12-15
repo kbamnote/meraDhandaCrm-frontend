@@ -88,8 +88,25 @@ describe('what the employee sees', () => {
     const groups = screen.getAllByTestId('task-list-group');
     expect(within(groups[0]).getByTestId('task-list-title').textContent)
       .toBe("Today's Tasks — IT & Development");
+    /*
+     * Four, not three.
+     *
+     * The to-do tab is showing three of this list's tasks and the fourth is
+     * finished, sitting in the done pile. The heading is about the LIST, so
+     * it counts the list: heading it "0 of 3" would be false about the work
+     * and would read as if the finished one had been lost.
+     */
     expect(within(groups[0]).getByTestId('task-list-progress').textContent).toBe('1 of 4 done');
-    expect(within(groups[1]).getByTestId('task-list-title').textContent).toMatch(/Added by me/);
+  });
+
+  it('keeps what the employee added themselves under its own heading', async () => {
+    renderScreen(DailyTasksPage);
+    // It is finished, so it is one tab over.
+    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('bucket-done'));
+    await waitFor(() => expect(screen.getByText('Fixed the plotter feed roller')).toBeTruthy());
+    const groups = screen.getAllByTestId('task-list-group');
+    expect(groups.some((g) => /Added by me/.test(within(g).getByTestId('task-list-title').textContent))).toBe(true);
   });
 });
 
