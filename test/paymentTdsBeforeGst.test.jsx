@@ -38,7 +38,7 @@ const PARTY = { id: 'c1', name: 'U AND I RESOURCES PVT. LTD', type: 'client' };
 // ₹16,550 taxable + 18% GST = ₹19,529 payable.
 const BILL = {
   id: 'inv1', no: 'MW-25-26-96', date: '2025-06-06',
-  total: 19529, tax: 2979, paid: 0,
+  total: 19529, tax: 2979, taxableValue: 16550, paid: 0,
   due: 19529, exGst: 16550, dueExGst: 16550, settledHere: 0,
 };
 
@@ -81,24 +81,25 @@ describe('Apply TDS takes the rate on the value before GST', () => {
     expect(screen.queryByTestId('tds-base')).toBeNull();
   });
 
-  it('a part-paid bill gets the pre-GST share of what is left, never more than is due', async () => {
-    // ₹10,000 already paid: ₹9,529 due, of which ₹8,075.42 is pre-GST — the
-    // figure the server's own (exGst × due / total) gives for this bill.
+  it('uses the full sales invoice taxable value when a bill is part-paid', async () => {
+    // Earlier payments reduce the amount due, but TDS is still calculated on
+    // the original invoice's taxable value, not the remaining taxable share.
     openBills.mockResolvedValue({
       rows: [{ ...BILL, paid: 10000, due: 9529, dueExGst: 8075.42 }], totalDue: 9529,
     });
     const select = await openTdsModal();
+    expect(screen.getByTestId('tds-base').textContent).toMatch(/16,550.*before GST/i);
     fireEvent.change(select, { target: { value: '0' } });
-    // 2% of 8,075.42 is 161.51, deducted as a whole ₹162.
+    // 2% of the full ₹16,550 taxable invoice value is ₹331.
     const v = Number(screen.getByTestId('apply-amount').value);
-    expect(v).toBe(162);
+    expect(v).toBe(331);
     expect(v).toBeLessThan(9529);
   });
 
-  it('derives the pre-GST outstanding amount when the server omits dueExGst', async () => {
-    // Older API response: total and tax are present, but the derived helper
-    // field is not. TDS still uses the taxable share, not the GST-inclusive due.
-    const { dueExGst, exGst, ...noExGst } = BILL;
+  it('derives the full invoice taxable value when an older API omits it', async () => {
+    // Older API response: total and tax are present, but neither taxableValue
+    // nor the derived helper fields are included.
+    const { dueExGst, exGst, taxableValue, ...noExGst } = BILL;
     openBills.mockResolvedValue({ rows: [noExGst], totalDue: BILL.due });
     const select = await openTdsModal();
     fireEvent.change(select, { target: { value: '0' } });
@@ -202,7 +203,7 @@ describe('A rate is deducted in whole rupees', () => {
   it('rounds a rate that lands on paise', async () => {
     // 10% of 16,550.49 is 1,655.049 → ₹1,655, and 19,529 − 1,655 = 18,874.
     openBills.mockResolvedValue({
-      rows: [{ ...BILL, exGst: 16550.49, dueExGst: 16550.49 }], totalDue: BILL.due,
+      rows: [{ ...BILL, exGst: 16550.49, dueExGst: 16550.49, taxableValue: 16550.49 }], totalDue: BILL.due,
     });
     mount();
     await waitFor(() => expect(screen.getByTestId('bill-tds')).toBeTruthy());

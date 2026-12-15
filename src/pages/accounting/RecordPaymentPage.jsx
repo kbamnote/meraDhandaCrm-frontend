@@ -776,20 +776,18 @@ export default function RecordPaymentPage() {
  */
 function ApplyToBillModal({ bill, kind, sections, onSectionsChanged, current, onClose, onApply }) {
   const isTds = kind === 'tds';
-  // What a TDS rate is taken on: the pre-GST share of what this bill still
-  // owes, which on a fully open bill is simply its taxable value. Older API
-  // responses may omit dueExGst, so derive the same share from the taxable
-  // amount (explicit exGst or total less tax) before falling back to due.
+  // TDS is based on the full invoice's taxable value, even when an earlier
+  // payment has reduced the remaining due. Older API responses may omit the
+  // explicit taxable value, so use the ex-GST value or derive it from total-tax.
   const billTotal = Number(bill.total) || 0;
-  const billTaxable = bill.exGst != null
-    ? Math.max(0, Number(bill.exGst) || 0)
+  const billTaxable = bill.taxableValue != null
+    ? Math.max(0, Number(bill.taxableValue) || 0)
+    : bill.exGst != null
+      ? Math.max(0, Number(bill.exGst) || 0)
     : bill.tax != null && billTotal > 0
-      ? Math.max(0, billTotal - (Number(bill.tax) || 0))
-      : null;
-  const derivedDueExGst = billTaxable != null && billTotal > 0
-    ? R2(Math.min(bill.due, (billTaxable * bill.due) / billTotal))
-    : bill.due;
-  const tdsBase = bill.dueExGst != null ? R2(bill.dueExGst) : derivedDueExGst;
+        ? Math.max(0, billTotal - (Number(bill.tax) || 0))
+        : Math.max(0, Number(bill.due) || 0);
+  const tdsBase = R2(billTaxable);
   // TDS is deducted in WHOLE RUPEES — that is how the certificate and the
   // challan read, and it is what keeps the receipt a round figure: ₹19,529
   // less ₹331 is ₹19,198, where an unrounded ₹330.58 would have asked the
@@ -810,9 +808,8 @@ function ApplyToBillModal({ bill, kind, sections, onSectionsChanged, current, on
     if (idx === '') return;
     const s = sections[Number(idx)];
     if (!s) return;
-    // Rates apply to the OUTSTANDING figure net of GST — what this payment is
-    // settling, less the tax that is not withheld from. Not the original
-    // total, which may be part paid already.
+    // Rates apply to the invoice's taxable value before GST, independent of
+    // how much remains outstanding on this particular receipt.
     setAmount(String(fromRate(s.defaultRate)));
   };
 
