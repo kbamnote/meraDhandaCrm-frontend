@@ -743,8 +743,15 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
   const [removing, setRemoving] = useState(false);
   // Advance held by this party, surfaced so an unapplied receipt is visible
   // rather than just quietly lowering the balance.
+  // A refund carries the same onAccount figure as the receipt it reverses, so
+  // adding every row counted the money twice: AVINASH, refunded in full, read
+  // ₹75,520 on account against a settled ledger. Money going back out unwinds
+  // the advance rather than adding to it.
   const advance = useMemo(
-    () => round2((data?.transactions || []).reduce((s, r) => s + (Number(r.onAccount) || 0), 0)),
+    () => round2((data?.transactions || []).reduce((s, r) => {
+      const amt = Number(r.onAccount) || 0;
+      return s + (r.docType === 'payment_out' ? -amt : amt);
+    }, 0)),
     [data]
   );
 
