@@ -108,6 +108,7 @@ export const S = {
   totalSales:{ en: 'Total Sales', hi: 'कुल बिक्री', hinglish: 'Total Sales' },
   totalPaid:{ en: 'Received', hi: 'प्राप्त', hinglish: 'Received' },
   totalPurchased:{ en: 'Total Purchases', hi: 'कुल खरीद', hinglish: 'Total Purchases' },
+  recvdFromParty:{ en: 'Received from them', hi: 'उनसे प्राप्त', hinglish: 'Unse Received' },
   totalExpensed:{ en: 'Paid', hi: 'भुगतान', hinglish: 'Paid' },
   // Ledger tab
   ref:      { en: 'Reference', hi: 'रेफ', hinglish: 'Reference' },
@@ -911,6 +912,9 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
             {isClient && advance > 0 && (
               <Tile label={t('onAccountTile')} value={inr(advance)} color="var(--blue, #2563EB)" />
             )}
+            {!isClient && sum.received > 0 && (
+              <Tile label={t('recvdFromParty')} value={inr(sum.received)} color="var(--blue, #2563EB)" />
+            )}
             {isClient && sum.credited > 0 && <Tile label="Credit Notes" value={inr(sum.credited)} />}
             {isClient && sum.debited > 0 && <Tile label="Debit Notes" value={inr(sum.debited)} />}
           </div>
@@ -1614,7 +1618,13 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
     // For a customer an invoice or debit note DEBITS them (they owe more) and a
     // receipt or credit note CREDITS them. A supplier is the mirror: purchases
     // CREDIT them (we owe more) and payment_out / expense DEBITS them.
-    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'payment_in', 'expense'];
+    //
+    // payment_in is a CREDIT here, with the purchases. Money the supplier sent
+    // back — a refund, or an advance — is not a bill of theirs we settled; it
+    // is theirs and still ours to account for, so it RAISES what we owe. Sat
+    // among the debits it cancelled against the bills instead, and this party
+    // read lakhs "overpaid" against a real payable.
+    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'expense'];
     const today = isoDate(new Date());
 
     let balance = round2(openingBalance || 0);
