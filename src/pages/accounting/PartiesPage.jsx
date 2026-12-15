@@ -13,8 +13,8 @@
  * Reads the SAME clients and vendors collections the rest of the CRM uses (no
  * duplication). Balances come from the ledger, not from re-adding invoices here.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -334,13 +334,12 @@ function SummaryCard({ icon, label, value, tone, testId }) {
 
 export default function PartiesPage() {
   const t = useT(S);
-  const [clients, setClients] = useState({});
-  const [vendors, setVendors] = useState({});
+  const [clients, setClients] = useState(null);
+  const [vendors, setVendors] = useState(null);
   const [vendorLedger, setVendorLedger] = useState([]);
   const [clientLedger, setClientLedger] = useState([]);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState(null);        // { type, id, name }
   const [params, setParams] = useSearchParams();
   const [partyForm, setPartyForm] = useState(null);
   const [showImport, setShowImport] = useState(false);
@@ -409,53 +408,29 @@ export default function PartiesPage() {
     return m;
   }, [vendorLedger]);
 
-  const customerRows = useMemo(() => Object.entries(clients)
+  const customerRows = useMemo(() => Object.entries(clients || {})
     .map(([id, c]) => ({ id, type: 'client', name: partyName(c), phone: partyPhone(c), gstNo: c.gstNo || c.gstin || '', category: c.category || c.accountGroup || '', balance: clientOut[id] || 0, archived: !!c.archived }))
     .filter((r) => r.name !== '—')
     .sort((a, b) => a.name.localeCompare(b.name)), [clients, clientOut]);
 
-  const supplierRows = useMemo(() => Object.entries(vendors)
+  const supplierRows = useMemo(() => Object.entries(vendors || {})
     .map(([id, v]) => ({ id, type: 'vendor', name: partyName(v), phone: partyPhone(v), gstNo: v.gstNo || v.gstin || '', category: v.category || v.accountGroup || '', balance: vendorOut[id] || vendorOut[v.name] || 0, archived: !!v.archived }))
     .filter((r) => r.name !== '—')
     .sort((a, b) => a.name.localeCompare(b.name)), [vendors, vendorOut]);
 
   const allRows = tab === 'customers' ? customerRows : tab === 'suppliers' ? supplierRows : [...customerRows, ...supplierRows];
 
-  // Re-open whoever the URL names — on a fresh load, on a shared link, and
-  // above all on Back from a document opened out of this party.
-  //
-  // The two effects below would otherwise race: on the very first pass the
-  // writer still sees sel === null and would strip the party out of the
-  // URL before the reader below had a chance to use it. So nothing is
-  // written until the incoming parameter has been resolved one way or the
-  // other — matched to a party, or found to match nobody.
+  // Keep the party in the history entry even if the other list loads first.
+  // Only an explicit selection or Back to the list changes this parameter.
   const partyParam = params.get('party');
-  const hydrated = useRef(false);
-
-  useEffect(() => {
-    if (hydrated.current) return;
-    if (!partyParam) { hydrated.current = true; return; }
-    // Searched across both lists, not the current tab: a link to a supplier
-    // must still work while the Customers tab happens to be showing.
-    const all = [...customerRows, ...supplierRows];
-    if (!all.length) return;        // parties have not arrived yet — wait
-    const hit = all.find((r) => r.id === partyParam);
-    if (hit) setSel(hit);
-    hydrated.current = true;
-  }, [partyParam, customerRows, supplierRows]);
-
-  // …and keep it written there. `replace` so that clicking down a list of
-  // parties does not bury the screen you actually came from under twenty
-  // history entries.
-  useEffect(() => {
-    if (!hydrated.current) return;
-    const current = params.get('party') || null;
-    const want = sel ? sel.id : null;
-    if (current === want) return;
+  const sel = partyParam && (customerRows.find((r) => r.id === partyParam)
+    || supplierRows.find((r) => r.id === partyParam));
+  const restoringParty = partyParam && !sel && (clients === null || vendors === null);
+  const selectParty = (id) => {
     const next = new URLSearchParams(params);
-    if (want) next.set('party', want); else next.delete('party');
+    if (id) next.set('party', id); else next.delete('party');
     setParams(next, { replace: true });
-  }, [sel, params, setParams]);
+  };
   // Inactive parties are retired, not gone: their history is still in the
   // books, so they stay one toggle away rather than disappearing.
   const inactiveCount = allRows.filter((r) => r.archived).length;
@@ -531,7 +506,10 @@ export default function PartiesPage() {
   // of the request: "after creating any party it should show its details".
   const onPartyCreated = (created, type) => {
     setPartyForm(null);
-    setSel({ id: created.id, type, name: created.name });
+    // The create response can arrive before the realtime list update.
+    const updateList = type === 'client' ? setClients : setVendors;
+    updateList((list) => ({ ...list, [created.id]: created }));
+    selectParty(created.id);
     setTab(type === 'client' ? 'customers' : 'suppliers');
   };
 
@@ -577,7 +555,8 @@ export default function PartiesPage() {
           all readable at a glance. Opening one swaps to the list-and-detail
           split below, where the narrow rail earns its place by keeping the
           other parties one click away. */}
-      {!sel && (
+      {restoringParty && <div role="status">{t('loading')}</div>}
+      {!sel && !restoringParty && (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="flex items-center" style={{ gap: 8, padding: 12, borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
             <input className="input" style={{ maxWidth: 260 }} data-testid="party-search"
@@ -617,7 +596,7 @@ export default function PartiesPage() {
                     const bv = balanceView(r.type, r.balance);
                     return (
                       <tr key={r.type + r.id} data-testid="party-row"
-                        onClick={() => setSel(r)} style={{ cursor: 'pointer' }}>
+                        onClick={() => selectParty(r.id)} style={{ cursor: 'pointer' }}>
                         <td>
                           <span style={{ fontWeight: 600, color: r.archived ? 'var(--text3)' : 'var(--text)' }}>{r.name}</span>
                           {r.archived && <span style={{ fontSize: 11, color: 'var(--text3)' }}> · Inactive</span>}
@@ -686,7 +665,7 @@ export default function PartiesPage() {
               const active = sel && sel.id === r.id && sel.type === r.type;
               const bv = balanceView(r.type, r.balance);
               return (
-                <button key={r.type + r.id} type="button" onClick={() => setSel(r)}
+                <button key={r.type + r.id} type="button" onClick={() => selectParty(r.id)}
                   style={{
                     display: 'flex', width: '100%', textAlign: 'left', alignItems: 'center', justifyContent: 'space-between',
                     gap: 8, padding: '10px 12px', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
@@ -719,7 +698,7 @@ export default function PartiesPage() {
         {/* ── Right: party detail ───────────────────────────────────────── */}
         {/* The split only renders with a party open, so there is no
             "pick one" state to show here any more — the table is that. */}
-        <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => setSel(null)}
+        <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => selectParty(null)}
           balanceRevision={balanceRevision} onAmountsChanged={refreshBalances} />
       </div>
       )}
@@ -1064,6 +1043,7 @@ export const canOpenTxn = (r) => txnTarget(r) !== null;
  */
 export function TransactionsTab({ rows, t, party, onChanged }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [range, setRange] = useState('all');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [docType, setDocType] = useState('all');
@@ -1239,7 +1219,9 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
             const st = r.status ? STATUS_STYLE[r.status] : null;
             const target = txnTarget(r);
             const openable = !!target;
-            const open = () => navigate(target);
+            const open = () => navigate(target, {
+              state: { returnTo: `${location.pathname}${location.search}` },
+            });
             return (
               <div
                 key={r.collectionName + r.id}

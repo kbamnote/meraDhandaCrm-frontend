@@ -7,7 +7,7 @@
  * be quietly wrong rather than usefully historic.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { accountingApi, describeError } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { inr } from '../../components/common/DashboardCharts';
@@ -31,6 +31,7 @@ export default function PaymentViewPage() {
   const [params] = useSearchParams();
   const id = params.get('id');
   const navigate = useNavigate();
+  const location = useLocation();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,9 +61,9 @@ export default function PaymentViewPage() {
    * back to the list it belongs to.
    */
   const goBack = () => {
-    const idx = window.history.state && window.history.state.idx;
-    if (typeof idx === 'number' && idx > 0) navigate(-1);
-    else navigate(listPath);
+    if (window.history.state?.idx > 0) return navigate(-1);
+    const returnTo = location.state?.returnTo;
+    navigate(returnTo?.startsWith('/accounting/parties?') ? returnTo : listPath, { replace: true });
   };
 
   const remove = async () => {

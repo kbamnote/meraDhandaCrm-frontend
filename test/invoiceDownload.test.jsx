@@ -124,10 +124,10 @@ describe('opening a bill from a link', () => {
     expect(breaks).toBe(1);
   });
 
-  it('goes back where you came from, not to this page’s own list', async () => {
+  it('falls back to the sales invoice list when opened without in-app history', async () => {
     await open('c1');
     fireEvent.click(screen.getByTestId('inv-back'));
-    expect(navigated).toEqual([-1]);
+    expect(navigated).toEqual(['/accounting/sales', { replace: true }]);
     // And it does not quietly swap the document out from under you.
     expect(screen.getByTestId('inv-download')).toBeTruthy();
   });

@@ -11,7 +11,7 @@
  * front, with the alternative, does not.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { accountingApi, describeError } from '../services/api';
 import ShareToChat from '../components/common/ShareToChat';
 import PurchaseDocument from '../components/common/PurchaseDocument';
@@ -25,6 +25,14 @@ export default function PurchaseViewPage() {
   // them agreeing line for line.
   const asOrder = params.get('kind') === 'order';
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo;
+  const fromParty = returnTo?.startsWith('/accounting/parties?');
+  const goBack = () => {
+    if (fromParty && window.history.state?.idx > 0) return navigate(-1);
+    const listPath = asOrder ? '/purchase-orders' : '/accounting/purchases';
+    navigate(fromParty ? returnTo : listPath, { replace: true });
+  };
   const [purchase, setPurchase] = useState(null);
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(false);
@@ -48,9 +56,8 @@ export default function PurchaseViewPage() {
     <div>
       <div className="flex items-center justify-between no-print" style={{ marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
         <div className="flex items-center" style={{ gap: 8 }}>
-          <button className="btn btn-sm btn-ghost"
-            onClick={() => navigate(asOrder ? '/accounting/purchase-orders' : '/accounting/purchases')}>
-            ← {asOrder ? 'Purchase Orders' : 'Purchases'}
+          <button className="btn btn-sm btn-ghost" onClick={goBack}>
+            ← {fromParty ? 'Back to party' : asOrder ? 'Purchase Orders' : 'Purchases'}
           </button>
           <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
             {purchase ? `${asOrder ? 'Purchase Order' : 'Purchase'} ${purchase.poNo || ''}` : (asOrder ? 'Purchase Order' : 'Purchase')}

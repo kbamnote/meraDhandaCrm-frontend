@@ -6,7 +6,7 @@
  * Same realtime pattern as TasksPage: onValue(ref(db, 'mpw/invoices')).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
 import { accountingApi, dbApi, describeError } from '../services/api';
 import ShareToChat from '../components/common/ShareToChat';
@@ -102,14 +102,15 @@ export default function InvoiceViewPage() {
   const [showPayLink, setShowPayLink] = useState(false);
   const appliedDeepLink = useRef(null);         // ?id= applied exactly once
   const navigate = useNavigate();
+  const location = useLocation();
   // A document can be opened from a bookmark or a fresh tab. In that case
   // there is no useful in-app history entry to return to, so keep Back inside
   // the accounting area instead of letting the browser land on an unrelated
   // page (or the app's root redirect).
   const backFromDocument = () => {
-    const idx = window.history.state && window.history.state.idx;
-    if (typeof idx === 'number' && idx > 0) navigate(-1);
-    else navigate('/accounting/sales', { replace: true });
+    if (window.history.state?.idx > 0) return navigate(-1);
+    const returnTo = location.state?.returnTo;
+    navigate(returnTo?.startsWith('/accounting/parties?') ? returnTo : '/accounting/sales', { replace: true });
   };
   // How many sheets to print. null = whatever the document kind does by
   // default (three for a tax invoice, one for a cash bill).
