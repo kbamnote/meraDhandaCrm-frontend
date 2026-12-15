@@ -13,9 +13,9 @@
  * Reads the SAME clients and vendors collections the rest of the CRM uses (no
  * duplication). Balances come from the ledger, not from re-adding invoices here.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ref, onValue, db } from '../../services/realtime';
+import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from '../../components/common/toast';
@@ -344,14 +344,40 @@ export default function PartiesPage() {
   const [showImport, setShowImport] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [cat, setCat] = useState('all');
+  const [balanceRevision, setBalanceRevision] = useState(0);
+
+  const refreshBalances = useCallback(() => {
+    accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
+    accountingApi.vendorLedger().then(setVendorLedger).catch(() => setVendorLedger([]));
+    setBalanceRevision((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const a = onValue(ref(db, 'mpw/clients'), (s) => setClients(s.val() || {}));
     const b = onValue(ref(db, 'mpw/vendors'), (s) => setVendors(s.val() || {}));
-    accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
-    accountingApi.vendorLedger().then(setVendorLedger).catch(() => setVendorLedger([]));
-    return () => { a(); b(); };
-  }, []);
+    refreshBalances();
+
+    // The summary endpoints are derived from several collections, so they
+    // cannot be kept current by watching clients/vendors alone. Refresh them
+    // whenever a book entry changes anywhere in this tenant.
+    const balanceCollections = new Set([
+      'invoices', 'payments', 'purchaseOrders', 'creditNotes', 'debitNotes',
+      'expenses', 'journalEntries', 'clients', 'vendors',
+    ]);
+    let timer = null;
+    const onChange = (event) => {
+      const collection = String(event?.path || '').replace(/^mpw\//, '').split('/')[0];
+      if (!balanceCollections.has(collection)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(refreshBalances, 80);
+    };
+    socket.on('data:change', onChange);
+    return () => {
+      a(); b();
+      if (timer) clearTimeout(timer);
+      socket.off('data:change', onChange);
+    };
+  }, [refreshBalances]);
 
   const clientOut = useMemo(() => {
     const m = {};
@@ -691,7 +717,8 @@ export default function PartiesPage() {
         {/* ── Right: party detail ───────────────────────────────────────── */}
         {/* The split only renders with a party open, so there is no
             "pick one" state to show here any more — the table is that. */}
-        <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => setSel(null)} />
+        <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => setSel(null)}
+          balanceRevision={balanceRevision} onAmountsChanged={refreshBalances} />
       </div>
       )}
 
@@ -702,7 +729,7 @@ export default function PartiesPage() {
 
 /* ─────────────────────────── Party detail pane ─────────────────────────── */
 
-function PartyDetail({ party, t, onBack }) {
+function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState('txns');
@@ -726,7 +753,11 @@ function PartyDetail({ party, t, onBack }) {
       .then(setData)
       .catch((e) => { setData(null); setErr(describeError(e, t('failed'))); });
   };
-  useEffect(load, [party.id, party.type]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [party.id, party.type, balanceRevision]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refreshAfterEntry = () => {
+    onAmountsChanged();
+  };
 
   const p = data?.party;
   const sum = data?.summary;
@@ -902,7 +933,7 @@ function PartyDetail({ party, t, onBack }) {
         {err && <div style={{ color: 'var(--red)', fontSize: 13, padding: 10 }}>{err}</div>}
         {!data && !err && <div style={{ color: 'var(--text3)', fontSize: 13, padding: 24 }}>{t('loading')}</div>}
         {data && tab === 'txns' && (
-          <TransactionsTab rows={data.transactions} t={t} party={party} onChanged={load} />
+          <TransactionsTab rows={data.transactions} t={t} party={party} onChanged={refreshAfterEntry} />
         )}
         {data && tab === 'profile' && <ProfileTab p={p} t={t} />}
         {data && tab === 'ledger' && (
@@ -923,7 +954,7 @@ function PartyDetail({ party, t, onBack }) {
             id: p.id, name: p.name, phone: p.phone,
             address: p.billingAddress || p.address, gstNo: p.gstNo,
           }}
-          onClose={() => { setPurchasing(false); load(); }}
+          onClose={() => { setPurchasing(false); refreshAfterEntry(); }}
         />
       )}
       {paying && (
@@ -931,7 +962,7 @@ function PartyDetail({ party, t, onBack }) {
           party={{ id: party.id, name: (p && p.name) || party.name, type: party.type }}
           isClient={isClient}
           onClose={() => setPaying(false)}
-          onDone={() => { setPaying(false); load(); }}
+          onDone={() => { setPaying(false); refreshAfterEntry(); }}
         />
       )}
       {editingParty && (
@@ -940,7 +971,7 @@ function PartyDetail({ party, t, onBack }) {
           type={editingParty.type === 'vendor' ? 'vendor' : 'client'}
           party={editingParty}
           onClose={() => setEditingParty(null)}
-          onCreated={() => { setEditingParty(null); load(); }}
+          onCreated={() => { setEditingParty(null); refreshAfterEntry(); }}
         />
       )}
       {invoiceFor && (
@@ -948,7 +979,7 @@ function PartyDetail({ party, t, onBack }) {
           party={invoiceFor.party || invoiceFor}
           forceType={invoiceFor.forceType}
           onClose={() => setInvoiceFor(null)}
-          onCreated={() => { setInvoiceFor(null); load(); }}
+          onCreated={() => { setInvoiceFor(null); refreshAfterEntry(); }}
         />
       )}
     </div>
