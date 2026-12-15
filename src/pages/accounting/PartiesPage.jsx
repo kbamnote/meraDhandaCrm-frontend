@@ -2091,7 +2091,9 @@ export function PartyFormModal({ type, t, onClose, onCreated, party: editing }) 
         onCreated(created, form.partyType);
       }
     } catch (err) {
-      setError(describeError(err, t('failed')));
+      const msg = describeError(err, t('failed'));
+      setError(msg);
+      showToast(msg, 'error');
     } finally { setSaving(false); }
   };
 
@@ -2122,6 +2124,11 @@ export function PartyFormModal({ type, t, onClose, onCreated, party: editing }) 
         </div>
 
         <div style={{ padding: 16 }}>
+          {error && (
+            <div style={{ color: 'var(--red)', background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, marginBottom: 12 }}>
+              {error}
+            </div>
+          )}
           {/* ── General Details ── */}
           <h4 style={{ fontSize: 13, fontWeight: 700, margin: '0 0 10px', color: 'var(--text2)' }}>{t('generalDetails')}</h4>
           <div style={gridCols()}>
