@@ -159,6 +159,9 @@ const STATUS_META = {
  */
 const BUCKETS = ['carried', 'todo', 'pending', 'mine', 'done'];
 const TASK_LABELS = {
+  teamTasks: { en: 'Team Tasks', hi: 'टीम के काम', gu: 'ટીમનાં કામ', mr: 'संघाची कामे', mwr: 'टीम रा काम' },
+  teamMember: { en: 'Team member', hi: 'टीम का सदस्य', gu: 'ટીમના સભ્ય', mr: 'संघाचा सदस्य', mwr: 'टीम रो सदस्य' },
+  allTeamMembers: { en: 'All reporting team members', hi: 'रिपोर्ट करने वाले सभी सदस्य', gu: 'રિપોર્ટ કરતા બધા સભ્યો', mr: 'अहवाल देणारे सर्व सदस्य', mwr: 'रिपोर्ट करण वाला सगळा सदस्य' },
   todo: { en: 'To do', hi: 'करना है', gu: 'કરવાનું', mr: 'करायचे', mwr: 'करणो है' },
   in_progress: { en: 'In Progress', hi: 'काम जारी है', gu: 'કામ ચાલુ છે', mr: 'काम सुरू आहे', mwr: 'काम चालू है' },
   completed: { en: 'Completed', hi: 'पूरा', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरो' },
@@ -325,15 +328,21 @@ export default function DailyTasksPage() {
   const [openOverride, setOpenOverride] = useState({});
   const [empFilter, setEmpFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState('');
+  const [teamMembers, setTeamMembers] = useState([]);
+  const isTeamView = tab === 'team';
+  const isTaskList = tab === 'my' || isTeamView;
+  const listViewKey = isTeamView ? `team:${date}:${teamFilter}` : date;
 
   // Clear the per-heading overrides whenever the day on screen changes.
   // Yesterday's "I opened that one" should not decide what today's lists
   // do, and a key collision between two days' lists would be invisible.
-  useEffect(() => { setOpenOverride({}); }, [date, bucket, empFilter, deptFilter]);
+  useEffect(() => { setOpenOverride({}); }, [date, bucket, empFilter, deptFilter, isTeamView, teamFilter]);
 
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadedView, setLoadedView] = useState(null);
   const [usersMap, setUsersMap] = useState({});
 
   // Modals
@@ -384,20 +393,34 @@ export default function DailyTasksPage() {
       // No status here on purpose: the tabs split what comes back, and a
       // tab cannot show a count for work it never asked for.
       const params = { date, includePreviousPending: 1 };
-      if (isMgr && empFilter) params.assignedTo = empFilter;
-      if (isMgr && deptFilter) params.department = deptFilter;
+      if (isTeamView) {
+        params.scope = 'team';
+        if (teamFilter) params.assignedTo = teamFilter;
+      } else {
+        if (isMgr && empFilter) params.assignedTo = empFilter;
+        if (isMgr && deptFilter) params.department = deptFilter;
+      }
       const res = await dailyTasksApi.list(params);
       if (request !== taskRequest.current) return;
       setTasks(res?.tasks || []);
       setPreviousPending(res?.previousPending || []);
+      setTeamMembers(res?.teamMembers || []);
+      setLoadedView(listViewKey);
     } catch (e) {
-      if (showLoading && request === taskRequest.current) {
+      if (request !== taskRequest.current) return;
+      if (isTeamView && e?.response?.status === 403) {
+        setTasks([]);
+        setPreviousPending([]);
+        setTeamFilter('');
+        setTab('my');
+      }
+      if (showLoading) {
         showToast(e?.response?.data?.error || 'Failed to load daily tasks', 'error');
       }
     } finally {
       if (request === taskRequest.current) setLoading(false);
     }
-  }, [date, isMgr, empFilter, deptFilter]);
+  }, [date, isMgr, empFilter, deptFilter, isTeamView, teamFilter, listViewKey]);
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (!isMgr) return;
@@ -445,7 +468,7 @@ export default function DailyTasksPage() {
       }, 80);
     };
     const onChange = ({ path } = {}) => {
-      if (/^(?:mpw\/)?dailyTasks(?:\/|$)/.test(path || '')) scheduleRefresh();
+      if (/^(?:mpw\/)?(?:dailyTasks|users)(?:\/|$)/.test(path || '')) scheduleRefresh();
     };
     socket.on('data:change', onChange);
     socket.on('connect', scheduleRefresh);
@@ -538,6 +561,10 @@ export default function DailyTasksPage() {
     }
     return tasks;
   }, [tasks, isMgr, tab, user?.uid]);
+  const teamIds = useMemo(() => new Set(teamMembers.map((member) => member.id)), [teamMembers]);
+  const visibleTasks = useMemo(() => isTeamView
+    ? tasks.filter((task) => teamIds.has(task.assignedTo))
+    : myTasksForToday, [isTeamView, tasks, teamIds, myTasksForToday]);
 
   /*
    * The day split four ways.
@@ -549,7 +576,7 @@ export default function DailyTasksPage() {
    */
   const buckets = useMemo(() => {
     const out = { carried: [], todo: [], pending: [], mine: [], done: [] };
-    myTasksForToday.forEach((x) => { out[bucketOf(x)].push(x); });
+    visibleTasks.forEach((x) => { out[bucketOf(x)].push(x); });
     /*
      * Work still sitting on an old date, which nobody has moved yet.
      *
@@ -558,16 +585,18 @@ export default function DailyTasksPage() {
      * Whether somebody has pressed carry-forward on it is an accident of
      * housekeeping, not a difference the person reading the list cares for.
      */
-    previousPending.forEach((x) => { if (!isClosed(x)) out.carried.push(x); });
+    previousPending.forEach((x) => {
+      if (!isClosed(x) && (!isTeamView || teamIds.has(x.assignedTo))) out.carried.push(x);
+    });
     // Oldest first: the one on its fifth morning is the one to look at.
     out.carried.sort((a, b) => String(a.originalDate || a.date || '')
       .localeCompare(String(b.originalDate || b.date || '')));
     return out;
-  }, [myTasksForToday, previousPending]);
+  }, [visibleTasks, previousPending, isTeamView, teamIds]);
 
   const bucketTasks = buckets[bucket] || [];
   const taskLabel = useT(TASK_LABELS);
-  const translation = useTaskTranslation(tab === 'dashboard' ? tasks : bucketTasks, tab === 'my' || tab === 'dashboard');
+  const translation = useTaskTranslation(tab === 'dashboard' ? tasks : bucketTasks, isTaskList || tab === 'dashboard');
 
   /*
    * The carried pile holds two different things, and only one of them can
@@ -591,14 +620,15 @@ export default function DailyTasksPage() {
    */
   const listProgress = useMemo(() => {
     const by = {};
-    [...myTasksForToday, ...previousPending].forEach((x) => {
+    [...visibleTasks, ...previousPending].forEach((x) => {
+      if (isTeamView && !teamIds.has(x.assignedTo)) return;
       const k = x.listId || '_ungrouped';
       if (!by[k]) by[k] = { done: 0, total: 0 };
       by[k].total += 1;
       if (x.status === 'completed') by[k].done += 1;
     });
     return by;
-  }, [myTasksForToday, previousPending]);
+  }, [visibleTasks, previousPending, isTeamView, teamIds]);
 
   /*
    * Open on the first pile that has something in it.
@@ -618,11 +648,11 @@ export default function DailyTasksPage() {
    */
   const landedOn = useRef(null);
   useEffect(() => {
-    if (loading || landedOn.current === date) return;
-    landedOn.current = date;
+    if (loading || loadedView !== listViewKey || landedOn.current === listViewKey) return;
+    landedOn.current = listViewKey;
     const firstWithWork = BUCKETS.find((b) => buckets[b].length);
     setBucket(firstWithWork || 'todo');
-  }, [date, loading, buckets]);
+  }, [listViewKey, loadedView, loading, buckets]);
 
   /*
    * A tab the person picked themselves, which the landing rule must not
@@ -634,7 +664,7 @@ export default function DailyTasksPage() {
    * a tab they did not ask for.
    */
   const chooseBucket = (b) => {
-    landedOn.current = date;
+    landedOn.current = listViewKey;
     setBucket(b);
   };
 
@@ -703,7 +733,7 @@ export default function DailyTasksPage() {
 
       {/* Only once something is ticked: an always-present delete bar is
           a standing invitation to an accident. */}
-      {isMgr && pickedIds.length > 0 && (
+      {isMgr && !isTeamView && pickedIds.length > 0 && (
         <div className="card" data-testid="bulk-bar"
           style={{ padding: '9px 13px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <strong data-testid="bulk-count" style={{ fontSize: 13.5 }}>{pickedIds.length} selected</strong>
@@ -725,7 +755,7 @@ export default function DailyTasksPage() {
             {taskLabel('subtitle')}
           </div>
         </div>
-        <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {!isTeamView && <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm" onClick={() => setShowReportModal(true)}
             style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}><IconLabel label={t('submitReport')} /></button>
           {/* Not gated on isMgr: the whole point is that work which never
@@ -737,12 +767,13 @@ export default function DailyTasksPage() {
               + Assign Bulk Daily Tasks
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
-        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')} ({myTasksForToday.length})</TabBtn>
+        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')}{!isTeamView && ` (${myTasksForToday.length})`}</TabBtn>
+        {teamMembers.length > 0 && <TabBtn active={isTeamView} onClick={() => setTab('team')}>{taskLabel('teamTasks')}</TabBtn>}
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>{t('weeklyReport')}</TabBtn>
         {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}><IconLabel label={t('mgmtDash')} /></TabBtn>}
@@ -752,7 +783,14 @@ export default function DailyTasksPage() {
       {tab !== 'assign' && (
         <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
-          {isMgr && (
+          {isTeamView && (
+            <select aria-label={taskLabel('teamMember')} className="input" style={{ width: 'auto' }}
+              value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}>
+              <option value="">{taskLabel('allTeamMembers')}</option>
+              {teamMembers.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </select>
+          )}
+          {isMgr && !isTeamView && (
             <>
               <select className="input" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => {
                 const nextDept = e.target.value;
@@ -771,7 +809,7 @@ export default function DailyTasksPage() {
               </select>
             </>
           )}
-          {(tab === 'my' || tab === 'dashboard') && (
+          {(isTaskList || tab === 'dashboard') && (
             <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-sm btn-ghost" onClick={translation.toggle}>
                 {taskLabel(translation.enabled ? 'original' : 'translate')}
@@ -810,7 +848,7 @@ export default function DailyTasksPage() {
       )}
 
       {/* TAB 1: DAILY TASKS LIST */}
-      {tab === 'my' && (
+      {isTaskList && (
         <div>
           {/* The day, split four ways.
 
@@ -855,7 +893,7 @@ export default function DailyTasksPage() {
             })}
           </div>
 
-          {bucket === 'carried' && stranded.length > 0 && isMgr && (
+          {bucket === 'carried' && stranded.length > 0 && isMgr && !isTeamView && (
             <div className="card" style={{ marginBottom: 14, padding: '10px 12px', borderLeft: '4px solid var(--amber, #f59e0b)' }}>
               <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{t('carriedOver')}</div>
@@ -947,7 +985,7 @@ export default function DailyTasksPage() {
                         Adding it to THIS list keeps the morning reading as
                         one list; a second assignment would show up as a
                         separate heading for the same day's work. */}
-                    {isMgr && grp.listId && open ? (
+                    {isMgr && !isTeamView && grp.listId && open ? (
                       <div style={{ marginBottom: 8 }}>
                         <button className="btn btn-xs btn-ghost" data-testid="task-list-add"
                           style={{ border: '1px dashed var(--border)' }}
@@ -964,17 +1002,17 @@ export default function DailyTasksPage() {
                           task={tk}
                           displayText={translation.display}
                           now={now}
-                          isMgr={isMgr}
+                          isMgr={isMgr && !isTeamView}
                           me={myId}
-                          onStart={() => quickStart(tk)}
-                          onDelegate={() => setDelegatingTask(tk)}
-                          onUpdate={() => setUpdatingTask(tk)}
+                          onStart={isTeamView ? undefined : () => quickStart(tk)}
+                          onDelegate={isTeamView ? undefined : () => setDelegatingTask(tk)}
+                          onUpdate={isTeamView ? undefined : () => setUpdatingTask(tk)}
                           onFeedback={() => setFeedbackTask(tk)}
                           onCancel={() => cancelTask(tk)}
                           onEdit={() => setEditingTask(tk)}
-                          onReview={() => setReviewingTask(tk)}
+                          onReview={isMgr || (isTeamView && teamIds.has(tk.assignedTo)) ? () => setReviewingTask(tk) : undefined}
                           onDelete={() => deleteTask(tk)}
-                          onToggleSubtask={(subId) => toggleSubtask(tk, subId)}
+                          onToggleSubtask={isTeamView ? undefined : (subId) => toggleSubtask(tk, subId)}
                           picked={pickedIds.includes(tk.id)}
                           onPick={togglePick}
                         />
@@ -1289,7 +1327,8 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
                   <input
                     type="checkbox"
                     checked={!!stItem.done}
-                    onChange={() => onToggleSubtask && onToggleSubtask(stItem.id)}
+                    disabled={!onToggleSubtask}
+                    onChange={() => onToggleSubtask?.(stItem.id)}
                   />
                   <span style={{ textDecoration: stItem.done ? 'line-through' : 'none', color: stItem.done ? 'var(--text3)' : 'var(--text)' }}>
                     {displayText(stItem.title)}
@@ -1371,16 +1410,16 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
               📎 {label('proofNeeded')}
             </span>
           )}
-          {tk.status === 'todo' && (
+          {onStart && tk.status === 'todo' && (
             <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
              <Icon name="Play" /> {label('start')}
             </button>
           )}
-          <button className="btn btn-xs btn-primary" onClick={onUpdate}>{t('updateProg')}</button>
+          {onUpdate && <button className="btn btn-xs btn-primary" onClick={onUpdate}>{t('updateProg')}</button>}
           {/* Verifying comes FIRST for finished work, because that is the
               manager's actual next action on a completed task — the star
               rating is a nicety, signing it off is the decision. */}
-          {isMgr && onReview && tk.status === 'completed' && (
+          {onReview && tk.status === 'completed' && (
             <button className="btn btn-xs btn-primary" data-testid="task-review" onClick={onReview}>
               {tk.reviewState === 'approved' ? '✓ Approved' : '✓ Verify'}
             </button>
@@ -2873,6 +2912,16 @@ function ReviewModal({ task, onClose, onSaved }) {
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
           {task.title} — {task.assignedToName}
         </div>
+        {(task.remarks || task.attachments?.length > 0) && (
+          <div className="card" style={{ marginBottom: 12, background: 'var(--surface2)' }}>
+            {task.remarks && <p style={{ marginBottom: 6 }}>{task.remarks}</p>}
+            {task.attachments?.map((file) => (
+              <div key={file.url}>
+                <a href={file.url} target="_blank" rel="noopener noreferrer">{file.name || 'Open work proof'}</a>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="flex" style={{ gap: 8, marginBottom: 12 }}>
           <button type="button" data-testid="review-approve"

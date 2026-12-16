@@ -133,6 +133,23 @@ describe('editing a task', () => {
 });
 
 describe('verifying finished work', () => {
+  it('lets a staff lead review completed team work without management controls', async () => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    const teamMembers = [{ id: 'u2', name: 'Ravi' }];
+    dailyTasksApi.list.mockResolvedValueOnce({ tasks: [], previousPending: [], teamMembers });
+    renderScreen(DailyTasksPage, { auth: STAFF });
+    const teamTab = await screen.findByRole('button', { name: 'Team Tasks' });
+    dailyTasksApi.list.mockResolvedValueOnce({ tasks: [{ ...BASE, status: 'completed' }], previousPending: [], teamMembers });
+    fireEvent.click(teamTab);
+    expect(await screen.findByText('Cut the acrylic')).toBeTruthy();
+    expect(dailyTasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'team' }));
+    expect(screen.queryByTestId('task-edit')).toBeNull();
+    expect(screen.queryByText('Update Progress')).toBeNull();
+    fireEvent.click(screen.getByTestId('task-review'));
+    fireEvent.click(screen.getByTestId('review-save'));
+    await waitFor(() => expect(calls.review[0]).toEqual({ id: 't1', body: { decision: 'approved', note: '' } }));
+  });
+
   it('is offered only once the task is completed', async () => {
     await show(OWNER);
     expect(screen.queryByTestId('task-review')).toBeNull();
