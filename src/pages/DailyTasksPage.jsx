@@ -181,9 +181,12 @@ const isCarried = (x) => Number(x.carryCount) > 0
  * ran it still reads seven days rather than one.
  */
 function daysRolling(x, today) {
-  const from = x.originalDate || x.carriedFromDate;
+  const from = x.originalDate || x.carriedFromDate || x.date;
   if (!from || !today) return 0;
-  const d = Math.round((new Date(today) - new Date(from)) / 86400000);
+  const completed = x.completedAt ? new Date(Number(x.completedAt) + BUSINESS_OFFSET_MS) : null;
+  const end = x.status === 'completed' && completed && Number.isFinite(completed.getTime())
+    ? completed.toISOString().slice(0, 10) : today;
+  const d = Math.round((new Date(end) - new Date(from)) / 86400000);
   return Number.isFinite(d) && d > 0 ? d : 0;
 }
 
@@ -389,6 +392,11 @@ export default function DailyTasksPage() {
     });
     return () => unsub();
   }, [loadTasks, loadDashboard, tab, isMgr]);
+
+  useEffect(() => {
+    if (tab !== 'dashboard' || !isMgr) return;
+    return onValue(ref(db, 'mpw/dailyReports'), () => loadDashboard());
+  }, [loadDashboard, tab, isMgr]);
 
   /*
    * Call the work off.
@@ -922,6 +930,7 @@ export default function DailyTasksPage() {
       {/* TAB 3: MANAGEMENT DASHBOARD */}
       {tab === 'dashboard' && isMgr && (
         <ManagementDashboardTab
+          reportDate={date}
           onOverride={grantOverride}
           data={dashData}
           loading={dashLoading}
@@ -936,7 +945,7 @@ export default function DailyTasksPage() {
         <AddMyTaskModal
           date={date}
           onClose={() => setAddingMine(false)}
-          onAdded={() => { setAddingMine(false); loadTasks(); }}
+          onAdded={() => { setAddingMine(false); loadTasks(); loadDashboard(); }}
         />
       )}
 
@@ -1928,7 +1937,7 @@ function reportMetrics(row) {
   };
 }
 
-function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride }) {
+function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride }) {
   const t = useT(S);
   const s = reportMetrics(data?.summary || {});
   const employees = (data?.employees || []).map(reportMetrics);
@@ -2053,6 +2062,9 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
           👥 Employee-wise Performance &amp; Daily Report Status ({s.period || 'daily'}: {s.from} → {s.to})
+          <div style={{ fontSize: 12, fontWeight: 400, marginTop: 4 }}>
+            Daily Report status requires a report submitted for {reportDate}. Completing a report reminder task alone does not submit a report.
+          </div>
         </div>
         <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
@@ -2202,6 +2214,9 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
   const t = useT(S);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [workType, setWorkType] = useState('self_assigned');
+  const [project, setProject] = useState('');
+  const [requestingDepartment, setRequestingDepartment] = useState('');
   const [saving, setSaving] = useState(false);
 
   const submit = async (e) => {
@@ -2209,7 +2224,8 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
     if (!title.trim()) return showToast('What did you do?', 'error');
     setSaving(true);
     try {
-      await dailyTasksApi.addMine({ date, title: title.trim(), description: description.trim() || undefined });
+      await dailyTasksApi.addMine({ date, title: title.trim(), description: description.trim() || undefined,
+        workType, project: project.trim() || undefined, requestingDepartment: requestingDepartment.trim() || undefined });
       showToast('Added to your day', 'success');
       onAdded();
     } catch (err) {
@@ -2225,12 +2241,23 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
       <form className="card" onSubmit={submit} onClick={(ev) => ev.stopPropagation()}
         style={{ width: '100%', maxWidth: 460, boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{t('addOwnPlain')}</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{workType === 'technical_support' ? 'Log technical support work' : t('addOwnPlain')}</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 0 }}>
           Something you did that was not on the assigned list — for {date}.
         </p>
+        <div className="form-group">
+          <label>Work type</label>
+          <select className="input" value={workType} onChange={(ev) => setWorkType(ev.target.value)}>
+            <option value="self_assigned">Additional self-assigned work</option>
+            <option value="technical_support">Departmental technical support</option>
+          </select>
+        </div>
+        {workType === 'technical_support' && <>
+          <div className="form-group"><label>Project *</label><input className="input" value={project} onChange={(ev) => setProject(ev.target.value)} required /></div>
+          <div className="form-group"><label>Requesting department *</label><input className="input" value={requestingDepartment} onChange={(ev) => setRequestingDepartment(ev.target.value)} required /></div>
+        </>}
         <div className="form-group">
           <label>What did you do? *</label>
           <input className="input" data-testid="my-task-title" value={title} autoFocus
@@ -2242,7 +2269,7 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
         </div>
         <div className="flex justify-end" style={{ gap: 8, marginTop: 12 }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving}>
+          <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving || (workType === 'technical_support' && (!project.trim() || !requestingDepartment.trim()))}>
             {saving ? 'Adding…' : 'Add to my day'}
           </button>
         </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
 const bulkCalls = [];
@@ -9,6 +9,7 @@ const feedbackCalls = [];
 const reportCalls = [];
 const uploadCalls = [];
 const deleteCalls = [];
+const reportListeners = new Set();
 
 vi.mock('../src/components/common/reportExport', () => ({
   default: ({ fileBase, grid }) => <output data-testid={fileBase}>{JSON.stringify(grid)}</output>,
@@ -19,6 +20,10 @@ vi.mock('../src/services/realtime.js', () => ({
   socket: { on() {}, off() {}, emit() {} },
   ref: (_db, path) => ({ path }),
   onValue: (r, cb) => {
+    if (r.path === 'mpw/dailyReports') {
+      reportListeners.add(cb);
+      return () => reportListeners.delete(cb);
+    }
     if (r.path === 'mpw/users') {
       cb({
         val: () => ({
@@ -126,6 +131,22 @@ beforeEach(() => {
 });
 
 describe('Daily Tasks Module QA', () => {
+  it('refreshes submission status when another user submits a daily report', async () => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    renderScreen(DailyTasksPage);
+    await goTo('todo');
+    fireEvent.click(screen.getByText(/Management Dashboard/));
+    await screen.findByText(/Employee-wise Performance/);
+    const people = within(screen.getByText(/Employee-wise Performance/).closest('.card'));
+    await waitFor(() => expect(people.getByText('Neha').closest('tr').textContent).toContain('Pending'));
+    const result = await dailyTasksApi.dashboard();
+    dailyTasksApi.dashboard.mockResolvedValueOnce({
+      ...result, employees: result.employees.map((e) => ({ ...e, reportSubmitted: true })),
+    });
+    await act(async () => { reportListeners.forEach((cb) => cb()); });
+    await waitFor(() => expect(people.getByText('Neha').closest('tr').textContent).toContain('Submitted'));
+  });
+
   it('parses pasted task lines cleanly', () => {
     const out = parseTaskLines('1. Call client\n- Check vinyl stock\n* [ ] Print cards\n\n2) Dispatch order');
     expect(out).toEqual(['Call client', 'Check vinyl stock', 'Print cards', 'Dispatch order']);
