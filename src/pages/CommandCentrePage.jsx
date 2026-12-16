@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * The command centre: one screen for the morning.
  *
@@ -27,8 +28,8 @@ const SEVERITY = {
 function Tile({ label, value, sub, tone }) {
   return (
     <div className="card" data-testid="cc-tile" style={{ padding: '12px 14px', minWidth: 0 }}>
-      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: .3 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: tone || 'var(--text)' }}>{value}</div>
+      <div className="crm-stat-label">{label}</div>
+      <div className="crm-stat-value" style={{ color: tone || 'var(--text)' }}>{value}</div>
       {sub ? <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{sub}</div> : null}
     </div>
   );
@@ -84,7 +85,7 @@ export default function CommandCentrePage() {
       <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 20 }}>
-            🧭 {profile?.tenantName || 'Shop'} — today
+           <Icon name="Compass" className="crm-icon-inline" />  {profile?.tenantName || 'Shop'} — today
           </h2>
           <div style={{ fontSize: 12, color: 'var(--text3)' }}>
             Everything that needs you, in one place

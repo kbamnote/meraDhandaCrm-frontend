@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * My Attendance — self-service. Punch in/out for today (with optional GPS) and
  * see your own attendance history. Punch goes through meApi.punch.
@@ -69,7 +70,7 @@ export default function MyAttendancePage() {
   return (
     <div data-legacy-id="page-my-attendance">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🕒 {t('myAttendance')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Clock" className="crm-icon-inline" /> {t('myAttendance')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{records.length} {t('total')} {t('days')} · {presentCount} {t('present')}</div>
       </div>
 

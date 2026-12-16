@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Tasks page — REFERENCE PORT.
  *
@@ -153,7 +154,7 @@ export default function TasksPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>📋 {t('taskManager')}</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="ClipboardList" className="crm-icon-inline" /> {t('taskManager')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {active.length} {t('active')} · {overdue.length} {t('overdue')} · {done.length} {t('done')}
           </div>

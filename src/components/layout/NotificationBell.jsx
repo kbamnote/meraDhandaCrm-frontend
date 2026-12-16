@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { meApi } from '../../services/api';
 import { socket } from '../../services/realtime';
 import NotificationPopups from '../common/NotificationPopups';
+import Icon from '../common/Icon';
 
 // Notification types that surface as a live popup. 'job' = new job cards (the
 // design pool broadcast + the tenant-wide "new job card" alert), which is what
@@ -138,14 +139,14 @@ function NotificationBell() {
     <div ref={rootRef} style={{ position: 'relative' }}>
       <button
         type="button"
-        className="btn btn-ghost"
+        className="btn btn-ghost notification-trigger"
         aria-label="Notifications"
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         style={{ position: 'relative', padding: '6px 8px', fontSize: '18px', lineHeight: 1 }}
       >
-        <span role="img" aria-hidden="true">🔔</span>
+        <Icon name="Bell" size={19} />
         {unread > 0 && (
           <span
             className="badge badge-red"

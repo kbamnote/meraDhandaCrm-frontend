@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Sales Admin dashboard — read-only.
  * Subscribes to mpw/sales + mpw/leads and shows summary cards (total sales ₹,
@@ -97,7 +98,7 @@ export default function SalesAdminPage() {
   return (
     <div data-legacy-id="page-sales-admin">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>📊 {t('salesAdmin')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="ChartNoAxesCombined" className="crm-icon-inline" /> {t('salesAdmin')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {saleList.length} {saleList.length === 1 ? t('saleOne') : t('saleMany')} · {leadList.length} {t('leads')}
         </div>

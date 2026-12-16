@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * HR — Payroll. Compute each staff member's salary from attendance
  * (base − absent-day deductions) and optionally generate the slips (persisted to
@@ -214,7 +215,7 @@ export default function HrPayrollPage() {
                         data-testid={`view-slip-${r.userId}`}
                         onClick={() => setSelectedRow(r)}
                       >
-                        📄 {t('viewSlip')}
+                       <Icon name="FileText" />  {t('viewSlip')}
                       </button>
                     </td>
                   </tr>

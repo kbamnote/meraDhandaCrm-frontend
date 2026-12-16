@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * My Leaves — personal self-service page.
  * Lists the caller's own leave requests via meApi.leaves() and lets them
@@ -74,7 +75,7 @@ export default function MyLeavesPage() {
     <div data-legacy-id="page-my-leaves">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>🌴 {t('myLeaves')}</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="CalendarOff" className="crm-icon-inline" /> {t('myLeaves')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {leaves.length} {leaves.length === 1 ? t('request') : t('requests')}
           </div>

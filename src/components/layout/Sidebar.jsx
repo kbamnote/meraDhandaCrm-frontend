@@ -5,6 +5,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { PERM_OF, canViewModule } from '../../config/access';
 import useStageCounts from '../../hooks/useStageCounts';
 import { prefetchRoute } from '../../utils/prefetch';
+import Icon, { IconLabel, plainIconLabel } from '../common/Icon';
 
 const SECTION_S = {
   Workspace: { en: 'Workspace', hi: 'वर्कस्पेस', hinglish: 'Workspace', gu: 'વર્કસ્પેસ', mr: 'वर्कस्पेस', mwr: 'वर्कस्पेस' },
@@ -354,7 +355,6 @@ const MODULE_OF = {
 
 // Strips the emoji/icon prefix most labels carry, so searching "job" matches
 // "📋 Job Cards" — the raw label starts with a symbol, not the word itself.
-const stripIcon = (s) => String(s || '').replace(/^[^\w]+/, '').trim();
 
 function Sidebar({ open, onClose }) {
   const { profile, tenant, isPlatformAdmin, signOut } = useAuth();
@@ -419,7 +419,7 @@ function Sidebar({ open, onClose }) {
       .map((sec) => ({ ...sec, items: sec.items.filter(canSee) }))
       .map((sec) => ({
         ...sec,
-        items: query ? sec.items.filter((item) => stripIcon(t(item.label)).toLowerCase().includes(query)) : sec.items,
+        items: query ? sec.items.filter((item) => plainIconLabel(t(item.label)).toLowerCase().includes(query)) : sec.items,
       }))
       .filter((sec) => sec.items.length > 0);
   }, [sections, canSee, query, t]);
@@ -443,13 +443,13 @@ function Sidebar({ open, onClose }) {
           {onTrial && (
             <a href="/billing" style={{ display: 'block', marginTop: 6, fontSize: 11, fontWeight: 500,
               color: tenant.expired ? '#FCA5A5' : '#FCD34D' }}>
-              {tenant.expired ? '⛔ Trial ended — upgrade' : `⏳ Trial · ${tenant.trialDaysLeft ?? 0} days left`}
+              <IconLabel label={tenant.expired ? '⛔ Trial ended — upgrade' : `⏳ Trial · ${tenant.trialDaysLeft ?? 0} days left`} />
             </a>
           )}
         </div>
         <div style={{ padding: '0 12px 8px' }}>
           <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 13, opacity: 0.6 }}>🔍</span>
+            <Icon name="Search" size={15} className="sidebar-search-icon" />
             <input
               type="text"
               value={q}
@@ -461,7 +461,7 @@ function Sidebar({ open, onClose }) {
                 padding: '7px 28px 7px 30px',
                 borderRadius: 8, border: '1px solid rgba(255,255,255,.14)',
                 background: 'rgba(255,255,255,.08)', color: '#fff',
-                fontSize: 13, outline: 'none',
+                fontSize: 13,
               }}
             />
             {q && (
@@ -474,7 +474,7 @@ function Sidebar({ open, onClose }) {
                   background: 'none', border: 'none', color: 'rgba(255,255,255,.6)', cursor: 'pointer', fontSize: 13,
                 }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             )}
           </div>
@@ -490,7 +490,7 @@ function Sidebar({ open, onClose }) {
                 style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
               >
                 <span>{t(sec.title)}</span>
-                <span style={{ fontSize: '10px', transition: 'transform 0.2s', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+                <Icon name="ChevronDown" size={13} className={isExpanded ? 'sidebar-chevron is-expanded' : 'sidebar-chevron'} />
               </div>
               {isExpanded && sec.items.map(item => (
                 <NavLink
@@ -502,7 +502,7 @@ function Sidebar({ open, onClose }) {
                   className={({ isActive }) => isActive ? 'active' : ''}
                   style={{ justifyContent: 'space-between' }}
                 >
-                  <span>{t(item.label)}</span>
+                  <IconLabel label={t(item.label)} route={item.to} />
                   {badgeFor(item.to) > 0 && (
                     <span
                       data-testid={`nav-count-${item.to}`}
@@ -533,7 +533,7 @@ function Sidebar({ open, onClose }) {
             <span style={{ fontSize: 10, opacity: .7 }}>{role || 'no role'} {custom ? `• ${custom}` : ''}</span>
           </div>
           <button className="btn btn-ghost btn-sm w-full" onClick={signOut} style={{ color: 'rgba(255,255,255,.85)' }}>
-            {t('Sign out')}
+            <Icon name="LogOut" size={15} /> {t('Sign out')}
           </button>
         </div>
       </aside>

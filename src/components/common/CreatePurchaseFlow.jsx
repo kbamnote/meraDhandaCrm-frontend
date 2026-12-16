@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * CreatePurchaseFlow — recording a supplier's bill.
  *
@@ -660,7 +661,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
                 {form.terms || '—'}
               </div>
             )}
-            <button className="btn btn-ghost btn-xs" onClick={() => setF('editingTerms', true)} style={{ padding: '4px 0' }}>✏️ Edit Terms</button>
+            <button className="btn btn-ghost btn-xs" onClick={() => setF('editingTerms', true)} style={{ padding: '4px 0' }}><Icon name="Pencil" /> Edit Terms</button>
           </div>
 
           {/* ── RIGHT COLUMN ── */}

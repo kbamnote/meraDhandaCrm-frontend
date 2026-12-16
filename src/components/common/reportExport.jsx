@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { showToast } from './toast';
+import Icon from './Icon';
 
 // ── Export helpers (CSV / Excel / PDF / Print) ──────────────────────────────
 export function downloadCsv(filename, grid) {
@@ -135,15 +136,15 @@ export default function ExportButtons({ title, grid, fileBase, size = 'sm', labe
   return (
     <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
       <button className={cls} disabled={empty}
-        onClick={() => downloadCsv(name('csv'), grid)}>{labels.csv || 'CSV'}</button>
+        onClick={() => downloadCsv(name('csv'), grid)}><Icon name="FileDown" size={14} />{labels.csv || 'CSV'}</button>
       <button className={cls} data-testid="report-email" disabled={empty || emailing}
-        onClick={send}>{emailing ? 'Sending…' : (labels.email || 'Email Excel')}</button>
+        onClick={send}><Icon name="Mail" size={14} />{emailing ? 'Sending…' : (labels.email || 'Email Excel')}</button>
       <button className={cls} data-testid="report-excel" disabled={empty}
-        onClick={() => downloadExcel(name('xlsx'), grid)}>{labels.excel || 'Download Excel'}</button>
+        onClick={() => downloadExcel(name('xlsx'), grid)}><Icon name="Download" size={14} />{labels.excel || 'Download Excel'}</button>
       <button className={cls} disabled={empty}
-        onClick={() => downloadPdf(title, grid, name('pdf'))}>{labels.pdf || 'PDF'}</button>
+        onClick={() => downloadPdf(title, grid, name('pdf'))}><Icon name="FileText" size={14} />{labels.pdf || 'PDF'}</button>
       <button className={cls} data-testid="report-print" disabled={empty}
-        onClick={() => printReport(title, grid)}>{labels.print || 'Print'}</button>
+        onClick={() => printReport(title, grid)}><Icon name="Printer" size={14} />{labels.print || 'Print'}</button>
       {children}
     </div>
   );

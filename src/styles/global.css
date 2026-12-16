@@ -5,26 +5,29 @@
    ────────────────────────────────────────────────────────────────────── */
 
 :root{
-  /* MeraDhanda brand — Rust + Deep Teal on warm cream (matches meradhanda.in) */
-  --bg:#FBF6F1;--surface:#FFFFFF;--surface2:#F4E4DF;--surface3:#ECDFD1;
-  --border:rgba(43,27,18,0.10);--border2:rgba(43,27,18,0.18);
-  --text:#2B1B12;--text2:#7A6453;--text3:#9A8472;
-  --blue:#C05621;--blue-light:#FBE7DA;--blue-dark:#A8471A;
+  /* MeraDhanda brand: ink, deep teal and copper. Tenant themes override these defaults. */
+  --bg:#F5F7F7;--surface:#FFFFFF;--surface2:#EDF2F2;--surface3:#E2EAEA;
+  --border:#DFE7E7;--border2:#C3D0D1;
+  --text:#18262A;--text2:#46595E;--text3:#597075;
+  --blue:#136461;--blue-light:#E1F1ED;--blue-dark:#104D4B;
   --green:#0F766E;--green-light:#D7EEEA;
   --amber:#92520C;--amber-light:#FEF3E2;
   --red:#B91C1C;--red-light:#FEE2E2;
   --purple:#6D28D9;--purple-light:#EDE9FE;
   --teal:#0F766E;--teal-light:#D7EEEA;
   --coral:#C05621;--coral-light:#FBE7DA;
-  --radius:10px;--radius-lg:14px;--radius-xl:18px;
-  --shadow:0 1px 3px rgba(43,27,18,0.08);
-  --shadow-md:0 4px 12px rgba(43,27,18,0.08),0 2px 4px rgba(43,27,18,0.05);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;
+  --radius:8px;--radius-lg:12px;--radius-xl:16px;
+  --shadow:0 1px 2px rgba(18,39,43,.06);
+  --shadow-md:0 10px 28px rgba(18,39,43,.10),0 2px 6px rgba(18,39,43,.06);
   --sidebar-w:240px;
   --font:'Inter',system-ui,sans-serif;
   --font-display:'Manrope','Inter',sans-serif;
-  --mono:'ui-monospace',SFMono-Regular,Menlo,monospace;
-  --sidebar-bg:#0B575D;--sidebar-text:#A7D3CE;--sidebar-text-active:#FFFFFF;
-  --sidebar-active:#0F766E;--sidebar-hover:#0D6760;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --type-caption:11px;--type-label:12px;--type-control:13px;--type-body:14px;
+  --type-subheading:17px;--type-title:23px;--type-display:28px;
+  --sidebar-bg:#142B31;--sidebar-text:#C0D1D4;--sidebar-text-active:#FFFFFF;
+  --sidebar-active:#234750;--sidebar-hover:#1C3A42;
 }
 
 /* ── 10 dashboard themes (user-switchable via Settings) ── */
@@ -40,9 +43,32 @@ body.theme-corporate{--bg:#F9FAFB;--surface:#FFFFFF;--surface2:#F3F4F6;--sidebar
 body.theme-coffee{--bg:#FAF7F2;--surface:#FFFFFF;--surface2:#F0E6D7;--sidebar-bg:#44403C;--sidebar-text:#D4C4A8;--sidebar-active:#57534E;--sidebar-hover:#4B4642;--blue:#78350F;--blue-light:#FEF3C7;--blue-dark:#44403C;}
 
 *{box-sizing:border-box;margin:0;padding:0;}
-html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeSpeed;}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:var(--type-body);line-height:1.5;-webkit-font-smoothing:antialiased;}
 a{color:inherit;text-decoration:none;}
-h1,h2,h3,h4,.sidebar-logo{font-family:var(--font-display);letter-spacing:-0.01em;}
+h1,h2,h3,h4,.sidebar-logo{font-family:var(--font-display);font-weight:700;line-height:1.25;letter-spacing:-.018em;}
+h1{font-size:var(--type-display);}
+h2,.crm-page-title{font-size:var(--type-title);}
+h3{font-size:var(--type-subheading);}
+h4{font-size:var(--type-body);}
+button,input,select,textarea{font-family:inherit;}
+body{font-variant-numeric:lining-nums tabular-nums;}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:3px;}
+.sidebar :focus-visible{outline:2px solid var(--sidebar-text-active);outline-offset:-2px;}
+.crm-icon{display:inline-block;flex:none;vertical-align:-.16em;transition:transform .16s ease,color .16s ease;}
+.crm-icon-inline{margin-inline-end:.3em;}
+.crm-icon-label{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0;}
+.crm-icon-selected{fill:currentColor;color:var(--amber);}
+.crm-panel-heading{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--surface2);font-size:var(--type-control);font-weight:650;}
+.crm-stat-label{font-size:var(--type-label);font-weight:550;line-height:1.4;color:var(--text2);}
+.crm-stat-value{font-family:var(--font-display);font-size:var(--type-display);font-weight:750;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere;}
+:is(.btn,.sidebar nav a):not(:disabled):hover .crm-icon{transform:translateY(-1px);}
+:is(.btn,.sidebar nav a):not(:disabled):active .crm-icon{transform:scale(.94);}
+.sidebar-search-icon{position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sidebar-text);}
+.sidebar-chevron.is-expanded{transform:rotate(180deg);}
+.language-picker{position:relative;display:inline-flex;align-items:center;flex-shrink:0;}
+.language-picker>.crm-icon{position:absolute;inset-inline-start:10px;pointer-events:none;color:var(--text2);}
+.language-picker>.input{width:auto;padding:6px 24px 6px 31px;cursor:pointer;}
+.notification-trigger[aria-expanded="true"]{background:var(--blue-light);color:var(--blue-dark);}
 .btn-primary:hover{background:var(--blue-dark);}
 
 /* ── Layout ── */
@@ -52,17 +78,19 @@ h1,h2,h3,h4,.sidebar-logo{font-family:var(--font-display);letter-spacing:-0.01em
    `contain:layout style` limits the scope of style recalcs to the sidebar. */
 .sidebar{width:var(--sidebar-w);background:var(--sidebar-bg);color:var(--sidebar-text);position:fixed;top:0;left:0;height:100vh;display:flex;flex-direction:column;z-index:50;overflow-y:auto;transition:transform .22s cubic-bezier(0.4,0,0.2,1);will-change:transform;contain:layout style;}
 .sidebar-logo{padding:18px 20px;font-weight:600;font-size:15px;color:var(--sidebar-text-active);display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,0.06);}
-.sidebar nav{padding:8px 0;}
+.sidebar nav{padding:var(--space-2) var(--space-2);}
 .sidebar a{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:13px;color:var(--sidebar-text);border-left:3px solid transparent;}
 .sidebar a:hover{background:var(--sidebar-hover);}
 .sidebar a.active{background:var(--sidebar-active);color:var(--sidebar-text-active);border-left-color:var(--sidebar-text-active);}
-.sidebar-section-title{padding:14px 18px 4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.45);}
+.sidebar nav a{padding:8px 10px;border-radius:var(--radius);font-weight:550;margin-bottom:2px;}
+.sidebar nav a.active{font-weight:650;}
+.sidebar-section-title{padding:14px 10px 6px;font-size:var(--type-caption);font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--sidebar-text);}
 .sidebar-section-title:hover{color:rgba(255,255,255,.75);}
 
 .main-area{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh;}
 .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;}
-.topbar h1{font-size:16px;font-weight:600;}
-.page-content{padding:24px;flex:1;}
+.topbar h1{font-size:var(--type-subheading);font-weight:700;}
+.page-content{padding:var(--space-6);flex:1;}
 .menu-toggle{display:none;background:none;border:none;cursor:pointer;padding:8px;color:var(--text);font-size:20px;}
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:49;}
 
@@ -115,6 +143,15 @@ h1,h2,h3,h4,.sidebar-logo{font-family:var(--font-display);letter-spacing:-0.01em
 table.crm-table{width:100%;border-collapse:collapse;}
 .crm-table th,.crm-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px;}
 .crm-table th{background:var(--surface2);font-weight:600;color:var(--text2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
+.crm-table th,.crm-table td{font-variant-numeric:lining-nums tabular-nums;}
+.form-group label{font-size:var(--type-label);font-weight:600;}
+.btn{font-weight:600;}
+.input:focus-visible{outline:2px solid var(--blue);outline-offset:1px;}
+@media(prefers-reduced-motion:reduce){
+  .crm-icon{transition:none;}
+  :is(.btn,.sidebar nav a):not(:disabled):hover .crm-icon,
+  :is(.btn,.sidebar nav a):not(:disabled):active .crm-icon{transform:none;}
+}
 
 .flex{display:flex;}
 .flex-1{flex:1;}

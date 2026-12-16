@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * My Salary — personal self-service page.
  * Lists the caller's own salary slips via meApi.payroll().
@@ -70,7 +71,7 @@ export default function MySalaryPage() {
   return (
     <div data-legacy-id="page-my-salary">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>💰 {t('mySalary')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Wallet" className="crm-icon-inline" /> {t('mySalary')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {slips.length} {slips.length === 1 ? t('slip') : t('slips')}
           {slips.length ? <> · {t('totalNetPaid')} {inr(totalNet)}</> : null}

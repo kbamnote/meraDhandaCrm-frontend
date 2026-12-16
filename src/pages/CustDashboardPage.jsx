@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
@@ -41,7 +42,7 @@ export default function CustDashboardPage() {
   return (
     <div data-legacy-id="page-cust-dashboard">
       <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>
-        👋 {t('welcome')}{profile?.name ? `, ${profile.name}` : ''}
+       <Icon name="Hand" className="crm-icon-inline" />  {t('welcome')}{profile?.name ? `, ${profile.name}` : ''}
       </h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
         {t('subtitle')}

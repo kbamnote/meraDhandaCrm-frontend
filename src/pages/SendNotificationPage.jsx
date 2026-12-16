@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Tenant owner/admin → Send Notification to their own staff. Composes an
  * announcement and delivers it three ways at once (handled server-side by
@@ -105,7 +106,7 @@ export default function SendNotificationPage() {
   return (
     <div data-legacy-id="page-send-notification">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🔔 Send Notification</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Bell" className="crm-icon-inline" /> Send Notification</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>Send an announcement to your team</div>
       </div>
 

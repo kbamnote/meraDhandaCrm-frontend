@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Company Settings — admin/superadmin/owner editable company profile.
  *
@@ -91,7 +92,7 @@ function BrandingSection({ canEdit, tenant, refreshTenant }) {
 
   return (
     <div className="card mb-4" style={{ maxWidth: 560 }}>
-      <h3 style={{ marginBottom: 12 }}>🎨 Branding</h3>
+      <h3 style={{ marginBottom: 12 }}><Icon name="Palette" className="crm-icon-inline" /> Branding</h3>
       <div className="form-group">
         <label>Logo</label>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -174,7 +175,7 @@ function GeofenceSection({ canEdit, tenant, refreshTenant }) {
 
   return (
     <div className="card mb-4" style={{ maxWidth: 560 }}>
-      <h3 style={{ marginBottom: 4 }}>📍 Attendance geofence</h3>
+      <h3 style={{ marginBottom: 4 }}><Icon name="MapPin" className="crm-icon-inline" /> Attendance geofence</h3>
       <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>
         When enabled, staff can only punch in/out from the mobile app within this radius of the office (a small GPS-accuracy tolerance is added). Stand at your shop and tap “Use my current location”.
       </div>
@@ -459,7 +460,7 @@ export default function CompanySettingsPage() {
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
-        <h3 style={{ fontSize: 15, marginBottom: 10 }}>🏦 Bank Details</h3>
+        <h3 style={{ fontSize: 15, marginBottom: 10 }}><Icon name="Landmark" className="crm-icon-inline" /> Bank Details</h3>
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
           Shown on every invoice so customers know where to pay.
         </div>
@@ -486,7 +487,7 @@ export default function CompanySettingsPage() {
 
         <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
         <div className="flex items-center justify-between" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-          <h3 style={{ fontSize: 15, margin: 0 }}>💵 Non-GST Bill Bank Details (Optional)</h3>
+          <h3 style={{ fontSize: 15, margin: 0 }}><Icon name="Banknote" className="crm-icon-inline" /> Non-GST Bill Bank Details (Optional)</h3>
           {canEdit && bankAccounts.length > 0 && (
             <select
               className="input"
@@ -543,7 +544,7 @@ export default function CompanySettingsPage() {
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
-        <h3 style={{ fontSize: 15, marginBottom: 10 }}>🧾 Invoicing</h3>
+        <h3 style={{ fontSize: 15, marginBottom: 10 }}><Icon name="ReceiptText" className="crm-icon-inline" /> Invoicing</h3>
         <div className="form-group">
           <label>Authorized Signatory</label>
           <input className="input" placeholder={form.name || 'Defaults to company name'} value={form.authorizedSignatory} onChange={(e) => setField('authorizedSignatory', e.target.value)} disabled={!canEdit} />

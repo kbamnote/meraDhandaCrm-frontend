@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Work Calendar — weekly offs, festival holidays and paid leave limits.
  *
@@ -103,7 +104,7 @@ export default function WorkCalendarPage() {
 
   return (
     <div data-legacy-id="page-work-calendar">
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>🗓 Work Calendar</h2>
+      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}><Icon name="CalendarDays" className="crm-icon-inline" /> Work Calendar</h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 18 }}>
         Which days the shop is shut, which festivals it closes for, and how much paid leave each type carries.
         These decide what counts as a payable day.

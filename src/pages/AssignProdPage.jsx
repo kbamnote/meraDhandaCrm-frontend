@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Assign to Production — lists jobs not yet in production and lets an
  * admin/superadmin/owner push them into the production queue.
@@ -67,7 +68,7 @@ export default function AssignProdPage() {
   return (
     <div data-legacy-id="page-assign-prod">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🏭 {t('assignToProduction')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Factory" className="crm-icon-inline" /> {t('assignToProduction')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {pending.length} {pending.length === 1 ? t('jobOne') : t('jobMany')} {t('awaitingProduction')}
         </div>

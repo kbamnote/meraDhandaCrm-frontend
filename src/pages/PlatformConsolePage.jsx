@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Platform super-admin console — manage ALL tenants (MeraDhanda staff only).
  * Lists every company on the platform with plan/trial/status + actions to
@@ -200,7 +201,7 @@ export default function PlatformConsolePage() {
                           ? <button className="btn btn-success btn-xs" onClick={() => act(tn.id, { status: 'active' }, t('reactivated'))}>{t('activate')}</button>
                           : <button className="btn btn-danger btn-xs" onClick={() => act(tn.id, { status: 'suspended' }, t('suspended'))}>{t('suspend')}</button>}
                         <button className="btn btn-ghost btn-xs" onClick={() => act(tn.id, { plan: 'pro', status: 'active' }, t('markedPaid'))}>{t('markPaid')}</button>
-                        <button className="btn btn-ghost btn-xs" onClick={() => navigate(`/company/${tn.id}`)}>👁 {t('view')}</button>
+                        <button className="btn btn-ghost btn-xs" onClick={() => navigate(`/company/${tn.id}`)}><Icon name="Eye" /> {t('view')}</button>
                       </div>
                     </td>
                   </tr>
@@ -236,7 +237,7 @@ function BroadcastModal({ t, onClose }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <form className="card" onSubmit={submit} style={{ maxWidth: 420, width: '100%' }}>
-        <h3 style={{ marginBottom: 12 }}>📢 {t('broadcastTitle')}</h3>
+        <h3 style={{ marginBottom: 12 }}><Icon name="Megaphone" className="crm-icon-inline" /> {t('broadcastTitle')}</h3>
         <div className="form-group"><label>{t('fldBroadcastTitle')}</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required /></div>
         <div className="form-group"><label>{t('fldBroadcastBody')}</label><textarea className="input" rows={5} value={body} onChange={(e) => setBody(e.target.value)} required /></div>
         <div className="flex gap-2 mt-2">
@@ -269,7 +270,7 @@ function NewBusinessModal({ t, onClose, onDone }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <form className="card" onSubmit={submit} style={{ maxWidth: 420, width: '100%' }}>
-        <h3 style={{ marginBottom: 12 }}>🏢 {t('createBusiness')}</h3>
+        <h3 style={{ marginBottom: 12 }}><Icon name="Building2" className="crm-icon-inline" /> {t('createBusiness')}</h3>
         <div className="form-group"><label>{t('fldCompany')}</label><input className="input" value={f.companyName} onChange={(e) => set('companyName', e.target.value)} autoFocus required /></div>
         <div className="form-group"><label>{t('fldOwner')}</label><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
         <div className="form-group"><label>{t('fldEmail')}</label><input className="input" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} required /></div>

@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * The accountant's chase list (#17).
  *
@@ -97,7 +98,7 @@ export default function PaymentRemindersPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 22, marginBottom: 2 }}>📞 Payment Follow-ups</h1>
+      <h1 style={{ fontSize: 22, marginBottom: 2 }}><Icon name="Phone" className="crm-icon-inline" /> Payment Follow-ups</h1>
       <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
         Oldest money first. Recording what was said keeps the next call from starting over.
       </p>

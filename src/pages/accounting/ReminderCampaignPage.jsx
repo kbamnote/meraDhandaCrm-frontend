@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Automatic payment reminders (#14, #15, #16).
  *
@@ -90,7 +91,7 @@ export default function ReminderCampaignPage() {
     <div style={{ padding: 16 }}>
       <div className="flex items-center justify-between mb-3" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h1 style={{ fontSize: 21, margin: 0 }}>🔔 Automatic Payment Reminders</h1>
+          <h1 style={{ fontSize: 21, margin: 0 }}><Icon name="Bell" className="crm-icon-inline" /> Automatic Payment Reminders</h1>
           <p style={{ fontSize: 13, color: 'var(--text3)', margin: '2px 0 0' }}>
             What would go out today. Nothing is sent until you press send.
           </p>

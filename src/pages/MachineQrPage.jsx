@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Machines, their service stickers, and what engineers have filed (#8–#11).
  *
@@ -125,7 +126,7 @@ export default function MachineQrPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 1000, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 22, marginBottom: 4 }}>🔧 Machine Service QR</h1>
+      <h1 style={{ fontSize: 22, marginBottom: 4 }}><Icon name="Wrench" className="crm-icon-inline" /> Machine Service QR</h1>
       <p style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>
         Put a sticker on a machine and a service engineer can file their report by scanning it —
         no login, verified by the mobile number you already hold for them.
@@ -181,7 +182,7 @@ export default function MachineQrPage() {
               <div style={{ marginTop: 14, textAlign: 'center', borderTop: '1px solid #e5e7eb', paddingTop: 14 }}>
                 <div data-testid="qr-image" dangerouslySetInnerHTML={{ __html: qrSvg }} />
                 <div style={{ fontSize: 11, color: '#6b7280', wordBreak: 'break-all', margin: '8px 0' }}>{serviceUrl}</div>
-                <button className="btn" data-testid="print-sticker" onClick={printSticker}>🖨 Print the sticker</button>
+                <button className="btn" data-testid="print-sticker" onClick={printSticker}><Icon name="Printer" /> Print the sticker</button>
                 <div style={{ fontSize: 11, color: '#92400e', marginTop: 8 }}>
                   Print this now — the code is shown only once.
                 </div>

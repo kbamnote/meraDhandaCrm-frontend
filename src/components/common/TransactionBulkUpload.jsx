@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * Historical sales import — for migrating invoices off another system.
  *
@@ -124,7 +125,7 @@ export default function TransactionBulkUpload({ onImported }) {
   return (
     <div>
       <div className="flex" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="btn btn-sm btn-ghost" onClick={downloadSample}>⬇️ Download sample sheet</button>
+        <button className="btn btn-sm btn-ghost" onClick={downloadSample}><Icon name="Download" /> Download sample sheet</button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={onFile} style={{ fontSize: 12.5 }} disabled={busy} />
         {fileName && <span style={{ fontSize: 12, color: 'var(--text3)' }}>{fileName}</span>}
       </div>

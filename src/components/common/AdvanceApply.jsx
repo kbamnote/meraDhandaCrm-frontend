@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * Apply for a salary advance, and watch what happened to the ones you asked for.
  *
@@ -106,7 +107,7 @@ export default function AdvanceApply() {
   return (
     <div className="card" style={{ marginBottom: 14 }} data-testid="advance-card">
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>💰 {t('title')}</h3>
+        <h3 style={{ margin: 0, fontSize: 15 }}><Icon name="Wallet" className="crm-icon-inline" /> {t('title')}</h3>
         {!open && canApply && (
           <button className="btn btn-sm btn-primary" data-testid="advance-apply" onClick={() => setOpen(true)}>
             {t('apply')}

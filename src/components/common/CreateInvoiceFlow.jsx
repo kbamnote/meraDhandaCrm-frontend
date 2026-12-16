@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * CreateInvoiceFlow — reusable "create an invoice" experience shared by the
  * Accounting page (+ New invoice) and the Dispatch card (📝 Create Invoice).
@@ -1646,7 +1647,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 {form.terms || '—'}
               </div>
             )}
-            <button className="btn btn-ghost btn-xs" onClick={() => setF('editingTerms', true)} style={{ padding: '4px 0' }}>✏️ Edit Terms</button>
+            <button className="btn btn-ghost btn-xs" onClick={() => setF('editingTerms', true)} style={{ padding: '4px 0' }}><Icon name="Pencil" /> Edit Terms</button>
 
             {defaults?.bank?.accountNumber && (
               <div style={{ marginTop: 14 }}>

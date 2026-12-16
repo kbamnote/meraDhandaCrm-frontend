@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Parties — unified Customers + Suppliers on /accounting/parties.
  *
@@ -321,11 +322,11 @@ export function balanceView(type, balance) {
 function SummaryCard({ icon, label, value, tone, testId }) {
   return (
     <div className="card" data-testid={testId} style={{ padding: '14px 16px' }}>
-      <div style={{ fontSize: 12.5, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span aria-hidden="true">{icon}</span>{label}
+      <div className="crm-stat-label crm-icon-label">
+        <Icon glyph={icon} />{label}
       </div>
-      <div data-testid={testId ? `${testId}-value` : undefined}
-        style={{ fontSize: 24, fontWeight: 700, marginTop: 4, color: tone }}>
+      <div className="crm-stat-value" data-testid={testId ? `${testId}-value` : undefined}
+        style={{ marginTop: 4, color: tone }}>
         {value}
       </div>
     </div>
@@ -830,19 +831,19 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
             {isClient && balance > 0 && (
               <button className="btn btn-sm" onClick={remind}
                 style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)' }}>
-                💬 {t('sendReminder')}
+               <Icon name="MessageSquare" />  {t('sendReminder')}
               </button>
             )}
             <button className="btn btn-sm" onClick={() => setPaying(true)}
               style={{ background: 'rgba(37,99,235,.12)', color: 'var(--blue, #2563EB)', border: '1px solid rgba(37,99,235,.35)' }}>
-              💰 {isClient ? t('paymentIn') : t('paymentOut')}
+             <Icon name="Wallet" />  {isClient ? t('paymentIn') : t('paymentOut')}
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setEditingParty(p)}>
-              ✏️ {t('editDetails')}
+             <Icon name="Pencil" />  {t('editDetails')}
             </button>
             {p && p.archived ? (
               <button className="btn btn-sm btn-ghost" onClick={reactivate} disabled={removing}
-                data-testid="party-reactivate">↩ Make active</button>
+                data-testid="party-reactivate"><Icon name="CornerUpLeft" /> Make active</button>
             ) : (
               <button className="btn btn-sm btn-ghost" style={{ color: 'var(--red)' }}
                 onClick={removeParty} disabled={removing} data-testid="party-delete">
@@ -854,21 +855,21 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
                 <button className="btn btn-sm" data-testid="party-create-quotation"
                   onClick={() => setInvoiceFor({ party: p, forceType: 'quotation' })}
                   style={{ background: 'rgba(192,86,33,.12)', color: 'var(--blue, #C05621)', border: '1px solid rgba(192,86,33,.35)' }}>
-                  📄 {t('createQuotation')}
+                 <Icon name="FileText" />  {t('createQuotation')}
                 </button>
                 <button className="btn btn-primary btn-sm" data-testid="party-create-invoice"
                   onClick={() => setInvoiceFor({ party: p })}>
-                  🧾 {t('createInvoice')}
+                 <Icon name="ReceiptText" />  {t('createInvoice')}
                 </button>
               </>
             ) : (
               <>
                 <button className="btn btn-ghost btn-sm" data-testid="party-create-purchase-order"
                   onClick={() => setOrdering(true)}>
-                  📝 {t('createPurchaseOrder')}
+                 <Icon name="FilePenLine" />  {t('createPurchaseOrder')}
                 </button>
                 <button className="btn btn-primary btn-sm" onClick={() => setPurchasing(true)}>
-                  📦 {t('createPurchase')}
+                 <Icon name="Package" />  {t('createPurchase')}
                 </button>
               </>
             )}
@@ -2426,7 +2427,7 @@ export function PartyFormModal({ type, t, onClose, onCreated, party: editing }) 
                 </div>
                 <button type="button" className="btn btn-xs btn-ghost" style={{ marginTop: 8, color: 'var(--red)' }}
                   onClick={() => setForm((f) => ({ ...f, bankAccounts: f.bankAccounts.filter((_, idx) => idx !== i) }))}>
-                  🗑 {t('remove')}
+                 <Icon name="Trash2" />  {t('remove')}
                 </button>
               </div>
             ))}

@@ -16,6 +16,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
 import { loadFavourites, toggleFavourite } from '../../components/common/ReportShell';
+import Icon from '../../components/common/Icon';
 
 const S = {
   title:    { en: 'Reports', hi: 'रिपोर्ट', hinglish: 'Reports', gu: 'રિપોર્ટ', mr: 'अहवाल', mwr: 'रिपोर्ट' },
@@ -145,7 +146,7 @@ export default function ReportsHubPage() {
       data-testid="report-star"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setFavs(new Set(toggleFavourite(r.key))); }}>
       <span style={{ color: favs.has(r.key) ? 'var(--amber)' : 'var(--text3)' }}>
-        {favs.has(r.key) ? '★' : '☆'}
+        <Icon name="Star" size={15} className={favs.has(r.key) ? 'crm-icon-selected' : ''} />
       </span>
     </button>
   );
@@ -169,14 +170,15 @@ export default function ReportsHubPage() {
     if (!reports.length) return null;
     return (
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '10px 12px', background: 'var(--surface2)', fontWeight: 600, fontSize: 13 }}>
-          {icon} {title}
+        <div className="crm-panel-heading">
+          <Icon glyph={icon} /> {title}
         </div>
         {shown.map((r) => <Row key={r.key} r={r} />)}
         {reports.length > COLLAPSED && (
           <button className="btn btn-ghost btn-xs" style={{ margin: 8 }}
             onClick={() => setExpanded((e) => ({ ...e, [groupKey]: !e[groupKey] }))}>
-            {expanded[groupKey] ? `${t('seeLess')} ▲` : `${t('seeAll')} (${reports.length}) ▼`}
+            {expanded[groupKey] ? t('seeLess') : `${t('seeAll')} (${reports.length})`}
+            <Icon name="ChevronDown" size={13} className={expanded[groupKey] ? 'sidebar-chevron is-expanded' : ''} />
           </button>
         )}
       </div>
@@ -190,7 +192,7 @@ export default function ReportsHubPage() {
 
   return (
     <div data-legacy-id="page-reports-hub">
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 12 }}>{t('title')}</h2>
 
       <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <span style={{ fontSize: 13, color: 'var(--text2)' }}>{t('filterBy')}</span>
@@ -201,7 +203,7 @@ export default function ReportsHubPage() {
             onClick={() => toggleChip(f.key)}>{f.label}</button>
         ))}
         <input className="input" style={{ maxWidth: 220, marginLeft: 'auto' }}
-          placeholder={`🔍 ${t('find')}`} value={q} data-testid="report-search"
+          placeholder={t('find')} value={q} data-testid="report-search"
           onChange={(e) => setQ(e.target.value)} />
       </div>
 

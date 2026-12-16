@@ -3,6 +3,7 @@
  * dashboards: KPI cards, a labeled horizontal bar list, and a vertical column
  * chart. All use the app's CSS variables so dark mode + branding apply.
  */
+import Icon from './Icon';
 /**
  * Money, in full, with Indian grouping: ₹4,900 — never ₹4.9k.
  *
@@ -39,7 +40,7 @@ export function inrCompact(n) {
 export function DashHeader({ title, subtitle }) {
   return (
     <div style={{ marginBottom: 16 }}>
-      <h2 style={{ fontSize: 22, fontWeight: 700 }}>{title}</h2>
+      <h2 className="crm-page-title">{title}</h2>
       {subtitle ? <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{subtitle}</div> : null}
     </div>
   );
@@ -81,13 +82,14 @@ export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
       onMouseEnter={clickable ? (e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,.10)'; } : undefined}
       onMouseLeave={clickable ? (e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; } : undefined}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-        {icon ? <span style={{ fontSize: 16, flexShrink: 0 }}>{icon}</span> : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {icon ? <Icon glyph={icon} /> : null}
         <div
+          className="crm-stat-value"
           data-testid="kpi-value"
           title={String(value ?? '')}
           style={{
-            fontSize: kpiFontSize(value), fontWeight: 800, color: color || 'var(--text)', lineHeight: 1.1,
+            fontSize: kpiFontSize(value), color: color || 'var(--text)',
             minWidth: 0,
             // Last resort on a very narrow screen: wrap inside the card rather
             // than spill out of it.
@@ -97,7 +99,7 @@ export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
           {value}
         </div>
       </div>
-      <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{label}</div>
+      <div className="crm-stat-label" style={{ marginTop: 4 }}>{label}</div>
       {sub ? <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>{sub}</div> : null}
     </div>
   );

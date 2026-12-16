@@ -168,7 +168,7 @@ describe('Daily Tasks Module QA', () => {
     await goTo('todo');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
 
-    fireEvent.click(screen.getAllByText(/▶ Start/)[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Start' })[0]);
     await waitFor(() => expect(statusCalls[0]).toEqual({ id: 'dt1', body: { status: 'in_progress' } }));
   });
 
@@ -282,7 +282,7 @@ describe('Daily Tasks Module QA', () => {
       renderScreen(DailyTasksPage);
       await goTo('todo');
       await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
-      const delBtns = screen.getAllByText('🗑 Delete');
+      const delBtns = screen.getAllByRole('button', { name: 'Delete' });
       fireEvent.click(delBtns[delBtns.length - 1]);
       await waitFor(() => expect(deleteCalls).toContain('dt1'));
     } finally {

@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Delivery Challan — the list.
  *
@@ -186,7 +187,7 @@ export default function DeliveryChallansPage() {
                     <button className="btn btn-xs" data-testid="dc-view-row"
                       title="Open this delivery challan"
                       style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
-                      onClick={() => open(r)}>👁 {t('view')}</button>
+                      onClick={() => open(r)}><Icon name="Eye" /> {t('view')}</button>
                     {r.status === 'converted' ? (
                       <span style={{ fontSize: 12, color: 'var(--text3)', marginRight: 4 }}>
                         {t('billedAs')} <b>{r.convertedToInvoiceNo}</b>
@@ -198,11 +199,11 @@ export default function DeliveryChallansPage() {
                         <button className="btn btn-xs" data-testid="dc-to-invoice-row"
                           title="Raise the GST tax invoice for these goods"
                           style={{ marginRight: 4, background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 12 }}
-                          onClick={() => convert(r, 'invoice')}>🧾 {t('gstShort')}</button>
+                          onClick={() => convert(r, 'invoice')}><Icon name="ReceiptText" /> {t('gstShort')}</button>
                         <button className="btn btn-xs" data-testid="dc-to-cash-row"
                           title="Raise a non-GST bill for these goods"
                           style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
-                          onClick={() => convert(r, 'cash')}>💵 {t('nonGstShort')}</button>
+                          onClick={() => convert(r, 'cash')}><Icon name="Banknote" /> {t('nonGstShort')}</button>
                       </>
                     )}
                     <button className="btn btn-ghost btn-xs" data-testid="dc-menu"
@@ -215,7 +216,7 @@ export default function DeliveryChallansPage() {
                           padding: 4, minWidth: 200, textAlign: 'left',
                         }}>
                           <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                            onClick={() => open(r)}>👁 {t('view')}</button>
+                            onClick={() => open(r)}><Icon name="Eye" /> {t('view')}</button>
                           {r.status === 'converted' ? (
                             <div style={{ padding: 8, fontSize: 12.5, color: 'var(--text3)' }}>
                               {t('billedAs')} <b>{r.convertedToInvoiceNo}</b>
@@ -225,18 +226,18 @@ export default function DeliveryChallansPage() {
                               {r.status !== 'delivered' && (
                                 <button className="btn btn-ghost btn-xs" data-testid="dc-mark-delivered"
                                   style={{ width: '100%', textAlign: 'left' }}
-                                  onClick={() => setStatusOf(r, 'delivered')}>✅ {t('markDelivered')}</button>
+                                  onClick={() => setStatusOf(r, 'delivered')}><Icon name="CircleCheck" /> {t('markDelivered')}</button>
                               )}
                               {r.status === 'delivered' && (
                                 <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                                  onClick={() => setStatusOf(r, 'open')}>↩ {t('reopen')}</button>
+                                  onClick={() => setStatusOf(r, 'open')}><Icon name="CornerUpLeft" /> {t('reopen')}</button>
                               )}
                               <button className="btn btn-ghost btn-xs" data-testid="dc-convert"
                                 style={{ width: '100%', textAlign: 'left', color: 'var(--green)' }}
-                                onClick={() => convert(r, 'invoice')}>🧾 {t('toInvoice')}</button>
+                                onClick={() => convert(r, 'invoice')}><Icon name="ReceiptText" /> {t('toInvoice')}</button>
                               <button className="btn btn-ghost btn-xs" data-testid="dc-to-cash"
                                 style={{ width: '100%', textAlign: 'left' }}
-                                onClick={() => convert(r, 'cash')}>💵 {t('toCash')}</button>
+                                onClick={() => convert(r, 'cash')}><Icon name="Banknote" /> {t('toCash')}</button>
                             </>
                           )}
                         </div>

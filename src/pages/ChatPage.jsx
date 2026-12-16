@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Internal Chat — staff messaging (1-to-1 + groups), real-time.
  *
@@ -364,7 +365,7 @@ export default function ChatPage() {
                   <button type="button" data-testid="pinned-toggle"
                     onClick={() => setPinsOpen((o) => !o)}
                     style={{ width: '100%', textAlign: 'left', padding: '7px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text2)' }}>
-                    📌 {pins.length} pinned · {pinsOpen ? 'hide' : 'show'}
+                   <Icon name="Pin" />  {pins.length} pinned · {pinsOpen ? 'hide' : 'show'}
                   </button>
                   {pinsOpen && (
                     <div style={{ maxHeight: 150, overflowY: 'auto', padding: '0 12px 8px' }}>
@@ -906,7 +907,7 @@ function ForwardModal({ message, convs, groups, usersMap, me, onClose, onDone })
     >
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>↪ Forward to…</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="CornerUpRight" className="crm-icon-inline" /> Forward to…</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>
@@ -993,7 +994,7 @@ function MakeTaskModal({ message, people, usersMap, me, isMgr, onClose, onDone }
     >
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>📌 Make this a task</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Pin" className="crm-icon-inline" /> Make this a task</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
 
@@ -1215,7 +1216,7 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
       <div className="card" onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 460, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>👥 Group settings</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Users" className="crm-icon-inline" /> Group settings</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
 

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
@@ -67,7 +68,7 @@ export default function HrDashboardPage() {
 
   return (
     <div data-legacy-id="page-hr-dashboard">
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>🧑‍💼 {t('hrDashboard')}</h2>
+      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}><Icon name="ContactRound" className="crm-icon-inline" /> {t('hrDashboard')}</h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
         {t('subtitle')}{profile?.name ? ` · ${profile.name}` : ''}
       </div>
@@ -75,9 +76,8 @@ export default function HrDashboardPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 12 }}>
         {cards.map((c) => (
           <div key={c.label} className="card">
-            <div style={{ fontSize: 24 }}>{c.icon}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{c.label}</div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{c.value ?? '—'}</div>
+            <div className="crm-stat-label crm-icon-label"><Icon glyph={c.icon} />{c.label}</div>
+            <div className="crm-stat-value" style={{ marginTop: 4 }}>{c.value ?? '—'}</div>
           </div>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
@@ -47,7 +48,7 @@ export default function AdminPage() {
   return (
     <div data-legacy-id="page-admin">
       <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>
-        🏠 {t('welcome')}{profile?.name ? `, ${profile.name}` : ''}
+       <Icon name="LayoutDashboard" className="crm-icon-inline" />  {t('welcome')}{profile?.name ? `, ${profile.name}` : ''}
       </h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
         {t('glance')} · {t('role')}: <b>{profile?.role || '—'}</b>
@@ -57,9 +58,8 @@ export default function AdminPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 12 }}>
         {STAT_PATHS.map(s => (
           <div key={s.path} className="card">
-            <div style={{ fontSize: 24 }}>{s.icon}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{t(s.labelKey)}</div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>
+            <div className="crm-stat-label crm-icon-label"><Icon glyph={s.icon} />{t(s.labelKey)}</div>
+            <div className="crm-stat-value" style={{ marginTop: 4 }}>
               {counts[s.path] ?? '—'}
             </div>
           </div>

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Company Subscriptions & Automatic Payment Records — /subscriptions
  *
@@ -127,13 +128,13 @@ export default function SubscriptionsPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>💳 Company Subscriptions &amp; Autopay Records</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}><Icon name="CreditCard" className="crm-icon-inline" /> Company Subscriptions &amp; Autopay Records</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Recurring software, hosting, domains, WhatsApp API, AI tools &amp; automatic payment audit
           </div>
         </div>
         <div className="flex" style={{ gap: 8 }}>
-          <button className="btn btn-ghost btn-sm" onClick={exportGrid} disabled={!filtered.length}>⬇️ Export Excel</button>
+          <button className="btn btn-ghost btn-sm" onClick={exportGrid} disabled={!filtered.length}><Icon name="Download" /> Export Excel</button>
           <button className="btn btn-primary btn-sm" onClick={() => setEditing({ ...EMPTY_FORM })}>+ Add Subscription</button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * Bulk stock upload — import products + opening stock from an Excel sheet.
  *
@@ -118,7 +119,7 @@ export default function StockBulkUpload() {
           Import products with opening stock from Excel. Existing items are matched by SKU, then name.
         </span>
         <button type="button" className="btn btn-ghost btn-sm" onClick={downloadSample}>
-          ⬇ Sample file
+         <Icon name="Download" />  Sample file
         </button>
         <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
           📄 Choose Excel

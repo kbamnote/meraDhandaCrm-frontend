@@ -79,8 +79,8 @@ describe('the sidebar', () => {
   it('puts the number inside the row it belongs to', async () => {
     await render();
     await waitFor(() => expect(badge('/production')).toBeTruthy());
-    expect(row('🏭 Production').contains(badge('/production'))).toBe(true);
-    expect(row('🏭 Production').textContent).toContain('4');
+    expect(row('Production').contains(badge('/production'))).toBe(true);
+    expect(row('Production').textContent).toContain('4');
   });
 
   it('leaves an empty queue unmarked', async () => {

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Platform super-admin → Send Notification. Compose an announcement and push it
  * to every company (or a selected subset). Lands in each recipient's 🔔 bell
@@ -39,7 +40,7 @@ export default function PlatformBroadcastPage() {
   return (
     <div data-legacy-id="page-platform-broadcast">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>📢 Send Notification</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Megaphone" className="crm-icon-inline" /> Send Notification</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>Broadcast an announcement to companies on MeraDhanda CRM</div>
       </div>
 

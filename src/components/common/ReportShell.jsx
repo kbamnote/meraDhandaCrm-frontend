@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ExportButtons from './reportExport';
+import Icon from './Icon';
 
 const FAV_KEY = 'md.reportFavourites';
 
@@ -106,13 +107,12 @@ export default function ReportShell({ reportKey, title, period, grid, busy, chil
   return (
     <div data-legacy-id={`page-report-${reportKey}`}>
       <div className="flex items-center" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/reports')} title="Back to Reports">←</button>
-        <h2 style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>{title}</h2>
+        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/reports')} aria-label="Back to Reports" title="Back to Reports"><Icon name="ArrowLeft" size={17} /></button>
+        <h2 className="crm-page-title">{title}</h2>
         <button className="btn btn-ghost btn-xs" data-testid="report-fav"
           title={isFav ? 'Remove from Favourites' : 'Add to Favourites'}
           onClick={() => setFavs(new Set(toggleFavourite(reportKey)))}>
-          <span style={{ color: isFav ? 'var(--amber)' : 'var(--text3)' }}>{isFav ? '★' : '☆'}</span>
-          {' '}Favourite
+          <Icon name="Star" className={isFav ? 'crm-icon-selected' : ''} /> Favourite
         </button>
       </div>
 

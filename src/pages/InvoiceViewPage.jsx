@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Invoice View — master/detail single-record page (read-only).
  * Left: a selectable list of invoices. Right: a detail card for the
@@ -335,25 +336,25 @@ export default function InvoiceViewPage() {
                   title="Raise the GST tax invoice from this quotation"
                   style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none' }}
                   onClick={() => handleConvert('invoice')} disabled={actionBusy}>
-                  🧾 To GST Bill
+                 <Icon name="ReceiptText" />  To GST Bill
                 </button>
                 <button className="btn btn-sm btn-ghost" data-testid="inv-to-cash"
                   title="Raise a non-GST bill from this quotation"
                   onClick={() => handleConvert('cash')} disabled={actionBusy}>
-                  💵 To Non-GST
+                 <Icon name="Banknote" />  To Non-GST
                 </button>
               </>
             )}
             {!cancelled && (
               <button className="btn btn-sm btn-ghost" data-testid="inv-edit" onClick={handleEdit} disabled={actionBusy}>
-                ✏️ Edit
+               <Icon name="Pencil" />  Edit
               </button>
             )}
             <button className="btn btn-sm btn-ghost" data-testid="inv-duplicate" onClick={handleDuplicate} disabled={actionBusy}>
-              📋 Duplicate
+             <Icon name="ClipboardList" />  Duplicate
             </button>
             <button className="btn btn-sm btn-ghost" data-testid="inv-delete" style={{ color: 'var(--red)' }} onClick={handleDelete} disabled={actionBusy}>
-              🗑 Delete
+             <Icon name="Trash2" />  Delete
             </button>
             <button className="btn btn-sm" data-testid="inv-download" onClick={downloadPdf} disabled={pdfBusy}>
               {pdfBusy ? t('preparing') : t('download')}
@@ -423,7 +424,7 @@ export default function InvoiceViewPage() {
     <div data-legacy-id="page-invoice-view">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>🧾 {t('invoiceView')}</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="ReceiptText" className="crm-icon-inline" /> {t('invoiceView')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {list.length} {list.length === 1 ? t('invoice') : t('invoices')}
           </div>
@@ -541,7 +542,7 @@ export default function InvoiceViewPage() {
 
                 <div className="flex gap-2" style={{ marginTop: 14 }}>
                   <button className="btn btn-primary btn-sm" onClick={() => { setOpenId(selected.id); setDeepLinked(false); setCopyCount(null); }}>
-                    📄 Open invoice
+                   <Icon name="FileText" />  Open invoice
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setShowPayLink(true)}>
                     {t('payLink')}

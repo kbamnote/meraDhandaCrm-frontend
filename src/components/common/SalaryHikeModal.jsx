@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * Give a teammate a raise, from the screen where their other details live.
  *
@@ -130,7 +131,7 @@ export default function SalaryHikeModal({ user, onClose, onSaved }) {
         }}
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-          <h3 style={{ margin: 0 }}>📈 {t('title')}</h3>
+          <h3 style={{ margin: 0 }}><Icon name="TrendingUp" className="crm-icon-inline" /> {t('title')}</h3>
           <button
             type="button"
             className="btn btn-ghost btn-xs"

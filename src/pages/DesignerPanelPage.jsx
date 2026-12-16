@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * My Designer Panel — the designer-side of the workflow.
  *
@@ -277,7 +278,7 @@ export default function DesignerPanelPage() {
                   disabled={busyId === job.id}
                   onClick={() => run(job.id, () => ordersApi.designerUnpass(job.id), t('backInPool'))}
                 >
-                  ↩ {t('lookAgain')}
+                 <Icon name="CornerUpLeft" />  {t('lookAgain')}
                 </button>
               </div>
             </div>

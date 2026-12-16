@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Job Cards / Enquiry — create orders and drive them through the 7-stage workflow.
  *
@@ -124,12 +125,12 @@ const JobCardRow = memo(function JobCardRow({ job, t, canEdit, onOpen, onEdit, o
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
           {canEdit && job.stage !== 'delivered' && job.stage !== 'cancelled' && (
             <button className="btn btn-xs btn-ghost" data-testid="edit-job" onClick={() => onEdit(job)}>
-              ✏️ {t('edit')}
+              <Icon name="Pencil" /> {t('edit')}
             </button>
           )}
           {PRE_PRODUCTION.includes(job.stage) && (
             <button className="btn btn-xs" onClick={() => onAssign(job)}
-              style={{ background: 'var(--blue, #C05621)', color: '#fff', border: 'none' }}>🏭 {t('assignProd')}</button>
+              style={{ background: 'var(--blue, #C05621)', color: '#fff', border: 'none' }}><Icon name="Factory" /> {t('assignProd')}</button>
           )}
         </div>
       </div>
@@ -299,7 +300,7 @@ export default function JobCardsPage() {
                 onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
                 style={{ padding: '6px 16px', fontWeight: 600 }}
               >
-                ⬇️ Load more ({filtered.length - visibleCount} remaining)
+                <Icon name="Download" /> Load more ({filtered.length - visibleCount} remaining)
               </button>
             </div>
           )}

@@ -1,3 +1,4 @@
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * Daily Tasks — /daily-tasks
  *
@@ -655,18 +656,18 @@ export default function DailyTasksPage() {
       )}
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Bulk daily task allocation, 4-state progress tracking, work proof &amp; EOD reporting
           </div>
         </div>
         <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm" onClick={() => setShowReportModal(true)}
-            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}>{t('submitReport')}</button>
+            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}><IconLabel label={t('submitReport')} /></button>
           {/* Not gated on isMgr: the whole point is that work which never
               came from a manager can still reach the day's list. */}
           <button className="btn btn-sm" data-testid="add-my-task" onClick={() => setAddingMine(true)}
-            style={{ border: '1px solid var(--border)' }}>{t('addOwnTask')}</button>
+            style={{ border: '1px solid var(--border)' }}><IconLabel label={t('addOwnTask')} /></button>
           {isMgr && (
             <button className="btn btn-primary btn-sm" onClick={() => setTab('assign')}>
               + Assign Bulk Daily Tasks
@@ -680,7 +681,7 @@ export default function DailyTasksPage() {
         <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>📋 Daily Tasks ({myTasksForToday.length})</TabBtn>
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>{t('weeklyReport')}</TabBtn>
-        {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}>{t('mgmtDash')}</TabBtn>}
+        {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}><IconLabel label={t('mgmtDash')} /></TabBtn>}
       </div>
 
       {/* Filters bar for My Tasks & Dashboard */}
@@ -1287,7 +1288,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           )}
           {tk.status === 'todo' && (
             <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
-              ▶ Start
+             <Icon name="Play" />  Start
             </button>
           )}
           <button className="btn btn-xs btn-primary" onClick={onUpdate}>{t('updateProg')}</button>
@@ -1313,7 +1314,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           )}
           {isMgr && (
             <button className="btn btn-xs btn-ghost" onClick={onFeedback} style={{ border: '1px solid var(--border)' }}>
-              ⭐ Feedback
+             <Icon name="Star" />  Feedback
             </button>
           )}
           {/* Calling work off is the manager's decision, so it only shows
@@ -1326,13 +1327,13 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           )}
           {isMgr && onCarryForward && tk.status !== 'completed' && (
             <button className="btn btn-xs btn-ghost" onClick={onCarryForward} style={{ border: '1px solid var(--border)' }}>
-              ↪ Carry Forward
+             <Icon name="CornerUpRight" />  Carry Forward
             </button>
           )}
           {isMgr && onDelete && (
             <button className="btn btn-xs btn-ghost" onClick={onDelete}
               style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }}>
-              🗑 Delete
+             <Icon name="Trash2" />  Delete
             </button>
           )}
         </div>
@@ -1465,7 +1466,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         />
         <div style={{ marginTop: 8 }}>
           <button type="button" className="btn btn-sm btn-ghost" onClick={applyPaste} style={{ border: '1px solid var(--border)' }}>
-            ⚡ Parse Lines into Task List
+           <Icon name="Zap" />  Parse Lines into Task List
           </button>
         </div>
       </div>
@@ -1473,7 +1474,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
       {/* Multi-row Task Builder */}
       <div className="card">
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>✅ Tasks ({validRows.length})</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}><Icon name="CircleCheck" className="crm-icon-inline" /> Tasks ({validRows.length})</h3>
           <div className="flex items-center" style={{ gap: 8 }}>
             <label style={{ fontSize: 12, color: 'var(--text2)' }}>Default EOD:</label>
             <input type="time" className="input" style={{ width: 'auto' }} value={defaultDeadlineTime} onChange={(e) => setDefaultDeadlineTime(e.target.value)} />
@@ -1594,7 +1595,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
       {/* Multi-Employee / Department Target */}
       <div className="card">
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>👥 Assign To Employees ({selectedUids.length} selected)</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}><Icon name="Users" className="crm-icon-inline" /> Assign To Employees ({selectedUids.length} selected)</h3>
           <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
             <select className="input" style={{ width: 'auto' }} value={selectedDept} onChange={(e) => selectByDept(e.target.value)}>
               <option value="">{t('selByDept')}</option>
@@ -2009,7 +2010,7 @@ function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPend
             <div style={{ fontSize: 12, color: 'var(--text2)' }}>{t('carryFwdHelp')}</div>
           </div>
           <button className="btn btn-sm btn-primary" onClick={onCarryForwardAll}>
-            ↪ Carry Forward ({previousPending.length})
+           <Icon name="CornerUpRight" />  Carry Forward ({previousPending.length})
           </button>
         </div>
       )}
@@ -2116,7 +2117,7 @@ function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPend
                       title={`Let ${e.name} carry on today despite a pending report`}
                       onClick={() => onOverride && onOverride(e)}
                       style={{ border: '1px solid var(--border)', fontSize: 11 }}>
-                      🔓 Allow today
+                     <Icon name="LockKeyholeOpen" />  Allow today
                     </button>
                   )}
                 </td>
@@ -2195,8 +2196,8 @@ function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPend
 function KpiCard({ label, value, color }) {
   return (
     <div className="card" style={{ padding: 12 }}>
-      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, color: color || 'var(--text)', marginTop: 4 }}>{value}</div>
+      <div className="crm-stat-label">{label}</div>
+      <div className="crm-stat-value" style={{ color: color || 'var(--text)', marginTop: 4 }}>{value}</div>
     </div>
   );
 }
@@ -2825,7 +2826,7 @@ function FeedbackModal({ task, onClose, onSaved }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>⭐ Work Quality &amp; Feedback</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Star" className="crm-icon-inline" /> Work Quality &amp; Feedback</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{task.title} — {task.assignedToName}</div>
@@ -2886,7 +2887,7 @@ function SubmitDailyReportModal({ date, tasks, onClose, onSubmitted }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>📝 Submit Daily Work Report ({date})</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="FilePenLine" className="crm-icon-inline" /> Submit Daily Work Report ({date})</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div className="form-group">

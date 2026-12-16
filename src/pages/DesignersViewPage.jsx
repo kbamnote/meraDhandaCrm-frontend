@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Designers View — read-only board.
  * Subscribes to mpw/designers + mpw/jobs and shows a card per designer with the
@@ -59,7 +60,7 @@ export default function DesignersViewPage() {
   return (
     <div data-legacy-id="page-designers-view">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🎨 {t('designers')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Palette" className="crm-icon-inline" /> {t('designers')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {designerList.length} {designerList.length === 1 ? t('designerOne') : t('designerMany')} · {jobList.length} {t('jobs')}
         </div>

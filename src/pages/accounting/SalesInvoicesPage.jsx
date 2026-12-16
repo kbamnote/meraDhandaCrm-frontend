@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Sales Invoices — the /accounting/sales page. The GST/proforma invoice list that
  * used to live on the legacy Accounting page, plus payments, credit notes, and void.
@@ -295,10 +296,10 @@ export default function SalesInvoicesPage() {
             <button className="btn btn-ghost btn-sm" data-testid="export-excel" disabled={!filtered.length}
               title={`Download these ${filtered.length} invoices as an Excel file`}
               onClick={() => downloadExcel(exportFileName('sales-invoices'), salesInvoiceGrid(filtered))}>
-              ⬇️ Export Excel
+             <Icon name="Download" />  Export Excel
             </button>
           )}
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowImport((v) => !v)}>⬆️ Import history</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowImport((v) => !v)}><Icon name="Upload" /> Import history</button>
           <button className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>{t('newInv')}</button>
         </div>
       </div>
@@ -388,7 +389,7 @@ export default function SalesInvoicesPage() {
             <button type="button" className="btn btn-xs" data-testid="invoice-overdue"
               onClick={() => setOverdueOnly((v) => !v)}
               style={{ background: overdueOnly ? 'var(--red, #DC2626)' : 'var(--surface2)', color: overdueOnly ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
-              ⏰ Overdue only
+             <Icon name="AlarmClock" />  Overdue only
             </button>
 
             <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text3)' }}>
@@ -605,7 +606,7 @@ export function InvoiceRow({ inv, t }) {
                 } catch (e) {
                   showToast(describeError(e, t('failed')), 'error');
                 } finally { setPaying(false); }
-              }}>⬇️ PDF</button>
+              }}><Icon name="Download" /> PDF</button>
             {/* Editable only while nothing has been received against it. Once a
                 receipt exists the server refuses the edit — a payment is
                 allocated to the old total — so the button is hidden rather than

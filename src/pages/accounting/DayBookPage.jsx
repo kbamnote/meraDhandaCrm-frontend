@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Day Book — /accounting/daybook. Tally's home screen: everything that hit the
  * books on a given day, one row per VOUCHER, with day subtotals.
@@ -142,7 +143,7 @@ export default function DayBookPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>📓 {t('title')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="BookOpen" className="crm-icon-inline" /> {t('title')}</h2>
         <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn btn-xs" style={sel} onClick={() => setBoth(today())}>{t('today')}</button>
           <button className="btn btn-xs" style={sel} onClick={() => setBoth(addDays(today(), -1))}>{t('yesterday')}</button>

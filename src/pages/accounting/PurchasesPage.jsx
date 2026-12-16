@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Purchases — /accounting/purchases. Supplier bills, laid out like Sales
  * Invoices on purpose: same KPIs-then-chips-then-cards shape, same View / Edit /
@@ -237,7 +238,7 @@ export default function PurchasesPage() {
           <button className="btn btn-ghost btn-sm" data-testid="export-excel" disabled={!filtered.length}
             title={`Download these ${filtered.length} bills as an Excel file`}
             onClick={() => downloadExcel(exportFileName('purchase-invoices'), purchaseGrid(filtered, purchaseStanding))}>
-            ⬇️ Export Excel
+           <Icon name="Download" />  Export Excel
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setShowImport((v) => !v)}>
             {showImport ? '✕ Close import' : '📥 Import Excel'}
@@ -304,7 +305,7 @@ export default function PurchasesPage() {
         <button type="button" className="btn btn-xs" data-testid="purchase-overdue"
           onClick={() => setOverdueOnly((v) => !v)}
           style={{ background: overdueOnly ? 'var(--red, #DC2626)' : 'var(--surface2)', color: overdueOnly ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
-          ⏰ {t('overdueOnly')}
+         <Icon name="AlarmClock" />  {t('overdueOnly')}
         </button>
 
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text3)' }}>

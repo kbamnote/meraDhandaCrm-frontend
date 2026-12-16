@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Proforma Invoices — /accounting/proforma.
  *
@@ -181,7 +182,7 @@ export default function ProformaPage() {
           <button className="btn btn-ghost btn-sm" data-testid="export-excel" disabled={!filtered.length}
             title={`Download these ${filtered.length} proformas as an Excel file`}
             onClick={() => downloadExcel(exportFileName('proforma-invoices'), salesInvoiceGrid(filtered))}>
-            ⬇️ Export Excel
+           <Icon name="Download" />  Export Excel
           </button>
           <button className="btn btn-primary btn-sm" data-testid="new-proforma"
             onClick={() => setShowCreate(true)}>{t('newPi')}</button>

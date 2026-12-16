@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * "Send to chat" — put a quotation, bill or job card into a conversation.
  *
@@ -86,7 +87,7 @@ export function ShareToChatModal({ kind, id, title, onClose, onDone }) {
     >
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>💬 Send to chat</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="MessageSquare" className="crm-icon-inline" /> Send to chat</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         {title && (
@@ -139,7 +140,7 @@ export default function ShareToChat({ kind, id, title, compact }) {
         data-testid="share-to-chat"
         title="Send this to a chat"
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
-        💬 Send to chat
+       <Icon name="MessageSquare" />  Send to chat
       </button>
       {open && (
         <ShareToChatModal kind={kind} id={id} title={title} onClose={() => setOpen(false)} />

@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * RescheduleJobModal — re-route a held job to a department (Designer / Job Setter /
  * Production / QC / Dispatch), with an optional new delivery date and note. When
@@ -95,7 +96,7 @@ export default function RescheduleJobModal({ job, onClose }) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-          <h3 style={{ margin: 0 }}>🔁 {t('title')}</h3>
+          <h3 style={{ margin: 0 }}><Icon name="Repeat" className="crm-icon-inline" /> {t('title')}</h3>
           <button
             type="button"
             className="btn btn-ghost btn-xs"

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * "Who has looked at where I was?" (#13)
  *
@@ -75,7 +76,7 @@ export default function LocationPrivacyPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 820, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 22, marginBottom: 2 }}>📍 Location & Privacy</h1>
+      <h1 style={{ fontSize: 22, marginBottom: 2 }}><Icon name="MapPin" className="crm-icon-inline" /> Location & Privacy</h1>
       <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
         What is recorded about where you are, and who has looked at it.
       </p>

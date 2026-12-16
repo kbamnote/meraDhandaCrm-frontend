@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * DailyReportsPage — Daily End-of-Day (EOD) work reports for all staff and admin.
  *
@@ -364,7 +365,7 @@ export default function DailyReportsPage() {
                 style={{ fontSize: 12 }}
                 onClick={() => printTeamReports(teamData.reports, teamDate, companyName)}
               >
-                🖨️ {t('printSummary')}
+               <Icon name="Printer" />  {t('printSummary')}
               </button>
             </div>
           </div>
@@ -513,7 +514,7 @@ export default function DailyReportsPage() {
                                   setReviewRemarkDraft((d) => ({ ...d, [r.id || r._id]: '' }));
                                 }}
                               >
-                                ✍️ {t('markReviewed')}
+                               <Icon name="Pencil" />  {t('markReviewed')}
                               </button>
                             ) : null}
                           </div>
@@ -594,7 +595,7 @@ export default function DailyReportsPage() {
                     }
                   }}
                 >
-                  ⚡ Auto-fill from CRM
+                 <Icon name="Zap" />  Auto-fill from CRM
                 </button>
                 <button
                   type="button"
@@ -707,7 +708,7 @@ export default function DailyReportsPage() {
           {/* Past Submissions History */}
           {myHistory.length > 0 && (
             <div className="card" style={{ padding: 18 }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>📋 {t('myHistory')}</h3>
+              <h3 style={{ margin: '0 0 12px', fontSize: 15 }}><Icon name="ClipboardList" className="crm-icon-inline" /> {t('myHistory')}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {myHistory.map((rep) => (
                   <div

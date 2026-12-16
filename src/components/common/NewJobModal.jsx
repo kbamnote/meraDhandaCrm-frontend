@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * The job-card form — the whole thing, in one place.
  *
@@ -409,7 +410,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
         style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>📋 {isEdit ? t('editJob') : t('newJob')}</h3>
+          <h3 style={{ margin: 0 }}><Icon name="ClipboardList" className="crm-icon-inline" /> {isEdit ? t('editJob') : t('newJob')}</h3>
           <div className="flex items-center gap-2">
             {preview ? <span className="badge badge-green" style={{ fontFamily: 'monospace' }}>{preview}</span> : null}
             <button
@@ -809,7 +810,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
           <div style={fieldGrid}>
             <div className="form-group">
               <label style={lbl}>Delivery Date *
-                <button type="button" className="btn btn-ghost btn-xs" style={{ marginLeft: 6 }} onClick={suggestDate}>⚡ AI Suggest</button>
+                <button type="button" className="btn btn-ghost btn-xs" style={{ marginLeft: 6 }} onClick={suggestDate}><Icon name="Zap" /> AI Suggest</button>
               </label>
               <input className="input" type="date" value={form.deliveryDate} onChange={(e) => set('deliveryDate', e.target.value)} />
             </div>
@@ -875,7 +876,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
             </div>
             <div className="form-group">
               <label style={lbl}>Bill Number (optional)
-                <button type="button" className="btn btn-ghost btn-xs" style={{ marginLeft: 6 }} onClick={autoBill}>⚡ Auto</button>
+                <button type="button" className="btn btn-ghost btn-xs" style={{ marginLeft: 6 }} onClick={autoBill}><Icon name="Zap" /> Auto</button>
               </label>
               <input className="input" placeholder="e.g. BILL-001" value={form.billNumber} onChange={(e) => set('billNumber', e.target.value)} />
             </div>

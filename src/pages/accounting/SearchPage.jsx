@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Global Search — /accounting/search. One box across clients, vendors,
  * invoices, jobs, stock/products and purchase orders. Results are grouped and
@@ -90,7 +91,7 @@ export default function SearchPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 16 }}>🔍 {t('title')}</h2>
+      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 16 }}><Icon name="Search" className="crm-icon-inline" /> {t('title')}</h2>
 
       <input
         ref={inputRef}

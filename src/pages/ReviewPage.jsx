@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Review Generator — self-contained Google-review generator.
  * No backend: substitutes the form inputs into one of several template strings
@@ -75,7 +76,7 @@ export default function ReviewPage() {
   return (
     <div data-legacy-id="page-review">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>⭐ {t('reviewGenerator')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Star" className="crm-icon-inline" /> {t('reviewGenerator')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {t('subtitle')}
         </div>

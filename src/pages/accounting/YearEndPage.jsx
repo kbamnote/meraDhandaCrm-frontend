@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Year-End Close — /accounting/year-end (Phase 5-4).
  *
@@ -120,7 +121,7 @@ export default function YearEndPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🗓️ {t('title')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="CalendarDays" className="crm-icon-inline" /> {t('title')}</h2>
         <select className="input" style={{ width: 160 }} value={fy} onChange={(e) => setFy(e.target.value)}>
           {options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>

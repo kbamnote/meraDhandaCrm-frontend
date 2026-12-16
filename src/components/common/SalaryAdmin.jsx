@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * The admin half of pay: what each person earns, and the advances they have
  * asked for against it.
@@ -176,7 +177,7 @@ export default function SalaryAdmin() {
       {/* Staff salaries card */}
       <div className="card" style={{ marginBottom: 14 }} data-testid="salary-admin">
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 15 }}>👥 {t('salaries')}</h3>
+          <h3 style={{ margin: 0, fontSize: 15 }}><Icon name="Users" className="crm-icon-inline" /> {t('salaries')}</h3>
           <button
             type="button"
             className="btn btn-sm btn-primary"
@@ -390,7 +391,7 @@ export default function SalaryAdmin() {
       <div className="card" style={{ marginBottom: 14 }} data-testid="advance-admin">
         <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
           <div className="flex items-center" style={{ gap: 8 }}>
-            <h3 style={{ margin: 0, fontSize: 15 }}>💰 {t('advancesTitle')}</h3>
+            <h3 style={{ margin: 0, fontSize: 15 }}><Icon name="Wallet" className="crm-icon-inline" /> {t('advancesTitle')}</h3>
             {advances.length > 0 && (
               <span className="badge" style={{ fontSize: 11, background: 'var(--bg2)' }}>
                 {advances.length}

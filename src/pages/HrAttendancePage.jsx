@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * HR — Team Attendance. Owner / admin / HR view of every teammate's attendance
  * for a chosen day (present AND absent), with punch-in/out selfies, late tracking
@@ -271,10 +272,10 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
           </div>
           <div className="flex items-center gap-2 no-print">
             <button type="button" className="btn btn-ghost btn-xs" onClick={handleDownloadCsv} title="Download CSV">
-              📥 Download CSV
+             <Icon name="Inbox" />  Download CSV
             </button>
             <button type="button" className="btn btn-ghost btn-xs" onClick={() => window.print()} title="Print">
-              🖨️ Print
+             <Icon name="Printer" />  Print
             </button>
             <button onClick={onClose} style={{ border: 'none', background: 'none', fontSize: 24, cursor: 'pointer', color: 'var(--text3)', marginLeft: 6 }}>&times;</button>
           </div>

@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * ResourcePage — a data-driven CRUD page used to port the legacy collection
  * pages (vendors, products, clients, leads, machines, ...) to real React.
@@ -176,7 +177,7 @@ export default function ResourcePage({ config }) {
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="flex gap-2">
                         {detailRoute && <button className="btn btn-ghost btn-xs" title="View details" onClick={() => openDetail(rec)}>👁</button>}
-                        {config.reschedule && <button className="btn btn-ghost btn-xs" onClick={() => setRescheduling(rec)}>🔁 {t('reschedule')}</button>}
+                        {config.reschedule && <button className="btn btn-ghost btn-xs" onClick={() => setRescheduling(rec)}><Icon name="Repeat" /> {t('reschedule')}</button>}
                         {canWrite && (<>
                           <button className="btn btn-ghost btn-xs" onClick={() => setEditing(rec)}>{t('edit')}</button>
                           <button className="btn btn-danger btn-xs" onClick={() => remove(rec)}>{t('delete')}</button>

@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Purchase View — /purchase-view?id=<purchaseId>
  *
@@ -76,14 +77,14 @@ export default function PurchaseViewPage() {
               title={`${purchase.purchaseNo || purchase.poNo || ''} ${purchase.vendorName ? `— ${purchase.vendorName}` : ''}`.trim()}
               compact
             />
-            <button className="btn btn-sm btn-ghost" onClick={() => window.print()}>🖨 Print</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => window.print()}><Icon name="Printer" /> Print</button>
             <button
               className="btn btn-sm btn-primary"
               onClick={() => setEditing(true)}
               disabled={!purchase.editable}
               title={purchase.editable ? `Edit this ${asOrder ? 'order' : 'bill'}` : (purchase.editBlockedReason || '')}
             >
-              ✏️ Edit
+             <Icon name="Pencil" />  Edit
             </button>
           </div>
         )}

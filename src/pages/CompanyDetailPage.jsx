@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Company detail (platform super-admin) — a full page for one tenant: its plan/
  * status, activity totals, staff roster, and the same manage actions as the
@@ -68,7 +69,7 @@ export default function CompanyDetailPage() {
         </div>
       </div>
 
-      <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>📊 Activity</h3>
+      <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}><Icon name="ChartNoAxesCombined" className="crm-icon-inline" /> Activity</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 12, marginBottom: 20 }}>
         {[['Staff', data.staff?.length], ['Jobs', data.activity?.jobs], ['Invoices', data.activity?.invoices], ['Leads', data.activity?.leads], ['Customers', data.activity?.clients]].map(([l, v]) => (
           <div key={l} className="card">

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { analyticsApi } from '../../services/api';
 import { socket } from '../../services/realtime';
+import Icon, { IconLabel } from './Icon';
 
 // Order matters — this is the shop-floor flow, left to right. `to` is the page
 // that backs the number, so a tile doubles as a shortcut into that queue.
@@ -26,11 +27,11 @@ const TILES = [
   { key: 'production',  label: 'Production',  color: 'var(--red)',             to: '/production' },
   { key: 'qc',          label: 'QC',          color: 'var(--blue)',            to: '/qc' },
   { key: 'dispatch',    label: 'Dispatch',    color: 'var(--green)',           to: '/dispatch' },
-  { key: 'approval',    label: '⏳ Approval',  color: 'var(--amber)',           to: '/designers-view' },
-  { key: 'onlineStaff', label: '🟢 Online Staff', color: 'var(--green)',       to: '/hr-staff' },
+  { key: 'approval',    label: 'Approval', icon: 'Hourglass', color: 'var(--amber)', to: '/designers-view' },
+  { key: 'onlineStaff', label: 'Online Staff', icon: 'CircleDot', color: 'var(--green)', to: '/hr-staff' },
 ];
 
-export default function PipelineTiles({ title = '📊 All Time Overview' }) {
+export default function PipelineTiles({ title = 'All Time Overview' }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(true);
@@ -55,6 +56,7 @@ export default function PipelineTiles({ title = '📊 All Time Overview' }) {
     <div className="card" style={{ padding: 0, marginBottom: 16, overflow: 'hidden' }}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         style={{
           width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -62,8 +64,8 @@ export default function PipelineTiles({ title = '📊 All Time Overview' }) {
           color: 'var(--text)', fontWeight: 600, cursor: 'pointer',
         }}
       >
-        <span>{title}</span>
-        <span style={{ fontSize: 12 }}>{open ? '▲' : '▼'}</span>
+        <IconLabel label={title} route="/reports" />
+        <Icon name="ChevronDown" size={14} className={open ? 'sidebar-chevron is-expanded' : ''} />
       </button>
 
       {open && (
@@ -91,7 +93,7 @@ export default function PipelineTiles({ title = '📊 All Time Overview' }) {
                 fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase',
                 color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               }}>
-                {t.label}
+                {t.icon && <Icon name={t.icon} size={13} className="crm-icon-inline" />}{t.label}
               </div>
               <div style={{ fontSize: 26, fontWeight: 700, color: t.color, lineHeight: 1.25 }}>
                 {data ? (data[t.key] ?? 0) : '—'}

@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Purchase Orders — /purchase-orders.
  *
@@ -182,11 +183,11 @@ export default function PurchaseOrdersPage() {
                           <button className="btn btn-xs btn-ghost" data-testid="po-to-gst-row"
                             title={t('toGst')}
                             style={{ border: '1px solid var(--border)', color: 'var(--green, #16A34A)', fontWeight: 600, marginRight: 4 }}
-                            onClick={(e) => { e.stopPropagation(); convert(p, 'gst'); }}>🧾 GST Bill</button>
+                            onClick={(e) => { e.stopPropagation(); convert(p, 'gst'); }}><Icon name="ReceiptText" /> GST Bill</button>
                           <button className="btn btn-xs btn-ghost" data-testid="po-to-nongst-row"
                             title={t('toNonGst')}
                             style={{ border: '1px solid var(--border)', fontWeight: 600, marginRight: 4 }}
-                            onClick={(e) => { e.stopPropagation(); convert(p, 'nonGst'); }}>💵 Non-GST</button>
+                            onClick={(e) => { e.stopPropagation(); convert(p, 'nonGst'); }}><Icon name="Banknote" /> Non-GST</button>
                           <button className="btn btn-xs" data-testid="po-receive-row"
                             onClick={(e) => { e.stopPropagation(); receive(p); }}>{t('receive')}</button>
                         </>

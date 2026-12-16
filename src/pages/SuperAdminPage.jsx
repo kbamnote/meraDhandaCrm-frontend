@@ -1,3 +1,4 @@
+import Icon from '../components/common/Icon';
 /**
  * Super Admin — system overview dashboard.
  *
@@ -105,7 +106,7 @@ export default function SuperAdminPage() {
   return (
     <div data-legacy-id="page-superadmin">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>🛡️ {t('superAdmin')}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Shield" className="crm-icon-inline" /> {t('superAdmin')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {t('systemOverview')} <b>{profile?.name || profile?.phone || '—'}</b>
           {profile?.role && <> · <span className="badge badge-blue">{profile.role}</span></>}

@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon';
 /**
  * Quotation / Estimate — the list.
  *
@@ -205,7 +206,7 @@ export default function QuotationsPage() {
                     <button className="btn btn-xs" data-testid="quote-view-row"
                       title="Open this quotation"
                       style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
-                      onClick={() => open(r)}>👁 {t('view')}</button>
+                      onClick={() => open(r)}><Icon name="Eye" /> {t('view')}</button>
                     {r.status === 'converted' ? null : (
                       <>
                         {/* A customer who has said yes to the price usually
@@ -214,17 +215,17 @@ export default function QuotationsPage() {
                         <button className="btn btn-xs" data-testid="quote-to-proforma-row"
                           title="Raise a proforma from this quotation"
                           style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
-                          onClick={() => convert(r, 'proforma')}>📄 {t('proformaShort')}</button>
+                          onClick={() => convert(r, 'proforma')}><Icon name="FileText" /> {t('proformaShort')}</button>
                         <button className="btn btn-xs" data-testid="quote-to-invoice-row"
                           title="Raise the GST tax invoice from this quotation"
                           style={{ marginRight: 4, background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 12 }}
-                          onClick={() => convert(r, 'invoice')}>🧾 {t('gstShort')}</button>
+                          onClick={() => convert(r, 'invoice')}><Icon name="ReceiptText" /> {t('gstShort')}</button>
                         {/* Not every customer is registered. Same bill, no
                             GST on it, and it stays out of the returns. */}
                         <button className="btn btn-xs" data-testid="quote-to-cash-row"
                           title="Raise a non-GST bill from this quotation"
                           style={{ marginRight: 4, background: 'var(--surface2)', border: 'none', borderRadius: 12 }}
-                          onClick={() => convert(r, 'cash')}>💵 {t('nonGstShort')}</button>
+                          onClick={() => convert(r, 'cash')}><Icon name="Banknote" /> {t('nonGstShort')}</button>
                       </>
                     )}
                     <button className="btn btn-ghost btn-xs" data-testid="quote-menu"
@@ -237,7 +238,7 @@ export default function QuotationsPage() {
                           padding: 4, minWidth: 190, textAlign: 'left',
                         }}>
                           <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                            onClick={() => open(r)}>👁 {t('view')}</button>
+                            onClick={() => open(r)}><Icon name="Eye" /> {t('view')}</button>
                           {r.status === 'converted' ? (
                             <div style={{ padding: 8, fontSize: 12.5, color: 'var(--text3)' }}>
                               {t('becameInv')} <b>{r.convertedToInvoiceNo}</b>
@@ -248,28 +249,28 @@ export default function QuotationsPage() {
                                   customer saying yes late is a yes. */}
                               {r.status !== 'accepted' && (
                                 <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                                  onClick={() => setStatusOf(r, 'accepted')}>✅ {t('accept')}</button>
+                                  onClick={() => setStatusOf(r, 'accepted')}><Icon name="CircleCheck" /> {t('accept')}</button>
                               )}
                               {r.status !== 'rejected' && (
                                 <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                                  onClick={() => setStatusOf(r, 'rejected')}>✖ {t('reject')}</button>
+                                  onClick={() => setStatusOf(r, 'rejected')}><Icon name="X" /> {t('reject')}</button>
                               )}
                               {['accepted', 'rejected'].includes(r.status) && (
                                 <button className="btn btn-ghost btn-xs" style={{ width: '100%', textAlign: 'left' }}
-                                  onClick={() => setStatusOf(r, 'open')}>↩ {t('reopen')}</button>
+                                  onClick={() => setStatusOf(r, 'open')}><Icon name="CornerUpLeft" /> {t('reopen')}</button>
                               )}
                               <button className="btn btn-ghost btn-xs" data-testid="quote-to-proforma"
                                 style={{ width: '100%', textAlign: 'left', color: 'var(--blue, #C05621)' }}
-                                onClick={() => convert(r, 'proforma')}>📄 {t('toProforma')}</button>
+                                onClick={() => convert(r, 'proforma')}><Icon name="FileText" /> {t('toProforma')}</button>
                               <button className="btn btn-ghost btn-xs" data-testid="quote-convert"
                                 style={{ width: '100%', textAlign: 'left', color: 'var(--green)' }}
-                                onClick={() => convert(r, 'invoice')}>🧾 {t('convert')}</button>
+                                onClick={() => convert(r, 'invoice')}><Icon name="ReceiptText" /> {t('convert')}</button>
                               {/* Stays in the menu rather than on the row:
                                   most quotes here are quoted WITH GST, so
                                   this is the exception, not the default. */}
                               <button className="btn btn-ghost btn-xs" data-testid="quote-to-cash"
                                 style={{ width: '100%', textAlign: 'left' }}
-                                onClick={() => convert(r, 'cash')}>💵 {t('toCash')}</button>
+                                onClick={() => convert(r, 'cash')}><Icon name="Banknote" /> {t('toCash')}</button>
                             </>
                           )}
                         </div>

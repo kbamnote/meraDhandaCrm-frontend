@@ -1,3 +1,4 @@
+import Icon from './Icon';
 /**
  * StaffSalarySlipModal — View, Print and Download PDF of an individual staff member's
  * salary slip / payroll record.
@@ -486,7 +487,7 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
               style={{ fontSize: 12 }}
               onClick={() => printSlip(activeRecord, activePeriod, companyName)}
             >
-              🖨️ {t('print')}
+             <Icon name="Printer" />  {t('print')}
             </button>
             <button
               type="button"
@@ -494,7 +495,7 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
               style={{ fontSize: 12 }}
               onClick={() => downloadSlipPdf(activeRecord, activePeriod, companyName)}
             >
-              📥 {t('downloadPdf')}
+             <Icon name="Inbox" />  {t('downloadPdf')}
             </button>
             <button
               type="button"
@@ -706,14 +707,14 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
             className="btn btn-outline btn-sm"
             onClick={() => printSlip(activeRecord, activePeriod, companyName)}
           >
-            🖨️ {t('print')}
+           <Icon name="Printer" />  {t('print')}
           </button>
           <button
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => downloadSlipPdf(activeRecord, activePeriod, companyName)}
           >
-            📥 {t('downloadPdf')}
+           <Icon name="Inbox" />  {t('downloadPdf')}
           </button>
         </div>
       </div>
