@@ -146,7 +146,9 @@ describe('answering a task', () => {
 });
 
 describe('work that came from somewhere else', () => {
-  it('says how many days a task has been pushed along', async () => {
+  it('says how many days a task has been pushed along', async ({ onTestFinished }) => {
+    vi.setSystemTime(new Date('2026-12-15T12:00:00+05:30'));
+    onTestFinished(() => vi.useRealTimers());
     renderScreen(DailyTasksPage);
     // It came from an earlier day, so it is in the carried pile.
     await goTo('carried');

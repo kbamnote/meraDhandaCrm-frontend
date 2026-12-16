@@ -10,6 +10,10 @@ const reportCalls = [];
 const uploadCalls = [];
 const deleteCalls = [];
 
+vi.mock('../src/components/common/reportExport', () => ({
+  default: ({ fileBase, grid }) => <output data-testid={fileBase}>{JSON.stringify(grid)}</output>,
+}));
+
 vi.mock('../src/services/realtime.js', () => ({
   db: {},
   socket: { on() {}, off() {}, emit() {} },
@@ -89,9 +93,12 @@ vi.mock('../src/services/api.js', async () => {
       carryForward: vi.fn(async (body) => { carryCalls.push(body); return { carriedCount: 1 }; }),
       submitReport: vi.fn(async (body) => { reportCalls.push(body); return { id: 'dr1' }; }),
       dashboard: vi.fn(async () => ({
-        summary: { period: 'daily', from: '2026-12-10', to: '2026-12-10', total: 2, completed: 1, inProgress: 0, pending: 1, notCompleted: 0, todo: 0, overdue: 0, completionPct: 50 },
-        employees: [{ userId: 'u1', name: 'Ravi', department: 'Design', total: 2, completed: 1, pending: 1, notCompleted: 0, todo: 0, overdue: 0, completionPct: 50, totalMinutes: 45, avgRating: 4.5, reportSubmitted: true }],
-        departments: [{ department: 'Design', total: 2, completed: 1, pending: 1, overdue: 0, completionPct: 50 }],
+        summary: { period: 'daily', from: '2026-12-10', to: '2026-12-10', total: 4, completed: 2, inProgress: 0, pending: 1, notCompleted: 1, todo: 0, overdue: 1, completionPct: 50 },
+        employees: [
+          { userId: 'u1', name: 'Ravi', department: 'Design', total: 4, completed: 2, pending: '1', notCompleted: 1, todo: 0, overdue: 1, completionPct: 50, totalMinutes: 45, avgRating: 4.5, reportSubmitted: true },
+          { userId: 'u2', name: 'Neha', department: 'Sales', pending: null, completionPct: 'NaN' },
+        ],
+        departments: [{ department: 'Design', total: 4, completed: 2, pending: 1, notCompleted: 1, overdue: 1, completionPct: 50 }],
       })),
     },
   };
@@ -199,6 +206,25 @@ describe('Daily Tasks Module QA', () => {
     await waitFor(() => expect(bulkCalls.length).toBe(1));
     expect(bulkCalls[0].tasks.map((t) => t.title)).toEqual(['Design brochure', 'Send proof']);
     expect(bulkCalls[0].assignees).toEqual(['u2', 'u1']);
+  });
+
+  it('shows identical counts in dashboard cards, rows and numeric exports', async () => {
+    renderScreen(DailyTasksPage);
+    await goTo('todo');
+    fireEvent.click(screen.getByText(/Management Dashboard/));
+    const people = within((await screen.findByText(/Employee-wise Performance/)).closest('.card'));
+    const departments = within(screen.getByText(/Department-wise Breakdown/).closest('.card'));
+    const cells = (el) => Array.from(el.closest('tr').cells, (cell) => cell.textContent);
+    const expected = ['4', '2', '2', '1', '50%'];
+    expect(cells(await people.findByText('Ravi')).slice(2, 7)).toEqual(expected);
+    expect(cells(people.getByText('Neha')).slice(2, 7)).toEqual(['0', '0', '0', '0', '0%']);
+    expect(cells(departments.getByText('Design')).slice(1)).toEqual(expected);
+    expect(screen.getByText('Pending / Hold', { selector: 'div' }).nextElementSibling.textContent).toBe('2');
+    expect(screen.queryByText(/NaN/)).toBeNull();
+    const grid = (type) => JSON.parse(screen.getByTestId(type + '-report-2026-12-10-to-2026-12-10').textContent);
+    expect(grid('employee').rows[0].slice(2, 7)).toEqual([4, 2, 2, 1, 50]);
+    expect(grid('employee').rows[1].slice(2, 7)).toEqual([0, 0, 0, 0, 0]);
+    expect(grid('department').rows[0].slice(1)).toEqual([4, 2, 2, 1, 50]);
   });
 
   it('renders management dashboard, quality feedback modal, and daily report submission', async () => {

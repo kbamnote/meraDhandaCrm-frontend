@@ -119,7 +119,9 @@ describe('the four piles', () => {
     expect(body.indexOf('Chase the vinyl supplier')).toBeLessThan(body.indexOf('Fix the signboard mount'));
   });
 
-  it('says how long each one has been going, in days', async () => {
+  it('says how long each one has been going, in days', async ({ onTestFinished }) => {
+    vi.setSystemTime(new Date('2026-12-15T12:00:00+05:30'));
+    onTestFinished(() => vi.useRealTimers());
     renderScreen(DailyTasksPage);
     await waitFor(() => expect(countOf('carried')).toBe(3));
     open('carried');
@@ -130,6 +132,28 @@ describe('the four piles', () => {
     // One day reads as a phrase, because "1 days old" is not English.
     expect(within(cardFor('Fix the signboard mount')).getByTestId('task-carried').textContent)
       .toMatch(/since yesterday/);
+  });
+
+  it('shows overdue badges only for open work past its deadline in India', async ({ onTestFinished }) => {
+    vi.setSystemTime(new Date('2026-12-15T00:01:00+05:30'));
+    onTestFinished(() => vi.useRealTimers());
+    listResult = {
+      tasks: [
+        { ...byId('t1'), deadlineDate: '2026-12-15', deadlineTime: '00:00' },
+        { ...byId('t2'), deadlineDate: '2026-12-15', deadlineTime: '00:01' },
+        { ...byId('t5'), deadlineDate: '2026-12-13' },
+        { ...byId('t6'), deadlineDate: '2026-12-13' },
+      ],
+      previousPending: [],
+    };
+    renderScreen(DailyTasksPage);
+    await waitFor(() => expect(countOf('todo')).toBe(2));
+    open('todo');
+    expect(within(cardFor('Print the flex banner')).getByText(/Overdue/)).toBeTruthy();
+    expect(within(cardFor('Laminate the cards')).queryByText(/Overdue/)).toBeNull();
+    open('done');
+    expect(screen.getByText('Scrap the misprint')).toBeTruthy();
+    expect(screen.queryByText(/Overdue/)).toBeNull();
   });
 
   it('gives work the employee added themselves its own pile', async () => {

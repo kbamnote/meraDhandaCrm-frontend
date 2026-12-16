@@ -125,7 +125,10 @@ const S = {
 };
 
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// Use the same business clock for the selected day and deadline badges as the dashboard.
+const BUSINESS_OFFSET_MS = (Number(import.meta.env.VITE_BUSINESS_UTC_OFFSET_MIN) || 330) * 60000;
+const shopNow = () => new Date(Date.now() + BUSINESS_OFFSET_MS).toISOString();
+const todayStr = () => shopNow().slice(0, 10);
 const DEFAULT_EOD = '19:00';
 
 /**
@@ -213,13 +216,12 @@ function fmtTime(ts) {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function isOverdue(tk, today) {
-  if (!tk || tk.status === 'completed') return false;
+function isOverdue(tk, today, nowTime) {
+  if (!tk || isClosed(tk)) return false;
   const dl = tk.deadlineDate || tk.date;
   if (!dl) return false;
   if (dl < today) return true;
   if (dl === today && tk.deadlineTime) {
-    const nowTime = new Date().toTimeString().slice(0, 5);
     return nowTime > tk.deadlineTime;
   }
   return false;
@@ -563,7 +565,7 @@ export default function DailyTasksPage() {
     setBucket(b);
   };
 
-  const today = todayStr();
+  const now = shopNow();
 
   /*
    * Let one person past the reporting gate for today.
@@ -876,7 +878,7 @@ export default function DailyTasksPage() {
                         <TaskRow
                           key={tk.id}
                           task={tk}
-                          today={today}
+                          now={now}
                           isMgr={isMgr}
                           me={myId}
                           onStart={() => quickStart(tk)}
@@ -1128,12 +1130,13 @@ function DelegateModal({ task, onClose, onDone }) {
   );
 }
 
-function TaskRow({ task: tk, today, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
+function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
   const t = useT(S);
   const st = STATUS_META[tk.status] || STATUS_META.todo;
   const carried = Number(tk.carryCount) || 0;
+  const today = now.slice(0, 10);
   const rollingDays = daysRolling(tk, today);
-  const od = isOverdue(tk, today);
+  const od = isOverdue(tk, today, now.slice(11, 16));
   const subtasks = Array.isArray(tk.subtasks) ? tk.subtasks : [];
   const doneSubCount = subtasks.filter((s) => s.done).length;
   return (
@@ -1642,7 +1645,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
 function PeriodReportsTab({ isMgr, tenantName }) {
   const t = useT(S);
   const [period, setPeriod] = useState('week');
-  const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
+  const [anchor, setAnchor] = useState(todayStr);
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1907,11 +1910,29 @@ function PeriodReportsTab({ isMgr, tenantName }) {
   );
 }
 
+function reportCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function reportMetrics(row) {
+  return {
+    ...row,
+    total: reportCount(row.total),
+    completed: reportCount(row.completed),
+    inProgress: reportCount(row.inProgress),
+    // Older dashboards used onHold for the current notCompleted bucket.
+    pendingHold: reportCount(row.pending) + reportCount(row.notCompleted ?? row.onHold),
+    overdue: reportCount(row.overdue),
+    completionPct: reportCount(row.completionPct),
+  };
+}
+
 function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride }) {
   const t = useT(S);
-  const s = data?.summary || {};
-  const employees = data?.employees || [];
-  const departments = data?.departments || [];
+  const s = reportMetrics(data?.summary || {});
+  const employees = (data?.employees || []).map(reportMetrics);
+  const departments = (data?.departments || []).map(reportMetrics);
 
   /*
    * The exported grids, built from the same arrays the tables render.
@@ -1925,17 +1946,17 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
     headers: ['Employee', 'Department', 'Assigned', 'Completed', 'Pending/Hold', 'Overdue',
       'Completion %', 'Time Spent (min)', 'Quality', 'Daily Report'],
     rows: employees.map((e) => [
-      e.name || '', e.department || '', e.total ?? 0, e.completed ?? 0,
-      (e.pending ?? 0) + (e.onHold ?? 0), e.overdue ?? 0,
-      e.completionPct ?? 0, e.totalMinutes ?? 0, e.avgRating ?? '',
+      e.name || '', e.department || '', e.total, e.completed,
+      e.pendingHold, e.overdue,
+      e.completionPct, e.totalMinutes ?? 0, e.avgRating ?? '',
       e.reportSubmitted ? 'Submitted' : 'Pending',
     ]),
   };
   const deptGrid = {
-    headers: ['Department', 'Assigned', 'Completed', 'Pending', 'Overdue', 'Completion %'],
+    headers: ['Department', 'Assigned', 'Completed', 'Pending/Hold', 'Overdue', 'Completion %'],
     rows: departments.map((d) => [
-      d.department || d.name || '', d.total ?? 0, d.completed ?? 0,
-      d.pending ?? 0, d.overdue ?? 0, d.completionPct ?? 0,
+      d.department || d.name || '', d.total, d.completed,
+      d.pendingHold, d.overdue, d.completionPct,
     ]),
   };
   // The filters that produced these figures belong in the filename, or
@@ -1963,12 +1984,12 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
 
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
-        <KpiCard label="Total Assigned" value={s.total ?? 0} />
-        <KpiCard label="Completed" value={s.completed ?? 0} color="var(--green, #059669)" />
-        <KpiCard label="In Progress" value={s.inProgress ?? 0} color="var(--blue, #2563EB)" />
-        <KpiCard label="Pending / Hold" value={(s.pending ?? 0) + (s.onHold ?? 0)} color="var(--amber, #d97706)" />
-        <KpiCard label="Overdue" value={s.overdue ?? 0} color="var(--red, #dc2626)" />
-        <KpiCard label="Completion %" value={`${s.completionPct ?? 0}%`} />
+        <KpiCard label="Total Assigned" value={s.total} />
+        <KpiCard label="Completed" value={s.completed} color="var(--green, #059669)" />
+        <KpiCard label="In Progress" value={s.inProgress} color="var(--blue, #2563EB)" />
+        <KpiCard label="Pending / Hold" value={s.pendingHold} color="var(--amber, #d97706)" />
+        <KpiCard label="Overdue" value={s.overdue} color="var(--red, #dc2626)" />
+        <KpiCard label="Completion %" value={`${s.completionPct}%`} />
       </div>
 
       {/* Previous Pending Carry Forward */}
@@ -2008,7 +2029,7 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
                 <td style={{ ...tdStyle, fontWeight: 600 }}>{d.department}</td>
                 <td style={tdStyle}>{d.total}</td>
                 <td style={{ ...tdStyle, color: 'var(--green)' }}>{d.completed}</td>
-                <td style={tdStyle}>{d.pending}</td>
+                <td style={tdStyle}>{d.pendingHold}</td>
                 <td style={{ ...tdStyle, color: d.overdue > 0 ? 'var(--red)' : 'inherit' }}>{d.overdue}</td>
                 <td style={tdStyle}>
                   <span className={`badge ${d.completionPct >= 80 ? 'badge-green' : d.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
@@ -2056,7 +2077,7 @@ function ManagementDashboardTab({ data, loading, tasks, previousPending, onCarry
                 <td style={tdStyle}>{e.department}</td>
                 <td style={tdStyle}>{e.total}</td>
                 <td style={{ ...tdStyle, color: 'var(--green)' }}>{e.completed}</td>
-                <td style={tdStyle}>{e.pending + e.onHold}</td>
+                <td style={tdStyle}>{e.pendingHold}</td>
                 <td style={{ ...tdStyle, color: e.overdue > 0 ? 'var(--red)' : 'inherit' }}>{e.overdue}</td>
                 <td style={tdStyle}>
                   <span className={`badge ${e.completionPct >= 80 ? 'badge-green' : e.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
