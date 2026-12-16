@@ -1,13 +1,8 @@
 /**
  * Party Wise Outstanding — the report, and the bill-kind filter on it.
  *
- * The page answers "who owes me, and who do I owe" on one screen. The filter
- * added on top of it answers a narrower question — what is still owed on GST
- * bills, or on non-GST ones — and the two must not be confused for each other,
- * because only a sales bill has a kind. A credit note, an opening balance and
- * everything on the purchase side belong to the party, so they cannot be
- * attributed to one kind and are left out of the narrowed figure. The page has
- * to say that where it shows the number.
+ * Bill type filters which customers appear. Their balances always come from
+ * the full ledger, including adjustments that apply to the whole party.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
@@ -106,20 +101,20 @@ describe('the report as a whole', () => {
 });
 
 describe('narrowing to one kind of bill', () => {
-  it('shows only what non-GST bills still owe', async () => {
+  it('shows full ledger balances and totals when filtering by non-GST bills', async () => {
     await open();
     fireEvent.click(screen.getByTestId('po-kind-cash'));
     await waitFor(() => expect(names()).toContain('OM Enterprice'));
-    // CALIBER owes 20,700 in all but only 5,000 of it on non-GST bills.
-    expect(within(rowFor('CALIBER MINING')).getByText('₹5,000')).toBeTruthy();
+    expect(within(rowFor('CALIBER MINING')).getByText('₹20,700')).toBeTruthy();
     expect(within(rowFor('OM Enterprice')).getByText('₹6,069')).toBeTruthy();
+    expect(within(screen.getByRole('table').tFoot).getByText('₹26,769')).toBeTruthy();
   });
 
-  it('shows only what GST bills still owe', async () => {
+  it('shows the same full ledger balance when filtering by GST bills', async () => {
     await open();
     fireEvent.click(screen.getByTestId('po-kind-invoice'));
     await waitFor(() => expect(names()).toContain('CALIBER MINING'));
-    expect(within(rowFor('CALIBER MINING')).getByText('₹17,700')).toBeTruthy();
+    expect(within(rowFor('CALIBER MINING')).getByText('₹20,700')).toBeTruthy();
     // OM has no GST bill at all, so there is nothing of theirs to show.
     expect(names()).not.toContain('OM Enterprice');
   });
@@ -131,12 +126,11 @@ describe('narrowing to one kind of bill', () => {
     await waitFor(() => expect(names()).not.toContain('KEYAL TRADERS'));
   });
 
-  it('says what the narrowed figure leaves out', async () => {
+  it('explains that the filter leaves the ledger balance intact', async () => {
     await open();
     expect(screen.queryByTestId('po-kind-note')).toBeNull();
     fireEvent.click(screen.getByTestId('po-kind-invoice'));
-    // Without this the reader would take a smaller number for the balance.
-    await waitFor(() => expect(screen.getByTestId('po-kind-note').textContent).toMatch(/credit notes/i));
+    await waitFor(() => expect(screen.getByTestId('po-kind-note').textContent).toMatch(/all ledger activity/i));
   });
 
   it('goes back to every party when All Bills is chosen again', async () => {
@@ -148,7 +142,7 @@ describe('narrowing to one kind of bill', () => {
     expect(within(rowFor('CALIBER MINING')).getByText('₹20,700')).toBeTruthy();
   });
 
-  it('still hides parties who have settled that kind of bill', async () => {
+  it('hides parties whose full ledger balance is settled', async () => {
     await open();
     fireEvent.click(screen.getByTestId('po-kind-invoice'));
     await waitFor(() => expect(names()).toContain('CALIBER MINING'));

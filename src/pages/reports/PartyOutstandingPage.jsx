@@ -33,17 +33,7 @@ const TABS = [
   ['pay', 'To Pay'],
 ];
 
-/*
- * Which bills the balance is read off.
- *
- * Only sales bills carry this distinction, and only an invoice and a payment
- * against it can be attributed to one: a credit note, a debit note, an opening
- * balance and everything on the purchase side belong to the PARTY, not to any
- * one bill. So choosing GST or non-GST narrows the report to customers and to
- * what their bills of that kind still owe — which is a different question from
- * "what is this party's balance", and the page says so rather than quietly
- * showing a smaller number under the same heading.
- */
+// Bill type filters the customer list. Closing Balance always uses the full ledger.
 const KINDS = [
   ['all', 'All Bills'],
   ['invoice', 'GST Bills'],
@@ -95,18 +85,15 @@ export default function PartyOutstandingPage() {
     const out = [];
 
     const byId = new Map(clientLedger.map((r) => [r.clientId, r]));
-    const byName = new Map(clientLedger.filter((r) => r.clientName).map((r) => [r.clientName, r]));
     for (const [id, c] of Object.entries(clients)) {
       if (c.archived) continue;
       const name = partyName(c);
-      const hit = byId.get(id) || byName.get(name);
-      const onKind = hit && hit.byKind && hit.byKind[kind];
+      const hit = byId.get(id);
+      if (kind !== 'all' && !hit?.byKind?.[kind]) continue;
       out.push({
         id, type: 'client', name, phone: partyPhone(c),
         category: groupLabel(c.accountGroup),
-        net: R2(kind === 'all'
-          ? (hit ? hit.outstanding : 0)
-          : (onKind ? onKind.outstanding : 0)),
+        net: R2(hit?.outstanding),
       });
     }
 
@@ -139,12 +126,12 @@ export default function PartyOutstandingPage() {
       // filed.
       if (tab === 'collect' && !(r.net > 0)) return false;
       if (tab === 'pay' && !(r.net < 0)) return false;
-      if (hideZero && (tab === 'all' || kind !== 'all') && r.net === 0) return false;
+      if (hideZero && r.net === 0) return false;
       if (needle && !r.name.toLowerCase().includes(needle)
         && !String(r.phone).toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [rows, tab, q, hideZero, kind]);
+  }, [rows, tab, q, hideZero]);
 
   const totals = useMemo(() => filtered.reduce((a, r) => ({
     collect: R2(a.collect + (r.net > 0 ? r.net : 0)),
@@ -193,8 +180,7 @@ export default function PartyOutstandingPage() {
         ))}
         {kind !== 'all' && (
           <span data-testid="po-kind-note" style={{ fontSize: 12, color: 'var(--text3)', alignSelf: 'center' }}>
-            Sales bills only — credit notes, opening balances and supplier
-            balances are not split by bill type.
+            Showing customers with this bill type. Closing balances include all ledger activity.
           </span>
         )}
       </div>
