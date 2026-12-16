@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
+import LanguageSwitcher from '../src/components/common/LanguageSwitcher';
 
 const bulkCalls = [];
 const statusCalls = [];
@@ -55,6 +56,9 @@ vi.mock('../src/services/api.js', async () => {
       }),
     },
     dailyTasksApi: {
+      translate: vi.fn(async (_lang, texts) => ({
+        translations: texts.map((text) => text === 'Print flex banner' ? 'फ्लेक्स बैनर प्रिंट करें' : text),
+      })),
       // The page asks whether this person is held by the reporting gate
       // on every render. Not held, so these tests see the page as before.
       reportingGate: vi.fn(async () => ({ enabled: false, blocked: false })),
@@ -136,6 +140,22 @@ beforeEach(() => {
 });
 
 describe('Daily Tasks Module QA', () => {
+  it('translates the saved task title when Hindi is selected and can show the original again', async ({ onTestFinished }) => {
+    const originalLang = localStorage.getItem('md_lang');
+    onTestFinished(() => {
+      if (originalLang === null) localStorage.removeItem('md_lang');
+      else localStorage.setItem('md_lang', originalLang);
+    });
+    renderScreen(() => <><LanguageSwitcher /><DailyTasksPage /></>);
+    await goTo('todo');
+    await screen.findByText('Print flex banner');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'hi' } });
+    expect(await screen.findByText('फ्लेक्स बैनर प्रिंट करें')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'शुरू करें' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'मूल काम का विवरण देखें' }));
+    expect(screen.getByText('Print flex banner')).toBeTruthy();
+  });
+
   it('refreshes submission status when another user submits a daily report', async () => {
     const { dailyTasksApi } = await import('../src/services/api.js');
     renderScreen(DailyTasksPage);

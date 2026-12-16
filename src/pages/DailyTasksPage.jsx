@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
+import useTaskTranslation from '../hooks/useTaskTranslation';
 import { ref, onValue, db, socket } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../components/common/toast';
@@ -157,6 +158,23 @@ const STATUS_META = {
  * comes last because it is the one you rarely need to open.
  */
 const BUCKETS = ['carried', 'todo', 'pending', 'mine', 'done'];
+const TASK_LABELS = {
+  todo: { en: 'To do', hi: 'करना है', gu: 'કરવાનું', mr: 'करायचे', mwr: 'करणो है' },
+  in_progress: { en: 'In Progress', hi: 'काम जारी है', gu: 'કામ ચાલુ છે', mr: 'काम सुरू आहे', mwr: 'काम चालू है' },
+  completed: { en: 'Completed', hi: 'पूरा', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरो' },
+  pending: { en: 'Pending', hi: 'रुका हुआ', gu: 'અટકેલું', mr: 'अडलेले', mwr: 'अटक्यो' },
+  not_completed: { en: 'Not Completed', hi: 'पूरा नहीं हुआ', gu: 'પૂર્ણ થયું નથી', mr: 'पूर्ण झाले नाही', mwr: 'पूरो कोनी हुयो' },
+  cancelled: { en: 'Cancelled', hi: 'रद्द', gu: 'રદ', mr: 'रद्द', mwr: 'रद्द' },
+  start: { en: 'Start', hi: 'शुरू करें', gu: 'શરૂ કરો', mr: 'सुरू करा', mwr: 'शुरू करो' },
+  passOn: { en: 'Pass on', hi: 'आगे सौंपें', gu: 'આગળ સોંપો', mr: 'पुढे सोपवा', mwr: 'आगै सौंपो' },
+  passedOn: { en: 'Passed on', hi: 'आगे सौंपा गया', gu: 'આગળ સોંપ્યું', mr: 'पुढे सोपवले', mwr: 'आगै सौंप दियो' },
+  heldUp: { en: 'Held up by', hi: 'रुकने की वजह', gu: 'અટકવાનું કારણ', mr: 'अडण्याचे कारण', mwr: 'अटकण री वजह' },
+  reason: { en: 'Reason', hi: 'कारण', gu: 'કારણ', mr: 'कारण', mwr: 'कारण' },
+  original: { en: 'Show original task text', hi: 'मूल काम का विवरण देखें' },
+  translate: { en: 'Translate task text', hi: 'काम का अनुवाद करें' },
+  translating: { en: 'Translating task text…', hi: 'काम का अनुवाद हो रहा है…' },
+  retry: { en: 'Retry', hi: 'फिर कोशिश करें' },
+};
 const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', mine: 'bMine', done: 'bDone' };
 const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', mine: 'emptyMine', done: 'emptyDone' };
 
@@ -535,6 +553,8 @@ export default function DailyTasksPage() {
   }, [myTasksForToday, previousPending]);
 
   const bucketTasks = buckets[bucket] || [];
+  const taskLabel = useT(TASK_LABELS);
+  const translation = useTaskTranslation(tab === 'dashboard' ? tasks : bucketTasks, tab === 'my' || tab === 'dashboard');
 
   /*
    * The carried pile holds two different things, and only one of them can
@@ -738,6 +758,17 @@ export default function DailyTasksPage() {
               </select>
             </>
           )}
+          {(tab === 'my' || tab === 'dashboard') && (
+            <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={translation.toggle}>
+                {taskLabel(translation.enabled ? 'original' : 'translate')}
+              </button>
+              {translation.loading && <small role="status">{taskLabel('translating')}</small>}
+              {translation.error && <small role="status">{translation.error}{' '}
+                <button type="button" className="btn btn-xs btn-ghost" onClick={translation.retry}>{taskLabel('retry')}</button>
+              </small>}
+            </div>
+          )}
           {tab === 'dashboard' && (
             <div className="flex" style={{ gap: 4, marginLeft: 'auto', flexWrap: 'wrap', alignItems: 'center' }}>
               {['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'].map((p) => (
@@ -886,7 +917,7 @@ export default function DailyTasksPage() {
                       <span className="flex items-center" style={{ gap: 8, minWidth: 0 }}>
                         <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text3)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s', display: 'inline-block' }}>▶</span>
                         <span data-testid="task-list-title" style={{ fontSize: 14.5, fontWeight: 700 }}>
-                          {grp.listTitle || '✋ Added by me'}
+                          {translation.display(grp.listTitle) || '✋ Added by me'}
                         </span>
                       </span>
                       <span className="flex items-center" style={{ gap: 10 }}>
@@ -918,6 +949,7 @@ export default function DailyTasksPage() {
                         <TaskRow
                           key={tk.id}
                           task={tk}
+                          displayText={translation.display}
                           now={now}
                           isMgr={isMgr}
                           me={myId}
@@ -962,6 +994,7 @@ export default function DailyTasksPage() {
       {/* TAB 3: MANAGEMENT DASHBOARD */}
       {tab === 'dashboard' && isMgr && (
         <ManagementDashboardTab
+          displayText={translation.display}
           reportDate={date}
           onOverride={grantOverride}
           data={dashData}
@@ -1171,8 +1204,9 @@ function DelegateModal({ task, onClose, onDone }) {
   );
 }
 
-function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
+function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
   const t = useT(S);
+  const label = useT(TASK_LABELS);
   const st = STATUS_META[tk.status] || STATUS_META.todo;
   const carried = Number(tk.carryCount) || 0;
   const today = now.slice(0, 10);
@@ -1191,11 +1225,11 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
               <input type="checkbox" data-testid="task-pick"
                 checked={!!picked}
                 onChange={() => onPick(tk.id)}
-                aria-label={`Select ${tk.title}`}
+                aria-label={`Select ${displayText(tk.title)}`}
                 style={{ marginRight: 2, cursor: 'pointer' }} />
             )}
-            <strong style={{ fontSize: 14.5 }}>{tk.title}</strong>
-            <span className={`badge ${st.badge}`}>{st.label}</span>
+            <strong style={{ fontSize: 14.5 }}>{displayText(tk.title)}</strong>
+            <span className={`badge ${st.badge}`}>{label(STATUS_META[tk.status] ? tk.status : 'todo')}</span>
             {subtasks.length > 0 && (
               <span className={`badge ${doneSubCount === subtasks.length ? 'badge-green' : 'badge-blue'}`}>
                 ☑ {doneSubCount}/{subtasks.length} Done
@@ -1226,7 +1260,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
             {tk.department && <span className="badge" style={{ background: 'var(--surface2)' }}>{tk.department}</span>}
             {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ From {tk.carriedFromDate}</span>}
           </div>
-          {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{tk.description}</div>}
+          {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{displayText(tk.description)}</div>}
           {(tk.project || tk.requestingDepartment) && (
             <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
               {[tk.project && `Project: ${tk.project}`, tk.requestingDepartment && `Requested by: ${tk.requestingDepartment}`].filter(Boolean).join(' · ')}
@@ -1245,7 +1279,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
                     onChange={() => onToggleSubtask && onToggleSubtask(stItem.id)}
                   />
                   <span style={{ textDecoration: stItem.done ? 'line-through' : 'none', color: stItem.done ? 'var(--text3)' : 'var(--text)' }}>
-                    {stItem.title}
+                    {displayText(stItem.title)}
                   </span>
                 </label>
               ))}
@@ -1263,14 +1297,14 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           {tk.reason && tk.status !== 'completed' && (
             <div data-testid="task-reason-note"
               style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
-              <b>{carried > 0 && !NEEDS_REASON.includes(tk.status) ? 'Held up by:' : 'Reason:'}</b> {tk.reason}
+              <b>{label(carried > 0 && !NEEDS_REASON.includes(tk.status) ? 'heldUp' : 'reason')}:</b> {displayText(tk.reason)}
               {tk.expectedDate ? ` · Expected: ${tk.expectedDate}` : ''}
             </div>
           )}
 
           {tk.remarks && (
             <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text)' }}>
-              <b>{t('remarksLbl')}</b> {tk.remarks}
+              <b>{t('remarksLbl')}</b> {displayText(tk.remarks)}
             </div>
           )}
 
@@ -1288,7 +1322,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           {(tk.qualityRating || tk.managementFeedback) && (
             <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue, #2563EB)', background: 'rgba(37,99,235,.06)', padding: '5px 8px', borderRadius: 6 }}>
               {tk.qualityRating ? <span>⭐ {tk.qualityRating}/5 </span> : null}
-              {tk.managementFeedback ? <span>· <b>{t('feedbackLbl')}</b> {tk.managementFeedback}</span> : null}
+              {tk.managementFeedback ? <span>· <b>{t('feedbackLbl')}</b> {displayText(tk.managementFeedback)}</span> : null}
             </div>
           )}
         </div>
@@ -1326,7 +1360,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           )}
           {tk.status === 'todo' && (
             <button className="btn btn-xs btn-ghost" onClick={onStart} style={{ border: '1px solid var(--border)' }}>
-             <Icon name="Play" />  Start
+             <Icon name="Play" /> {label('start')}
             </button>
           )}
           <button className="btn btn-xs btn-primary" onClick={onUpdate}>{t('updateProg')}</button>
@@ -1341,7 +1375,7 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
           {onDelegate && (isMgr || tk.assignedTo === me) && tk.status !== 'completed' && tk.status !== 'cancelled' && (
             <button className="btn btn-xs btn-ghost" data-testid="task-delegate" onClick={onDelegate}
               style={{ border: '1px solid var(--border)' }}>
-              ↳ {tk.delegatedTo ? 'Passed on' : 'Pass on'}
+              ↳ {label(tk.delegatedTo ? 'passedOn' : 'passOn')}
             </button>
           )}
           {isMgr && onEdit && (
@@ -1976,8 +2010,9 @@ function reportMetrics(row) {
   };
 }
 
-function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride }) {
+function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride, displayText }) {
   const t = useT(S);
+  const label = useT(TASK_LABELS);
   const s = reportMetrics(data?.summary || {});
   const employees = (data?.employees || []).map(reportMetrics);
   const departments = (data?.departments || []).map(reportMetrics);
@@ -2193,30 +2228,30 @@ function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPend
               {tasks.map((tk) => (
                 <tr key={tk.id}>
                   <td style={tdStyle}>
-                    <div style={{ fontWeight: 600 }}>{tk.title}</div>
+                    <div style={{ fontWeight: 600 }}>{displayText(tk.title)}</div>
                     {Array.isArray(tk.subtasks) && tk.subtasks.length > 0 && (
                       <div style={{ fontSize: 11, color: 'var(--blue, #2563EB)' }}>
                         ☑ {tk.subtasks.filter((s) => s.done).length}/{tk.subtasks.length} sub-tasks done
                       </div>
                     )}
-                    {tk.reason && <div style={{ fontSize: 11, color: 'var(--amber)' }}>Reason: {tk.reason} (ETA: {tk.expectedDate || '—'})</div>}
+                    {tk.reason && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{label('reason')}: {displayText(tk.reason)} (ETA: {tk.expectedDate || '—'})</div>}
                   </td>
                   <td style={tdStyle}>{tk.assignedToName}</td>
-                  <td style={tdStyle}><span className={`badge ${(STATUS_META[tk.status] || STATUS_META.pending).badge}`}>{(STATUS_META[tk.status] || STATUS_META.pending).label}</span></td>
+                  <td style={tdStyle}><span className={`badge ${(STATUS_META[tk.status] || STATUS_META.pending).badge}`}>{label(STATUS_META[tk.status] ? tk.status : 'pending')}</span></td>
                   <td style={{ ...tdStyle, fontSize: 11.5 }}>
                     <div>Start: {fmtTime(tk.startedAt)}</div>
                     <div>Done: {fmtTime(tk.completedAt)}</div>
                     {tk.actualMinutes != null && <div>⏱ {tk.actualMinutes}m</div>}
                   </td>
                   <td style={{ ...tdStyle, fontSize: 12 }}>
-                    {tk.remarks && <div>{tk.remarks}</div>}
+                    {tk.remarks && <div>{displayText(tk.remarks)}</div>}
                     {Array.isArray(tk.attachments) && tk.attachments.map((a, i) => (
                       <div key={i}><a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a></div>
                     ))}
                   </td>
                   <td style={tdStyle}>
                     {tk.qualityRating && <div>⭐ {tk.qualityRating}/5</div>}
-                    {tk.managementFeedback && <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{tk.managementFeedback}</div>}
+                    {tk.managementFeedback && <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{displayText(tk.managementFeedback)}</div>}
                     <button className="btn btn-xs btn-ghost" onClick={() => onFeedback(tk)} style={{ marginTop: 2, border: '1px solid var(--border)' }}>
                       Rate / Feedback
                     </button>
@@ -2346,6 +2381,7 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
 }
 
 function UpdateProgressModal({ task, onClose, onSaved }) {
+  const taskLabel = useT(TASK_LABELS);
   const [status, setStatus] = useState(task.status || 'todo');
   const [reason, setReason] = useState(task.reason || '');
   const [expectedDate, setExpectedDate] = useState(task.expectedDate || '');
@@ -2447,8 +2483,8 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
           <select className="input" data-testid="task-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             {/* An unanswered task offers its own state so the box is never
                 blank, but it is not something anyone chooses. */}
-            {status === 'todo' && <option value="todo">{STATUS_META.todo.label}</option>}
-            {OUTCOMES.map((k) => <option key={k} value={k}>{STATUS_META[k].label}</option>)}
+            {status === 'todo' && <option value="todo">{taskLabel('todo')}</option>}
+            {OUTCOMES.map((k) => <option key={k} value={k}>{taskLabel(k)}</option>)}
           </select>
         </div>
 

@@ -222,6 +222,7 @@ export const meApi = {
 
 // HR admin — leave decisions, payroll compute/generate, productivity, team attendance (admin/hr).
 export const dailyTasksApi = {
+  translate: (lang, texts, signal) => api.post('/daily-tasks/translate', { lang, texts }, { signal }).then(r => r.data),
   list:         (params)   => api.get('/daily-tasks', { params }).then(r => r.data),
   bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
   updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
