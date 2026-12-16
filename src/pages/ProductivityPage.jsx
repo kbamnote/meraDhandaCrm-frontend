@@ -1,7 +1,86 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ref, onValue, db } from '../services/realtime';
+import { ref, onValue, db, socket } from '../services/realtime';
+import { hrApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
+import ExportButtons from '../components/common/reportExport';
+
+const WORK_CATEGORIES = [
+  ['unplanned', 'Additional or unplanned work'],
+  ['technicalSupport', 'Departmental technical support'],
+];
+
+function AdditionalWorkReport() {
+  const [employees, setEmployees] = useState(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let revision = 0;
+    const load = async () => {
+      const current = ++revision;
+      try {
+        const result = await hrApi.additionalWorkProductivity();
+        if (current !== revision) return;
+        setEmployees(result);
+        setError(false);
+      } catch {
+        if (current === revision) setError(true);
+      }
+    };
+    const refresh = ({ path } = {}) => {
+      if (/^mpw\/dailyTasks(?:\/|$)/.test(path || '')) load();
+    };
+    load();
+    socket.on('data:change', refresh);
+    return () => {
+      revision += 1;
+      socket.off('data:change', refresh);
+    };
+  }, [retry]);
+
+  const headers = ['Employee', 'Work type', 'Logged', 'Completed', 'Open', 'Cancelled', 'Actual minutes'];
+  const rows = (employees || []).flatMap((employee) =>
+    WORK_CATEGORIES.flatMap(([key, label]) => {
+      const work = employee[key];
+      if (!work || !(work.total || work.minutes)) return [];
+      return [{
+        key: `${employee.userId}-${key}`,
+        cells: [employee.name, label, work.total, work.completed, work.open, work.cancelled, work.minutes],
+      }];
+    }));
+
+  return (
+    <section className="card" style={{ marginTop: 16, padding: 0, overflow: 'auto' }} aria-labelledby="additional-work-heading">
+      <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap', padding: '12px 14px' }}>
+        <h3 id="additional-work-heading">Additional work by employee</h3>
+        {!error && rows.length > 0 && (
+          <ExportButtons title="Additional work by employee" grid={{ headers, rows: rows.map((row) => row.cells) }}
+            fileBase="additional-work-productivity" size="xs" />
+        )}
+      </div>
+      {error ? (
+        <div role="alert" style={{ padding: '8px 14px 14px' }}>
+          Could not load additional work.{' '}
+          <button className="btn btn-sm btn-ghost" onClick={() => { setError(false); setRetry((n) => n + 1); }}>Retry</button>
+        </div>
+      ) : employees === null ? (
+        <p role="status" style={{ padding: '8px 14px 14px' }}>Loading additional work…</p>
+      ) : rows.length === 0 ? (
+        <p style={{ padding: '8px 14px 14px' }}>No additional work has been logged.</p>
+      ) : (
+        <table className="crm-table">
+          <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(({ key, cells }) => (
+              <tr key={key}>{cells.map((value, i) => <td key={headers[i]}>{value}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
 
 const S = {
   productivity: { en: 'Productivity', hi: 'प्रोडक्टिविटी', hinglish: 'Productivity', gu: 'પ્રોડક્ટિવિટી', mr: 'प्रॉडक्टिव्हिटी', mwr: 'प्रोडक्टिविटी' },
@@ -115,6 +194,7 @@ export default function ProductivityPage() {
           </table>
         )}
       </div>
+      <AdditionalWorkReport />
     </div>
   );
 }

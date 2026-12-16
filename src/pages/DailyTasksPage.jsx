@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
-import { ref, onValue, db } from '../services/realtime';
+import { ref, onValue, db, socket } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../components/common/toast';
 // Copy / share / print / download, all formatting the report through one
@@ -344,8 +344,11 @@ export default function DailyTasksPage() {
     deptFilter ? staffList.filter((u) => u.department === deptFilter) : staffList
   ), [staffList, deptFilter]);
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true);
+  const taskRequest = useRef(0);
+  const dashboardRequest = useRef(0);
+  const loadTasks = useCallback(async (showLoading = false) => {
+    const request = ++taskRequest.current;
+    if (showLoading) setLoading(true);
     try {
       // No status here on purpose: the tabs split what comes back, and a
       // tab cannot show a count for work it never asked for.
@@ -353,18 +356,22 @@ export default function DailyTasksPage() {
       if (isMgr && empFilter) params.assignedTo = empFilter;
       if (isMgr && deptFilter) params.department = deptFilter;
       const res = await dailyTasksApi.list(params);
+      if (request !== taskRequest.current) return;
       setTasks(res?.tasks || []);
       setPreviousPending(res?.previousPending || []);
     } catch (e) {
-      showToast(e?.response?.data?.error || 'Failed to load daily tasks', 'error');
+      if (showLoading && request === taskRequest.current) {
+        showToast(e?.response?.data?.error || 'Failed to load daily tasks', 'error');
+      }
     } finally {
-      setLoading(false);
+      if (request === taskRequest.current) setLoading(false);
     }
   }, [date, isMgr, empFilter, deptFilter]);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (showLoading = false) => {
     if (!isMgr) return;
-    setDashLoading(true);
+    const request = ++dashboardRequest.current;
+    if (showLoading) setDashLoading(true);
     try {
       const params = { period, date };
       if (period === 'custom') {
@@ -374,24 +381,48 @@ export default function DailyTasksPage() {
       if (deptFilter) params.department = deptFilter;
       if (empFilter) params.assignedTo = empFilter;
       const res = await dailyTasksApi.dashboard(params);
+      if (request !== dashboardRequest.current) return;
       setDashData(res || { summary: {}, employees: [], departments: [] });
     } catch {
-      setDashData({ summary: {}, employees: [], departments: [] });
+      if (showLoading && request === dashboardRequest.current) {
+        setDashData({ summary: {}, employees: [], departments: [] });
+      }
     } finally {
-      setDashLoading(false);
+      if (request === dashboardRequest.current) setDashLoading(false);
     }
   }, [isMgr, period, date, deptFilter, empFilter, customFrom, customTo]);
 
-  useEffect(() => { loadTasks(); }, [loadTasks]);
-  useEffect(() => { if (tab === 'dashboard' && isMgr) loadDashboard(); }, [tab, isMgr, loadDashboard]);
-
-  // Live refresh on socket changes
   useEffect(() => {
-    const unsub = onValue(ref(db, 'mpw/dailyTasks'), () => {
-      loadTasks();
-      if (tab === 'dashboard' && isMgr) loadDashboard();
-    });
-    return () => unsub();
+    loadTasks(true);
+    return () => { taskRequest.current += 1; };
+  }, [loadTasks]);
+  useEffect(() => {
+    if (tab !== 'dashboard' || !isMgr) return;
+    loadDashboard(true);
+    return () => { dashboardRequest.current += 1; };
+  }, [tab, isMgr, loadDashboard]);
+
+  // This screen already has a date-scoped list API. Listen for changes
+  // without also fetching the collection through onValue.
+  useEffect(() => {
+    let timer;
+    const scheduleRefresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        loadTasks();
+        if (tab === 'dashboard' && isMgr) loadDashboard();
+      }, 80);
+    };
+    const onChange = ({ path } = {}) => {
+      if (/^(?:mpw\/)?dailyTasks(?:\/|$)/.test(path || '')) scheduleRefresh();
+    };
+    socket.on('data:change', onChange);
+    socket.on('connect', scheduleRefresh);
+    return () => {
+      clearTimeout(timer);
+      socket.off('data:change', onChange);
+      socket.off('connect', scheduleRefresh);
+    };
   }, [loadTasks, loadDashboard, tab, isMgr]);
 
   useEffect(() => {
@@ -1173,6 +1204,8 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
             {/* Work the person did that nobody asked for still counts, and
                 the day's record is wrong without it. */}
             {tk.selfAdded && <span className="badge" style={{ background: 'var(--surface2)' }} data-testid="task-self">{t('addedByMe')}</span>}
+            {tk.workType === 'technical_support' && <span className="badge badge-blue">Technical support</span>}
+            {tk.workType === 'unplanned_work' && <span className="badge badge-blue">Unplanned work</span>}
 {/* A task on its fifth morning is a different conversation from
                 one on its first, so the list says which — in days, which is
                 what somebody asking "how long has this been going?" means.
@@ -1194,6 +1227,11 @@ function TaskRow({ task: tk, now, isMgr, me, onStart, onUpdate, onFeedback, onCa
             {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ From {tk.carriedFromDate}</span>}
           </div>
           {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{tk.description}</div>}
+          {(tk.project || tk.requestingDepartment) && (
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
+              {[tk.project && `Project: ${tk.project}`, tk.requestingDepartment && `Requested by: ${tk.requestingDepartment}`].filter(Boolean).join(' · ')}
+            </div>
+          )}
           {subtasks.length > 0 && (
             <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 5 }}>
               <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text2)' }}>
@@ -2218,15 +2256,20 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
   const [workType, setWorkType] = useState('self_assigned');
   const [project, setProject] = useState('');
   const [requestingDepartment, setRequestingDepartment] = useState('');
+  const [actualMinutes, setActualMinutes] = useState('');
+  const [status, setStatus] = useState('todo');
   const [saving, setSaving] = useState(false);
+  const loggedWork = workType !== 'self_assigned';
 
   const submit = async (e) => {
     e.preventDefault();
     if (!title.trim()) return showToast('What did you do?', 'error');
     setSaving(true);
     try {
-      await dailyTasksApi.addMine({ date, title: title.trim(), description: description.trim() || undefined,
-        workType, project: project.trim() || undefined, requestingDepartment: requestingDepartment.trim() || undefined });
+      await dailyTasksApi.addMine({
+        date, title: title.trim(), description: description.trim() || undefined, workType,
+        ...(loggedWork && { project: project.trim(), requestingDepartment: requestingDepartment.trim(), actualMinutes, status }),
+      });
       showToast('Added to your day', 'success');
       onAdded();
     } catch (err) {
@@ -2242,35 +2285,57 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
       <form className="card" onSubmit={submit} onClick={(ev) => ev.stopPropagation()}
         style={{ width: '100%', maxWidth: 460, boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{workType === 'technical_support' ? 'Log technical support work' : t('addOwnPlain')}</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{loggedWork ? 'Log additional work' : t('addOwnPlain')}</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 0 }}>
           Something you did that was not on the assigned list — for {date}.
         </p>
         <div className="form-group">
-          <label>Work type</label>
-          <select className="input" value={workType} onChange={(ev) => setWorkType(ev.target.value)}>
-            <option value="self_assigned">Additional self-assigned work</option>
+          <label htmlFor="own-task-type">Work type</label>
+          <select id="own-task-type" className="input" value={workType} onChange={(ev) => setWorkType(ev.target.value)}>
+            <option value="self_assigned">Regular self-assigned task</option>
+            <option value="unplanned_work">Additional or unplanned work</option>
             <option value="technical_support">Departmental technical support</option>
           </select>
         </div>
-        {workType === 'technical_support' && <>
-          <div className="form-group"><label>Project *</label><input className="input" value={project} onChange={(ev) => setProject(ev.target.value)} required /></div>
-          <div className="form-group"><label>Requesting department *</label><input className="input" value={requestingDepartment} onChange={(ev) => setRequestingDepartment(ev.target.value)} required /></div>
-        </>}
+        {loggedWork && <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+          <div className="form-group flex-1">
+            <label htmlFor="own-task-project">Project *</label>
+            <input id="own-task-project" className="input" value={project} onChange={(ev) => setProject(ev.target.value)} maxLength={120} required />
+          </div>
+          <div className="form-group flex-1">
+            <label htmlFor="own-task-department">Requesting department *</label>
+            <input id="own-task-department" className="input" value={requestingDepartment} onChange={(ev) => setRequestingDepartment(ev.target.value)} maxLength={120} required />
+          </div>
+        </div>}
         <div className="form-group">
-          <label>What did you do? *</label>
-          <input className="input" data-testid="my-task-title" value={title} autoFocus
+          <label htmlFor="own-task-title">{loggedWork ? 'Work title *' : 'What did you do? *'}</label>
+          <input id="own-task-title" className="input" data-testid="my-task-title" value={title} autoFocus
             onChange={(ev) => setTitle(ev.target.value)} placeholder="Fixed the plotter feed roller" required />
         </div>
         <div className="form-group">
-          <label>Details <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></label>
-          <textarea className="input" rows={2} value={description} onChange={(ev) => setDescription(ev.target.value)} />
+          <label htmlFor="own-task-description">{loggedWork ? 'Work description *' : 'Details (optional)'}</label>
+          <textarea id="own-task-description" className="input" rows={2} value={description} onChange={(ev) => setDescription(ev.target.value)} required={loggedWork} />
         </div>
+        {loggedWork && <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+          <div className="form-group flex-1">
+            <label htmlFor="own-task-minutes">Actual time spent (minutes) *</label>
+            <input id="own-task-minutes" className="input" type="number" min="0" max="1440" step="1"
+              value={actualMinutes} onChange={(ev) => setActualMinutes(ev.target.value)} required />
+          </div>
+          <div className="form-group flex-1">
+            <label htmlFor="own-task-status">Completion status</label>
+            <select id="own-task-status" className="input" value={status} onChange={(ev) => setStatus(ev.target.value)}>
+              <option value="todo">To do</option>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+        </div>}
         <div className="flex justify-end" style={{ gap: 8, marginTop: 12 }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving || (workType === 'technical_support' && (!project.trim() || !requestingDepartment.trim()))}>
+          <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving}>
             {saving ? 'Adding…' : 'Add to my day'}
           </button>
         </div>

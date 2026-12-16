@@ -188,4 +188,26 @@ describe('work that came from somewhere else', () => {
     // The server pins the assignee to the caller; the form never sends one.
     expect(mineCalls[0].assignedTo).toBeUndefined();
   });
+
+  it('logs completed technical support through the self-assigned form', async () => {
+    renderScreen(DailyTasksPage);
+    fireEvent.click(await screen.findByTestId('add-my-task'));
+    for (const [label, value] of [
+      ['Work type', 'technical_support'],
+      [/Work title/, 'Restore plotter output'],
+      [/Project/, 'Shop signage'],
+      [/Requesting department/, 'Production'],
+      [/Work description/, 'Repaired the print queue'],
+      [/Actual time spent/, '45'],
+      ['Completion status', 'completed'],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByTestId('my-task-save'));
+    await waitFor(() => expect(mineCalls[0]).toMatchObject({
+      workType: 'technical_support', title: 'Restore plotter output',
+      description: 'Repaired the print queue', project: 'Shop signage',
+      requestingDepartment: 'Production', actualMinutes: '45', status: 'completed',
+    }));
+  });
 });

@@ -10,6 +10,7 @@ const reportCalls = [];
 const uploadCalls = [];
 const deleteCalls = [];
 const reportListeners = new Set();
+const taskChangeListeners = new Set();
 
 vi.mock('../src/components/common/reportExport', () => ({
   default: ({ fileBase, grid }) => <output data-testid={fileBase}>{JSON.stringify(grid)}</output>,
@@ -17,7 +18,11 @@ vi.mock('../src/components/common/reportExport', () => ({
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {},
-  socket: { on() {}, off() {}, emit() {} },
+  socket: {
+    on(event, cb) { if (event === 'data:change') taskChangeListeners.add(cb); },
+    off(event, cb) { if (event === 'data:change') taskChangeListeners.delete(cb); },
+    emit() {},
+  },
   ref: (_db, path) => ({ path }),
   onValue: (r, cb) => {
     if (r.path === 'mpw/dailyReports') {
@@ -170,6 +175,27 @@ describe('Daily Tasks Module QA', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Start' })[0]);
     await waitFor(() => expect(statusCalls[0]).toEqual({ id: 'dt1', body: { status: 'in_progress' } }));
+  });
+
+  it.each(['local save', 'teammate update'])('keeps the current task list mounted during a %s', async (source) => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    const snapshot = await dailyTasksApi.list();
+    renderScreen(DailyTasksPage);
+    await goTo('todo');
+    const original = await screen.findByText('Print flex banner');
+    let finishRefresh;
+    const refresh = vi.fn(() => new Promise((resolve) => { finishRefresh = resolve; }));
+    dailyTasksApi.list.mockImplementationOnce(refresh);
+
+    if (source === 'local save') fireEvent.click(screen.getAllByRole('button', { name: 'Start' })[0]);
+    else act(() => taskChangeListeners.forEach((cb) => cb({ path: 'mpw/dailyTasks' })));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(screen.getByText('Print flex banner')).toBe(original);
+    await act(async () => finishRefresh({
+      ...snapshot, tasks: [{ ...snapshot.tasks[0], title: 'Updated print task' }],
+    }));
+    expect(screen.getByText('Updated print task')).toBeTruthy();
   });
 
   it('enforces a reason for Pending / Not Completed, and saves Completed with file upload & remarks', async () => {

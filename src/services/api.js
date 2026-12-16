@@ -348,6 +348,7 @@ export const hrApi = {
   payrollGenerate: (month)    => api.post('/hr/payroll/generate', { month }).then(r => r.data),
   payrollSlips:    (params)   => api.get('/hr/payroll/slips', { params }).then(r => r.data),
   productivity:    (params)   => api.get('/hr/productivity', { params }).then(r => r.data),
+  additionalWorkProductivity: () => api.get('/hr/productivity/additional-work').then(r => r.data),
   // Correcting a slip by hand. Payroll runs then leave that slip alone, so
   // a correction already paid out is not undone by the next re-run.
   editSlip:        (id, body) => api.patch(`/hr/payroll/slips/${id}`, body).then(r => r.data),
