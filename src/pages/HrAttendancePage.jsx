@@ -13,8 +13,11 @@ import { hrApi, describeError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { downloadAttendanceAccessPdf } from '../components/common/attendanceAccessPdf';
 
 const S = {
+  downloadPdf: { en: 'Download PDF', hi: 'PDF डाउनलोड करें', hinglish: 'Download PDF', gu: 'PDF ડાઉનલોડ કરો', mr: 'PDF डाउनलोड करा', mwr: 'PDF डाउनलोड करो' },
+  preparingPdf: { en: 'Preparing PDF…', hi: 'PDF तैयार हो रही है…', hinglish: 'Preparing PDF…', gu: 'PDF તૈયાર થઈ રહી છે…', mr: 'PDF तयार होत आहे…', mwr: 'PDF तैयार होवै है…' },
   title: { en: '🕒 Team Attendance', hi: '🕒 टीम उपस्थिति', hinglish: '🕒 Team Attendance', gu: '🕒 ટીમ હાજરી', mr: '🕒 टीम उपस्थिती', mwr: '🕒 टीम हाजरी' },
   present: { en: 'present', hi: 'उपस्थित', hinglish: 'present', gu: 'હાજર', mr: 'उपस्थित', mwr: 'हाजर' },
   of: { en: 'of', hi: 'में से', hinglish: 'of', gu: 'માંથી', mr: 'पैकी', mwr: 'में सूं' },
@@ -175,6 +178,36 @@ function Thumb({ uri, onOpen }) {
   );
 }
 
+function DownloadAttendancePdf({ from, to, userId, disabled, size = 'sm' }) {
+  const t = useT(S);
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const report = await hrApi.attendanceAccessReport(from, to, userId);
+      if (!report.employees?.length) {
+        showToast('No employee records to download', 'info');
+        return;
+      }
+      const person = userId
+        ? `_${(report.employees[0].name || 'employee').replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        : '';
+      await downloadAttendanceAccessPdf(report, `Attendance${person}_${from}_to_${to}.pdf`);
+    } catch (error) {
+      showToast(describeError(error, 'Could not download attendance PDF'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button type="button" className={`btn btn-ghost btn-${size}`} onClick={download}
+      disabled={disabled || busy} aria-busy={busy}>
+      <Icon name="FileDown" size={15} /> {t(busy ? 'preparingPdf' : 'downloadPdf')}
+    </button>
+  );
+}
+
 // `range` ({ from, to }) opens the view on that custom period; without it the view is month-by-month.
 function UserAttendanceModal({ user, range, onClose, companyName }) {
   const todayStr = new Date().toISOString().slice(0, 7);
@@ -271,6 +304,7 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
             </div>
           </div>
           <div className="flex items-center gap-2 no-print">
+            <DownloadAttendancePdf from={from} to={to < todayDay ? to : todayDay} userId={user.userId} size="xs" disabled={loading} />
             <button type="button" className="btn btn-ghost btn-xs" onClick={handleDownloadCsv} title="Download CSV">
              <Icon name="Inbox" />  Download CSV
             </button>
@@ -545,6 +579,7 @@ export default function HrAttendancePage() {
               <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadDayCsv} title="Download Day Attendance CSV">
                 {t('downloadCsv')}
               </button>
+              <DownloadAttendancePdf from={date} to={date} disabled={loading} />
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()} title="Print Day Attendance">
                 {t('print')}
               </button>
@@ -749,6 +784,7 @@ function RangeView({ t, range, setRange, today, onOpen, companyName }) {
             <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadRangeCsv} title="Download CSV summary">
               {t('downloadCsv')}
             </button>
+            <DownloadAttendancePdf from={range.from} to={range.to} disabled={loading} />
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()} title="Print attendance summary">
               {t('print')}
             </button>
