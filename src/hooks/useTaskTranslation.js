@@ -13,7 +13,7 @@ function batches(texts) {
   let batch = [];
   let size = 0;
   for (const text of texts) {
-    if (batch.length === 20 || size + text.length > 8000) {
+    if (batch.length === 12 || size + text.length > 5000) {
       groups.push(batch);
       batch = [];
       size = 0;
@@ -23,6 +23,19 @@ function batches(texts) {
   }
   if (batch.length) groups.push(batch);
   return groups;
+}
+
+function textParts(text) {
+  const parts = [];
+  let rest = text;
+  while (rest.length > 3000) {
+    const boundary = Math.max(rest.lastIndexOf(' ', 3000), rest.lastIndexOf('\n', 3000));
+    const cut = boundary > 1500 ? boundary : 3000;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest.trim()) parts.push(rest);
+  return parts;
 }
 
 export default function useTaskTranslation(tasks, visible) {
@@ -36,7 +49,8 @@ export default function useTaskTranslation(tasks, visible) {
     : ['hi', 'gu', 'mr', 'mwr'].includes(lang);
   // A realtime refresh can replace task objects without changing any text.
   const strings = JSON.stringify([...new Set(tasks.flatMap(taskText)
-    .filter((text) => typeof text === 'string' && text.trim() && text.length <= 4000))]);
+    .filter((text) => typeof text === 'string' && text.trim())
+    .flatMap(textParts))]);
   const request = JSON.stringify([lang, strings, retryCount]);
 
   useEffect(() => {
@@ -50,25 +64,53 @@ export default function useTaskTranslation(tasks, visible) {
     }
     setFeedback({ request, loading: true, error: '' });
 
-    const translate = async () => {
+    const translateBatch = async (batch, canSplit = true) => {
       try {
-        for (const batch of batches(missing)) {
-          const { translations } = await dailyTasksApi.translate(lang, batch, controller.signal);
-          if (controller.signal.aborted) return;
-          if (!Array.isArray(translations) || translations.length !== batch.length
-              || translations.some((value) => typeof value !== 'string' || !value.trim())) {
-            throw new Error('Incomplete translation');
-          }
-          batch.forEach((text, index) => {
-            if (cache.current.size >= 2000) cache.current.delete(cache.current.keys().next().value);
-            cache.current.set(keyFor(text), translations[index]);
-          });
-          setFeedback({ request, loading: true, error: '' });
+        const { translations } = await dailyTasksApi.translate(lang, batch, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(translations) || translations.length !== batch.length
+            || translations.some((value) => typeof value !== 'string' || !value.trim())) {
+          throw new Error('Incomplete translation');
         }
-        setFeedback({ request, loading: false, error: '' });
+        batch.forEach((text, index) => {
+          if (cache.current.size >= 2000) cache.current.delete(cache.current.keys().next().value);
+          cache.current.set(keyFor(text), translations[index]);
+        });
+        setFeedback({ request, loading: true, error: '' });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setFeedback({ request, loading: false, error: error?.response?.data?.error || 'Could not translate task text.' });
+        const status = error?.response?.status;
+        if (canSplit && batch.length > 1 && (status === 502 || status === 504 || !status)) {
+          const middle = Math.ceil(batch.length / 2);
+          let failure;
+          for (const half of [batch.slice(0, middle), batch.slice(middle)]) {
+            if (controller.signal.aborted) return;
+            try { await translateBatch(half, false); }
+            catch (error) {
+              if ([401, 403, 429, 503].includes(error?.response?.status)) throw error;
+              failure = error;
+            }
+          }
+          if (failure) throw failure;
+          return;
+        }
+        throw error;
+      }
+    };
+
+    const translate = async () => {
+      let failure;
+      for (const batch of batches(missing)) {
+        if (controller.signal.aborted) return;
+        try { await translateBatch(batch); }
+        catch (error) {
+          failure = error;
+          if ([401, 403, 429, 503].includes(error?.response?.status)) break;
+        }
+      }
+      if (!controller.signal.aborted) {
+        setFeedback({ request, loading: false, error: failure
+          ? failure?.response?.data?.error || 'Could not translate task text.' : '' });
       }
     };
     translate();
@@ -81,6 +123,11 @@ export default function useTaskTranslation(tasks, visible) {
     error: enabled && visible && feedback.request === request ? feedback.error : '',
     toggle: () => setPreference({ lang, enabled: !enabled }),
     retry: () => setRetryCount((n) => n + 1),
-    display: (text) => (enabled && cache.current.get(JSON.stringify([lang, text]))) || text,
+    display: (text) => {
+      if (!enabled || typeof text !== 'string' || !text.trim()) return text;
+      const parts = textParts(text);
+      const translated = parts.map((part) => cache.current.get(JSON.stringify([lang, part])));
+      return translated.every(Boolean) ? translated.join(' ') : text;
+    },
   };
 }

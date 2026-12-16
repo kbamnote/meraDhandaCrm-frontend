@@ -91,7 +91,7 @@ const SECTION_S = {
   // Added after finding these had no entry at all, so useT returned the
   // raw label. Gujarati, Marathi and Marwari fall back to English until
   // somebody who speaks them can check a draft.
-  '📌 Daily Tasks': { en: '📌 Daily Tasks', hi: '📌 रोज़ के काम', hinglish: '📌 Daily Tasks' },
+  '📌 Daily Tasks': { en: '📌 Daily Tasks', hi: '📌 रोज़ के काम', hinglish: '📌 Daily Tasks', gu: '📌 રોજનાં કામ', mr: '📌 रोजची कामे', mwr: '📌 रोज रा काम' },
   '🐞 Bug Reports': { en: '🐞 Bug Reports', hi: '🐞 गड़बड़ी रिपोर्ट', hinglish: '🐞 Bug Reports' },
   '💳 Subscriptions': { en: '💳 Subscriptions', hi: '💳 सब्सक्रिप्शन', hinglish: '💳 Subscriptions' },
   '📍 Team Map': { en: '📍 Team Map', hi: '📍 टीम मैप', hinglish: '📍 Team Map' },

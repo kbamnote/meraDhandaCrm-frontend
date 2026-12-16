@@ -140,6 +140,24 @@ beforeEach(() => {
 });
 
 describe('Daily Tasks Module QA', () => {
+  it('localizes the Daily Tasks interface in Marwari and recovers from a failed translation batch', async ({ onTestFinished }) => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    const originalLang = localStorage.getItem('md_lang');
+    onTestFinished(() => {
+      if (originalLang === null) localStorage.removeItem('md_lang');
+      else localStorage.setItem('md_lang', originalLang);
+    });
+    dailyTasksApi.translate.mockRejectedValueOnce({ response: { status: 502 } });
+    renderScreen(() => <><LanguageSwitcher /><DailyTasksPage /></>);
+    await goTo('todo');
+    await screen.findByText('Print flex banner');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'mwr' } });
+    expect(screen.getByRole('heading', { name: 'रोज रा काम' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'प्रगति बताओ' })).toBeTruthy();
+    expect(await screen.findByText('फ्लेक्स बैनर प्रिंट करें')).toBeTruthy();
+    expect(screen.queryByText('कई कामां रो अनुवाद कोनी हुयो।')).toBeNull();
+  });
+
   it('translates the saved task title when Hindi is selected and can show the original again', async ({ onTestFinished }) => {
     const originalLang = localStorage.getItem('md_lang');
     onTestFinished(() => {

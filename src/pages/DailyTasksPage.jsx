@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom';
 import { dailyTasksApi, uploadApi, describeError } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 import useTaskTranslation from '../hooks/useTaskTranslation';
+import dailyTasksLocales, { taskControls } from '../i18n/dailyTasksLocales';
 import { ref, onValue, db, socket } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../components/common/toast';
@@ -38,11 +39,8 @@ import ReportingGateBanner from '../components/common/ReportingGateBanner';
  * picked. It had none of this before: every label was English written
  * straight into the markup, which is why Hindi users saw an English page.
  *
- * Gujarati, Marathi and Marwari are not here yet — useT falls back to
- * English for them, same as before, and they can be drafted with
- * scripts/i18n-gaps.cjs once somebody can review them.
  */
-const S = {
+const BASE_STRINGS = {
   title:           { en: '📌 Daily Tasks', hi: '📌 रोज़ के काम', hinglish: '📌 Daily Tasks' },
   assignBulk:      { en: '➕ Assign Tasks (Bulk / Paste)', hi: '➕ काम सौंपें (एक साथ / पेस्ट)', hinglish: '➕ Assign Tasks (Bulk / Paste)' },
   weeklyReport:    { en: '📄 Weekly / Monthly Report', hi: '📄 साप्ताहिक / मासिक रिपोर्ट', hinglish: '📄 Weekly / Monthly Report' },
@@ -125,6 +123,8 @@ const S = {
   updateProg:      { en: 'Update Progress', hi: 'प्रगति बताएँ', hinglish: 'Update Progress' },
   carryFwdHelp:    { en: 'Carry forward all uncompleted tasks from earlier dates to today.', hi: 'पिछली तारीख़ों के सारे अधूरे काम आज में ले आएँ।', hinglish: 'Carry forward all uncompleted tasks from earlier dates to today.' },
 };
+const S = Object.fromEntries(Object.entries(BASE_STRINGS)
+  .map(([key, value]) => [key, { ...value, ...dailyTasksLocales[key] }]));
 
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
 // Use the same business clock for the selected day and deadline badges as the dashboard.
@@ -170,10 +170,23 @@ const TASK_LABELS = {
   passedOn: { en: 'Passed on', hi: 'आगे सौंपा गया', gu: 'આગળ સોંપ્યું', mr: 'पुढे सोपवले', mwr: 'आगै सौंप दियो' },
   heldUp: { en: 'Held up by', hi: 'रुकने की वजह', gu: 'અટકવાનું કારણ', mr: 'अडण्याचे कारण', mwr: 'अटकण री वजह' },
   reason: { en: 'Reason', hi: 'कारण', gu: 'કારણ', mr: 'कारण', mwr: 'कारण' },
-  original: { en: 'Show original task text', hi: 'मूल काम का विवरण देखें' },
-  translate: { en: 'Translate task text', hi: 'काम का अनुवाद करें' },
-  translating: { en: 'Translating task text…', hi: 'काम का अनुवाद हो रहा है…' },
-  retry: { en: 'Retry', hi: 'फिर कोशिश करें' },
+  original: { en: 'Show original task text', hi: 'मूल काम का विवरण देखें', gu: 'મૂળ લખાણ બતાવો', mr: 'मूळ मजकूर दाखवा', mwr: 'असली लिखाण दिखाओ' },
+  translate: { en: 'Translate task text', hi: 'काम का अनुवाद करें', gu: 'કામનું લખાણ અનુવાદિત કરો', mr: 'कामाचा मजकूर भाषांतरित करा', mwr: 'काम रो अनुवाद करो' },
+  translating: { en: 'Translating task text…', hi: 'काम का अनुवाद हो रहा है…', gu: 'કામનો અનુવાદ થઈ રહ્યો છે…', mr: 'कामाचे भाषांतर होत आहे…', mwr: 'काम रो अनुवाद होवै है…' },
+  retry: { en: 'Retry', hi: 'फिर कोशिश करें', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
+  translateError: { en: 'Some task text could not be translated.', hi: 'कुछ कामों का अनुवाद नहीं हो सका।', gu: 'કેટલાક કામનો અનુવાદ થઈ શક્યો નથી.', mr: 'काही कामांचे भाषांतर होऊ शकले नाही.', mwr: 'कई कामां रो अनुवाद कोनी हुयो।' },
+  subtitle: { en: 'Bulk daily task allocation, 4-state progress tracking, work proof & EOD reporting', hi: 'रोज़ के काम सौंपें, प्रगति और सबूत देखें, और दिन के अंत की रिपोर्ट भेजें।', gu: 'રોજનાં કામ સોંપો, પ્રગતિ અને પુરાવા જુઓ, અને દિવસનો અહેવાલ મોકલો.', mr: 'रोजची कामे सोपवा, प्रगती व पुरावे पाहा आणि दिवसाचा अहवाल पाठवा.', mwr: 'रोज रा काम सौंपो, प्रगति अर सबूत देखो, अर दिन री रिपोर्ट भेजो।' },
+  show: { en: 'Show', hi: 'दिखाएँ', gu: 'બતાવો', mr: 'दाखवा', mwr: 'दिखाओ' },
+  hide: { en: 'Hide', hi: 'छिपाएँ', gu: 'છુપાવો', mr: 'लपवा', mwr: 'छुपाओ' },
+  doneOf: { en: '{done} of {total} done', hi: '{total} में से {done} पूरे', gu: '{total}માંથી {done} પૂરાં', mr: '{total} पैकी {done} पूर्ण', mwr: '{total} में सूं {done} पूरा' },
+  from: { en: 'From', hi: 'से', gu: 'થી', mr: 'पासून', mwr: 'सूं' },
+  due: { en: 'Due', hi: 'समय सीमा', gu: 'સમયમર્યાદા', mr: 'मुदत', mwr: 'मियाद' },
+  assignedAt: { en: 'Assigned', hi: 'सौंपा', gu: 'સોંપ્યું', mr: 'सोपवले', mwr: 'सौंप्यो' },
+  startedAt: { en: 'Started', hi: 'शुरू हुआ', gu: 'શરૂ થયું', mr: 'सुरू झाले', mwr: 'शुरू हुयो' },
+  doneAt: { en: 'Done', hi: 'पूरा हुआ', gu: 'પૂરું થયું', mr: 'पूर्ण झाले', mwr: 'पूरो हुयो' },
+  minutes: { en: 'min', hi: 'मिनट', gu: 'મિનિટ', mr: 'मिनिटे', mwr: 'मिनट' },
+  expected: { en: 'Expected', hi: 'अपेक्षित', gu: 'અપેક્ષિત', mr: 'अपेक्षित', mwr: 'उम्मीद' },
+  proofNeeded: { en: 'Proof needed', hi: 'सबूत चाहिए', gu: 'પુરાવો જરૂરી', mr: 'पुरावा आवश्यक', mwr: 'सबूत जरूरी' },
 };
 const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', mine: 'bMine', done: 'bDone' };
 const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', mine: 'emptyMine', done: 'emptyDone' };
@@ -709,7 +722,7 @@ export default function DailyTasksPage() {
         <div>
           <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
-            Bulk daily task allocation, 4-state progress tracking, work proof &amp; EOD reporting
+            {taskLabel('subtitle')}
           </div>
         </div>
         <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -729,7 +742,7 @@ export default function DailyTasksPage() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
-        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>📋 Daily Tasks ({myTasksForToday.length})</TabBtn>
+        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')} ({myTasksForToday.length})</TabBtn>
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>{t('weeklyReport')}</TabBtn>
         {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}><IconLabel label={t('mgmtDash')} /></TabBtn>}
@@ -764,7 +777,7 @@ export default function DailyTasksPage() {
                 {taskLabel(translation.enabled ? 'original' : 'translate')}
               </button>
               {translation.loading && <small role="status">{taskLabel('translating')}</small>}
-              {translation.error && <small role="status">{translation.error}{' '}
+              {translation.error && <small role="status" title={translation.error}>{taskLabel('translateError')}{' '}
                 <button type="button" className="btn btn-xs btn-ghost" onClick={translation.retry}>{taskLabel('retry')}</button>
               </small>}
             </div>
@@ -917,16 +930,16 @@ export default function DailyTasksPage() {
                       <span className="flex items-center" style={{ gap: 8, minWidth: 0 }}>
                         <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text3)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s', display: 'inline-block' }}>▶</span>
                         <span data-testid="task-list-title" style={{ fontSize: 14.5, fontWeight: 700 }}>
-                          {translation.display(grp.listTitle) || '✋ Added by me'}
+                          {translation.display(grp.listTitle) || t('addedByMe')}
                         </span>
                       </span>
                       <span className="flex items-center" style={{ gap: 10 }}>
                         {/* Shown whether the list is open or shut: closed
                             must still answer "how much is left here?". */}
                         <span data-testid="task-list-progress" style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
-                          {tally.done} of {tally.total} done
+                          {taskLabel('doneOf').replace('{done}', tally.done).replace('{total}', tally.total)}
                         </span>
-                        <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{open ? 'Hide' : 'Show'}</span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{taskLabel(open ? 'hide' : 'show')}</span>
                       </span>
                     </button>
 
@@ -1258,7 +1271,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
             {tk.priority === 'urgent' && <span className="badge badge-red">{t('urgent')}</span>}
             {od && <span className="badge badge-red">{t('overdueTag')}</span>}
             {tk.department && <span className="badge" style={{ background: 'var(--surface2)' }}>{tk.department}</span>}
-            {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ From {tk.carriedFromDate}</span>}
+            {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ {label('from')} {tk.carriedFromDate}</span>}
           </div>
           {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{displayText(tk.description)}</div>}
           {(tk.project || tk.requestingDepartment) && (
@@ -1287,18 +1300,18 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
           )}
           <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <span>👤 {tk.assignedToName}</span>
-            <span>📅 {tk.date} · Due {tk.deadlineTime || DEFAULT_EOD}</span>
-            {tk.assignedAt && <span>Assigned {fmtTime(tk.assignedAt)}</span>}
-            {tk.startedAt && <span>Started {fmtTime(tk.startedAt)}</span>}
-            {tk.completedAt && <span>Done {fmtTime(tk.completedAt)}</span>}
-            {tk.actualMinutes != null && <span>⏱ {tk.actualMinutes} min</span>}
+            <span>📅 {tk.date} · {label('due')} {tk.deadlineTime || DEFAULT_EOD}</span>
+            {tk.assignedAt && <span>{label('assignedAt')} {fmtTime(tk.assignedAt)}</span>}
+            {tk.startedAt && <span>{label('startedAt')} {fmtTime(tk.startedAt)}</span>}
+            {tk.completedAt && <span>{label('doneAt')} {fmtTime(tk.completedAt)}</span>}
+            {tk.actualMinutes != null && <span>⏱ {tk.actualMinutes} {label('minutes')}</span>}
           </div>
 
           {tk.reason && tk.status !== 'completed' && (
             <div data-testid="task-reason-note"
               style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
               <b>{label(carried > 0 && !NEEDS_REASON.includes(tk.status) ? 'heldUp' : 'reason')}:</b> {displayText(tk.reason)}
-              {tk.expectedDate ? ` · Expected: ${tk.expectedDate}` : ''}
+              {tk.expectedDate ? ` · ${label('expected')}: ${tk.expectedDate}` : ''}
             </div>
           )}
 
@@ -1355,7 +1368,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
         )}
         {tk.workProofRequired && tk.status !== 'cancelled' && (
             <span className="badge badge-amber" data-testid="task-proof-required" title="A photo or document is needed before this can be marked done">
-              📎 Proof needed
+              📎 {label('proofNeeded')}
             </span>
           )}
           {tk.status === 'todo' && (
@@ -2286,6 +2299,8 @@ function KpiCard({ label, value, color }) {
  */
 function AddMyTaskModal({ date, onClose, onAdded }) {
   const t = useT(S);
+  const control = useT(taskControls);
+  const taskLabel = useT(TASK_LABELS);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [workType, setWorkType] = useState('self_assigned');
@@ -2320,58 +2335,58 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
       <form className="card" onSubmit={submit} onClick={(ev) => ev.stopPropagation()}
         style={{ width: '100%', maxWidth: 460, boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{loggedWork ? 'Log additional work' : t('addOwnPlain')}</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{loggedWork ? control('logWork') : t('addOwnPlain')}</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 0 }}>
-          Something you did that was not on the assigned list — for {date}.
+          {control('ownTaskHint').replace('{date}', date)}
         </p>
         <div className="form-group">
-          <label htmlFor="own-task-type">Work type</label>
+          <label htmlFor="own-task-type">{control('workType')}</label>
           <select id="own-task-type" className="input" value={workType} onChange={(ev) => setWorkType(ev.target.value)}>
-            <option value="self_assigned">Regular self-assigned task</option>
-            <option value="unplanned_work">Additional or unplanned work</option>
-            <option value="technical_support">Departmental technical support</option>
+            <option value="self_assigned">{control('regularWork')}</option>
+            <option value="unplanned_work">{control('unplannedWork')}</option>
+            <option value="technical_support">{control('supportWork')}</option>
           </select>
         </div>
         {loggedWork && <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
           <div className="form-group flex-1">
-            <label htmlFor="own-task-project">Project *</label>
+            <label htmlFor="own-task-project">{control('project')}</label>
             <input id="own-task-project" className="input" value={project} onChange={(ev) => setProject(ev.target.value)} maxLength={120} required />
           </div>
           <div className="form-group flex-1">
-            <label htmlFor="own-task-department">Requesting department *</label>
+            <label htmlFor="own-task-department">{control('requestedBy')}</label>
             <input id="own-task-department" className="input" value={requestingDepartment} onChange={(ev) => setRequestingDepartment(ev.target.value)} maxLength={120} required />
           </div>
         </div>}
         <div className="form-group">
-          <label htmlFor="own-task-title">{loggedWork ? 'Work title *' : 'What did you do? *'}</label>
+          <label htmlFor="own-task-title">{control(loggedWork ? 'workTitle' : 'whatDidYouDo')}</label>
           <input id="own-task-title" className="input" data-testid="my-task-title" value={title} autoFocus
-            onChange={(ev) => setTitle(ev.target.value)} placeholder="Fixed the plotter feed roller" required />
+            onChange={(ev) => setTitle(ev.target.value)} required />
         </div>
         <div className="form-group">
-          <label htmlFor="own-task-description">{loggedWork ? 'Work description *' : 'Details (optional)'}</label>
+          <label htmlFor="own-task-description">{control(loggedWork ? 'workDescription' : 'optionalDetails')}</label>
           <textarea id="own-task-description" className="input" rows={2} value={description} onChange={(ev) => setDescription(ev.target.value)} required={loggedWork} />
         </div>
         {loggedWork && <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
           <div className="form-group flex-1">
-            <label htmlFor="own-task-minutes">Actual time spent (minutes) *</label>
+            <label htmlFor="own-task-minutes">{control('minutesRequired')}</label>
             <input id="own-task-minutes" className="input" type="number" min="0" max="1440" step="1"
               value={actualMinutes} onChange={(ev) => setActualMinutes(ev.target.value)} required />
           </div>
           <div className="form-group flex-1">
-            <label htmlFor="own-task-status">Completion status</label>
+            <label htmlFor="own-task-status">{control('completionStatus')}</label>
             <select id="own-task-status" className="input" value={status} onChange={(ev) => setStatus(ev.target.value)}>
-              <option value="todo">To do</option>
-              <option value="in_progress">In progress</option>
-              <option value="completed">Completed</option>
+              <option value="todo">{taskLabel('todo')}</option>
+              <option value="in_progress">{taskLabel('in_progress')}</option>
+              <option value="completed">{taskLabel('completed')}</option>
             </select>
           </div>
         </div>}
         <div className="flex justify-end" style={{ gap: 8, marginTop: 12 }}>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{control('cancel')}</button>
           <button type="submit" className="btn btn-primary" data-testid="my-task-save" disabled={saving}>
-            {saving ? 'Adding…' : 'Add to my day'}
+            {control(saving ? 'adding' : 'addToDay')}
           </button>
         </div>
       </form>
@@ -2382,6 +2397,7 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
 
 function UpdateProgressModal({ task, onClose, onSaved }) {
   const taskLabel = useT(TASK_LABELS);
+  const control = useT(taskControls);
   const [status, setStatus] = useState(task.status || 'todo');
   const [reason, setReason] = useState(task.reason || '');
   const [expectedDate, setExpectedDate] = useState(task.expectedDate || '');
@@ -2453,7 +2469,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 500, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>Update Task Progress</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>{control('progressTitle')}</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 13.5 }}>{task.title}</div>
@@ -2479,7 +2495,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         )}
 
         <div className="form-group">
-          <label>Status *</label>
+          <label>{control('statusRequired')}</label>
           <select className="input" data-testid="task-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             {/* An unanswered task offers its own state so the box is never
                 blank, but it is not something anyone chooses. */}
@@ -2491,31 +2507,31 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         {needsReason && (
           <>
             <div className="form-group">
-              <label>{status === 'pending' ? 'Why is it pending? *' : 'Why was it not completed? *'}</label>
+              <label>{control(status === 'pending' ? 'pendingReason' : 'incompleteReason')}</label>
               <input className="input" data-testid="task-reason" value={reason} onChange={(e) => setReason(e.target.value)}
-                placeholder={status === 'pending' ? 'Waiting on the vinyl…' : 'Machine was down all day…'} required />
+                required />
             </div>
             <div className="form-group">
-              <label>Expect to finish by <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></label>
+              <label>{control('expectedBy')}</label>
               <input type="date" className="input" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
             </div>
           </>
         )}
 
         <div className="form-group">
-          <label>Work Remarks</label>
-          <textarea className="input" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Progress notes or work completion remarks…" />
+          <label>{control('remarks')}</label>
+          <textarea className="input" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={control('remarksPlaceholder')} />
         </div>
 
         <div className="form-group">
-          <label>Actual Time Spent (minutes, optional)</label>
-          <input type="number" min="0" className="input" value={actualMinutes} onChange={(e) => setActualMinutes(e.target.value)} placeholder="Auto-calculated if started & completed" />
+          <label>{control('minutesOptional')}</label>
+          <input type="number" min="0" className="input" value={actualMinutes} onChange={(e) => setActualMinutes(e.target.value)} placeholder={control('minutesAuto')} />
         </div>
 
         <div className="form-group">
-          <label>Upload Photos, Documents &amp; Videos</label>
+          <label>{control('attachments')}</label>
           <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onChange={handleFiles} disabled={uploading} />
-          {uploading && <div style={{ fontSize: 12, color: 'var(--blue)', marginTop: 4 }}>Uploading…</div>}
+          {uploading && <div style={{ fontSize: 12, color: 'var(--blue)', marginTop: 4 }}>{control('uploading')}</div>}
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
               {attachments.map((a, idx) => (
@@ -2530,8 +2546,8 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         </div>
 
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save Update'}</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{control('cancel')}</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || uploading}>{control(saving ? 'saving' : 'saveUpdate')}</button>
         </div>
       </form>
     </div>,
@@ -2952,6 +2968,7 @@ function FeedbackModal({ task, onClose, onSaved }) {
 }
 
 function SubmitDailyReportModal({ date, tasks, onClose, onSubmitted }) {
+  const control = useT(taskControls);
   const completedDefault = tasks
     .filter((t) => t.status === 'completed')
     .map((t) => `✓ ${t.title}${t.remarks ? ` (${t.remarks})` : ''}`)
@@ -2988,24 +3005,24 @@ function SubmitDailyReportModal({ date, tasks, onClose, onSubmitted }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="FilePenLine" className="crm-icon-inline" /> Submit Daily Work Report ({date})</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="FilePenLine" className="crm-icon-inline" /> {control('submitDailyTitle')} ({date})</h3>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
         </div>
         <div className="form-group">
-          <label>Completed Tasks Today *</label>
+          <label>{control('completedToday')}</label>
           <textarea className="input" rows={4} value={completedTasks} onChange={(e) => setCompletedTasks(e.target.value)} required />
         </div>
         <div className="form-group">
-          <label>Pending Tasks / Blockers / Reasons</label>
+          <label>{control('blockers')}</label>
           <textarea className="input" rows={3} value={blockers} onChange={(e) => setBlockers(e.target.value)} />
         </div>
         <div className="form-group">
-          <label>Plan for Tomorrow (Optional)</label>
+          <label>{control('tomorrowPlan')}</label>
           <textarea className="input" rows={2} value={planTomorrow} onChange={(e) => setPlanTomorrow(e.target.value)} />
         </div>
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit Report'}</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{control('cancel')}</button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>{control(saving ? 'submitting' : 'submitReport')}</button>
         </div>
       </form>
     </div>,
