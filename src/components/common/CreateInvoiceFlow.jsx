@@ -103,7 +103,7 @@ const blankItem = () => ({
   // `rateOn` decides whether the price is per piece or per unit of area;
   // 'qty' is the default, so a line that carries no size prices as it always
   // did and nothing on an older bill moves.
-  jobCategory: '', length: '', width: '', weight: '', areaOverride: '', rateOn: 'qty',
+  jobCategory: '', length: '', width: '', weight: '', rateOn: 'qty',
 });
 
 // The size rule lives in one place — the job card and the purchase bill
@@ -143,7 +143,6 @@ export function jobItemToLine(it) {
     length: str(it && it.length),
     width: str(it && it.width),
     weight: str(it && it.weight),
-    areaOverride: str(it && it.areaOverride),
     rateOn: it && it.rateOn === 'area' ? 'area' : 'qty',
     // A rate agreed at the counter is the rate billed. Blank means none was
     // agreed, and the line then follows the invoice rate as it always did.
@@ -568,11 +567,11 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         })) : [],
         qty: it.qty != null ? String(it.qty) : '',
         rate: it.rate != null ? String(it.rate) : '',
+        // Area is derived, so it is not carried back — only what was typed.
         jobCategory: it.jobCategory || '',
         length: it.length != null ? String(it.length) : '',
         width: it.width != null ? String(it.width) : '',
         weight: it.weight != null ? String(it.weight) : '',
-        areaOverride: it.areaOverride != null ? String(it.areaOverride) : '',
         rateOn: it.rateOn === 'area' ? 'area' : 'qty',
         // Only a line that was saved with its OWN rate keeps one; on an invoice
         // taxed at a single rate the lines go on inheriting it, so changing the
@@ -913,13 +912,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   const submit = async (overrideCreditLimit = false) => {
     if (!trim(party.clientName)) return showToast('Bill To — client name required', 'error');
     if (!items.some((it) => it.name.trim() && Number(it.rate) > 0)) return showToast('Add at least one item', 'error');
-    const billed = items.filter((it) => it.name.trim());
-    if (billed.some(({ areaOverride }) => areaOverride !== ''
-      && (!Number.isFinite(Number(areaOverride)) || Number(areaOverride) < 0))) {
-      return showToast('Enter an area of zero or more, or leave it blank for automatic calculation', 'error');
-    }
     setBusy(true);
     try {
+      const billed = items.filter((it) => it.name.trim());
       // One rate across the whole bill is still sent as the invoice-level
       // gstRate — the server's original path, and what every existing invoice,
       // report and printed document reads. Only a bill that genuinely mixes
@@ -1013,11 +1008,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           ...(Number(it.discountValue) > 0
             ? { discountType: it.discountType === 'amount' ? 'amount' : 'percent', discountValue: Number(it.discountValue) }
             : {}),
+          // The job itself. The server derives the area from these and prices
+          // the line on whichever basis rateOn names.
           jobCategory: (it.jobCategory || '').trim() || null,
           length: Number(it.length) > 0 ? Number(it.length) : null,
           width: Number(it.width) > 0 ? Number(it.width) : null,
           weight: Number(it.weight) > 0 ? Number(it.weight) : null,
-          areaOverride: it.areaOverride === '' ? null : Number(it.areaOverride),
           rateOn: it.rateOn === 'area' ? 'area' : 'qty',
         })),
       };
@@ -1319,7 +1315,6 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 </tr>
               </thead>
               {items.map((it, i) => {
-              const area = lineArea(it);
               const gross = lineGross(it);
               const itemDisc = lineDiscount(it, gross);
               const lineExtras = lineExtrasTotal(it);
@@ -1447,14 +1442,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                       value={it.width} onChange={(e) => setItem(i, 'width', e.target.value)} />
                   </td>
                   <td>
-                    <input className="input input-num" placeholder="Qty" aria-label="Qty" type="number" step="any"
-                      value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
+                    <input className="input input-num" placeholder="Qty" type="number" value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                   </td>
-                  <td>
-                    <input className="input input-num" data-testid="line-area" aria-label="Area" type="number" min="0" step="any"
-                      title="Enter the total area, or leave blank to calculate Length × Width × Qty"
-                      placeholder={area > 0 ? String(area) : 'Area'} value={it.areaOverride}
-                      onChange={(e) => setItem(i, 'areaOverride', e.target.value)} />
+                  {/* DERIVED, never typed — so the figure on the bill cannot
+                      disagree with the three numbers it came from. */}
+                  <td className="lt-r" data-testid="line-area" style={{ paddingTop: 10, fontSize: 12.5 }}>
+                    {lineArea(it) > 0 ? lineArea(it) : <span className="lt-muted">—</span>}
                   </td>
                   <td>
                     <UnitSelect testId="line-unit" value={it.unit} onChange={(v) => setItem(i, 'unit', v)} />
@@ -1487,8 +1480,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                     <select
                       className="input" data-testid="line-rate-on" style={{ fontSize: 11 }}
                       title="Is the price per piece, or per unit of area?"
-                      disabled={area <= 0}
-                      value={it.rateOn === 'area' && area > 0 ? 'area' : 'qty'}
+                      disabled={lineArea(it) <= 0}
+                      value={it.rateOn === 'area' && lineArea(it) > 0 ? 'area' : 'qty'}
                       onChange={(e) => setItem(i, 'rateOn', e.target.value)}
                     >
                       <option value="qty">× Qty</option>

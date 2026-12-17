@@ -36,14 +36,11 @@ vi.mock('../src/services/api.js', async () => {
       invoiceDefaults: vi.fn(async () => ({ prefix: 'MW-26-27-', number: '42', terms: '' })),
       parties: vi.fn(async () => ({ list: [] })),
       items: vi.fn(async () => ({ list: [] })),
-      createInvoice: vi.fn(async () => ({ id: 'manual-bill', invoiceNo: 'MW-42' })),
-      updateInvoice: vi.fn(async () => ({ id: 'manual-bill', invoiceNo: 'MW-42' })),
     },
   };
 });
 
 const { default: CreateInvoiceFlow } = await import('../src/components/common/CreateInvoiceFlow.jsx');
-const { accountingApi } = await import('../src/services/api.js');
 
 // What /offer/:id/convert-draft hands back for an accepted quotation.
 const DRAFT = {
@@ -102,46 +99,6 @@ describe('converting a quotation into an invoice', () => {
 });
 
 describe('the new bill item grid', () => {
-  it('uses manual quantity and area independently in the price and submits both', async () => {
-    renderScreen(CreateInvoiceFlow, { props: { forceType: 'cash', onClose: () => {} } });
-    fireEvent.change(await screen.findByPlaceholderText('Or type a new party name'), { target: { value: 'Test Client' } });
-    fireEvent.change(screen.getByPlaceholderText('Item'), { target: { value: 'Flex banner' } });
-    fireEvent.change(screen.getByPlaceholderText('Qty'), { target: { value: '3.5' } });
-    fireEvent.change(screen.getByTestId('line-length'), { target: { value: '4' } });
-    fireEvent.change(screen.getByTestId('line-width'), { target: { value: '8' } });
-    fireEvent.change(screen.getByPlaceholderText('Price'), { target: { value: '120' } });
-    const area = screen.getByTestId('line-area');
-    expect(area.placeholder).toBe('112');
-    fireEvent.change(area, { target: { value: '54.5' } });
-    expect(screen.getByTestId('line-amount').textContent).toContain('₹420');
-    fireEvent.change(screen.getByTestId('line-rate-on'), { target: { value: 'area' } });
-    expect(screen.getByTestId('line-amount').textContent).toContain('₹6,540');
-    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
-    await waitFor(() => expect(accountingApi.createInvoice).toHaveBeenCalledWith(expect.objectContaining({
-      items: [expect.objectContaining({ qty: 3.5, areaOverride: 54.5, rateOn: 'area', rate: 120 })],
-    })));
-  });
-
-  it('restores a saved manual area in Edit and clears it to return to the dimension calculation', async () => {
-    renderScreen(CreateInvoiceFlow, { props: {
-      invoice: {
-        id: 'manual-bill', invoiceNo: 'MW-42', type: 'cash', clientName: 'Test Client',
-        items: [{ name: 'Flex banner', length: 4, width: 8, qty: 2, area: 50, areaOverride: 50, rate: 10, rateOn: 'area' }],
-      },
-      onClose: () => {},
-    } });
-    const area = await screen.findByTestId('line-area');
-    expect(area.value).toBe('50');
-    expect(screen.getByTestId('line-amount').textContent).toContain('₹500');
-    fireEvent.change(area, { target: { value: '' } });
-    expect(area.placeholder).toBe('64');
-    expect(screen.getByTestId('line-amount').textContent).toContain('₹640');
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(accountingApi.updateInvoice).toHaveBeenCalledWith('manual-bill', expect.objectContaining({
-      items: [expect.objectContaining({ qty: 2, areaOverride: null, rateOn: 'area' })],
-    })));
-  });
-
   it('edits transport and installation in the Particular cell without a second item row', async () => {
     renderScreen(CreateInvoiceFlow, { props: { forceType: 'cash', onClose: () => {} } });
     const grid = await screen.findByRole('region', { name: 'Items / Services' });
