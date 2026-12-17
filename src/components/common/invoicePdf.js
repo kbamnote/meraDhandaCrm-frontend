@@ -232,9 +232,9 @@ function itemsTable(v) {
   if (!v.isCash) appendTaxRows(v, body);
 
   body.push([
-    { text: v.isCash ? 'SUBTOTAL' : 'TOTAL', colSpan: v.qtyIndex, alignment: 'right', bold: true, fillColor },
-    ...spanned(v.qtyIndex - 1),
-    ...v.columns.slice(v.qtyIndex).map(({ key, align }) => ({
+    { text: v.isCash ? 'SUBTOTAL' : 'TOTAL', colSpan: v.totalStart, alignment: 'right', bold: true, fillColor },
+    ...spanned(v.totalStart - 1),
+    ...v.columns.slice(v.totalStart).map(({ key, align }) => ({
       text: v.totals[key] || '', alignment: align || 'center', bold: true, fillColor,
     })),
   ]);

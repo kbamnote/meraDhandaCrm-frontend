@@ -91,6 +91,20 @@ describe('allocateDiscount', () => {
 });
 
 describe('the invoice form', () => {
+  it('saves the display setting separately from the line quantity and amount', async () => {
+    await openForm();
+    fireEvent.change(screen.getByPlaceholderText('Or type a new party name'), { target: { value: 'Test Client' } });
+    fillLine(0, 'Printing', 3, 100);
+    const showQuantity = screen.getByRole('checkbox', { name: 'Show quantity on bill' });
+    expect(showQuantity.checked).toBe(true);
+    fireEvent.click(showQuantity);
+    expect(screen.getByTestId('line-amount').textContent).toContain('₹300');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].showQuantity).toBe(false);
+    expect(saved[0].items[0].qty).toBe(3);
+  });
+
   it('charges GST on the discounted amount', async () => {
     await openForm();
     fillLine(0, 'Flyers', 1, 10000);

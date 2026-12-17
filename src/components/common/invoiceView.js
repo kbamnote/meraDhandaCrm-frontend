@@ -46,7 +46,7 @@ export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const money = (n) => '₹ ' + round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const plain = (n) => round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-function itemColumns({ isCash, hasWeight, hasJob, showGstCol }) {
+function itemColumns({ isCash, hasWeight, hasJob, showGstCol, showQuantity }) {
   const columns = [
     { key: 'sno', head: 'S.NO.', width: 17 },
     { key: 'category', head: 'JOB CATEGORY', width: 40, align: 'left' },
@@ -55,8 +55,8 @@ function itemColumns({ isCash, hasWeight, hasJob, showGstCol }) {
     { key: 'width', head: 'WIDTH', width: 22 },
   ];
   if (hasWeight) columns.push({ key: 'weight', head: 'WT.', width: 20 });
+  if (showQuantity) columns.push({ key: 'qty', head: 'QTY', width: 23 });
   columns.push(
-    { key: 'qty', head: 'QTY', width: 23 },
     { key: 'area', head: 'AREA', width: 25 },
     { key: 'unit', head: 'UNIT', width: 23 },
     { key: 'hsn', head: 'HSN CODE', width: 34 },
@@ -240,7 +240,6 @@ export function deriveInvoiceView(invoice, copiesWanted) {
       && round2((Number(inv.taxableValue) || 0) - taxedChargeValue)
         < round2((Number(inv.subtotal) || 0) - (Number(inv.itemDiscount) || 0)));
 
-  const qtyTotal = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
   // AMOUNT shows each line after its discount. The Discount row below
   // is the bill-level part only; older invoices, from before per-line
   // discounts, have no billDiscount and their `discount` is all bill-level.
@@ -271,16 +270,17 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   // taxed differently as often as not.
   const showGstCol = mixedRates || hasJob;
 
-  const columns = itemColumns({ isCash, hasWeight, hasJob, showGstCol });
+  const showQuantity = inv.showQuantity !== false;
+  const columns = itemColumns({ isCash, hasWeight, hasJob, showGstCol, showQuantity });
   const amountKey = !isCash && hasJob ? 'gtotal' : 'amount';
-  const qtyIndex = columns.findIndex((column) => column.key === 'qty');
   const amountIndex = columns.findIndex((column) => column.key === amountKey);
   const totalLineDiscount = round2(items.reduce((sum, item) => sum + lineDisc(item), 0));
   const totals = {
-    qty: plain(qtyTotal),
+    ...(showQuantity && { qty: plain(items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0)) }),
     [amountKey]: money(isCash ? round2(items.reduce((sum, item) => sum + lineNet(item), 0)) : inv.total),
     ...(isCash && { disc: totalLineDiscount > 0 ? money(totalLineDiscount) : '—' }),
   };
+  const totalStart = columns.findIndex(({ key }) => Object.hasOwn(totals, key));
   const halfRate = round2((Number(inv.gstRate) || 0) / 2);
   const qr = upiQrUrl(inv);
   const co = inv.company || {};
@@ -327,7 +327,7 @@ export function deriveInvoiceView(invoice, copiesWanted) {
     lineTax,
     lineNet,
     columns,
-    qtyIndex,
+    totalStart,
     amountIndex,
     totals,
     halfRate,

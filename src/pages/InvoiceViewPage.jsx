@@ -26,6 +26,7 @@ const S = {
   invoice: { en: 'invoice', hi: 'इनवॉइस', hinglish: 'invoice', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   invoices: { en: 'invoices', hi: 'इनवॉइस', hinglish: 'invoices', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
   print: { en: '🖨 Print', hi: '🖨 प्रिंट', hinglish: '🖨 Print', gu: '🖨 પ્રિન્ટ', mr: '🖨 प्रिंट', mwr: '🖨 प्रिंट' },
+  showQuantity: { en: 'Show quantity', hi: 'मात्रा दिखाएँ', hinglish: 'Show quantity', gu: 'જથ્થો બતાવો', mr: 'प्रमाण दाखवा', mwr: 'मात्रा दिखाओ' },
   download: { en: '⬇ Download PDF', hi: '⬇ पीडीएफ डाउनलोड', hinglish: '⬇ Download PDF', gu: '⬇ પીડીએફ ડાઉનલોડ', mr: '⬇ पीडीएफ डाउनलोड', mwr: '⬇ पीडीएफ डाउनलोड' },
   preparing: { en: '⏳ Preparing…', hi: '⏳ तैयार हो रहा है…', hinglish: '⏳ Ban raha hai…', gu: '⏳ તૈયાર થાય છે…', mr: '⏳ तयार होत आहे…', mwr: '⏳ तैयार होय रह्यो…' },
   downloadFailed: { en: 'Could not build the PDF. Use Print and save as PDF instead.', hi: 'पीडीएफ नहीं बन सकी। प्रिंट से PDF सेव करें।', hinglish: 'PDF nahi ban saki. Print se PDF save karein.', gu: 'પીડીએફ બની શકી નથી. પ્રિન્ટથી PDF સેવ કરો.', mr: 'पीडीएफ तयार होऊ शकली नाही. प्रिंटमधून PDF सेव्ह करा.', mwr: 'पीडीएफ नीं बण सकी। प्रिंट सूं PDF सेव करो।' },
@@ -117,6 +118,7 @@ export default function InvoiceViewPage() {
   // How many sheets to print. null = whatever the document kind does by
   // default (three for a tax invoice, one for a cash bill).
   const [copyCount, setCopyCount] = useState(null);
+  const [quantityPreview, setQuantityPreview] = useState(null);
   // Building the PDF fetches the logo and the QR, so it is not instant.
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState(null);
@@ -193,6 +195,8 @@ export default function InvoiceViewPage() {
     const doc = list.find((inv) => inv.id === openId);
     if (!doc) { setOpenId(null); return null; }
     const copies = copyCount || defaultCopyCount(doc);
+    const showQuantity = quantityPreview?.id === doc.id ? quantityPreview.show : doc.showQuantity !== false;
+    const output = { ...doc, showQuantity };
 
     /*
      * A real file, not the print dialog. The browser will not write a PDF of
@@ -206,7 +210,7 @@ export default function InvoiceViewPage() {
       setPdfBusy(true);
       try {
         const { downloadInvoicePdf } = await import('../components/common/invoicePdf');
-        await downloadInvoicePdf(await withPreviousBalance(doc), copies, pdfName(doc));
+        await downloadInvoicePdf(await withPreviousBalance(output), copies, pdfName(doc));
       } catch (e) {
         // Nothing was saved, and the person is looking at a button that did
         // nothing — say so, and leave Print as the way out.
@@ -328,6 +332,11 @@ export default function InvoiceViewPage() {
                 <option key={n} value={n}>{t(`copy${n}`)}</option>
               ))}
             </select>
+            <label className="flex items-center gap-2" style={{ fontSize: 12.5 }}>
+              <input type="checkbox" checked={showQuantity} disabled={pdfBusy}
+                onChange={(e) => setQuantityPreview({ id: doc.id, show: e.target.checked })} />
+              {t('showQuantity')}
+            </label>
             {/* An offer that has not already become something. Converting
                 twice would bill the same work twice, so the server refuses
                 it too — this only keeps the button from being offered. */}
@@ -371,7 +380,7 @@ export default function InvoiceViewPage() {
               title={`${doc.invoiceNo || ''} ${doc.clientName ? `— ${doc.clientName}` : ''}`.trim()}
               compact
             />
-            <EmailInvoiceButton invoice={doc} />
+            <EmailInvoiceButton invoice={output} />
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
           </div>
         </div>
@@ -380,7 +389,7 @@ export default function InvoiceViewPage() {
             {t('downloadFailed')}
           </div>
         )}
-        <InvoiceDocument invoice={withBalance && withBalance.id === doc.id ? withBalance : doc} copies={copies} />
+        <InvoiceDocument invoice={withBalance?.id === doc.id ? { ...withBalance, showQuantity } : output} copies={copies} />
         {editing && (
           <CreateInvoiceFlow
             invoice={editing}

@@ -154,6 +154,15 @@ describe('the tables hold together', () => {
   it('on a plain bill', () => everyRowFull(GST_BILL));
   it('on a non-GST bill', () => everyRowFull(CASH_BILL));
 
+  it.each([GST_BILL, CASH_BILL])('omits the quantity column and its total in the $type PDF', (bill) => {
+    const invoice = { ...bill, showQuantity: false, items: [{ ...bill.items[0], qty: 73 }] };
+    const table = tables(build(invoice, 1).content).find((t) => t.body[0][0]?.text === 'S.NO.');
+    expect(JSON.stringify(table.body)).not.toContain('"text":"73"');
+    expect(table.body[0].map((cell) => cell.text)).not.toContain('QTY');
+    expect(table.body.at(-1).some((cell) => cell.text?.startsWith('₹'))).toBe(true);
+    everyRowFull(invoice);
+  });
+
   it('places size, area, and unit in separate columns for both GST and cash bills', () => {
     const job = {
       ...GST_BILL,

@@ -99,6 +99,18 @@ describe('converting a quotation into an invoice', () => {
 });
 
 describe('the new bill item grid', () => {
+  it('keeps the quantity field editable when the printed quantity is hidden', async () => {
+    renderScreen(CreateInvoiceFlow, { props: { forceType: 'cash', prefill: { showQuantity: false }, onClose: () => {} } });
+    const showQuantity = await screen.findByRole('checkbox', { name: 'Show quantity on bill' });
+    expect(showQuantity.checked).toBe(false);
+    const qty = screen.getByPlaceholderText('Qty');
+    fireEvent.change(qty, { target: { value: '3' } });
+    expect(qty.value).toBe('3');
+    fireEvent.click(showQuantity);
+    expect(showQuantity.checked).toBe(true);
+    expect(qty.value).toBe('3');
+  });
+
   it('edits transport and installation in the Particular cell without a second item row', async () => {
     renderScreen(CreateInvoiceFlow, { props: { forceType: 'cash', onClose: () => {} } });
     const grid = await screen.findByRole('region', { name: 'Items / Services' });

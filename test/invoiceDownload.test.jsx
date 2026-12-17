@@ -112,6 +112,24 @@ describe('opening a bill from a link', () => {
     expect(flat).toContain('Job Work');
   });
 
+  it('hides quantity in the print preview and downloaded PDF when switched off in the toolbar', async () => {
+    await open('c1');
+    const showQuantity = screen.getByRole('checkbox', { name: 'Show quantity' });
+    expect(showQuantity.checked).toBe(true);
+    expect(screen.getByRole('columnheader', { name: 'QTY' })).toBeTruthy();
+
+    fireEvent.click(showQuantity);
+    expect(screen.queryByRole('columnheader', { name: 'QTY' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Print/ }));
+    expect(printed).toBe(1);
+    fireEvent.click(screen.getByTestId('inv-download'));
+    await waitFor(() => expect(built).toHaveLength(1));
+    expect(JSON.stringify(built[0].doc)).not.toContain('"text":"QTY"');
+
+    fireEvent.click(showQuantity);
+    expect(screen.getByRole('columnheader', { name: 'QTY' })).toBeTruthy();
+  });
+
   it('builds as many sheets as the dropdown asks for', async () => {
     await open('i1');
     fireEvent.change(screen.getByTestId('inv-copies'), { target: { value: '2' } });

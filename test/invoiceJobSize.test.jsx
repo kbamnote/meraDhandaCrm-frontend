@@ -83,6 +83,18 @@ const lineTable = () => [...document.querySelectorAll('table')]
 const headers = () => [...lineTable().querySelectorAll('th')].map((th) => th.textContent.trim());
 
 describe('the invoice prints the item grid in entry order', () => {
+  it.each(['cash', 'invoice'])('hides line quantities and the quantity total on a %s bill', (type) => {
+    show({ ...BASE, type, showQuantity: false, total: 365,
+      items: [{ name: 'Printing', qty: 73, rate: 5, amount: 365 }] });
+    const table = lineTable();
+    expect(headers()).not.toContain('QTY');
+    expect(table.textContent).not.toContain('73');
+    expect(table.textContent).toContain('365');
+    for (const row of table.tBodies[0].rows) {
+      expect([...row.cells].reduce((width, cell) => width + cell.colSpan, 0)).toBe(headers().length);
+    }
+  });
+
   it('keeps the entry columns on a plain bill and omits unused legacy or tax columns', () => {
     show({ ...BASE, items: [{ name: 'Printing', qty: 2, rate: 224, amount: 448, tax: 80.64 }] });
     const h = headers();

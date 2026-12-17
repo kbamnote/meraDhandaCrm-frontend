@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { deriveInvoiceView, itemValue, money, plain, fmtDate, round2 } from './invoiceView';
 
 function LineItemsTable({ v, children }) {
-  const { columns, isCash, items, qtyIndex, totals } = v;
+  const { columns, isCash, items, totalStart, totals } = v;
   return (
     <table className={`inv-t inv-items${isCash ? ' inv-items-cash' : ''}`}>
       <colgroup>
@@ -54,8 +54,8 @@ function LineItemsTable({ v, children }) {
         ))}
         {children}
         <tr className="inv-items-total">
-          <td colSpan={qtyIndex} className="inv-r">{isCash ? 'SUBTOTAL' : 'TOTAL'}</td>
-          {columns.slice(qtyIndex).map(({ key, align }) => (
+          <td colSpan={totalStart} className="inv-r">{isCash ? 'SUBTOTAL' : 'TOTAL'}</td>
+          {columns.slice(totalStart).map(({ key, align }) => (
             <td key={key} style={{ textAlign: align || 'center' }}>{totals[key] || ''}</td>
           ))}
         </tr>

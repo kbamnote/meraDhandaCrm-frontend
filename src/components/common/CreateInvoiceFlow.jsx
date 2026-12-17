@@ -522,6 +522,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
     paymentTermDays: seed?.paymentTermDays ?? '', dueDate: seed?.dueDate || '',
     placeOfSupply: seed?.placeOfSupply || 'auto',
     reverseCharge: !!seed?.reverseCharge,
+    showQuantity: seed?.showQuantity !== false,
     // A stored rate outside the slab list opens on "Other…", with the figure in
     // the box beside it — otherwise the select falls back to its first option
     // and a 1.5% invoice silently reopens as 0%.
@@ -936,6 +937,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         // Only a quotation has a shelf life. The server defaults to 7 days.
         ...(type === 'quotation' && validDays ? { validDays: Number(validDays) } : {}),
         attachKyc,
+        showQuantity: form.showQuantity,
         // Raised FROM an earlier document — a quotation, a proforma, or goods
         // already sent on a challan. The create route uses this to close that
         // document in the same request, so there is no window where the bill
@@ -1273,7 +1275,18 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           </div>
         </div>
 
-        <div id="invoice-form-items-title" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', margin: '10px 0 6px' }}>Items / Services</div>
+        <div className="flex items-center justify-between" style={{ gap: 8, flexWrap: 'wrap', margin: '10px 0 6px' }}>
+          <div id="invoice-form-items-title" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase' }}>Items / Services</div>
+          <label className="flex items-center gap-2" style={{ fontSize: 12.5 }}>
+            <input type="checkbox" checked={form.showQuantity} onChange={(e) => setF('showQuantity', e.target.checked)} />
+            Show quantity on bill
+          </label>
+        </div>
+        {!form.showQuantity && ((!isCash && type === 'invoice' && !isComposition) || isChallan) && (
+          <p className="text-sm" style={{ color: 'var(--text2)', margin: '0 0 6px' }}>
+            Keep quantity visible on GST tax invoices for goods and on delivery challans for goods transport.
+          </p>
+        )}
         <div className="invoice-form-item-scroll" role="region" aria-labelledby="invoice-form-items-title" tabIndex={0}>
             <table className={`line-table invoice-form-item-table${taxedBill ? ' invoice-form-item-table-gst' : ''}`}>
               <colgroup>
