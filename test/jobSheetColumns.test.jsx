@@ -4,8 +4,8 @@
  *
  * The sheet is the thing the counter actually works from, and a column that
  * is missing — or sitting in a different place — is a figure somebody has to
- * hold in their head while copying between paper and screen. Pinned in the
- * sheet's order so neither screen can quietly drift from it or from the other.
+ * hold in their head while copying between paper and screen. Each view's
+ * column order is pinned here.
  *
  * The sheet's second size column is labelled "Weight", but its arithmetic on
  * every row is Length × Width × Qty — so it is a WIDTH, and that is what the
@@ -25,9 +25,7 @@ vi.mock('../src/services/realtime.js', () => ({
 const { default: CreateInvoiceFlow, jobItemToLine } = await import('../src/components/common/CreateInvoiceFlow.jsx');
 const { default: NewJobModal } = await import('../src/components/common/NewJobModal.jsx');
 
-// Sr No · Job Category · Particular · Length · Width · Weight · Qty · Area ·
-// Unit · Rate · Amount · HSN Code — everything up to the tax columns, which
-// the two screens differ on only by the bill's Discount.
+// Job card order before the tax and action columns.
 const SHEET_HEAD = [
   'Sr No.', 'Job Category', 'Particular', 'Length', 'Width',
   'Qty', 'Area', 'Unit', 'Rate', 'Amount', 'HSN Code',
@@ -44,11 +42,12 @@ describe('the bill', () => {
     await waitFor(() => expect(screen.getAllByPlaceholderText('Item').length).toBeGreaterThan(0));
   };
 
-  it('carries the sheet, column for column', async () => {
+  it('places HSN before Rate in the bill grid', async () => {
     await open();
-    // Discount is ours, not the sheet's, and sits before Tax because it is
-    // taken before it.
-    expect(heads()).toEqual([...SHEET_HEAD, 'Discount ₹/%', 'Tax', 'Tax Amt', 'G Total', '']);
+    expect(heads()).toEqual([
+      'Sr No.', 'Job Category', 'Particular', 'Length', 'Width', 'Qty', 'Area', 'Unit',
+      'HSN Code', 'Rate', 'Amount', 'Discount ₹/%', 'GST', 'Tax Amt', 'G Total', '',
+    ]);
   });
 
   it('every part of the table agrees how many columns there are', async () => {

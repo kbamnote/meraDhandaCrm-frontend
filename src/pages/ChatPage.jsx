@@ -102,6 +102,7 @@ export default function ChatPage() {
   const [makingTask, setMakingTask] = useState(null);
   const [mediaOpen, setMediaOpen] = useState(false);
   const endRef = useRef(null);
+  const openThread = useRef(null);
 
   useEffect(() => {
     const u = onValue(ref(db, 'mpw/users'), (snap) => setUsersMap(snap.val() || {}));
@@ -112,41 +113,81 @@ export default function ChatPage() {
   const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
 
   useEffect(() => {
-    loadConvs(); loadGroups();
+    const refreshConversations = () => { loadConvs(); loadGroups(); };
+    refreshConversations();
     const onChange = (msg) => {
       const p = String(msg?.path || '');
       if (p.includes('chat/conversations') || p.includes('chat/messages')) loadConvs();
       if (p.includes('chat/groups')) { loadGroups(); loadConvs(); }
     };
     socket.on('data:change', onChange);
-    return () => socket.off('data:change', onChange);
+    socket.on('connect', refreshConversations);
+    return () => {
+      socket.off('data:change', onChange);
+      socket.off('connect', refreshConversations);
+    };
   }, []);
 
   // Messages for the open conversation, and marking them read the moment they
   // are on screen — that is what turns the other person's ticks.
-  const loadMessages = (convId) =>
-    chatApi.messages(convId)
-      .then((m) => setMessages(Array.isArray(m) ? m : []))
-      .then(() => chatApi.markRead(convId).then(loadConvs).catch(() => {}))
-      .catch(() => setMessages([]));
+  const loadMessages = async (convId) => {
+    const thread = openThread.current;
+    if (thread?.convId !== convId) return;
+    if (thread.loading) {
+      // A change may arrive after the server took the in-flight snapshot.
+      // Fetch again after it settles so the shared API cache cannot hide it.
+      thread.reload = true;
+      return;
+    }
+    thread.loading = true;
+    try {
+      do {
+        thread.reload = false;
+        try {
+          const rows = await chatApi.messages(convId);
+          if (openThread.current !== thread) return;
+          setMessages(Array.isArray(rows) ? rows : []);
+          if (!thread.reload) chatApi.markRead(convId).then(loadConvs).catch(() => {});
+        } catch (error) {
+          if (openThread.current !== thread) return;
+          if ([401, 403, 404].includes(error.response?.status)) setMessages([]);
+        }
+      } while (thread.reload);
+    } finally {
+      thread.loading = false;
+    }
+  };
 
   // Pins are fetched separately rather than filtered out of the loaded
   // messages: a pin from three weeks ago is the one most worth having,
   // and it is long past the window the thread view loads.
-  const loadPins = (convId) => chatApi.pinned(convId)
-    .then((p) => setPins(Array.isArray(p) ? p : []))
-    .catch(() => setPins([]));
+  const loadPins = (convId) => {
+    const thread = openThread.current;
+    if (thread?.convId !== convId) return;
+    return chatApi.pinned(convId)
+      .then((p) => { if (openThread.current === thread) setPins(Array.isArray(p) ? p : []); })
+      .catch(() => { if (openThread.current === thread) setPins([]); });
+  };
 
   useEffect(() => {
-    if (!active) { setMessages([]); setPins([]); return undefined; }
-    loadMessages(active.convId);
-    loadPins(active.convId);
+    setMessages([]);
+    setPins([]);
     setPinsOpen(false);
+    if (!active) return undefined;
+    const { convId } = active;
+    openThread.current = { convId, loading: false, reload: false };
+    const refreshThread = () => { loadMessages(convId); loadPins(convId); };
+    refreshThread();
     const onChange = (msg) => {
-      if (String(msg?.path || '').includes(`chat/messages/${active.convId}`)) loadMessages(active.convId);
+      if (msg?.path === `mpw/chat/messages/${convId}`) loadMessages(convId);
     };
     socket.on('data:change', onChange);
-    return () => socket.off('data:change', onChange);
+    socket.on('connect', refreshThread);
+    return () => {
+      openThread.current = null;
+      socket.off('data:change', onChange);
+      socket.off('connect', refreshThread);
+    };
   }, [active?.convId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Jump to the newest message. Guarded on the METHOD, not just the ref: not
@@ -212,7 +253,9 @@ export default function ChatPage() {
         mentions: Array.isArray(mentions) && mentions.length ? mentions : undefined,
       });
       setReplyTo(null);
-      setMessages((m) => [...m, saved]);
+      if (openThread.current?.convId === active.convId) {
+        setMessages((m) => m.some((message) => message.id === saved.id) ? m : [...m, saved]);
+      }
       loadConvs();
     } catch (e) {
       showToast(e.response?.data?.error || t('failed'), 'error');

@@ -175,13 +175,17 @@ export function onValue(refObj, cb, opts = {}) {
   };
 }
 
-// Let the socket announce the logged-in user (optional; not required to receive
-// change events). Safe to call repeatedly. Also opens the connection if it was
-// deferred (autoConnect: false) — this is the ONLY place connect() is called so
-// unauthenticated pages (Login, Signup, /pay) never open a socket at all.
+// Socket.IO sends these credentials in the handshake on every connection,
+// including automatic reconnects after a network change.
 export function authSocket(token) {
-  try {
-    if (!socket.connected) socket.connect();
-    socket.emit('auth', { token });
-  } catch { /* ignore */ }
+  if (!token) {
+    socket.disconnect();
+    socket.auth = {};
+    return;
+  }
+  if (socket.auth?.token !== token) {
+    socket.disconnect();
+    socket.auth = { token };
+  }
+  if (!socket.active) socket.connect();
 }

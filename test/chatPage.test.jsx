@@ -6,7 +6,7 @@
  * a message was read, and the ordinary actions — reply, react, edit, withdraw.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderScreen, OWNER } from './renderScreen.jsx';
 
 const ME = 'u1'; // renderScreen's OWNER
@@ -28,10 +28,22 @@ const calls = {
 // Empty by default: the pinned strip only appears when there is something
 // pinned, so every existing assertion about the thread stays as it was.
 let pins = [];
+const socketListeners = new Map();
+const eventHandlers = (event) => {
+  if (!socketListeners.has(event)) socketListeners.set(event, new Set());
+  return socketListeners.get(event);
+};
+const socketEvent = (event, payload) => act(async () => {
+  for (const handler of eventHandlers(event)) handler(payload);
+});
 
 vi.mock('../src/services/realtime.js', () => ({
   db: { __backend: 'test' },
-  socket: { on() {}, off() {}, emit() {} },
+  socket: {
+    on(event, handler) { eventHandlers(event).add(handler); },
+    off(event, handler) { eventHandlers(event).delete(handler); },
+    emit() {},
+  },
   ref: (_db, path) => ({ path }),
   onValue: (refObj, cb) => {
     cb({ val: () => (String(refObj.path).endsWith('users') ? USERS : {}) });
@@ -70,6 +82,7 @@ vi.mock('../src/services/api.js', async () => {
 });
 
 const { default: ChatPage } = await import('../src/pages/ChatPage.jsx');
+const { chatApi } = await import('../src/services/api.js');
 
 const row = (name) => screen.getAllByTestId('conv-row').find((r) => r.textContent.includes(name));
 const openChat = async (name) => {
@@ -135,6 +148,30 @@ describe('the conversation list', () => {
   it('marks a conversation read when it is opened', async () => {
     await openChat('Asha Kale');
     await waitFor(() => expect(calls.read).toEqual(['u1_u2']));
+  });
+
+  it('catches up the open thread and conversation list after reconnect without re-opening the thread', async () => {
+    await openChat('Asha Kale');
+    const missed = { id: 'missed', convId: 'u1_u2', from: 'u2', text: 'While you were offline', timestamp: NOW + 1 };
+    messages = [...messages, missed];
+    conversations = [{ ...conversations[0], lastMessage: missed }, ...conversations.slice(1)];
+    await socketEvent('connect');
+    expect(within(row('Asha Kale')).getByText(missed.text)).toBeTruthy();
+    expect(screen.getAllByTestId('chat-bubble').filter((bubble) => bubble.textContent.includes(missed.text))).toHaveLength(1);
+  });
+
+  it('loads again if a chat update arrives while the reconnect fetch is in flight', async () => {
+    await openChat('Asha Kale');
+    const before = messages;
+    let resolveSnapshot;
+    chatApi.messages.mockImplementationOnce(() => new Promise((resolve) => { resolveSnapshot = resolve; }));
+
+    await socketEvent('connect');
+    const next = { id: 'next', convId: 'u1_u2', from: 'u2', text: 'Sent just after reconnect', timestamp: NOW + 2 };
+    messages = [...before, next];
+    await socketEvent('data:change', { path: 'mpw/chat/messages/u1_u2' });
+    await act(async () => resolveSnapshot(before));
+    expect(screen.getAllByTestId('chat-bubble').filter((bubble) => bubble.textContent.includes(next.text))).toHaveLength(1);
   });
 });
 

@@ -43,6 +43,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(() => {
     clearToken();
+    authSocket(null);
     setUser(null);
     setProfile(null);
     setTenant(null);

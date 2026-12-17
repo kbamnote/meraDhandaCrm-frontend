@@ -3,7 +3,7 @@
  * invoice, the purchase bill and the job card.
  *
  * A print shop quotes some work by the piece and some by the area it covers,
- * so a line carries both: length x width x qty is the area, and `rateOn` says
+ * so a line carries both: area can be entered or calculated, and `rateOn` says
  * which of the two the rate multiplies. One copy, because three copies drift
  * and a job card that priced a line differently from the invoice raised off
  * it would be a bug nobody could see.
@@ -19,9 +19,14 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  * each multiply out in their own unit, which is the one shown beside the
  * figure. Converting would quietly restate a size the customer agreed to.
  *
- * Both sides must be known — one of them alone is a measurement, not an area.
+ * Without a manual area, both sides are needed for the calculation.
  */
 export const lineArea = (it) => {
+  const manual = it?.areaOverride;
+  if ((typeof manual === 'number' || (typeof manual === 'string' && manual.trim()))
+    && Number.isFinite(Number(manual)) && Number(manual) >= 0) {
+    return round2(manual);
+  }
   const l = Number(it && it.length) || 0;
   const w = Number(it && it.width) || 0;
   const q = Number(it && it.qty) || 0;

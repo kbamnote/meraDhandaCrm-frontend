@@ -79,8 +79,8 @@ export function itemValue(v, key, it, index) {
     case 'category': return it.jobCategory || '—';
     case 'length':
     case 'width':
-    case 'weight':
-    case 'area': return Number(it[key]) > 0 ? plain(it[key]) : '—';
+    case 'weight': return Number(it[key]) > 0 ? plain(it[key]) : '—';
+    case 'area': return Number(it.area) > 0 || it.areaOverride === 0 ? plain(it.area) : '—';
     case 'qty': return plain(it.qty);
     case 'unit': return it.unit || '—';
     case 'rate': return plain(it.rate);
