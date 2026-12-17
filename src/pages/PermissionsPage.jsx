@@ -126,7 +126,7 @@ const MODULE_LABELS = {
   vendors: { en: 'Vendors', hi: 'वेंडर', hinglish: 'Vendors' },
   review: { en: 'Review Generator', hi: 'रिव्यू जनरेटर', hinglish: 'Review Generator' },
   invoices: { en: 'Invoices & Accounting', hi: 'इनवॉइस', hinglish: 'Invoices' },
-  companyEmail: { en: 'Company Email', hi: 'कंपनी ईमेल', hinglish: 'Company Email', gu: 'કંપની ઇમેઇલ', mr: 'कंपनी ईमेल', mwr: 'कंपनी ईमेल' },
+  companyEmail: { en: 'Shared Company Email', hi: 'साझा कंपनी ईमेल', hinglish: 'Shared Company Email', gu: 'સહિયારો કંપની ઇમેઇલ', mr: 'सामायिक कंपनी ईमेल', mwr: 'साझा कंपनी ईमेल' },
   officialWhatsApp: { en: 'Official WhatsApp', hi: 'कंपनी WhatsApp', hinglish: 'Official WhatsApp', gu: 'કંપની WhatsApp', mr: 'कंपनी WhatsApp', mwr: 'कंपनी WhatsApp' },
   expenses: { en: 'Expenses & Purchases', hi: 'खर्चे', hinglish: 'Expenses' },
   parties: { en: 'Parties (Customers & Suppliers)', hi: 'पार्टी', hinglish: 'Parties' },

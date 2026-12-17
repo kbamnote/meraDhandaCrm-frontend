@@ -36,11 +36,12 @@ beforeEach(() => {
 });
 
 it('only requests channels that staff can access', async () => {
+  mocks.emailStatus.mockResolvedValueOnce({ connected: false, canConnect: true, accounts: [] });
   renderScreen(CommunicationsPage, { auth: STAFF });
   expect(await screen.findByText('5')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Open Company Email' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Open Company Email' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Open Official WhatsApp' })).toBeNull();
-  expect(mocks.emailStatus).not.toHaveBeenCalled();
+  expect(mocks.emailMessages).not.toHaveBeenCalled();
   expect(mocks.whatsAppStatus).not.toHaveBeenCalled();
 });
 

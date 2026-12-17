@@ -9,7 +9,7 @@ function addressLabel(address) {
   return address.name ? `${address.name} <${address.email}>` : address.email;
 }
 
-function EmailMessage({ message, canReply, uidValidity }) {
+function EmailMessage({ message, canReply, uidValidity, accountId }) {
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +20,7 @@ function EmailMessage({ message, canReply, uidValidity }) {
     setSending(true);
     setError('');
     try {
-      const result = await companyEmailApi.reply(message.uid, { text: replyText, uidValidity });
+      const result = await companyEmailApi.reply(message.uid, { text: replyText, uidValidity, accountId });
       setReplyText('');
       showToast(result.sentCopySaved ? 'Reply sent' : 'Reply sent. The provider could not save a copy in Sent.', result.sentCopySaved ? 'success' : 'info');
     } catch (err) {
@@ -57,6 +57,64 @@ function EmailMessage({ message, canReply, uidValidity }) {
   );
 }
 
+function MailboxSetup({ personal, canConnect, onChanged }) {
+  const [email, setEmail] = useState(personal?.address || '');
+  const [password, setPassword] = useState('');
+  const [provider, setProvider] = useState(personal?.provider || 'hostinger');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await companyEmailApi.connect({ email, password, provider });
+      setPassword('');
+      await onChanged();
+    } catch (failure) {
+      setError(describeError(failure, 'Could not connect the work mailbox'));
+    } finally { setBusy(false); }
+  }
+
+  async function disconnect() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await companyEmailApi.disconnect();
+      await onChanged();
+    } catch (failure) {
+      setError(describeError(failure, 'Could not disconnect the work mailbox'));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="card company-email-setup" aria-label="Your work mailbox">
+      <h3>Your work mailbox</h3>
+      {canConnect ? (
+        <form onSubmit={save}>
+          <label>Work email
+            <input type="email" className="input" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required disabled={busy} />
+          </label>
+          <label>Email provider
+            <select className="input" value={provider} onChange={(event) => setProvider(event.target.value)} disabled={busy}>
+              <option value="hostinger">Hostinger Email</option><option value="titan">Titan Email</option>
+            </select>
+          </label>
+          <label>Mailbox password
+            <input type="password" className="input" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" maxLength={1024} required disabled={busy} />
+          </label>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? 'Working…' : personal ? 'Reconnect mailbox' : 'Connect my email'}</button>
+        </form>
+      ) : <p>Work mailbox setup is awaiting company configuration.</p>}
+      {personal && <button type="button" className="btn btn-ghost btn-sm" onClick={disconnect} disabled={busy}>Disconnect my email</button>}
+      {error && <p className="company-email-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export default function CompanyEmailPage() {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState('');
@@ -68,7 +126,13 @@ export default function CompanyEmailPage() {
   const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState(null);
   const [messageError, setMessageError] = useState('');
-  const connected = status?.connected === true;
+  const [mailer, setMailer] = useState('');
+  const [showSetup, setShowSetup] = useState(false);
+  const accounts = status?.accounts || (status?.connected ? [{ address: status.address, canSend: status.canSend }] : []);
+  const personal = accounts.find((account) => account.kind === 'personal');
+  const account = accounts.find((item) => item.id === mailer) || accounts[0];
+  const accountId = account?.id;
+  const connected = !!account;
 
   useEffect(() => {
     let active = true;
@@ -83,18 +147,18 @@ export default function CompanyEmailPage() {
   useEffect(() => {
     if (!connected) return;
     let active = true;
-    companyEmailApi.messages(folder, offset).then((data) => {
+    companyEmailApi.messages(folder, offset, accountId).then((data) => {
       if (active) setPage(data);
     }).catch((error) => {
       if (active) setListError(describeError(error, 'Could not load messages'));
     });
     return () => { active = false; };
-  }, [connected, folder, offset, refresh]);
+  }, [connected, folder, offset, refresh, accountId]);
 
   useEffect(() => {
     if (!selected) return;
     let active = true;
-    companyEmailApi.message(selected.uid, selected.folder, selected.uidValidity).then((data) => {
+    companyEmailApi.message(selected.uid, selected.folder, selected.uidValidity, selected.accountId).then((data) => {
       if (active) setMessage(data);
     }).catch((error) => {
       if (active) setMessageError(describeError(error, 'Could not open message'));
@@ -117,7 +181,15 @@ export default function CompanyEmailPage() {
     if (selected?.uid === uid) return;
     setMessage(null);
     setMessageError('');
-    setSelected({ uid, folder, uidValidity: page.uidValidity });
+    setSelected({ uid, folder, uidValidity: page.uidValidity, accountId });
+  }
+
+  async function reloadAccounts() {
+    const data = await companyEmailApi.status();
+    setStatus(data);
+    setMailer('');
+    setShowSetup(false);
+    loadPage('inbox', 0);
   }
 
   return (
@@ -125,7 +197,7 @@ export default function CompanyEmailPage() {
       <header className="company-email-header">
         <div>
           <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
-          {status?.address && <p className="company-email-muted">{status.address}</p>}
+          {account?.address && <p className="company-email-muted">{account.address}</p>}
         </div>
         {connected && (
           <button type="button" className="btn btn-ghost" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
@@ -135,7 +207,24 @@ export default function CompanyEmailPage() {
       </header>
       {statusError && <p className="company-email-error" role="alert">{statusError}</p>}
       {!status && !statusError && <p role="status">Loading company email…</p>}
-      {status && !connected && <div className="card">Company email is not configured. Contact your CRM administrator.</div>}
+      {connected && (status.canConnect || personal) && (
+        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showSetup} onClick={() => setShowSetup(!showSetup)}>
+          {personal ? 'Manage my mailbox' : 'Add my work email'}
+        </button>
+      )}
+      {status && (showSetup || !connected) && (
+        <MailboxSetup key={personal?.id || 'new'} personal={personal} canConnect={status.canConnect} onChanged={reloadAccounts} />
+      )}
+      {accounts.length > 1 && (
+        <label className="company-email-account">Mailbox
+          <select className="input" value={accountId} onChange={(event) => {
+            setMailer(event.target.value);
+            loadPage('inbox', 0);
+          }}>
+            {accounts.map((item) => <option key={item.id} value={item.id}>{item.address}{item.kind === 'shared' ? ' (Shared)' : ''}</option>)}
+          </select>
+        </label>
+      )}
       {connected && (
         <>
           <nav aria-label="Email folders" className="company-email-folders">
@@ -175,7 +264,8 @@ export default function CompanyEmailPage() {
               {!selected && <p className="company-email-muted">Select an email to read it.</p>}
               {selected && !message && !messageError && <p role="status">Opening message…</p>}
               {messageError && <p className="company-email-error" role="alert">{messageError}</p>}
-              {message && <EmailMessage key={message.uid} message={message} canReply={folder === 'inbox' && status.canSend} uidValidity={selected.uidValidity} />}
+              {message && <EmailMessage key={message.uid} message={message} canReply={folder === 'inbox' && account.canSend}
+                uidValidity={selected.uidValidity} accountId={selected.accountId} />}
             </section>
           </div>
         </>

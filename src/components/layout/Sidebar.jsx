@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useT } from '../../i18n/LanguageContext';
-import { PERM_OF, canViewModule } from '../../config/access';
+import { PERM_OF, canViewModule, isSectionHidden } from '../../config/access';
 import useStageCounts from '../../hooks/useStageCounts';
 import { prefetchRoute } from '../../utils/prefetch';
 import Icon, { IconLabel, plainIconLabel } from '../common/Icon';
@@ -373,6 +373,7 @@ function Sidebar({ open, onClose }) {
 
   const canSee = useCallback((item) => {
     if (item.platform) return isPlatformAdmin;
+    if (item.to === '/company-email' && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.
     const mod = MODULE_OF[item.to];
     if (mod && modules && modules[mod] === false) return false;
@@ -387,7 +388,7 @@ function Sidebar({ open, onClose }) {
     if (pmod && item.roles) return permGranted || roleOk;
     if (pmod) return permGranted;
     return roleOk;
-  }, [isPlatformAdmin, modules, isAdmin, role, perms, custom]);
+  }, [isPlatformAdmin, modules, isAdmin, role, perms, custom, profile]);
 
   const onTrial = tenant && tenant.plan === 'trial';
 

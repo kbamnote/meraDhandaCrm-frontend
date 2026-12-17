@@ -12,7 +12,6 @@
  * bypass entirely.
  */
 export const PERM_OF = {
-  '/company-email': 'companyEmail',
   '/official-whatsapp': 'officialWhatsApp',
   '/job-cards': 'jobs', '/job-detail': 'jobs', '/jobsetter': 'jobsetter',
   '/completed': 'completed', '/hold': 'hold',
@@ -220,6 +219,7 @@ export function canViewModule(role, module, permissions) {
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
   if (!profile) return false;
+  if (path === '/company-email') return profile.active === false || ['pending', 'customer'].includes(profile.role);
   if (ADMIN_ROLES.includes(profile.role)) return false; // admins/owners see everything
   const mod = PERM_OF[path];
   if (!mod) return false; // not a gated section → a "basic", always visible

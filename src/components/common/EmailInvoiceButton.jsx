@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
 import { companyEmailApi, describeError } from '../../services/api';
 import Icon from './Icon';
 import { withPreviousBalance } from './previousBalance';
 import { showToast } from './toast';
 
 export default function EmailInvoiceButton({ invoice }) {
-  const profile = useAuth()?.profile;
   const [open, setOpen] = useState(false);
-  const canSend = ['owner', 'admin', 'superadmin'].includes(profile?.role)
-    || (profile?.permissions?.['companyEmail.read'] === true && profile?.permissions?.['companyEmail.write'] === true);
-  if (!canSend || !invoice?.id) return null;
+  if (!invoice?.id) return null;
 
   return (
     <>
@@ -37,8 +33,8 @@ function EmailInvoiceDialog({ invoice, onClose }) {
 
   useEffect(() => {
     let active = true;
-    companyEmailApi.document(id).then(({ to, subject }) => {
-      if (active) setDraft({ to, subject, text: 'Please find the attached document.' });
+    companyEmailApi.document(id).then(({ to, subject, from, accountId }) => {
+      if (active) setDraft({ to, subject, from, accountId, text: 'Please find the attached document.' });
     }).catch((err) => {
       if (active) setError(describeError(err, 'Could not prepare the email'));
     });
@@ -53,7 +49,8 @@ function EmailInvoiceDialog({ invoice, onClose }) {
     try {
       const { invoicePdfBase64 } = await import('./invoicePdf');
       const pdf = await invoicePdfBase64(await withPreviousBalance(invoice));
-      const result = await companyEmailApi.sendDocument(id, { ...draft, pdf });
+      const { to, subject, text, accountId } = draft;
+      const result = await companyEmailApi.sendDocument(id, { to, subject, text, accountId, pdf });
       showToast(result.sentCopySaved ? 'Document emailed' : 'Document emailed. The provider could not save a copy in Sent.', result.sentCopySaved ? 'success' : 'info');
       onClose();
     } catch (err) {
@@ -74,6 +71,7 @@ function EmailInvoiceDialog({ invoice, onClose }) {
       <form onSubmit={submit} style={{ display: 'grid', gap: 10 }}>
         {draft && (
           <>
+            {draft.from && <p>From {draft.from}</p>}
             <label>To
               <input type="email" className="input" value={draft.to} maxLength={254} disabled={sending} required
                 onChange={(event) => setDraft({ ...draft, to: event.target.value })} />

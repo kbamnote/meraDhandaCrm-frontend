@@ -115,3 +115,7 @@
     max-height: 35vh;
   }
 }
+.company-email-setup { max-width: 460px; margin: 12px 0; }
+.company-email-setup form { display: grid; gap: 10px; margin-bottom: 10px; }
+.company-email-setup form .btn { justify-self: start; }
+.company-email-account { display: block; max-width: 440px; margin: 12px 0; }
