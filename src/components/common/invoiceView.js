@@ -59,9 +59,9 @@ function itemColumns({ isCash, hasWeight, hasJob, showGstCol }) {
     { key: 'qty', head: 'QTY', width: 23 },
     { key: 'area', head: 'AREA', width: 25 },
     { key: 'unit', head: 'UNIT', width: 23 },
+    { key: 'hsn', head: 'HSN CODE', width: 34 },
     { key: 'rate', head: 'RATE', width: 31, align: 'right' },
     { key: 'amount', head: 'AMOUNT', width: 44, align: 'right' },
-    { key: 'hsn', head: 'HSN CODE', width: 34 },
     { key: 'disc', head: 'DISCOUNT ₹/%', width: 34, align: 'right' },
   );
   if (!isCash && showGstCol) columns.push({ key: 'gst', head: 'GST', width: 19 });

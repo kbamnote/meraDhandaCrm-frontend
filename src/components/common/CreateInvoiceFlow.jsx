@@ -1285,9 +1285,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 <col style={{ width: 55 }} />
                 <col style={{ width: 58 }} />
                 <col style={{ width: 70 }} />
+                <col style={{ width: 83 }} />
                 <col style={{ width: 75 }} />
                 <col style={{ width: 84 }} />
-                <col style={{ width: 83 }} />
                 <col style={{ width: 103 }} />
                 {taxedBill && <col style={{ width: 64 }} />}
                 {taxedBill && <col style={{ width: 73 }} />}
@@ -1304,9 +1304,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   <th className="lt-r">Qty</th>
                   <th className="lt-r">Area</th>
                   <th>Unit</th>
+                  <th>HSN Code</th>
                   <th className="lt-r">Rate</th>
                   <th className="lt-r">Amount</th>
-                  <th>HSN Code</th>
                   <th>Discount ₹/%</th>
                   {taxedBill && <th className="lt-r">GST</th>}
                   {taxedBill && <th className="lt-r">Tax Amt</th>}
@@ -1452,6 +1452,26 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   <td>
                     <UnitSelect testId="line-unit" value={it.unit} onChange={(v) => setItem(i, 'unit', v)} />
                   </td>
+                  {/* HSN is a way IN to the catalog, not just a field to fill:
+                      people work from a rate chart and know the code before the
+                      name. Typing one that belongs to an item offers it. */}
+                  <td>
+                    <div className="lt-pop">
+                      <input className="input" placeholder="HSN/SAC" value={it.hsn}
+                        onChange={(e) => setItem(i, 'hsn', e.target.value)} />
+                      {hsnMatches.length > 0 && (
+                        <div className="card" data-testid="hsn-matches" style={{ position: 'absolute', zIndex: 5, right: 0, minWidth: 220, top: '100%', marginTop: 2, padding: 0, maxHeight: 200, overflow: 'auto' }}>
+                          {hsnMatches.map((pr) => (
+                            <div key={pr.id} onClick={() => pickCatalogItem(i, pr)}
+                              style={{ padding: '7px 9px', cursor: 'pointer', borderBottom: '1px solid var(--border)', fontSize: 12.5 }}>
+                              <b>{pr.name}</b>
+                              <span style={{ float: 'right', color: 'var(--text2)' }}>{pr.hsn}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <input className="input input-num" placeholder="Price" type="number" value={it.rate} onChange={(e) => setItem(i, 'rate', e.target.value)} />
                     {/* Which figure the rate multiplies. Offered only once
@@ -1480,26 +1500,6 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                         <s>{inr(gross)}</s>
                       </span>
                     )}
-                  </td>
-                  {/* HSN is a way IN to the catalog, not just a field to fill:
-                      people work from a rate chart and know the code before the
-                      name. Typing one that belongs to an item offers it. */}
-                  <td>
-                    <div className="lt-pop">
-                      <input className="input" placeholder="HSN/SAC" value={it.hsn}
-                        onChange={(e) => setItem(i, 'hsn', e.target.value)} />
-                      {hsnMatches.length > 0 && (
-                        <div className="card" data-testid="hsn-matches" style={{ position: 'absolute', zIndex: 5, right: 0, minWidth: 220, top: '100%', marginTop: 2, padding: 0, maxHeight: 200, overflow: 'auto' }}>
-                          {hsnMatches.map((pr) => (
-                            <div key={pr.id} onClick={() => pickCatalogItem(i, pr)}
-                              style={{ padding: '7px 9px', cursor: 'pointer', borderBottom: '1px solid var(--border)', fontSize: 12.5 }}>
-                              <b>{pr.name}</b>
-                              <span style={{ float: 'right', color: 'var(--text2)' }}>{pr.hsn}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   </td>
                   {/* Discount on this product only — % of the line or flat ₹.
                       Blank = none; the bill Discount below still applies. */}
@@ -1612,13 +1612,13 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   <td />
                   <td />
                   <td />
+                  <td />
                   <td className="lt-amt" data-testid="lines-amount-total">
                     {inr(round2(items.reduce((a, it) => {
                       const g = lineGross(it);
                       return a + round2(g - lineDiscount(it, g)) + lineExtrasTotal(it);
                     }, 0)))}
                   </td>
-                  <td />
                   <td />
                   {taxedBill && <td />}
                   {taxedBill && <td />}

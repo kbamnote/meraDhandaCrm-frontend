@@ -105,7 +105,7 @@ describe('the new bill item grid', () => {
     const table = within(grid).getByRole('table');
     expect([...table.tHead.rows[0].cells].map((cell) => cell.textContent)).toEqual([
       'Sr No.', 'Job Category', 'Particular', 'Length', 'Width', 'Qty', 'Area',
-      'Unit', 'Rate', 'Amount', 'HSN Code', 'Discount ₹/%', '',
+      'Unit', 'HSN Code', 'Rate', 'Amount', 'Discount ₹/%', '',
     ]);
     const item = within(table).getByPlaceholderText('Item');
     const particular = item.closest('td');
@@ -115,5 +115,7 @@ describe('the new bill item grid', () => {
     expect(table.tBodies[0].rows).toHaveLength(1);
     expect(within(particular).getByDisplayValue('Transport')).toBeTruthy();
     expect(within(table).getByTestId('line-amount').textContent).toContain('₹45');
+    expect(within(table).getByTestId('lines-amount-total').cellIndex + 3)
+      .toBe([...table.tHead.rows[0].cells].findIndex((cell) => cell.textContent === 'Amount'));
   });
 });

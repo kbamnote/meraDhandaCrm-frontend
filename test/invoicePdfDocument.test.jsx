@@ -169,6 +169,7 @@ describe('the tables hold together', () => {
       const row = table.body[1];
       const text = (label) => row[head.indexOf(label)].text;
       expect(head.slice(0, 8)).toEqual(['S.NO.', 'JOB CATEGORY', 'PARTICULAR', 'LENGTH', 'WIDTH', 'QTY', 'AREA', 'UNIT']);
+      expect(head.slice(8, 11)).toEqual(['HSN CODE', 'RATE', 'AMOUNT']);
       expect(text('JOB CATEGORY')).toBe('Vinyl');
       expect(text('LENGTH')).toBe('8');
       expect(text('WIDTH')).toBe('4');

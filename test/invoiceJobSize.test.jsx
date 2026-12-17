@@ -87,7 +87,7 @@ describe('the invoice prints the item grid in entry order', () => {
     show({ ...BASE, items: [{ name: 'Printing', qty: 2, rate: 224, amount: 448, tax: 80.64 }] });
     const h = headers();
     expect(h).toEqual(['S.NO.', 'JOB CATEGORY', 'PARTICULAR', 'LENGTH', 'WIDTH', 'QTY',
-      'AREA', 'UNIT', 'RATE', 'AMOUNT', 'HSN CODE', 'DISCOUNT ₹/%']);
+      'AREA', 'UNIT', 'HSN CODE', 'RATE', 'AMOUNT', 'DISCOUNT ₹/%']);
   });
 
   it('one line with a size turns the whole set on', () => {
@@ -131,7 +131,7 @@ describe('the invoice prints the item grid in entry order', () => {
     }] });
     const row = [...lineTable().tBodies[0].rows[0].cells].map((cell) => cell.textContent);
     expect(row).toEqual(['1', 'Flex Printing', 'Flex bannerTransport: Delivery ₹ 50',
-      '4', '8', '2', '64', 'Sqft', '7per area', '453.2', '4911', '₹ 44.8 (10%)']);
+      '4', '8', '2', '64', 'Sqft', '4911', '7per area', '453.2', '₹ 44.8 (10%)']);
   });
 
   it('a document that DOES carry a weight still prints it', async () => {
