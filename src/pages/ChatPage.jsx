@@ -20,6 +20,53 @@ import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 
+/**
+ * Save a chat attachment under the name it was sent with.
+ *
+ * Cloudinary stores a raw file — xlsx, docx, csv — under a generated id with
+ * no extension, and serves it as
+ *   Content-Disposition: attachment; filename="file_jkgpx9"
+ * so following the link straight to the CDN saves a file Windows cannot
+ * identify and Excel refuses to open, though the bytes are the spreadsheet.
+ * The extension cannot be bolted on at the URL: the asset genuinely has no
+ * format stored, and asking for one answers 404.
+ *
+ * The real name is already on the message, so fetch the bytes and save them
+ * under it. A `download` attribute alone will not do — on a cross-origin href
+ * the browser ignores the name and keeps the CDN's.
+ */
+export async function downloadMedia(media) {
+  const url = media && media.url;
+  if (!url) return false;
+  const name = String((media && media.name) || '').trim() || 'attachment';
+  let objectUrl = null;
+  try {
+    // Cloudinary answers Access-Control-Allow-Origin: *, so the blob is
+    // readable here.
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  } catch (e) {
+    // Offline, CORS refused, or the asset is gone. Opening the link still
+    // gets the file, just under the CDN's own name — better than nothing,
+    // and the person can rename it.
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return false;
+  } finally {
+    // Revoking straight away can cancel the save while it is still being
+    // written, so let the browser finish with it first.
+    if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  }
+}
+
 const S = {
   title:        { en: '💬 Chat', hi: '💬 चैट', hinglish: '💬 Chat', gu: '💬 ચેટ', mr: '💬 चॅट', mwr: '💬 चैट' },
   whatsappWeb: { en: 'Open WhatsApp Web', hi: 'WhatsApp Web खोलें', hinglish: 'Open WhatsApp Web', gu: 'WhatsApp Web ખોલો', mr: 'WhatsApp Web उघडा', mwr: 'WhatsApp Web खोलो' },
@@ -712,7 +759,12 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
               }} />
           </a>
         ) : m.media ? (
-          <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: mine ? '#fff' : 'var(--blue)' }}>📎 {m.media.name || 'file'}</a>
+          <a
+            href={m.media.url} rel="noreferrer" data-testid="media-link"
+            download={m.media.name || undefined}
+            onClick={(e) => { e.preventDefault(); downloadMedia(m.media); }}
+            style={{ color: mine ? '#fff' : 'var(--blue)' }}
+          >📎 {m.media.name || 'file'}</a>
         ) : (
           <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.text}</span>
         )}
@@ -1154,7 +1206,13 @@ function MediaPanel({ convId, onClose, usersMap }) {
             const img = String(md.type || '').startsWith('image');
             return (
               <a
-                key={r.id} href={md.url} target="_blank" rel="noreferrer" data-testid="media-item"
+                key={r.id} href={md.url} rel="noreferrer" data-testid="media-item"
+                // An image opens for viewing; anything else is saved, and has
+                // to carry its own name to be openable afterwards.
+                {...(img ? { target: '_blank' } : {
+                  download: md.name || undefined,
+                  onClick: (e) => { e.preventDefault(); downloadMedia(md); },
+                })}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px',
                   background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8,
