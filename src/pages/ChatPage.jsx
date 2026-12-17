@@ -22,6 +22,7 @@ import { showToast } from '../components/common/toast';
 
 const S = {
   title:        { en: '💬 Chat', hi: '💬 चैट', hinglish: '💬 Chat', gu: '💬 ચેટ', mr: '💬 चॅट', mwr: '💬 चैट' },
+  whatsappWeb: { en: 'Open WhatsApp Web', hi: 'WhatsApp Web खोलें', hinglish: 'Open WhatsApp Web', gu: 'WhatsApp Web ખોલો', mr: 'WhatsApp Web उघडा', mwr: 'WhatsApp Web खोलो' },
   search:       { en: '🔍 Search people or messages…', hi: '🔍 लोग या मैसेज खोजें…', hinglish: '🔍 Log ya message search karein…', gu: '🔍 લોકો કે સંદેશ શોધો…', mr: '🔍 लोक किंवा संदेश शोधा…', mwr: '🔍 लोग या मैसेज ढूंढो…' },
   chats:        { en: 'Chats', hi: 'चैट', hinglish: 'Chats', gu: 'ચેટ', mr: 'चॅट', mwr: 'चैट' },
   people:       { en: 'Start a new chat', hi: 'नई चैट शुरू करें', hinglish: 'Nayi chat shuru karein', gu: 'નવી ચેટ શરૂ કરો', mr: 'नवीन चॅट सुरू करा', mwr: 'नयी चैट चालू करो' },
@@ -272,12 +273,18 @@ export default function ChatPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12 }}>
-        {t('title')}
-        {unreadTotal > 0 && (
-          <span className="badge badge-red" data-testid="chat-unread-total" style={{ marginLeft: 8 }}>{unreadTotal}</span>
-        )}
-      </h2>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
+          {t('title')}
+          {unreadTotal > 0 && (
+            <span className="badge badge-red" data-testid="chat-unread-total" style={{ marginLeft: 8 }}>{unreadTotal}</span>
+          )}
+        </h2>
+        <a className="btn btn-ghost btn-sm" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">
+          {t('whatsappWeb')}
+          <Icon name="ArrowUpRight" size={14} />
+        </a>
+      </div>
 
       <div className="chat-wrap" style={{ display: 'flex', gap: 12, height: 'calc(100vh - 160px)', minHeight: 420 }}>
         {/* ── Conversations ── */}

@@ -19,7 +19,7 @@
  * every time an existing document was reopened, not only on convert.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
 vi.mock('../src/services/realtime.js', () => ({
@@ -95,5 +95,25 @@ describe('converting a quotation into an invoice', () => {
     // Dropping the extras quietly made this 3,000 and under-billed by 1,000.
     const line = screen.getByTestId('line-amount');
     expect(within(line).getByText(/4,000/)).toBeTruthy();
+  });
+});
+
+describe('the new bill item grid', () => {
+  it('edits transport and installation in the Particular cell without a second item row', async () => {
+    renderScreen(CreateInvoiceFlow, { props: { forceType: 'cash', onClose: () => {} } });
+    const grid = await screen.findByRole('region', { name: 'Items / Services' });
+    const table = within(grid).getByRole('table');
+    expect([...table.tHead.rows[0].cells].map((cell) => cell.textContent)).toEqual([
+      'Sr No.', 'Job Category', 'Particular', 'Length', 'Width', 'Qty', 'Area',
+      'Unit', 'Rate', 'Amount', 'HSN Code', 'Discount ₹/%', '',
+    ]);
+    const item = within(table).getByPlaceholderText('Item');
+    const particular = item.closest('td');
+    fireEvent.click(within(particular).getByTestId('line-extra-add'));
+    fireEvent.change(within(particular).getByTestId('line-extra-label'), { target: { value: 'Transport' } });
+    fireEvent.change(within(particular).getByTestId('line-extra-amount'), { target: { value: '45' } });
+    expect(table.tBodies[0].rows).toHaveLength(1);
+    expect(within(particular).getByDisplayValue('Transport')).toBeTruthy();
+    expect(within(table).getByTestId('line-amount').textContent).toContain('₹45');
   });
 });

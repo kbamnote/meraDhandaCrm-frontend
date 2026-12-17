@@ -82,14 +82,12 @@ const lineTable = () => [...document.querySelectorAll('table')]
   .find((t) => [...t.querySelectorAll('th')].some((th) => th.textContent.trim() === 'S.NO.'));
 const headers = () => [...lineTable().querySelectorAll('th')].map((th) => th.textContent.trim());
 
-describe('the invoice prints the job columns only when a line uses them', () => {
-  it('a plain bill is untouched — no Category, Size, Wt., Area or G Total', () => {
+describe('the invoice prints the item grid in entry order', () => {
+  it('keeps the entry columns on a plain bill and omits unused legacy or tax columns', () => {
     show({ ...BASE, items: [{ name: 'Printing', qty: 2, rate: 224, amount: 448, tax: 80.64 }] });
     const h = headers();
-    expect(h).toContain('AMOUNT');
-    for (const col of ['CATEGORY', 'SIZE', 'WT.', 'AREA', 'TAX AMT', 'G TOTAL']) {
-      expect(h, `${col} must not appear on a bill that has no sizes`).not.toContain(col);
-    }
+    expect(h).toEqual(['S.NO.', 'JOB CATEGORY', 'PARTICULAR', 'LENGTH', 'WIDTH', 'QTY',
+      'AREA', 'UNIT', 'RATE', 'AMOUNT', 'HSN CODE', 'DISCOUNT ₹/%']);
   });
 
   it('one line with a size turns the whole set on', () => {
@@ -99,7 +97,7 @@ describe('the invoice prints the job columns only when a line uses them', () => 
       qty: 2, rate: 7, amount: 448, tax: 80.64,
     }] });
     const h = headers();
-    for (const col of ['CATEGORY', 'SIZE', 'AREA', 'GST', 'TAX AMT', 'AMOUNT', 'G TOTAL']) {
+    for (const col of ['JOB CATEGORY', 'LENGTH', 'WIDTH', 'AREA', 'GST', 'TAX AMT', 'AMOUNT', 'G TOTAL']) {
       expect(h, `${col} is missing`).toContain(col);
     }
     // Weight is not one of them. Nothing can be written with a weight any
@@ -108,19 +106,32 @@ describe('the invoice prints the job columns only when a line uses them', () => 
   });
 
   it('shows the size, the area with its unit, and the line gross', () => {
-    const { container } = show({ ...BASE, items: [{
+    show({ ...BASE, items: [{
       name: 'Flex banner', jobCategory: 'Flex Printing', unit: 'Sqft',
       length: 4, width: 8, area: 64, rateOn: 'area',
       qty: 2, rate: 7, amount: 448, tax: 80.64,
     }] });
-    const txt = container.textContent;
-    expect(txt).toContain('Flex Printing');
-    expect(txt).toContain('4 × 8');
-    expect(txt).toContain('64 Sqft');
-    // 448 + 80.64 — the figure a customer checks the job against.
-    expect(txt).toContain('528.64');
-    // And it says the rate is not per piece.
-    expect(txt).toContain('per area');
+    const row = [...lineTable().tBodies[0].rows[0].cells].map((cell) => cell.textContent);
+    const value = (col) => row[headers().indexOf(col)];
+    expect(value('JOB CATEGORY')).toBe('Flex Printing');
+    expect(value('LENGTH')).toBe('4');
+    expect(value('WIDTH')).toBe('8');
+    expect(value('AREA')).toBe('64');
+    expect(value('UNIT')).toBe('Sqft');
+    expect(value('G TOTAL')).toBe('528.64');
+    expect(value('RATE')).toContain('per area');
+  });
+
+  it('puts cash bill details and a transport field on the same item row', () => {
+    show({ ...BASE, type: 'cash', items: [{
+      name: 'Flex banner', jobCategory: 'Flex Printing', unit: 'Sqft', length: 4,
+      width: 8, area: 64, qty: 2, rate: 7, rateOn: 'area', amount: 448, hsn: '4911',
+      itemDiscount: 44.8, discountType: 'percent', discountValue: 10,
+      extras: [{ label: 'Transport', value: 'Delivery', amount: 50 }], extrasTotal: 50,
+    }] });
+    const row = [...lineTable().tBodies[0].rows[0].cells].map((cell) => cell.textContent);
+    expect(row).toEqual(['1', 'Flex Printing', 'Flex bannerTransport: Delivery ₹ 50',
+      '4', '8', '2', '64', 'Sqft', '7per area', '453.2', '4911', '₹ 44.8 (10%)']);
   });
 
   it('a document that DOES carry a weight still prints it', async () => {

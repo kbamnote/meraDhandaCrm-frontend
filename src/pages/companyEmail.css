@@ -1,0 +1,117 @@
+.company-email-header,
+.company-email-folders,
+.company-email-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.company-email-header h2,
+.company-email-detail h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.company-email-muted {
+  color: var(--text2);
+}
+
+.company-email-error {
+  color: var(--red, #b91c1c);
+}
+
+.company-email-folders {
+  justify-content: flex-start;
+  margin-block: 16px;
+}
+
+.company-email-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.company-email-list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.company-email-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 10px 8px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.company-email-row:hover,
+.company-email-row[aria-pressed="true"] {
+  background: var(--surface2);
+}
+
+.company-email-row span,
+.company-email-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-email-row strong {
+  grid-column: 1 / -1;
+}
+
+.company-email-row time {
+  grid-area: 1 / 2;
+  color: var(--text2);
+  font-size: 12px;
+}
+
+.company-email-envelope {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  color: var(--text2);
+}
+
+.company-email-envelope dd {
+  margin: 0;
+}
+
+.company-email-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.company-email-body {
+  white-space: pre-wrap;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.company-email-reply {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.company-email-reply button {
+  justify-self: start;
+}
+
+@media (max-width: 700px) {
+  .company-email-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .company-email-list {
+    max-height: 35vh;
+  }
+}

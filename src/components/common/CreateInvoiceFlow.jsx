@@ -1053,10 +1053,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}>
-      {/* Effectively the whole screen. The line table carries eleven
-          columns and a 1300 cap left it scrolling sideways on a 1366 laptop,
-          which is what most of the shop works on. FORM_MODAL_WIDTH is shared
-          with the job card so the two cannot drift apart again. */}
+      {/* Leave room for the full-width item grid on desktop. */}
       <div className="card" style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
@@ -1082,9 +1079,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
-          {/* ── LEFT COLUMN ── */}
-          <div style={{ flex: '1 1 640px', minWidth: 440 }}>
+        <div className="invoice-form-pair">
+          <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>Bill To</div>
             {party.clientName ? (
               <div className="card" style={{ background: 'var(--surface2)', marginBottom: 8, padding: 12 }}>
@@ -1187,44 +1183,116 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
               <div className="form-group" style={{ flex: 1 }}><label>Delivery Type</label><input className="input" value={form.deliveryType} onChange={(e) => setF('deliveryType', e.target.value)} /></div>
               <div className="form-group" style={{ flex: 1 }}><label>Branch</label><BranchSelect value={form.branchId} onChange={(v) => setF('branchId', v)} /></div>
             </div>
+          </div>
+          <div>
+            <div className="flex gap-2">
+              <div className="form-group" style={{ flex: 1 }}>
+                <label>Invoice Prefix</label>
+                <input className="input" data-testid="invoice-prefix" value={form.invoicePrefix} disabled={numberLocked}
+                  onChange={(e) => setF('invoicePrefix', e.target.value)} />
+              </div>
+              <div className="form-group" style={{ flex: 1 }}>
+                <label>Invoice Number</label>
+                <input className="input" data-testid="invoice-number" value={form.invoiceNumber} disabled={numberLocked}
+                  onChange={(e) => setF('invoiceNumber', e.target.value)} />
+              </div>
+            </div>
+            {numberLocked && (
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: -6, marginBottom: 8 }} data-testid="number-locked">
+                A GST invoice keeps its number for life — cancel this one and raise another to change it.
+              </div>
+            )}
+            {/* Editable, but not casually: the number is the document's identity
+                in the GST series, and anything already issued to the customer
+                quotes the old one. */}
+            {isEdit && canRenumber && (
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: -6, marginBottom: 8 }} data-testid="number-editable">
+                Changing this renumbers the bill. Only do it for a number typed wrong — a bill the customer already
+                has should be cancelled and raised again.
+              </div>
+            )}
+            <div className="form-group">
+              <label>Sales Invoice Date</label>
+              <input className="input" type="date" value={form.date} onChange={(e) => setF('date', e.target.value)} />
+            </div>
+            <div className="flex gap-2">
+              <div className="form-group" style={{ flex: 1 }}><label>Payment Terms (days)</label><input className="input" type="number" min="0" value={form.paymentTermDays} onChange={(e) => setPaymentDays(e.target.value)} /></div>
+              <div className="form-group" style={{ flex: 1 }}><label>Due Date</label><input className="input" type="date" value={form.dueDate} onChange={(e) => setF('dueDate', e.target.value)} /></div>
+            </div>
+            {/* How long the quoted price stands. Shown only for a quotation,
+                because nothing else expires. */}
+            {isChallan && (
+              <div className="form-group" data-testid="challan-note" style={{
+                fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)',
+                borderRadius: 6, padding: '8px 10px',
+              }}>
+                Goods go out on this challan. Nothing is owed until you raise the
+                bill from it — the challan stays out of the ledger and the GST returns.
+              </div>
+            )}
+            {isQuote && (
+              <div className="form-group">
+                <label>Valid for (days)</label>
+                <input className="input" type="number" min="1" max="365" style={{ maxWidth: 140 }}
+                  data-testid="quote-valid-days"
+                  value={validDays} onChange={(e) => setValidDays(e.target.value)} />
+                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
+                  After this the quote shows as expired. It can still be accepted.
+                </div>
+              </div>
+            )}
+            <div className="form-group">
+              <label>Document Type</label>
+              <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
+                {DOC_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </div>
+            {/* Answered on the way in, and changeable here — somebody who
+                picks wrong should not have to throw the form away. */}
+            {gstIsOptional(type) && (
+              <div className="form-group">
+                <label>GST</label>
+                <select className="input" data-testid="quote-gst-mode"
+                  value={nonGst ? 'none' : 'gst'}
+                  onChange={(e) => setNonGst(e.target.value === 'none')}>
+                  <option value="gst">{t('gstQuote')}</option>
+                  <option value="none">{t('flatQuote')}</option>
+                </select>
+              </div>
+            )}
+            {!isCash && (
+              <div className="form-group">
+                <label>Place of Supply</label>
+                <select className="input" value={form.placeOfSupply} onChange={(e) => setF('placeOfSupply', e.target.value)}>
+                  <option value="auto">Auto (from GSTIN){buyerStatePreview ? ` — ${buyerStatePreview}` : ''}</option>
+                  {(defaults?.states || []).map((s) => <option key={s.code} value={s.name}>{s.name}</option>)}
+                </select>
+                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>Override if supply location is different from buyer state</div>
+              </div>
+            )}
+          </div>
+        </div>
 
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', margin: '10px 0 6px' }}>Items / Services</div>
-            {/* The lines, as a ruled table — the shape a shop reads a job
-                sheet in, and the one the bill prints in. Everything a line
-                carries is in its own column, and the two fields that belong
-                UNDER another (the description under the name, what the rate
-                is per under the rate) sit inside that field's cell rather
-                than on a second row that breaks the columns. */}
-            <div style={{ overflowX: 'auto' }}>
-            <table className="line-table" style={{ minWidth: 1480 }}>
-              {/* The shop's own job-sheet order, column for column:
-                  Sr No · Job Category · Particular · Length · Width ·
-                  Weight · Qty · Area · Unit · Rate · Amount · HSN · Tax ·
-                  Tax Amt · G Total. Discount sits before Tax because it is
-                  taken before it; the sheet has no discount column.
-
-                  Width and Weight are both here. The sheet labels its second
-                  size column "Weight", but the arithmetic on every row is
-                  Length × Width × Qty, so that column is a WIDTH — and a
-                  shop that really does quote by weight needs somewhere to
-                  put it. Width feeds the area; Weight is recorded only. */}
+        <div id="invoice-form-items-title" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', margin: '10px 0 6px' }}>Items / Services</div>
+        <div className="invoice-form-item-scroll" role="region" aria-labelledby="invoice-form-items-title" tabIndex={0}>
+            <table className={`line-table invoice-form-item-table${taxedBill ? ' invoice-form-item-table-gst' : ''}`}>
               <colgroup>
-                <col style={{ width: 44 }} />
-                <col style={{ width: 118 }} />
+                <col style={{ width: 38 }} />
+                <col style={{ width: 110 }} />
                 <col />
-                <col style={{ width: 62 }} />
-                <col style={{ width: 62 }} />
-                <col style={{ width: 66 }} />
-                <col style={{ width: 84 }} />
-                <col style={{ width: 92 }} />
-                <col style={{ width: 84 }} />
-                <col style={{ width: 92 }} />
-                <col style={{ width: 88 }} />
-                <col style={{ width: 94 }} />
-                {taxedBill && <col style={{ width: 74 }} />}
-                {taxedBill && <col style={{ width: 82 }} />}
-                {taxedBill && <col style={{ width: 92 }} />}
                 <col style={{ width: 52 }} />
+                <col style={{ width: 52 }} />
+                <col style={{ width: 55 }} />
+                <col style={{ width: 58 }} />
+                <col style={{ width: 70 }} />
+                <col style={{ width: 75 }} />
+                <col style={{ width: 84 }} />
+                <col style={{ width: 83 }} />
+                <col style={{ width: 103 }} />
+                {taxedBill && <col style={{ width: 64 }} />}
+                {taxedBill && <col style={{ width: 73 }} />}
+                {taxedBill && <col style={{ width: 85 }} />}
+                <col style={{ width: 51 }} />
               </colgroup>
               <thead>
                 <tr>
@@ -1240,7 +1308,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   <th className="lt-r">Amount</th>
                   <th>HSN Code</th>
                   <th>Discount ₹/%</th>
-                  {taxedBill && <th className="lt-r">Tax</th>}
+                  {taxedBill && <th className="lt-r">GST</th>}
                   {taxedBill && <th className="lt-r">Tax Amt</th>}
                   {taxedBill && <th className="lt-r">G Total</th>}
                   <th />
@@ -1315,7 +1383,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                         under the item name here. */}
                     <input
                       className="input" style={{ fontSize: 11.5 }}
-                      placeholder="Description (optional) — printed under the item name"
+                      placeholder="Description (optional)" aria-label="Description (optional) — printed under the item name"
                       value={it.description}
                       onChange={(e) => setItem(i, 'description', e.target.value)}
                     />
@@ -1333,6 +1401,32 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                         not in your items — stock won&apos;t be counted for this line
                       </div>
                     )}
+                    <div className="invoice-form-item-extras">
+                      {(it.extras || []).map((field, k) => (
+                        <div className="invoice-form-item-extra" key={k}>
+                          <input className="input" placeholder="e.g. Transport" aria-label="Field name"
+                            data-testid="line-extra-label" list={`xf${i}`}
+                            value={field.label} onChange={(e) => setExtra(i, k, 'label', e.target.value)} />
+                          <input className="input input-num" type="number" min="0" step="0.01"
+                            placeholder="₹0.00" aria-label="Amount added to this line before GST"
+                            title="This amount is added to the line and is excluded from the line discount"
+                            data-testid="line-extra-amount" autoFocus={!!field.label && !field.amount}
+                            value={field.amount} onChange={(e) => setExtra(i, k, 'amount', e.target.value)} />
+                          <button type="button" className="btn btn-ghost btn-xs" aria-label="Remove this field"
+                            title="Remove this field" onClick={() => removeExtra(i, k)}>×</button>
+                          <input className="input invoice-form-item-extra-note" placeholder="Note (optional)"
+                            data-testid="line-extra-value"
+                            value={field.value} onChange={(e) => setExtra(i, k, 'value', e.target.value)} />
+                        </div>
+                      ))}
+                      <datalist id={`xf${i}`}>
+                        {EXTRA_PRESETS.map((preset) => <option key={preset} value={preset} />)}
+                      </datalist>
+                      <button type="button" className="btn btn-ghost btn-xs invoice-form-add-extra"
+                        data-testid="line-extra-add" onClick={() => addExtra(i)}>
+                        + Transport / Installation / other field
+                      </button>
+                    </div>
                   </td>
                   {/* The size the job was quoted at, a column each as the job
                       sheet has them. Nothing converts between units, so
@@ -1410,7 +1504,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   {/* Discount on this product only — % of the line or flat ₹.
                       Blank = none; the bill Discount below still applies. */}
                   <td>
-                    <div className="flex" style={{ gap: 2 }}>
+                    <div className="invoice-form-item-discount">
                       <input
                         className="input input-num"
                         data-testid="line-disc"
@@ -1502,61 +1596,6 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                       onClick={() => setItems((a) => a.filter((_, idx) => idx !== i))} disabled={items.length === 1}>×</button>
                   </td>
                 </tr>
-
-                {/* Extra fields for THIS line. Descriptive — they print with
-                    the item but do not change any total; Additional Charges
-                    below is what actually bills for something. Full width
-                    under the row they belong to, so they cannot be mistaken
-                    for a column of their own. */}
-                <tr>
-                  <td />
-                  <td colSpan={taxedBill ? 15 : 12} style={{ paddingTop: 2, paddingBottom: 6 }}>
-                    {/* Two boxes per row, captioned the first time: "Details"
-                        alone did not read as "this is where the value goes". */}
-                    {(it.extras || []).length > 0 && (
-                      <div className="flex gap-2 lt-muted" style={{ marginBottom: 2 }}>
-                        <span style={{ width: 150 }}>Field name</span>
-                        <span style={{ width: 96 }}>Amount ₹</span>
-                        <span style={{ flex: 1 }}>Note (optional)</span>
-                        <span style={{ width: 18 }} />
-                      </div>
-                    )}
-                    {(it.extras || []).map((x, k) => (
-                      <div className="flex gap-2" key={k} style={{ marginBottom: 4, alignItems: 'center' }}>
-                        <input className="input" style={{ width: 150, fontSize: 12 }} placeholder="e.g. Transport"
-                          data-testid="line-extra-label" list={`xf${i}`}
-                          value={x.label} onChange={(e) => setExtra(i, k, 'label', e.target.value)} />
-                        <datalist id={`xf${i}`}>
-                          {EXTRA_PRESETS.map((pz) => <option key={pz} value={pz} />)}
-                        </datalist>
-                        {/* An amount here is BILLED and taxed with the line. */}
-                        <input className="input input-num" style={{ width: 96, fontSize: 12 }}
-                          type="number" min="0" step="0.01" placeholder="0.00"
-                          data-testid="line-extra-amount" autoFocus={!!x.label && !x.amount}
-                          value={x.amount} onChange={(e) => setExtra(i, k, 'amount', e.target.value)} />
-                        <input className="input" style={{ flex: 1, fontSize: 12 }}
-                          placeholder="e.g. by road, delivered Sunday"
-                          data-testid="line-extra-value"
-                          value={x.value} onChange={(e) => setExtra(i, k, 'value', e.target.value)} />
-                        <button type="button" className="btn btn-ghost btn-xs" style={{ width: 18 }}
-                          title="Remove this field"
-                          onClick={() => removeExtra(i, k)}>×</button>
-                      </div>
-                    ))}
-                    {/* Said once, where the decision is made: this is a note on
-                        the line, not a charge. Billing for transport is what
-                        Additional Charges further down does. */}
-                    {(it.extras || []).length > 0 && (
-                      <div className="lt-muted" style={{ marginBottom: 4 }}>
-                        An amount is added to this line and taxed at its GST rate. Discounts do not apply to it.
-                      </div>
-                    )}
-                    <button type="button" className="btn btn-ghost btn-xs" data-testid="line-extra-add"
-                      style={{ fontSize: 11.5 }} onClick={() => addExtra(i)}>
-                      + Transport / Installation / other field
-                    </button>
-                  </td>
-                </tr>
                 </tbody>
               );
             })}
@@ -1588,8 +1627,10 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 </tr>
               </tfoot>
             </table>
-            </div>
+        </div>
 
+        <div className="invoice-form-pair invoice-form-after-items">
+          <div>
             {/* Always shown, even with nothing uploaded — hiding it meant
                 nobody could tell the option existed. Without the documents on
                 file it is disabled and says where to put them. */}
@@ -1661,94 +1702,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
               </div>
             )}
           </div>
-
-          {/* ── RIGHT COLUMN ── */}
-          <div style={{ flex: '1 1 300px', minWidth: 260 }}>
-            <div className="flex gap-2">
-              <div className="form-group" style={{ flex: 1 }}>
-                <label>Invoice Prefix</label>
-                <input className="input" data-testid="invoice-prefix" value={form.invoicePrefix} disabled={numberLocked}
-                  onChange={(e) => setF('invoicePrefix', e.target.value)} />
-              </div>
-              <div className="form-group" style={{ flex: 1 }}>
-                <label>Invoice Number</label>
-                <input className="input" data-testid="invoice-number" value={form.invoiceNumber} disabled={numberLocked}
-                  onChange={(e) => setF('invoiceNumber', e.target.value)} />
-              </div>
-            </div>
-            {numberLocked && (
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: -6, marginBottom: 8 }} data-testid="number-locked">
-                A GST invoice keeps its number for life — cancel this one and raise another to change it.
-              </div>
-            )}
-            {/* Editable, but not casually: the number is the document's identity
-                in the GST series, and anything already issued to the customer
-                quotes the old one. */}
-            {isEdit && canRenumber && (
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: -6, marginBottom: 8 }} data-testid="number-editable">
-                Changing this renumbers the bill. Only do it for a number typed wrong — a bill the customer already
-                has should be cancelled and raised again.
-              </div>
-            )}
-            <div className="form-group">
-              <label>Sales Invoice Date</label>
-              <input className="input" type="date" value={form.date} onChange={(e) => setF('date', e.target.value)} />
-            </div>
-            <div className="flex gap-2">
-              <div className="form-group" style={{ flex: 1 }}><label>Payment Terms (days)</label><input className="input" type="number" min="0" value={form.paymentTermDays} onChange={(e) => setPaymentDays(e.target.value)} /></div>
-              <div className="form-group" style={{ flex: 1 }}><label>Due Date</label><input className="input" type="date" value={form.dueDate} onChange={(e) => setF('dueDate', e.target.value)} /></div>
-            </div>
-            {/* How long the quoted price stands. Shown only for a quotation,
-                because nothing else expires. */}
-            {isChallan && (
-              <div className="form-group" data-testid="challan-note" style={{
-                fontSize: 12, color: 'var(--text2)', background: 'var(--surface2)',
-                borderRadius: 6, padding: '8px 10px',
-              }}>
-                Goods go out on this challan. Nothing is owed until you raise the
-                bill from it — the challan stays out of the ledger and the GST returns.
-              </div>
-            )}
-            {isQuote && (
-              <div className="form-group">
-                <label>Valid for (days)</label>
-                <input className="input" type="number" min="1" max="365" style={{ maxWidth: 140 }}
-                  data-testid="quote-valid-days"
-                  value={validDays} onChange={(e) => setValidDays(e.target.value)} />
-                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
-                  After this the quote shows as expired. It can still be accepted.
-                </div>
-              </div>
-            )}
-            <div className="form-group">
-              <label>Document Type</label>
-              <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
-                {DOC_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
-            </div>
-            {/* Answered on the way in, and changeable here — somebody who
-                picks wrong should not have to throw the form away. */}
-            {gstIsOptional(type) && (
-              <div className="form-group">
-                <label>GST</label>
-                <select className="input" data-testid="quote-gst-mode"
-                  value={nonGst ? 'none' : 'gst'}
-                  onChange={(e) => setNonGst(e.target.value === 'none')}>
-                  <option value="gst">{t('gstQuote')}</option>
-                  <option value="none">{t('flatQuote')}</option>
-                </select>
-              </div>
-            )}
-            {!isCash && (
-              <div className="form-group">
-                <label>Place of Supply</label>
-                <select className="input" value={form.placeOfSupply} onChange={(e) => setF('placeOfSupply', e.target.value)}>
-                  <option value="auto">Auto (from GSTIN){buyerStatePreview ? ` — ${buyerStatePreview}` : ''}</option>
-                  {(defaults?.states || []).map((s) => <option key={s.code} value={s.name}>{s.name}</option>)}
-                </select>
-                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>Override if supply location is different from buyer state</div>
-              </div>
-            )}
+          <div>
 
             <div className="card" style={{ background: 'var(--surface2)', marginTop: 8 }}>
               <Row label="Subtotal" value={inr(totals.subtotal)} />

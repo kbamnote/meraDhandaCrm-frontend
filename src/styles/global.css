@@ -281,3 +281,38 @@ table.line-table { width: 100%; border-collapse: collapse; table-layout: fixed; 
 .line-table tfoot td { background: var(--surface2); font-weight: 700; }
 /* A dropdown hanging out of a cell must not be clipped by the scroller. */
 .line-table td .lt-pop { position: relative; }
+
+.invoice-form-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  column-gap: clamp(12px, 2vw, 32px);
+  row-gap: 16px;
+}
+.invoice-form-pair > div { min-width: 0; }
+.invoice-form-after-items { margin-top: 16px; }
+
+.invoice-form-item-scroll { overflow-x: auto; }
+.invoice-form-item-table { min-width: 1040px; }
+.invoice-form-item-table-gst { min-width: 1260px; }
+.invoice-form-item-table th,
+.invoice-form-item-table td { padding-inline: 4px; }
+.invoice-form-item-table th { white-space: normal; }
+.invoice-form-item-table td .input { min-width: 0; }
+.invoice-form-item-discount { display: flex; gap: 2px; }
+.invoice-form-item-discount select { flex: none; }
+
+.invoice-form-item-extras { margin-top: 4px; }
+.invoice-form-item-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 30%) auto;
+  align-items: center;
+  gap: 2px;
+  border-top: 1px solid var(--border);
+  padding-block: 3px;
+}
+.invoice-form-item-extra-note { grid-column: 1 / -1; }
+.invoice-form-add-extra { font-size: 11px; white-space: normal; text-align: left; }
+
+@media (max-width: 880px) {
+  .invoice-form-pair { grid-template-columns: minmax(0, 1fr); }
+}

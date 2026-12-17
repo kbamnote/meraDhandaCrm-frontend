@@ -152,6 +152,7 @@ const SECTIONS = [
       // { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },
       { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
+      { to: '/company-email', label: '📧 Company Email',     legacy: 'page-company-email' },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],
   },

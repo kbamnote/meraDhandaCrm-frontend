@@ -13,7 +13,7 @@
  * visible to anyone comparing a sheet with the file.
  */
 import {
-  deriveInvoiceView, money, plain, fmtDate, round2, defaultCopyCount,
+  deriveInvoiceView, itemValue, money, plain, fmtDate, round2, defaultCopyCount,
 } from './invoiceView';
 import { loadPdfMake } from './pdfMakeLoader';
 
@@ -88,12 +88,13 @@ const c = (text, extra) => ({ text, alignment: 'center', ...extra });
 /** Cells that a colSpan swallows. pdfmake still wants them in the row. */
 const spanned = (n) => Array.from({ length: Math.max(0, n) }, () => ({}));
 
-/** A label spanning everything left of the money column, then the money. */
+/** Align charges and tax with the amount column, even when columns follow it. */
 function spanRow(v, label, value) {
   return [
-    { text: label, colSpan: v.labelSpan, alignment: 'right', italics: true },
-    ...spanned(v.labelSpan - 1),
+    { text: label, colSpan: v.amountIndex, alignment: 'right', italics: true },
+    ...spanned(v.amountIndex - 1),
     r(value),
+    ...spanned(v.columns.length - v.amountIndex - 1),
   ];
 }
 
@@ -189,79 +190,63 @@ function partyTable(v) {
   };
 }
 
-/** The item columns, in printed order, with the widths the sheet gives them. */
-function itemColumns(v) {
-  const cols = [
-    { key: 'sno', head: 'S.NO.', width: 20 },
-    { key: 'name', head: 'ITEMS', width: '*', align: 'left' },
-  ];
-  if (v.hasJob) cols.push({ key: 'category', head: 'CATEGORY', width: 44 });
-  if (v.hasJob) cols.push({ key: 'size', head: 'SIZE', width: 36 });
-  if (v.hasWeight) cols.push({ key: 'weight', head: 'WT.', width: 24 });
-  if (v.hasJob) cols.push({ key: 'area', head: 'AREA', width: 38 });
-  cols.push({ key: 'hsn', head: 'HSN', width: 34 });
-  cols.push({ key: 'qty', head: 'QTY.', width: 32 });
-  cols.push({ key: 'rate', head: 'RATE', width: 34, align: 'right' });
-  if (v.hasLineDisc) cols.push({ key: 'disc', head: 'DISC.', width: 28 });
-  if (v.showGstCol) cols.push({ key: 'gst', head: 'GST', width: 24 });
-  if (v.hasJob) cols.push({ key: 'taxAmt', head: 'TAX AMT', width: 36, align: 'right' });
-  cols.push({ key: 'amount', head: 'AMOUNT', width: 42, align: 'right' });
-  if (v.hasJob) cols.push({ key: 'gtotal', head: 'G TOTAL', width: 42, align: 'right' });
-  return cols;
+function itemCell(v, column, item, index) {
+  const text = itemValue(v, column.key, item, index);
+  const alignment = column.align || 'center';
+  if (column.key === 'name') {
+    const stack = [{ text, bold: true }];
+    if (item.description) stack.push({ text: item.description, fontSize: 6.5, color: '#555555' });
+    if (Array.isArray(item.extras)) {
+      item.extras.forEach((extra) => {
+        const parts = [];
+        if (extra.label) parts.push({ text: extra.label + (extra.value || Number(extra.amount) > 0 ? ': ' : ''), bold: true });
+        if (extra.value) parts.push({ text: extra.value });
+        if (Number(extra.amount) > 0) parts.push({ text: ' ' + money(extra.amount) });
+        if (parts.length) stack.push({ text: parts, fontSize: 6.5 });
+      });
+    }
+    return { stack };
+  }
+  if (column.key === 'rate' && item.rateOn === 'area') {
+    return { stack: [r(text), r('per area', { fontSize: 5.5, color: '#555555' })] };
+  }
+  return { text, alignment, bold: v.isCash && column.key === 'amount' };
 }
 
-function itemCell(v, col, it, i) {
-  const { inv } = v;
-  switch (col.key) {
-    case 'sno': return c(String(i + 1));
-    case 'name': {
-      const stack = [{ text: it.name || '', bold: true }];
-      if (it.description) stack.push({ text: it.description, fontSize: 6, color: '#555555' });
-      if (Array.isArray(it.extras) && it.extras.length) {
-        it.extras.forEach((e) => {
-          const parts = [];
-          if (e.label) parts.push({ text: `${e.label}: `, bold: true });
-          if (e.value) parts.push({ text: `${e.value} ` });
-          // A charge has to show its amount, or the line total cannot be
-          // checked against the parts.
-          if (Number(e.amount) > 0) parts.push({ text: plain(e.amount) });
-          if (parts.length) stack.push({ text: parts, fontSize: 6 });
-        });
-      }
-      return { stack };
-    }
-    case 'category': return c(it.jobCategory || DASH);
-    case 'size': return c(v.sizeOf(it));
-    case 'weight': return c(v.jobNum(it, 'weight') > 0 ? plain(it.weight) : DASH);
-    case 'area': return c(v.jobNum(it, 'area') > 0 ? `${plain(it.area)}${it.unit ? ` ${it.unit}` : ''}` : DASH);
-    case 'hsn': return c(it.hsn || DASH);
-    case 'qty': return c(`${plain(it.qty)}${it.unit ? ` ${it.unit}` : ''}`);
-    case 'rate': {
-      const stack = [r(plain(it.rate))];
-      // What the rate is per, when it is not the obvious one.
-      if (v.hasJob && it.rateOn === 'area') {
-        stack.push(r('per area', { fontSize: 5.5, color: '#555555' }));
-      }
-      return { stack };
-    }
-    case 'disc': return c(v.lineDisc(it) > 0 ? v.discLabel(it) : DASH);
-    case 'gst': return c(`${v.lineRate(it)}%`);
-    case 'taxAmt': return r(plain(v.lineTax(it)));
-    // Goods less discount, PLUS this line's own charges — the same figure the
-    // subtotal is built from.
-    case 'amount': return r(plain(v.lineNet(it)));
-    // What this line comes to with its tax on — the figure a customer checks a
-    // job against.
-    case 'gtotal': return r(plain(round2(v.lineNet(it) + v.lineTax(it))));
-    default: return { text: inv.invoiceNo ? '' : '' };
-  }
-}
+const cashItemsLayout = {
+  hLineWidth: (i, node) => (i > 1 && i < node.table.body.length - 1 ? 0.4 : 0),
+  vLineWidth: () => 0,
+  hLineColor: () => '#e2e8f0',
+  paddingLeft: () => 2.5,
+  paddingRight: () => 2.5,
+  paddingTop: () => 3,
+  paddingBottom: () => 3,
+};
+const taxItemsLayout = { ...grid, paddingLeft: () => 2, paddingRight: () => 2 };
 
 function itemsTable(v) {
-  const cols = itemColumns(v);
-  const body = [cols.map((col) => th(col.head, col.align === 'left' ? { alignment: 'left' } : null))];
+  const fillColor = v.isCash ? '#e5e7eb' : HEAD_FILL;
+  const body = [v.columns.map(({ head, align }) => th(head, { alignment: align || 'center', fillColor }))];
+  v.items.forEach((item, index) => body.push(v.columns.map((column) => itemCell(v, column, item, index))));
 
-  v.items.forEach((it, i) => body.push(cols.map((col) => itemCell(v, col, it, i))));
+  if (!v.isCash) appendTaxRows(v, body);
+
+  body.push([
+    { text: v.isCash ? 'SUBTOTAL' : 'TOTAL', colSpan: v.qtyIndex, alignment: 'right', bold: true, fillColor },
+    ...spanned(v.qtyIndex - 1),
+    ...v.columns.slice(v.qtyIndex).map(({ key, align }) => ({
+      text: v.totals[key] || '', alignment: align || 'center', bold: true, fillColor,
+    })),
+  ]);
+  return {
+    table: { widths: v.columns.map(({ width }) => width), headerRows: 1, body },
+    layout: v.isCash ? cashItemsLayout : taxItemsLayout,
+    fontSize: 7,
+    margin: [0, v.isCash ? 12 : 5, 0, 0],
+  };
+}
+
+function appendTaxRows(v, body) {
 
   if (v.discountBeforeTax && v.billDiscount > 0) {
     body.push(spanRow(v, 'Discount', `− ${plain(v.billDiscount)}`));
@@ -274,13 +259,11 @@ function itemsTable(v) {
     body.push(spanRow(v, label, plain(ch.amount)));
   });
 
-  if (!v.isCash) {
-    if (v.inv.interState) {
-      body.push(spanRow(v, `IGST${v.mixedRates ? '' : `@${v.inv.gstRate || 0}%`}`, money(v.inv.igst)));
-    } else {
-      body.push(spanRow(v, `CGST${v.mixedRates ? '' : `@${v.halfRate}%`}`, money(v.inv.cgst)));
-      body.push(spanRow(v, `SGST${v.mixedRates ? '' : `@${v.halfRate}%`}`, money(v.inv.sgst)));
-    }
+  if (v.inv.interState) {
+    body.push(spanRow(v, `IGST${v.mixedRates ? '' : `@${v.inv.gstRate || 0}%`}`, money(v.inv.igst)));
+  } else {
+    body.push(spanRow(v, `CGST${v.mixedRates ? '' : `@${v.halfRate}%`}`, money(v.inv.cgst)));
+    body.push(spanRow(v, `SGST${v.mixedRates ? '' : `@${v.halfRate}%`}`, money(v.inv.sgst)));
   }
 
   if (!v.discountBeforeTax && v.billDiscount > 0) {
@@ -299,28 +282,6 @@ function itemsTable(v) {
     body.push(spanRow(v, 'Round Off', `${sign}${plain(Math.abs(Number(v.inv.roundOff)))}`));
   }
 
-  // TOTAL sits beside the qty it totals: S.NO + ITEMS + HSN, plus the job
-  // columns when they are on.
-  const totalSpan = (v.hasJob ? 6 : 3) + (v.hasWeight ? 1 : 0);
-  const totalRow = [
-    { text: 'TOTAL', colSpan: totalSpan, alignment: 'right', bold: true, fillColor: HEAD_FILL },
-    ...spanned(totalSpan - 1),
-    c(plain(v.qtyTotal), { bold: true, fillColor: HEAD_FILL }),
-    { text: '', fillColor: HEAD_FILL },
-  ];
-  if (v.hasLineDisc) totalRow.push({ text: '', fillColor: HEAD_FILL });
-  if (v.showGstCol) totalRow.push({ text: '', fillColor: HEAD_FILL });
-  if (v.hasJob) totalRow.push({ text: '', fillColor: HEAD_FILL });
-  if (v.hasJob) totalRow.push({ text: '', fillColor: HEAD_FILL });
-  totalRow.push(r(money(v.inv.total), { bold: true, fillColor: HEAD_FILL }));
-  body.push(totalRow);
-
-  return {
-    table: { widths: cols.map((col) => col.width), headerRows: 1, body },
-    layout: grid,
-    fontSize: v.hasJob ? 6.2 : 7,
-    margin: [0, 5, 0, 0],
-  };
 }
 
 /** HSN-wise tax summary — omitted on a non-GST bill. */
@@ -448,9 +409,7 @@ function enclosures(v, images) {
 
 /** Non-GST Bill ("BILL OF SUPPLY") — clean MyBillBook/Vyapar style page. */
 function oneCashPage(v, images, copy, first) {
-  const { inv, co, bank, items, allCharges, qtyTotal, lineDisc, billDiscount, jobNum, sizeOf, lineNet, words } = v;
-  const totalLineDisc = round2(items.reduce((s, it) => s + lineDisc(it), 0));
-  const itemsNetTotal = round2(items.reduce((s, it) => s + lineNet(it), 0));
+  const { inv, co, bank, allCharges, billDiscount, words } = v;
   const received = round2(Number(inv.paidAmount) || 0);
   const balance = round2(Math.max(0, (Number(inv.total) || 0) - received));
   const hasBank = Boolean(bank.holderName || bank.ifsc || bank.accountNumber || bank.branch);
@@ -500,83 +459,7 @@ function oneCashPage(v, images, copy, first) {
   if (inv.clientAddress) billToBlock.push({ text: inv.clientAddress, fontSize: 7.5, margin: [0, 1, 0, 0], color: '#222222' });
   if (inv.clientPhone) billToBlock.push({ text: [{ text: 'Mobile : ', bold: true }, { text: inv.clientPhone }], fontSize: 7.5, margin: [0, 1, 0, 0] });
 
-  // Items table
-  const thCash = (text, align = 'right') => ({ text, bold: true, fontSize: 7.5, alignment: align, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] });
-  const itemBody = [[
-    thCash('S.NO.', 'center'),
-    thCash('SERVICES', 'left'),
-    thCash('QTY.'),
-    thCash('RATE'),
-    thCash('DISC.'),
-    thCash('AMOUNT'),
-  ]];
 
-  items.forEach((it, i) => {
-    const disc = lineDisc(it);
-    const rawAmt = Number(it.amount) || 0;
-    const pct = disc > 0 && rawAmt > 0
-      ? (it.discountType === 'percent' && Number(it.discountValue) > 0
-        ? plain(it.discountValue)
-        : plain((disc / rawAmt) * 100))
-      : null;
-    const sz = sizeOf(it);
-    const hasArea = jobNum(it, 'area') > 0;
-
-    const svcStack = [{ text: it.name || '', bold: true, fontSize: 7.5 }];
-    if (it.description) svcStack.push({ text: it.description, fontSize: 6.8, color: '#555555', margin: [0, 1, 0, 0] });
-    const jobParts = [
-      it.jobCategory,
-      sz !== DASH ? `Size: ${sz}` : null,
-      hasArea ? `Area: ${plain(it.area)}${it.unit ? ` ${it.unit}` : ''}` : null,
-    ].filter(Boolean);
-    if (jobParts.length) svcStack.push({ text: jobParts.join(' · '), fontSize: 6.8, color: '#555555', margin: [0, 1, 0, 0] });
-    if (Array.isArray(it.extras) && it.extras.length) {
-      it.extras.forEach((e) => {
-        const parts = [];
-        if (e.label) parts.push({ text: `${e.label}: `, bold: true });
-        if (e.value) parts.push({ text: `${e.value} ` });
-        if (Number(e.amount) > 0) parts.push({ text: plain(e.amount) });
-        if (parts.length) svcStack.push({ text: parts, fontSize: 6.5 });
-      });
-    }
-
-    const discCell = disc > 0
-      ? {
-          stack: [
-            { text: plain(disc), alignment: 'right' },
-            ...(pct ? [{ text: `(${pct}%)`, alignment: 'right', fontSize: 6, color: '#666666' }] : []),
-          ],
-        }
-      : { text: DASH, alignment: 'right' };
-
-    itemBody.push([
-      { text: String(i + 1), alignment: 'center' },
-      { stack: svcStack },
-      { text: `${plain(it.qty)}${it.unit ? ` ${it.unit}` : ''}`, alignment: 'right' },
-      { text: plain(it.rate), alignment: 'right' },
-      discCell,
-      { text: plain(lineNet(it)), alignment: 'right', bold: true },
-    ]);
-  });
-
-  itemBody.push([
-    { text: 'SUBTOTAL', colSpan: 2, alignment: 'center', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
-    {},
-    { text: plain(qtyTotal), alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
-    { text: '', fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
-    { text: totalLineDisc > 0 ? money(totalLineDisc) : DASH, alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
-    { text: money(itemsNetTotal), alignment: 'right', bold: true, fillColor: '#e5e7eb', margin: [0, 3, 0, 3] },
-  ]);
-
-  const itemsLayout = {
-    hLineWidth: (i, node) => (i === 0 || i === 1 || i === node.table.body.length - 1 || i === node.table.body.length ? 0 : 0.4),
-    vLineWidth: () => 0,
-    hLineColor: () => '#e2e8f0',
-    paddingLeft: () => 5,
-    paddingRight: () => 5,
-    paddingTop: () => 4,
-    paddingBottom: () => 4,
-  };
 
   // Bottom left: Terms, Bank, QR, Notes
   const leftStack = [];
@@ -666,11 +549,7 @@ function oneCashPage(v, images, copy, first) {
       ...(first ? {} : { pageBreak: 'before' }),
     },
     ...billToBlock,
-    {
-      table: { widths: [26, '*', 54, 48, 52, 62], body: itemBody },
-      layout: itemsLayout,
-      margin: [0, 12, 0, 0],
-    },
+    itemsTable(v),
     {
       columns: [
         { width: '54%', stack: leftStack },
@@ -737,22 +616,25 @@ export function buildInvoiceDocDefinition(v, images = {}) {
   return doc;
 }
 
-/**
- * Write the bill to a PDF and hand it to the browser's downloader.
- *
- * @param {object} invoice the stored invoice
- * @param {number} [copiesWanted] sheets to print; omitted means this kind's default
- * @param {string} filename what to save it as, without the extension
- */
-export async function downloadInvoicePdf(invoice, copiesWanted, filename) {
+async function createInvoicePdf(invoice, copiesWanted) {
   const v = deriveInvoiceView(invoice, copiesWanted != null ? copiesWanted : defaultCopyCount(invoice));
   const [pdfMake, images] = await Promise.all([
     loadPdfMake(),
     collectInvoiceImages(v),
   ]);
+  return pdfMake.createPdf(buildInvoiceDocDefinition(v, images));
+}
+
+export async function invoicePdfBase64(invoice) {
+  const pdf = await createInvoicePdf(invoice, 1);
+  return new Promise((resolve) => pdf.getBase64(resolve));
+}
+
+/** Download the document with the requested number of print copies. */
+export async function downloadInvoicePdf(invoice, copiesWanted, filename) {
   const cleanName = String(filename || invoice?.invoiceNo || 'invoice').replace(/[\\/:*?"<>|]+/g, '-');
   const name = cleanName.toLowerCase().endsWith('.pdf') ? cleanName : `${cleanName}.pdf`;
-  const pdf = pdfMake.createPdf(buildInvoiceDocDefinition(v, images));
+  const pdf = await createInvoicePdf(invoice, copiesWanted);
   if (typeof pdf.getBlob === 'function') {
     await new Promise((resolve, reject) => {
       try {

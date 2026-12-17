@@ -139,9 +139,8 @@ describe('how many sheets', () => {
 describe('the tables hold together', () => {
   /*
    * pdfmake does not forgive a row with the wrong number of cells — the table
-   * silently renders wrong, or the build throws. The items table grows and
-   * shrinks by seven optional columns, and the tax, discount and TOTAL rows all
-   * span it, so this is where a mistake would land.
+   * silently renders wrong, or the build throws. The tax, discount and total
+   * rows span the item columns, including optional weight and GST columns.
    */
   const everyRowFull = (inv) => {
     tables(build(inv, 1).content).forEach((t) => {
@@ -155,7 +154,7 @@ describe('the tables hold together', () => {
   it('on a plain bill', () => everyRowFull(GST_BILL));
   it('on a non-GST bill', () => everyRowFull(CASH_BILL));
 
-  it('on a job card, where five more columns turn on', () => {
+  it('places size, area, and unit in separate columns for both GST and cash bills', () => {
     const job = {
       ...GST_BILL,
       items: [{
@@ -164,11 +163,19 @@ describe('the tables hold together', () => {
       }],
       total: 264.32,
     };
-    const s = flat(job, 1);
-    expect(s).toContain('CATEGORY');
-    expect(s).toContain('8 × 4');
-    expect(s).toContain('32 sqft');
-    everyRowFull(job);
+    for (const invoice of [job, { ...job, type: 'cash' }]) {
+      const table = tables(build(invoice, 1).content).find((t) => t.body[0][0]?.text === 'S.NO.');
+      const head = table.body[0].map((cell) => cell.text);
+      const row = table.body[1];
+      const text = (label) => row[head.indexOf(label)].text;
+      expect(head.slice(0, 8)).toEqual(['S.NO.', 'JOB CATEGORY', 'PARTICULAR', 'LENGTH', 'WIDTH', 'QTY', 'AREA', 'UNIT']);
+      expect(text('JOB CATEGORY')).toBe('Vinyl');
+      expect(text('LENGTH')).toBe('8');
+      expect(text('WIDTH')).toBe('4');
+      expect(text('AREA')).toBe('32');
+      expect(text('UNIT')).toBe('sqft');
+      everyRowFull(invoice);
+    }
   });
 
   it('with per-line discounts, a weight, and charges above and below the tax', () => {

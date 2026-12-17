@@ -46,6 +46,54 @@ export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const money = (n) => '₹ ' + round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const plain = (n) => round2(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+function itemColumns({ isCash, hasWeight, hasJob, showGstCol }) {
+  const columns = [
+    { key: 'sno', head: 'S.NO.', width: 17 },
+    { key: 'category', head: 'JOB CATEGORY', width: 40, align: 'left' },
+    { key: 'name', head: 'PARTICULAR', width: '*', align: 'left' },
+    { key: 'length', head: 'LENGTH', width: 24 },
+    { key: 'width', head: 'WIDTH', width: 22 },
+  ];
+  if (hasWeight) columns.push({ key: 'weight', head: 'WT.', width: 20 });
+  columns.push(
+    { key: 'qty', head: 'QTY', width: 23 },
+    { key: 'area', head: 'AREA', width: 25 },
+    { key: 'unit', head: 'UNIT', width: 23 },
+    { key: 'rate', head: 'RATE', width: 31, align: 'right' },
+    { key: 'amount', head: 'AMOUNT', width: 44, align: 'right' },
+    { key: 'hsn', head: 'HSN CODE', width: 34 },
+    { key: 'disc', head: 'DISCOUNT ₹/%', width: 34, align: 'right' },
+  );
+  if (!isCash && showGstCol) columns.push({ key: 'gst', head: 'GST', width: 19 });
+  if (!isCash && hasJob) {
+    columns.push({ key: 'taxAmt', head: 'TAX AMT', width: 33, align: 'right' });
+    columns.push({ key: 'gtotal', head: 'G TOTAL', width: 44, align: 'right' });
+  }
+  return columns;
+}
+
+export function itemValue(v, key, it, index) {
+  switch (key) {
+    case 'sno': return String(index + 1);
+    case 'name': return it.name || '—';
+    case 'category': return it.jobCategory || '—';
+    case 'length':
+    case 'width':
+    case 'weight':
+    case 'area': return Number(it[key]) > 0 ? plain(it[key]) : '—';
+    case 'qty': return plain(it.qty);
+    case 'unit': return it.unit || '—';
+    case 'rate': return plain(it.rate);
+    case 'amount': return plain(v.lineNet(it));
+    case 'hsn': return it.hsn || '—';
+    case 'disc': return v.lineDisc(it) > 0 ? v.discLabel(it) : '—';
+    case 'gst': return `${v.lineRate(it)}%`;
+    case 'taxAmt': return plain(v.lineTax(it));
+    case 'gtotal': return plain(round2(v.lineNet(it) + v.lineTax(it)));
+    default: return '';
+  }
+}
+
 export function fmtDate(d) {
   if (!d) return '—';
   const dt = new Date(d);
@@ -193,25 +241,21 @@ export function deriveInvoiceView(invoice, copiesWanted) {
         < round2((Number(inv.subtotal) || 0) - (Number(inv.itemDiscount) || 0)));
 
   const qtyTotal = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-  // Per-product discounts get their own column (only when any line has one),
-  // and AMOUNT then shows each line after its discount. The Discount row below
+  // AMOUNT shows each line after its discount. The Discount row below
   // is the bill-level part only; older invoices, from before per-line
   // discounts, have no billDiscount and their `discount` is all bill-level.
   const lineDisc = (it) => Number(it.itemDiscount) || 0;
-  const hasLineDisc = items.some((it) => lineDisc(it) > 0);
   const billDiscount = inv.billDiscount != null ? Number(inv.billDiscount) || 0 : Number(inv.discount) || 0;
-  const discLabel = (it) => (it.discountType === 'percent' && Number(it.discountValue) > 0
-    ? `${plain(it.discountValue)}%`
-    : plain(lineDisc(it)));
-  // ── Job-card columns ──────────────────────────────────────────────────
-  // A print shop quotes work by its kind and its size, and the bill has to
-  // show both — a customer checking 64 sqft at ₹7 cannot check it against a
-  // line that prints neither figure.
-  //
-  // The whole set turns on together, and only when a line actually carries
-  // some of it. A bill with no sizes on it prints exactly as it always has,
-  // which is most of them; and a job card is read ACROSS its columns, so
-  // showing half of them would be worse than showing none.
+  const discLabel = (it) => {
+    const discount = lineDisc(it);
+    const gross = Number(it.amount) || 0;
+    const pct = it.discountType === 'percent' && Number(it.discountValue) > 0
+      ? `${plain(it.discountValue)}%`
+      : null;
+    if (!isCash) return pct || money(discount);
+    const effectivePct = pct || (gross > 0 ? `${plain((discount / gross) * 100)}%` : null);
+    return effectivePct ? `${money(discount)} (${effectivePct})` : money(discount);
+  };
   const jobNum = (it, k) => Number(it && it[k]) || 0;
   const hasJob = items.some((it) => String((it && it.jobCategory) || '').trim()
     || jobNum(it, 'length') > 0 || jobNum(it, 'width') > 0
@@ -221,22 +265,22 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   // one still print it, because a reprint has to show the bill as it was
   // issued.
   const hasWeight = items.some((it) => jobNum(it, 'weight') > 0);
-  // The size as it was quoted — the two figures the area is derived from, so
-  // the arithmetic on the page can be followed.
-  const sizeOf = (it) => (jobNum(it, 'length') > 0 && jobNum(it, 'width') > 0
-    ? `${plain(it.length)} × ${plain(it.width)}`
-    : '—');
   const lineTax = (it) => round2(Number(it && it.tax) || 0);
   const lineNet = (it) => round2((Number(it && it.amount) || 0) - lineDisc(it) + (Number(it && it.extrasTotal) || 0));
   // On a job card every line states its own rate, because the categories are
   // taxed differently as often as not.
   const showGstCol = mixedRates || hasJob;
 
-  // Columns the tax/discount/total labels span — everything left of the last
-  // money column. On a job card that last column is the line's gross, and
-  // AMOUNT (before tax) becomes an ordinary column inside the span.
-  const labelSpan = 5 + (showGstCol ? 1 : 0) + (hasLineDisc ? 1 : 0)
-    + (hasJob ? 3 + 1 + 1 : 0) + (hasWeight ? 1 : 0);
+  const columns = itemColumns({ isCash, hasWeight, hasJob, showGstCol });
+  const amountKey = !isCash && hasJob ? 'gtotal' : 'amount';
+  const qtyIndex = columns.findIndex((column) => column.key === 'qty');
+  const amountIndex = columns.findIndex((column) => column.key === amountKey);
+  const totalLineDiscount = round2(items.reduce((sum, item) => sum + lineDisc(item), 0));
+  const totals = {
+    qty: plain(qtyTotal),
+    [amountKey]: money(isCash ? round2(items.reduce((sum, item) => sum + lineNet(item), 0)) : inv.total),
+    ...(isCash && { disc: totalLineDiscount > 0 ? money(totalLineDiscount) : '—' }),
+  };
   const halfRate = round2((Number(inv.gstRate) || 0) / 2);
   const qr = upiQrUrl(inv);
   const co = inv.company || {};
@@ -277,19 +321,15 @@ export function deriveInvoiceView(invoice, copiesWanted) {
     hsnRows,
     hsnTotals,
     discountBeforeTax,
-    qtyTotal,
     lineDisc,
-    hasLineDisc,
     billDiscount,
     discLabel,
-    jobNum,
-    hasJob,
-    hasWeight,
-    sizeOf,
     lineTax,
     lineNet,
-    showGstCol,
-    labelSpan,
+    columns,
+    qtyIndex,
+    amountIndex,
+    totals,
     halfRate,
     qr,
     co,

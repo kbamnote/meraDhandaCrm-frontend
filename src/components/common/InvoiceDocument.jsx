@@ -11,15 +11,73 @@
  * old invoice shows the business exactly as it was when the invoice was issued.
  */
 import { useMemo } from 'react';
-import { deriveInvoiceView, money, plain, fmtDate, round2 } from './invoiceView';
+import { deriveInvoiceView, itemValue, money, plain, fmtDate, round2 } from './invoiceView';
+
+function LineItemsTable({ v, children }) {
+  const { columns, isCash, items, qtyIndex, totals } = v;
+  return (
+    <table className={`inv-t inv-items${isCash ? ' inv-items-cash' : ''}`}>
+      <colgroup>
+        {columns.map(({ key, width }) => <col key={key} style={width === '*' ? undefined : { width: `${width / 5.3}%` }} />)}
+      </colgroup>
+      <thead>
+        <tr>
+          {columns.map(({ key, head, align }) => <th key={key} scope="col" style={{ textAlign: align || 'center' }}>{head}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, index) => (
+          <tr key={index} className="inv-item-row">
+            {columns.map(({ key, align }) => (
+              <td key={key} style={{ textAlign: align || 'center' }}>
+                {key === 'name' ? (
+                  <>
+                    <strong>{itemValue(v, key, item, index)}</strong>
+                    {item.description && <div className="inv-item-note">{item.description}</div>}
+                    {Array.isArray(item.extras) && item.extras.map((extra, extraIndex) => (
+                      <div key={extraIndex} className="inv-item-note">
+                        {extra.label && <strong>{extra.label}{extra.value || Number(extra.amount) > 0 ? ': ' : ''}</strong>}
+                        {extra.value || ''}
+                        {Number(extra.amount) > 0 && ` ${money(extra.amount)}`}
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    {itemValue(v, key, item, index)}
+                    {key === 'rate' && item.rateOn === 'area' && <div className="inv-item-note">per area</div>}
+                  </>
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+        {children}
+        <tr className="inv-items-total">
+          <td colSpan={qtyIndex} className="inv-r">{isCash ? 'SUBTOTAL' : 'TOTAL'}</td>
+          {columns.slice(qtyIndex).map(({ key, align }) => (
+            <td key={key} style={{ textAlign: align || 'center' }}>{totals[key] || ''}</td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+function InvoiceAmountRow({ v, label, value }) {
+  return (
+    <tr>
+      <td colSpan={v.amountIndex} className="inv-r"><i>{label}</i></td>
+      <td className="inv-r">{value}</td>
+      {v.columns.slice(v.amountIndex + 1).map(({ key }) => <td key={key} />)}
+    </tr>
+  );
+}
 
 function NonGstBillPage({ v, copy }) {
   const {
-    inv, cancelled, items, allCharges, qtyTotal, lineDisc, billDiscount,
-    jobNum, sizeOf, lineNet, qr, co, bank, title, words,
+    inv, cancelled, allCharges, billDiscount, qr, co, bank, title, words,
   } = v;
-  const totalLineDisc = round2(items.reduce((s, it) => s + lineDisc(it), 0));
-  const itemsNetTotal = round2(items.reduce((s, it) => s + lineNet(it), 0));
   const received = round2(Number(inv.paidAmount) || 0);
   const balance = round2(Math.max(0, (Number(inv.total) || 0) - received));
   const hasBank = Boolean(bank.holderName || bank.ifsc || bank.accountNumber || bank.branch);
@@ -83,85 +141,7 @@ function NonGstBillPage({ v, copy }) {
         </div>
       </div>
 
-      {/* Items table — clean MyBillBook / Vyapar style */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 14, fontSize: 9.5 }}>
-        <thead>
-          <tr style={{ background: '#e5e7eb' }}>
-            <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 700, width: 42 }}>S.NO.</th>
-            <th style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 700 }}>SERVICES</th>
-            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 78 }}>QTY.</th>
-            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 68 }}>RATE</th>
-            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 74 }}>DISC.</th>
-            <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, width: 84 }}>AMOUNT</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((it, i) => {
-            const disc = lineDisc(it);
-            const rawAmt = Number(it.amount) || 0;
-            const pct = disc > 0 && rawAmt > 0
-              ? (it.discountType === 'percent' && Number(it.discountValue) > 0
-                ? plain(it.discountValue)
-                : plain((disc / rawAmt) * 100))
-              : null;
-            const sz = sizeOf(it);
-            const hasArea = jobNum(it, 'area') > 0;
-            return (
-              <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                <td style={{ padding: '7px 6px', textAlign: 'center', verticalAlign: 'top' }}>{i + 1}</td>
-                <td style={{ padding: '7px 8px', verticalAlign: 'top' }}>
-                  <div style={{ fontWeight: 600 }}>{it.name}</div>
-                  {it.description && <div style={{ fontSize: 8.5, color: '#555', marginTop: 1 }}>{it.description}</div>}
-                  {(it.jobCategory || sz !== '—' || hasArea) && (
-                    <div style={{ fontSize: 8.5, color: '#555', marginTop: 1 }}>
-                      {[
-                        it.jobCategory,
-                        sz !== '—' ? `Size: ${sz}` : null,
-                        hasArea ? `Area: ${plain(it.area)}${it.unit ? ' ' + it.unit : ''}` : null,
-                      ].filter(Boolean).join(' · ')}
-                    </div>
-                  )}
-                  {Array.isArray(it.extras) && it.extras.length > 0 && (
-                    <div style={{ fontSize: 8.5, color: '#444', marginTop: 1 }}>
-                      {it.extras.map((e, k) => (
-                        <div key={k}>
-                          {e.label ? <b>{e.label}:</b> : null}
-                          {e.value ? ` ${e.value}` : ''}
-                          {Number(e.amount) > 0 ? ` ${plain(e.amount)}` : ''}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </td>
-                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>
-                  {plain(it.qty)}{it.unit ? ` ${it.unit}` : ''}
-                </td>
-                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>{plain(it.rate)}</td>
-                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top' }}>
-                  {disc > 0 ? (
-                    <>
-                      <div>{plain(disc)}</div>
-                      {pct && <div style={{ fontSize: 8, color: '#666' }}>({pct}%)</div>}
-                    </>
-                  ) : '—'}
-                </td>
-                <td style={{ padding: '7px 8px', textAlign: 'right', verticalAlign: 'top', fontWeight: 600 }}>
-                  {plain(lineNet(it))}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr style={{ background: '#e5e7eb', fontWeight: 700 }}>
-            <td colSpan={2} style={{ padding: '6px 8px', textAlign: 'center' }}>SUBTOTAL</td>
-            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{plain(qtyTotal)}</td>
-            <td style={{ padding: '6px 8px' }} />
-            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{totalLineDisc > 0 ? money(totalLineDisc) : '—'}</td>
-            <td style={{ padding: '6px 8px', textAlign: 'right' }}>{money(itemsNetTotal)}</td>
-          </tr>
-        </tfoot>
-      </table>
+      <LineItemsTable v={v} />
 
       {/* Bottom 2-column section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, marginTop: 16 }}>
@@ -310,10 +290,9 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
   // the numbers. What is left here is the rendering.
   const v = useMemo(() => deriveInvoiceView(invoice, copiesWanted), [invoice, copiesWanted]);
   const {
-    inv, isCash, cancelled, items, taxedCharges, plainCharges,
-    lineRate, mixedRates, hsnRows, hsnTotals, discountBeforeTax, qtyTotal,
-    lineDisc, hasLineDisc, billDiscount, discLabel, jobNum, hasJob, hasWeight,
-    sizeOf, lineTax, lineNet, showGstCol, labelSpan, halfRate, qr, co, bank,
+    inv, isCash, cancelled, taxedCharges, plainCharges,
+    mixedRates, hsnRows, hsnTotals, discountBeforeTax,
+    billDiscount, halfRate, qr, co, bank,
     partyState, partyStateCode, title, copies, words,
   } = v;
 
@@ -338,6 +317,16 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
         .inv-t { width: 100%; border-collapse: collapse; }
         .inv-t th, .inv-t td { border: 1px solid #111; padding: 4px 6px; vertical-align: top; }
         .inv-t th { background: #e8f0e4; font-size: 9.5px; text-align: center; font-weight: 700; }
+        .inv-items { table-layout: fixed; margin-top: 8px; font-size: 9.5px; overflow-wrap: anywhere; }
+        .inv-items th, .inv-items td { padding: 4px 3px; }
+        .inv-items th { font-size: 8.5px; }
+        .inv-item-row { break-inside: avoid; }
+        .inv-item-note { font-size: 8.5px; color: #555; margin-top: 1px; white-space: pre-line; }
+        .inv-items-total { background: #e8f0e4; font-weight: 700; }
+        .inv-items-cash { margin-top: 14px; }
+        .inv-items-cash td, .inv-items-cash th { border: 0; }
+        .inv-items-cash th, .inv-items-cash .inv-items-total { background: #e5e7eb; }
+        .inv-items-cash .inv-item-row { border-bottom: 1px solid #e2e8f0; }
         .inv-r { text-align: right; }
         .inv-c { text-align: center; }
         .inv-muted { color: #555; }
@@ -480,164 +469,33 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
               </tbody>
             </table>
 
-            {/* Line items */}
-            <table className="inv-t" style={{ marginTop: 6 }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 38 }}>S.NO.</th>
-                  <th style={{ textAlign: 'left' }}>ITEMS</th>
-                  {hasJob && <th style={{ width: 86 }}>CATEGORY</th>}
-                  {hasJob && <th style={{ width: 62 }}>SIZE</th>}
-                  {hasWeight && <th style={{ width: 48 }}>WT.</th>}
-                  {hasJob && <th style={{ width: 62 }}>AREA</th>}
-                  <th style={{ width: 72 }}>HSN</th>
-                  <th style={{ width: 60 }}>QTY.</th>
-                  <th style={{ width: 60 }}>RATE</th>
-                  {hasLineDisc && <th style={{ width: 56 }}>DISC.</th>}
-                  {showGstCol && <th style={{ width: 44 }}>GST</th>}
-                  {hasJob && <th style={{ width: 62 }}>TAX AMT</th>}
-                  <th style={{ width: 78 }}>AMOUNT</th>
-                  {hasJob && <th style={{ width: 78 }}>G TOTAL</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((it, i) => (
-                  <tr key={i}>
-                    <td className="inv-c">{i + 1}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{it.name}</div>
-                      {it.description && <div className="inv-muted" style={{ fontSize: 8.5 }}>{it.description}</div>}
-                      {/* This line's own extra fields — Transport, Installation,
-                          a site or reference. They sit in the ITEMS column, so
-                          they read before HSN without widening the table. */}
-                      {Array.isArray(it.extras) && it.extras.length > 0 && (
-                        <div style={{ fontSize: 8.5, marginTop: 1 }}>
-                          {it.extras.map((e, k) => (
-                            <div key={k}>
-                              {e.label ? <b>{e.label}:</b> : null}
-                              {e.value ? ` ${e.value}` : ''}
-                              {/* A charge has to show its amount, or the line
-                                  total cannot be checked against the parts. */}
-                              {Number(e.amount) > 0 ? ` ${plain(e.amount)}` : ''}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    {hasJob && <td className="inv-c">{it.jobCategory || '—'}</td>}
-                    {hasJob && <td className="inv-c">{sizeOf(it)}</td>}
-                    {hasWeight && <td className="inv-c">{jobNum(it, 'weight') > 0 ? plain(it.weight) : '—'}</td>}
-                    {/* The area, in the line's own unit — an 8 × 5 inch job
-                        and a 4 × 8 foot job each read in the unit they were
-                        quoted in, so the unit is printed with the figure. */}
-                    {hasJob && (
-                      <td className="inv-c">
-                        {jobNum(it, 'area') > 0
-                          ? <>{plain(it.area)}{it.unit ? ' ' + it.unit : ''}</>
-                          : '—'}
-                      </td>
-                    )}
-                    <td className="inv-c">{it.hsn || '—'}</td>
-                    <td className="inv-c">{plain(it.qty)}{it.unit ? ` ${it.unit}` : ''}</td>
-                    {/* What the rate is per, when it is not the obvious one. */}
-                    <td className="inv-r">
-                      {plain(it.rate)}
-                      {hasJob && it.rateOn === 'area' && (
-                        <span className="inv-muted" style={{ display: 'block', fontSize: 7.5 }}>per area</span>
-                      )}
-                    </td>
-                    {hasLineDisc && <td className="inv-c">{lineDisc(it) > 0 ? discLabel(it) : '—'}</td>}
-                    {showGstCol && <td className="inv-c">{lineRate(it)}%</td>}
-                    {hasJob && <td className="inv-r">{plain(lineTax(it))}</td>}
-                    {/* Goods less discount, PLUS this line's own charges — the
-                        same figure the subtotal is built from. */}
-                    <td className="inv-r">{plain(lineNet(it))}</td>
-                    {/* What this line comes to with its tax on — the figure a
-                        customer checks a job against. */}
-                    {hasJob && <td className="inv-r">{plain(round2(lineNet(it) + lineTax(it)))}</td>}
-                  </tr>
-                ))}
-
-                {discountBeforeTax && billDiscount > 0 && (
-                  <tr>
-                    <td colSpan={labelSpan} className="inv-r"><i>Discount</i></td>
-                    <td className="inv-r">− {plain(billDiscount)}</td>
-                  </tr>
-                )}
-
-                {/* A charge GST was charged on has to be printed ABOVE the tax
-                    rows: it is part of the value taxed, and a reader checking
-                    the bill must be able to see what the tax was charged on. */}
-                {taxedCharges.map((ch, i) => (
-                  <tr key={`tch${i}`}>
-                    <td colSpan={labelSpan} className="inv-r">
-                      <i>{ch.label || 'Charge'}{mixedRates ? '' : ` (GST @${ch.taxRate}%)`}</i>
-                    </td>
-                    <td className="inv-r">{plain(ch.amount)}</td>
-                  </tr>
-                ))}
-
-                {!isCash && (inv.interState ? (
-                  <tr>
-                    <td colSpan={labelSpan} className="inv-r"><i>IGST{mixedRates ? '' : `@${inv.gstRate || 0}%`}</i></td>
-                    <td className="inv-r">{money(inv.igst)}</td>
-                  </tr>
-                ) : (
-                  <>
-                    <tr>
-                      <td colSpan={labelSpan} className="inv-r"><i>CGST{mixedRates ? '' : `@${halfRate}%`}</i></td>
-                      <td className="inv-r">{money(inv.cgst)}</td>
-                    </tr>
-                    <tr>
-                      <td colSpan={labelSpan} className="inv-r"><i>SGST{mixedRates ? '' : `@${halfRate}%`}</i></td>
-                      <td className="inv-r">{money(inv.sgst)}</td>
-                    </tr>
-                  </>
-                ))}
-
-                {!discountBeforeTax && billDiscount > 0 && (
-                  <tr>
-                    <td colSpan={labelSpan} className="inv-r"><i>Discount</i></td>
-                    <td className="inv-r">− {plain(billDiscount)}</td>
-                  </tr>
-                )}
-
-                {/* Freight, packing and the like that carry no GST — billed
-                    after tax, printed where they were added so the total adds
-                    up on inspection. */}
-                {plainCharges.map((ch, i) => (
-                  <tr key={`ch${i}`}>
-                    <td colSpan={labelSpan} className="inv-r"><i>{ch.label || 'Charge'}</i></td>
-                    <td className="inv-r">{plain(ch.amount)}</td>
-                  </tr>
-                ))}
-
-                {/* Without this line the invoice doesn't add up: TOTAL is the
-                    rounded figure, while the taxable value and tax above sum to
-                    the exact one. Shown with its sign so the reader can check it. */}
-                {Number(inv.roundOff) !== 0 && inv.roundOff != null && (
-                  <tr>
-                    <td colSpan={labelSpan} className="inv-r"><i>Round Off</i></td>
-                    <td className="inv-r">
-                      {Number(inv.roundOff) > 0 ? '+ ' : '− '}{plain(Math.abs(Number(inv.roundOff)))}
-                    </td>
-                  </tr>
-                )}
-
-                <tr style={{ background: '#e8f0e4', fontWeight: 700 }}>
-                  {/* S.NO + ITEMS + HSN, plus the four job columns when they
-                      are on, so TOTAL still sits beside the qty it totals. */}
-                  <td colSpan={(hasJob ? 6 : 3) + (hasWeight ? 1 : 0)} className="inv-r">TOTAL</td>
-                  <td className="inv-c">{plain(qtyTotal)}</td>
-                  <td />
-                  {hasLineDisc && <td />}
-                  {showGstCol && <td />}
-                  {hasJob && <td />}
-                  {hasJob && <td />}
-                  <td className="inv-r">{money(inv.total)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <LineItemsTable v={v}>
+              {discountBeforeTax && billDiscount > 0 && (
+                <InvoiceAmountRow v={v} label="Discount" value={`− ${plain(billDiscount)}`} />
+              )}
+              {taxedCharges.map((ch, i) => (
+                <InvoiceAmountRow key={`tch${i}`} v={v}
+                  label={`${ch.label || 'Charge'}${mixedRates ? '' : ` (GST @${ch.taxRate}%)`}`} value={plain(ch.amount)} />
+              ))}
+              {inv.interState ? (
+                <InvoiceAmountRow v={v} label={`IGST${mixedRates ? '' : `@${inv.gstRate || 0}%`}`} value={money(inv.igst)} />
+              ) : (
+                <>
+                  <InvoiceAmountRow v={v} label={`CGST${mixedRates ? '' : `@${halfRate}%`}`} value={money(inv.cgst)} />
+                  <InvoiceAmountRow v={v} label={`SGST${mixedRates ? '' : `@${halfRate}%`}`} value={money(inv.sgst)} />
+                </>
+              )}
+              {!discountBeforeTax && billDiscount > 0 && (
+                <InvoiceAmountRow v={v} label="Discount" value={`− ${plain(billDiscount)}`} />
+              )}
+              {plainCharges.map((ch, i) => (
+                <InvoiceAmountRow key={`ch${i}`} v={v} label={ch.label || 'Charge'} value={plain(ch.amount)} />
+              ))}
+              {inv.roundOff != null && Number(inv.roundOff) !== 0 && (
+                <InvoiceAmountRow v={v} label="Round Off"
+                  value={`${Number(inv.roundOff) > 0 ? '+' : '−'} ${plain(Math.abs(Number(inv.roundOff)))}`} />
+              )}
+            </LineItemsTable>
 
             {/* HSN-wise tax summary — omitted on a non-GST bill. */}
             {!isCash && hsnRows.length > 0 && (

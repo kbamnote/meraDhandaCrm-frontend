@@ -11,6 +11,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
 import { accountingApi, dbApi, describeError } from '../services/api';
 import ShareToChat from '../components/common/ShareToChat';
+import EmailInvoiceButton from '../components/common/EmailInvoiceButton';
 import { useT } from '../i18n/LanguageContext';
 import InvoiceDocument from '../components/common/InvoiceDocument';
 import CreateInvoiceFlow from '../components/common/CreateInvoiceFlow';
@@ -370,6 +371,7 @@ export default function InvoiceViewPage() {
               title={`${doc.invoiceNo || ''} ${doc.clientName ? `— ${doc.clientName}` : ''}`.trim()}
               compact
             />
+            <EmailInvoiceButton invoice={doc} />
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
           </div>
         </div>
@@ -447,6 +449,7 @@ export default function InvoiceViewPage() {
               }}>
               {pdfBusy ? t('preparing') : t('download')}
             </button>
+            <EmailInvoiceButton invoice={selected} />
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
               {t('print')}
             </button>

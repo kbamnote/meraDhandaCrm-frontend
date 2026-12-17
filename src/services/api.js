@@ -451,6 +451,15 @@ export const productionTypesApi = {
   remove: (id)       => api.delete(`/orders/production-types/${id}`).then(r => r.data),
 };
 
+export const companyEmailApi = {
+  status: () => api.get('/company-email/status').then((r) => r.data),
+  messages: (folder, offset) => api.get('/company-email/messages', { params: { folder, offset } }).then((r) => r.data),
+  message: (uid, folder, uidValidity) => api.get(`/company-email/messages/${uid}`, { params: { folder, uidValidity } }).then((r) => r.data),
+  reply: (uid, body) => api.post(`/company-email/messages/${uid}/reply`, body, { timeout: 65000 }).then((r) => r.data),
+  document: (id) => api.get(`/company-email/documents/${encodeURIComponent(id)}`).then((r) => r.data),
+  sendDocument: (id, body) => api.post(`/company-email/documents/${encodeURIComponent(id)}`, body, { timeout: 65000 }).then((r) => r.data),
+};
+
 // Billing & Accounting — GST/proforma invoices, payments, ledger, P&L, GST report.
 export const accountingApi = {
   invoiceNumber: (type)     => api.get('/accounting/invoice-number', { params: { type } }).then(r => r.data),

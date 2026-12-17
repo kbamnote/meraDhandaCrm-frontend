@@ -34,6 +34,7 @@ const DailyTasksPage         = lazy(() => import('./pages/DailyTasksPage'));
 const SubscriptionsPage      = lazy(() => import('./pages/SubscriptionsPage'));
 // const BugReportsPage         = lazy(() => import('./pages/BugReportsPage'));
 const ChatPage               = lazy(() => import('./pages/ChatPage'));
+const CompanyEmailPage       = lazy(() => import('./pages/CompanyEmailPage'));
 const JobCardsPage           = lazy(() => import('./pages/JobCardsPage'));
 const BillingPage            = lazy(() => import('./pages/BillingPage'));
 const PlatformConsolePage    = lazy(() => import('./pages/PlatformConsolePage'));
@@ -440,6 +441,7 @@ export default function App() {
                 {/* <Route path="/bug-reports" element={<BugReportsPage />} /> */}
                 <Route path="/job-cards" element={<SectionGuard path="/job-cards"><JobCardsPage /></SectionGuard>} />
                 <Route path="/chat" element={<ChatPage />} />
+                <Route path="/company-email" element={<SectionGuard path="/company-email"><CompanyEmailPage /></SectionGuard>} />
                 <Route path="/billing" element={<BillingPage />} />
                 <Route path="/platform" element={<PlatformConsolePage />} />
                 <Route path="/company/:id" element={<CompanyDetailPage />} />
