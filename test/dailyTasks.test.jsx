@@ -56,6 +56,7 @@ vi.mock('../src/services/api.js', async () => {
       }),
     },
     dailyTasksApi: {
+      projectRegister: vi.fn(async () => ({ entries: [] })),
       translate: vi.fn(async (_lang, texts) => ({
         translations: texts.map((text) => text === 'Print flex banner' ? 'फ्लेक्स बैनर प्रिंट करें' : text),
       })),

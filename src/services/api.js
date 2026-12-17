@@ -222,6 +222,9 @@ export const meApi = {
 
 // HR admin — leave decisions, payroll compute/generate, productivity, team attendance (admin/hr).
 export const dailyTasksApi = {
+  projectRegister: () => api.get('/daily-tasks/project-register').then((r) => r.data),
+  saveProject: (body, id) => (id ? api.patch(`/daily-tasks/project-register/${encodeURIComponent(id)}`, body)
+    : api.post('/daily-tasks/project-register', body)).then((r) => r.data),
   translate: (lang, texts, signal) => api.post('/daily-tasks/translate', { lang, texts }, { signal }).then(r => r.data),
   list:         (params)   => api.get('/daily-tasks', { params }).then(r => r.data),
   bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
@@ -458,6 +461,15 @@ export const companyEmailApi = {
   reply: (uid, body) => api.post(`/company-email/messages/${uid}/reply`, body, { timeout: 65000 }).then((r) => r.data),
   document: (id) => api.get(`/company-email/documents/${encodeURIComponent(id)}`).then((r) => r.data),
   sendDocument: (id, body) => api.post(`/company-email/documents/${encodeURIComponent(id)}`, body, { timeout: 65000 }).then((r) => r.data),
+};
+
+export const officialWhatsAppApi = {
+  status: () => api.get('/official-whatsapp/status').then((r) => r.data),
+  threads: (offset) => api.get('/official-whatsapp/threads', { params: { offset } }).then((r) => r.data),
+  thread: (id, offset) => api.get(`/official-whatsapp/threads/${encodeURIComponent(id)}`, { params: { offset } }).then((r) => r.data),
+  assignees: () => api.get('/official-whatsapp/assignees').then((r) => r.data),
+  assign: (id, body) => api.post(`/official-whatsapp/threads/${encodeURIComponent(id)}/assignment`, body).then((r) => r.data),
+  reply: (id, body) => api.post(`/official-whatsapp/threads/${encodeURIComponent(id)}/reply`, body).then((r) => r.data),
 };
 
 // Billing & Accounting — GST/proforma invoices, payments, ledger, P&L, GST report.

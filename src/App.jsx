@@ -34,7 +34,10 @@ const DailyTasksPage         = lazy(() => import('./pages/DailyTasksPage'));
 const SubscriptionsPage      = lazy(() => import('./pages/SubscriptionsPage'));
 // const BugReportsPage         = lazy(() => import('./pages/BugReportsPage'));
 const ChatPage               = lazy(() => import('./pages/ChatPage'));
+const CommunicationsPage     = lazy(() => import('./pages/CommunicationsPage'));
+const ProjectsPage           = lazy(() => import('./pages/ProjectsPage'));
 const CompanyEmailPage       = lazy(() => import('./pages/CompanyEmailPage'));
+const OfficialWhatsAppPage   = lazy(() => import('./pages/OfficialWhatsAppPage'));
 const JobCardsPage           = lazy(() => import('./pages/JobCardsPage'));
 const BillingPage            = lazy(() => import('./pages/BillingPage'));
 const PlatformConsolePage    = lazy(() => import('./pages/PlatformConsolePage'));
@@ -441,7 +444,10 @@ export default function App() {
                 {/* <Route path="/bug-reports" element={<BugReportsPage />} /> */}
                 <Route path="/job-cards" element={<SectionGuard path="/job-cards"><JobCardsPage /></SectionGuard>} />
                 <Route path="/chat" element={<ChatPage />} />
+                <Route path="/communications" element={<CommunicationsPage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/company-email" element={<SectionGuard path="/company-email"><CompanyEmailPage /></SectionGuard>} />
+                <Route path="/official-whatsapp" element={<SectionGuard path="/official-whatsapp"><OfficialWhatsAppPage /></SectionGuard>} />
                 <Route path="/billing" element={<BillingPage />} />
                 <Route path="/platform" element={<PlatformConsolePage />} />
                 <Route path="/company/:id" element={<CompanyDetailPage />} />

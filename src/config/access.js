@@ -13,6 +13,7 @@
  */
 export const PERM_OF = {
   '/company-email': 'companyEmail',
+  '/official-whatsapp': 'officialWhatsApp',
   '/job-cards': 'jobs', '/job-detail': 'jobs', '/jobsetter': 'jobsetter',
   '/completed': 'completed', '/hold': 'hold',
   '/analytics': 'analytics',
@@ -117,7 +118,7 @@ export const CORE_MODULES = [
   'invoices', 'expenses', 'stock', 'products', 'vendors', 'machines', 'tasks', 'attendance',
 ];
 const ACCOUNTING_MODULES = ['parties', 'purchases', 'inventory', 'cashbank', 'gst', 'reports', 'entries', 'tds'];
-export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'companyEmail', ...ACCOUNTING_MODULES];
+export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'companyEmail', 'officialWhatsApp', ...ACCOUNTING_MODULES];
 
 // What each built-in job role can see out of the box. Plain staff/pending start
 // with only the basics (non-gated routes); admins bypass entirely.
@@ -165,6 +166,7 @@ export const PERMISSION_CATALOG = [
   ] },
   { group: 'salesCust', features: [
     { key: 'companyEmail', manage: true },
+    { key: 'officialWhatsApp', manage: true },
     { key: 'leads', manage: true }, { key: 'clients', manage: true },
     { key: 'salesAdmin', manage: false },
     { key: 'products', manage: true }, { key: 'stock', manage: true },

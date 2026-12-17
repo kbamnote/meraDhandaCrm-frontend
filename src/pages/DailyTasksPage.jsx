@@ -1314,7 +1314,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
           {tk.description && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{displayText(tk.description)}</div>}
           {(tk.project || tk.requestingDepartment) && (
             <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
-              {[tk.project && `Project: ${tk.project}`, tk.requestingDepartment && `Requested by: ${tk.requestingDepartment}`].filter(Boolean).join(' · ')}
+              {[tk.brandName && `Brand: ${tk.brandName}`, tk.project && `Project: ${tk.project}`, tk.requestingDepartment && `Requested by: ${tk.requestingDepartment}`].filter(Boolean).join(' · ')}
             </div>
           )}
           {subtasks.length > 0 && (
@@ -1468,6 +1468,8 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
 
 function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   const t = useT(S);
+  const [projectId, setProjectId] = useState('');
+  const [projects, setProjects] = useState([]);
   // What the whole batch is called. A day's work is handed over as a named
   // list, not as ten unrelated lines, and the employee's screen is a great
   // deal easier to read for having the heading on it.
@@ -1480,6 +1482,19 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   const [selectedDept, setSelectedDept] = useState('');
   const [selectedUids, setSelectedUids] = useState([]);
   const [saving, setSaving] = useState(false);
+  const projectDepartment = projects.find((item) => item.id === projectId)?.department;
+  const eligibleStaff = projectDepartment ? staffList.filter((user) => user.department === projectDepartment) : staffList;
+
+  useEffect(() => {
+    let active = true;
+    dailyTasksApi.projectRegister().then(({ entries }) => {
+      if (!active) return;
+      const brands = new Map(entries.filter((item) => item.type === 'brand' && !item.archived).map((item) => [item.id, item.name]));
+      setProjects(entries.filter((item) => item.type === 'project' && !item.archived && brands.has(item.brandId))
+        .map((item) => ({ ...item, brandName: brands.get(item.brandId) })));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const applyPaste = () => {
     const parsed = parseTaskLines(pasteText);
@@ -1517,6 +1532,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         })),
         listTitle: listTitle.trim() || undefined,
         workProofRequired,
+        ...(projectId && { projectId }),
         assignees: selectedUids,
         department: selectedDept || undefined,
         date,
@@ -1552,6 +1568,23 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 8 }}>
           Everyone you assign gets this one heading, with the tasks below it inside.
         </div>
+        {projects.length > 0 && (
+          <label className="form-group" style={{ marginTop: 12 }}>
+            Project
+            <select className="input" value={projectId} onChange={(event) => {
+              const id = event.target.value;
+              setProjectId(id);
+              const department = projects.find((item) => item.id === id)?.department;
+              if (department) {
+                setSelectedDept('');
+                setSelectedUids((previous) => previous.filter((uid) => staffList.some((user) => user.uid === uid && user.department === department)));
+              }
+            }}>
+              <option value="">No project</option>
+              {projects.map((project) => <option value={project.id} key={project.id}>{project.brandName} · {project.name} · {project.department}</option>)}
+            </select>
+          </label>
+        )}
         {/* One switch for the list. Per-task control exists in the API, but
             a checkbox per line would be in the way of the thing this tab is
             actually for, which is getting ten tasks out in one paste. */}
@@ -1723,14 +1756,14 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
             <select className="input" style={{ width: 'auto' }} value={selectedDept} onChange={(e) => selectByDept(e.target.value)}>
               <option value="">{t('selByDept')}</option>
-              {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+              {departments.filter((department) => !projectDepartment || department === projectDepartment).map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
-            <button type="button" className="btn btn-xs btn-ghost" onClick={() => setSelectedUids(staffList.map((u) => u.uid))}>{t('selectAll')}</button>
+            <button type="button" className="btn btn-xs btn-ghost" onClick={() => setSelectedUids(eligibleStaff.map((u) => u.uid))}>{t('selectAll')}</button>
             <button type="button" className="btn btn-xs btn-ghost" onClick={() => { setSelectedUids([]); setSelectedDept(''); }}>{t('clear')}</button>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
-          {staffList.map((u) => {
+          {eligibleStaff.map((u) => {
             const checked = selectedUids.includes(u.uid);
             return (
               <label
@@ -1811,9 +1844,7 @@ function PeriodReportsTab({ isMgr, tenantName }) {
 
   useEffect(() => { loadDraft(); loadFiled(); }, [loadDraft, loadFiled]);
 
-  const val = (key) => (edited[key] !== undefined
-    ? edited[key]
-    : (draft && draft.draft && draft.draft[key]) || '');
+  const val = (key) => edited[key] ?? draft?.submitted?.[key] ?? draft?.draft?.[key] ?? '';
   const set = (key) => (e) => setEdited((p) => ({ ...p, [key]: e.target.value }));
 
   /*
@@ -1842,7 +1873,7 @@ function PeriodReportsTab({ isMgr, tenantName }) {
         date: anchor,
         completedTasks: val('completedTasks'),
         blockers: val('blockers'),
-        planNext: edited.planNext || '',
+        planNext: val('planNext'),
         // Everything the department’s own form asked for. The server
         // keeps only the ids its template declares, so this cannot
         // write stray keys onto a filed report.

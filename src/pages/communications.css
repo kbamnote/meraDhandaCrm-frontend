@@ -1,0 +1,47 @@
+.communications-header,
+.communications-work {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.communications-header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.communications-header h2 { margin: 0; }
+
+.communications-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+}
+
+.communications-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 12px;
+}
+
+.communications-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  margin: 0;
+}
+
+.communications-card h3,
+.communications-card p { margin: 0; }
+.communications-card h3 { font-size: 13px; }
+.communications-card > .btn { margin-top: auto; }
+.communications-count { font-size: 24px; font-variant-numeric: tabular-nums; }
+.communications-filter { display: flex; gap: 6px; align-items: center; }
+.communications-list { list-style: none; width: 100%; padding: 0; margin: 0; }
+.communications-list li { border-bottom: 1px solid var(--border); padding: 8px 0; overflow-wrap: anywhere; }
+.communications-list span { display: block; color: var(--text2); font-size: 12px; }
+.communications-work { margin-top: 16px; }

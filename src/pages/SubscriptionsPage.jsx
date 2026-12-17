@@ -7,7 +7,7 @@ import Icon from '../components/common/Icon';
  * recurring charges with masked payment methods, renewal dates, usage/necessity,
  * monthly & annual totals, 30-day upcoming alerts, and Excel export.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { opsApi } from '../services/api';
 import { downloadExcel } from '../components/common/reportExport';
@@ -60,6 +60,7 @@ export default function SubscriptionsPage() {
     upcoming30Count: 0, upcoming30Total: 0, unusedCount: 0, unusedMonthlySavings: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [viewFilter, setViewFilter] = useState('all'); // 'all' | 'upcoming30' | 'unused'
@@ -67,18 +68,21 @@ export default function SubscriptionsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await opsApi.subscriptions();
       setRows(res?.rows || []);
       setSummary(res?.summary || {});
     } catch (e) {
-      showToast(e?.response?.data?.error || 'Failed to load subscriptions', 'error');
+      setLoadError(e?.response?.data?.error || 'Could not load subscriptions.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const addSubscription = () => setEditing({ ...EMPTY_FORM });
 
   const today = todayStr();
   const in30Days = addDays(today, 30);
@@ -135,7 +139,7 @@ export default function SubscriptionsPage() {
         </div>
         <div className="flex" style={{ gap: 8 }}>
           <button className="btn btn-ghost btn-sm" onClick={exportGrid} disabled={!filtered.length}><Icon name="Download" /> Export Excel</button>
-          <button className="btn btn-primary btn-sm" onClick={() => setEditing({ ...EMPTY_FORM })}>+ Add Subscription</button>
+          <button className="btn btn-primary btn-sm" onClick={addSubscription}><Icon name="Plus" /> Add Subscription</button>
         </div>
       </div>
 
@@ -176,8 +180,16 @@ export default function SubscriptionsPage() {
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {loading ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--text3)' }}>Loading subscriptions…</div>
+        ) : loadError ? (
+          <div style={{ padding: 32, textAlign: 'center' }}>
+            <p role="alert">{loadError}</p>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={load}>Retry</button>
+          </div>
         ) : !filtered.length ? (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>No subscriptions recorded yet.</div>
+          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>
+            {rows.length ? 'No subscriptions match these filters.' : 'Add your first subscription to start tracking renewals.'}
+            {!rows.length && <div style={{ marginTop: 12 }}><button type="button" className="btn btn-ghost btn-sm" onClick={addSubscription}>Add First Subscription</button></div>}
+          </div>
         ) : (
           <table className="table table-sm" style={{ minWidth: 980, margin: 0 }}>
             <thead>
@@ -246,7 +258,10 @@ export default function SubscriptionsPage() {
         <SubscriptionModal
           initial={editing}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); load(); }}
+          onSaved={(keepAdding) => {
+            if (!keepAdding) setEditing(null);
+            load();
+          }}
         />
       )}
     </div>
@@ -267,20 +282,33 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
   const isEdit = !!initial.id;
   const [f, setF] = useState({ ...EMPTY_FORM, ...initial, amount: initial.amount != null ? String(initial.amount) : '' });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const serviceInput = useRef(null);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!f.serviceName.trim()) return showToast('Service name is required', 'error');
+    if (saving) return;
+    if (!f.serviceName.trim()) {
+      setSaveError('Service name is required.');
+      serviceInput.current?.focus();
+      return;
+    }
+    const keepAdding = !isEdit && e.nativeEvent.submitter?.value === 'add-another';
     setSaving(true);
+    setSaveError('');
     try {
       const payload = { ...f, amount: Number(f.amount) || 0 };
       if (isEdit) await opsApi.updateSubscription(initial.id, payload);
       else await opsApi.createSubscription(payload);
       showToast('Subscription saved', 'success');
-      onSaved();
+      if (keepAdding) {
+        setF({ ...EMPTY_FORM });
+        serviceInput.current?.focus();
+      }
+      onSaved(keepAdding);
     } catch (err) {
-      showToast(err?.response?.data?.error || 'Save failed', 'error');
+      setSaveError(err?.response?.data?.error || 'Could not save the subscription. Try again.');
     } finally {
       setSaving(false);
     }
@@ -289,19 +317,19 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
   return createPortal(
     <div
       style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => { if (!saving && e.target === e.currentTarget) onClose(); }}
     >
-      <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
+      <form className="card" role="dialog" aria-modal="true" aria-labelledby="subscription-form-title" onSubmit={submit}
         style={{ width: '100%', maxWidth: 620, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{isEdit ? 'Edit Subscription' : 'Add Subscription'}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <h3 id="subscription-form-title" style={{ margin: 0, fontSize: 16 }}>{isEdit ? 'Edit Subscription' : 'Add Subscription'}</h3>
+          <button type="button" className="btn btn-ghost btn-xs" aria-label="Close" onClick={onClose} disabled={saving}><Icon name="X" /></button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 10 }}>
           <div className="form-group">
-            <label>Platform / Service Name *</label>
-            <input className="input" value={f.serviceName} onChange={(e) => set('serviceName', e.target.value)} placeholder="e.g. AWS, Railway, OpenAI, GoDaddy" required />
+            <label htmlFor="subscription-service">Platform / Service Name *</label>
+            <input id="subscription-service" ref={serviceInput} autoFocus className="input" value={f.serviceName} onChange={(e) => set('serviceName', e.target.value)} placeholder="e.g. AWS, Railway, OpenAI, GoDaddy" required />
           </div>
           <div className="form-group">
             <label>Category</label>
@@ -324,11 +352,11 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
           <div className="form-group">
             <label>Amount &amp; Currency</label>
             <div className="flex" style={{ gap: 6 }}>
-              <select className="input" style={{ width: 85 }} value={f.currency} onChange={(e) => set('currency', e.target.value)}>
+              <select className="input" aria-label="Currency" style={{ width: 85 }} value={f.currency} onChange={(e) => set('currency', e.target.value)}>
                 <option value="INR">INR</option>
                 <option value="USD">USD</option>
               </select>
-              <input type="number" step="0.01" min="0" className="input" value={f.amount} onChange={(e) => set('amount', e.target.value)} placeholder="0.00" />
+              <input type="number" step="0.01" min="0" aria-label="Amount" className="input" value={f.amount} onChange={(e) => set('amount', e.target.value)} placeholder="0.00" />
             </div>
           </div>
           <div className="form-group">
@@ -374,11 +402,17 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
               <option value="pending_approval">Pending Review</option>
             </select>
           </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label htmlFor="subscription-notes">Notes</label>
+            <textarea id="subscription-notes" className="input" rows={2} value={f.notes || ''} onChange={(e) => set('notes', e.target.value)} />
+          </div>
         </div>
 
-        <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        {saveError && <p className="form-error" role="alert">{saveError}</p>}
+        <div className="flex" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 14 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+          {!isEdit && <button type="submit" value="add-another" className="btn btn-ghost" disabled={saving}>Save &amp; Add Another</button>}
         </div>
       </form>
     </div>,

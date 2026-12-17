@@ -200,6 +200,8 @@ const legacyIcons = {
 const moduleIcons = {
   '/tasks': ListTodo,
   '/daily-tasks': ListChecks,
+  '/communications': Inbox,
+  '/projects': FolderOpen,
   '/job-cards': ClipboardList,
   '/accounting/parties': UsersRound,
   '/leads-crm': ContactRound,
