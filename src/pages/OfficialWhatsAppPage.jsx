@@ -202,7 +202,25 @@ export default function OfficialWhatsAppPage() {
       </div>
       {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}
       {!status && !error && <p role="status">Loading inbox…</p>}
-      {status && !connected && <p className="card">The official company WhatsApp inbox is not configured for this workspace.</p>}
+      {status && !connected && (
+        // Company Email can show Hostinger's webmail in place because Hostinger
+        // permits it. WhatsApp Web answers X-Frame-Options: DENY, which forbids
+        // EVERY site from framing it — the browser enforces that, so the same
+        // trick cannot work here however it is written.
+        //
+        // The way to have WhatsApp inside the CRM is the inbox below, which
+        // talks to Meta's Cloud API over ordinary HTTPS. Until that is
+        // configured, open WhatsApp Web in its own tab.
+        <section className="card whatsapp-unconfigured">
+          <p>The official company WhatsApp inbox is not configured for this workspace.</p>
+          <p className="whatsapp-muted">
+            WhatsApp Web cannot be opened inside another site — WhatsApp blocks that for every site, so it has to open in its own tab.
+          </p>
+          <a className="btn btn-primary btn-sm" href="https://web.whatsapp.com" target="_blank" rel="noreferrer">
+            Open WhatsApp Web
+          </a>
+        </section>
+      )}
       {connected && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 12, alignItems: 'start' }}>
           <section className="card" aria-label="Conversations">

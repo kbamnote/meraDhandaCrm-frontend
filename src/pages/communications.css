@@ -45,3 +45,17 @@
 .communications-list li { border-bottom: 1px solid var(--border); padding: 8px 0; overflow-wrap: anywhere; }
 .communications-list span { display: block; color: var(--text2); font-size: 12px; }
 .communications-work { margin-top: 16px; }
+
+/* Shown when the official WhatsApp inbox has no credentials yet. WhatsApp Web
+   sends X-Frame-Options: DENY, so unlike the webmail it cannot be opened in
+   place — the button is the only honest option. */
+.whatsapp-unconfigured { display: grid; gap: 8px; justify-items: start; }
+.whatsapp-unconfigured .whatsapp-muted { color: var(--text2); font-size: 12.5px; margin: 0; }
+
+/* WhatsApp Web opens in its own window: WhatsApp sends X-Frame-Options: DENY,
+   so it cannot be shown in the page the way the webmail is. */
+.whatsapp-web-page { padding: 4px 2px; }
+.whatsapp-web-card { display: grid; gap: 10px; justify-items: start; max-width: 640px; }
+.whatsapp-web-lead { margin: 0; font-size: 14px; }
+.whatsapp-web-note { margin: 0; color: var(--text2); font-size: 12.5px; }
+.whatsapp-web-error { margin: 0; color: var(--red, #DC2626); font-size: 12.5px; }

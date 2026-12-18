@@ -154,6 +154,7 @@ const SECTIONS = [
       { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
       { to: '/communications', label: 'Communications',      legacy: 'page-communications' },
+      { to: '/whatsapp-web',  label: '🟢 WhatsApp Web',       legacy: 'page-whatsapp-web' },
       { to: '/company-email', label: '📧 Company Email',     legacy: 'page-company-email' },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],
