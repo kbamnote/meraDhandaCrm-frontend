@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "MeraDhanda CRM — WhatsApp panel",
+  "version": "1.0.0",
+  "description": "Lets WhatsApp Web open inside MeraDhanda CRM. Touches nothing else.",
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "https://crm.meradhanda.in/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "whatsapp-frame", "enabled": true, "path": "rules.json" }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://crm.meradhanda.in/*"],
+      "js": ["mark.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -2,45 +2,65 @@ import { useCallback, useEffect, useState } from 'react';
 import Icon from '../components/common/Icon';
 
 /**
- * WhatsApp Web, reachable from the CRM.
+ * WhatsApp Web, inside the CRM where the browser allows it.
  *
- * Company Email shows Hostinger's webmail inside the page, and the obvious
- * thing is to do the same here. It cannot be done. WhatsApp Web answers every
- * request with
+ * WhatsApp Web answers every request with X-Frame-Options: DENY, which forbids
+ * EVERY site from framing it. Put in an iframe anyway it loads and stays blank
+ * white — checked in a browser, not inferred from the header — and a blank box
+ * looks far more broken than a button.
  *
- *   X-Frame-Options: DENY
- *
- * which forbids EVERY site from putting it in a frame — not just ours, and not
- * only the login page. Tried anyway, the frame loads and stays blank white,
- * which looks far more broken than a button does. Hostinger sends no such
- * header, which is the whole reason that one works.
- *
- * So it opens in a window of its own. The window is NAMED, so clicking again
- * brings the same one back rather than opening a second WhatsApp — logging in
- * twice would knock the first session out.
+ * A page cannot test for this itself: a frame the browser refused looks
+ * cross-origin exactly like one that worked, so there is nothing to measure.
+ * The companion extension in extension/whatsapp-panel removes that header for
+ * WhatsApp loaded from this site only, and marks the page so we know it is
+ * safe to embed. Where the mark is absent the panel would be blank, so it
+ * opens in a window of its own instead.
  */
 const WHATSAPP_WEB = 'https://web.whatsapp.com';
 const WINDOW_NAME = 'meradhandaWhatsAppWeb';
+const canEmbed = () => document.documentElement.getAttribute('data-whatsapp-embed') === 'on';
 
 export default function WhatsAppWebPage() {
+  const [embed, setEmbed] = useState(canEmbed);
   const [blocked, setBlocked] = useState(false);
   const [opened, setOpened] = useState(false);
 
   const open = useCallback(() => {
-    // A named window of a usable size, placed beside the CRM rather than on
-    // top of it where it would hide the job someone is working from.
+    // A named window, so clicking again returns to the same one. A second
+    // WhatsApp would sign the first out and drop someone mid-conversation.
     const width = Math.min(1180, Math.max(900, Math.round(window.screen.availWidth * 0.62)));
     const height = Math.max(640, Math.round(window.screen.availHeight * 0.88));
     const handle = window.open(
       WHATSAPP_WEB, WINDOW_NAME,
       `width=${width},height=${height},left=${Math.max(0, window.screen.availWidth - width)},top=0,noopener`,
     );
-    // Popup blockers return null. Say so, instead of a button that looks dead.
+    // Pop-up blockers return null. Say so, rather than a button that looks dead.
     setBlocked(!handle);
     setOpened(!!handle);
   }, []);
 
-  useEffect(() => { document.title = 'WhatsApp Web · MeraDhanda CRM'; }, []);
+  useEffect(() => {
+    document.title = 'WhatsApp Web · MeraDhanda CRM';
+    // The extension marks the page at document_start, but an install made
+    // while this tab was open only lands on reload — so look once more rather
+    // than showing the fallback to someone who has just installed it.
+    const again = setTimeout(() => setEmbed(canEmbed()), 400);
+    return () => clearTimeout(again);
+  }, []);
+
+  if (embed) {
+    return (
+      <div className="whatsapp-web-page">
+        <header className="company-email-header">
+          <div><h2><Icon name="MessageSquare" className="crm-icon-inline" /> WhatsApp Web</h2></div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={open}>Open in its own window</button>
+        </header>
+        <section className="company-email-webmail" aria-label="WhatsApp Web">
+          <iframe src={WHATSAPP_WEB} title="WhatsApp Web" className="company-email-frame" />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="whatsapp-web-page">
@@ -69,8 +89,9 @@ export default function WhatsAppWebPage() {
         )}
 
         <p className="whatsapp-web-note">
-          WhatsApp does not allow itself to be shown inside another website, so it cannot sit in this page
-          the way Company Email does. Scanning the QR code once keeps you signed in on this computer.
+          To have WhatsApp inside this page instead, install the MeraDhanda WhatsApp panel extension on this
+          computer, then reload. WhatsApp blocks every website from showing it, and the extension lifts that
+          for this site only.
         </p>
       </section>
     </div>
