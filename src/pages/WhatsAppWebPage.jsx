@@ -34,11 +34,17 @@ export default function WhatsAppWebPage() {
     const height = Math.max(640, Math.round(window.screen.availHeight * 0.88));
     const handle = window.open(
       WHATSAPP_WEB, WINDOW_NAME,
-      `width=${width},height=${height},left=${Math.max(0, window.screen.availWidth - width)},top=0,noopener`,
+      `width=${width},height=${height},left=${Math.max(0, window.screen.availWidth - width)},top=0`,
     );
-    // Pop-up blockers return null. Say so, rather than a button that looks dead.
+    // No 'noopener' in those features, deliberately. With it set window.open
+    // ALWAYS returns null, so this check called every successful open a
+    // blocked one: the window appeared and the page said the browser had
+    // stopped it. The handle is the only way to tell the two apart.
     setBlocked(!handle);
     setOpened(!!handle);
+    // Clicking again should raise the window that is already open, rather
+    // than looking dead because that window sits behind the browser.
+    if (handle) { try { handle.focus(); } catch { /* cross-origin; never fatal */ } }
   }, []);
 
   useEffect(() => {

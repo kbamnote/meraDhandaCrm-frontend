@@ -49,6 +49,34 @@ it('opens WhatsApp in its own named window', async () => {
   // the first session out.
   expect(name).toBe('meradhandaWhatsAppWeb');
   expect(features).toMatch(/width=\d+,height=\d+/);
+  // Not negotiable: with noopener set, window.open returns null even when the
+  // window opens fine, so every success was reported to the user as a blocked
+  // pop-up. The handle is the only thing that tells success from blocked.
+  expect(features).not.toMatch(/noopener/);
+});
+
+it('does not cry pop-up blocked when the window actually opened', async () => {
+  const handle = { focus: vi.fn() };
+  window.open = vi.fn(() => handle);
+  renderScreen(WhatsAppWebPage);
+  fireEvent.click(await screen.findByRole('button', { name: /Open WhatsApp Web/ }));
+
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('status').textContent).toMatch(/Opened/);
+});
+
+it('raises the window already open instead of opening a second one', async () => {
+  const handle = { focus: vi.fn() };
+  window.open = vi.fn(() => handle);
+  renderScreen(WhatsAppWebPage);
+  const button = await screen.findByRole('button', { name: /Open WhatsApp Web/ });
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  // Same name both times, so the browser reuses the window; focus brings it
+  // forward when it is hidden behind the CRM.
+  expect(window.open.mock.calls.every((c) => c[1] === window.open.mock.calls[0][1])).toBe(true);
+  expect(handle.focus).toHaveBeenCalledTimes(2);
 });
 
 it('says so when the browser blocks the pop-up, and offers a plain link', async () => {
