@@ -151,3 +151,20 @@
 }
 
 .company-email-webmail-blocked { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
+
+/* Why a sign-in inside the frame can fail. The browser, not the CRM, decides
+   whether the webmail keeps its cookie here, so this cannot be detected from
+   the page — the frame is cross-origin and gives nothing away. It is said
+   once, quietly, above the frame, rather than left for someone to work out
+   from an inbox that never arrives. */
+.company-email-thirdparty {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--amber, #D97706);
+  border-radius: 6px;
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
