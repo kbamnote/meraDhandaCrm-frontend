@@ -15,7 +15,7 @@ import Icon from '../../components/common/Icon';
  * duplication). Balances come from the ledger, not from re-adding invoices here.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -430,6 +430,9 @@ export default function PartiesPage() {
   const selectParty = (id) => {
     const next = new URLSearchParams(params);
     if (id) next.set('party', id); else next.delete('party');
+    if (id !== partyParam) {
+      ['tab', 'ledgerRange', 'ledgerFrom', 'ledgerTo'].forEach((key) => next.delete(key));
+    }
     setParams(next, { replace: true });
   };
   // Inactive parties are retired, not gone: their history is still in the
@@ -714,7 +717,14 @@ export default function PartiesPage() {
 function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
-  const [tab, setTab] = useState('txns');
+  const [params, setParams] = useSearchParams();
+  const requestedTab = params.get('tab');
+  const tab = ['profile', 'ledger', 'items'].includes(requestedTab) ? requestedTab : 'txns';
+  const setTab = (value) => {
+    const next = new URLSearchParams(params);
+    if (value === 'txns') next.delete('tab'); else next.set('tab', value);
+    setParams(next, { replace: true });
+  };
   const [invoiceFor, setInvoiceFor] = useState(null);
   const [editingParty, setEditingParty] = useState(null);
   const [paying, setPaying] = useState(false);
@@ -1019,9 +1029,8 @@ function monthRange(offset = 0) {
 // Both sales invoices and purchase bills have their own document page, so a
 // row opens the document itself — the same thing it opens from its own list.
 //
-// Everything else (payments, notes, expenses) still has nowhere to go and
-// stays static: a row that looks clickable and does nothing is worse than one
-// that never invited the click.
+// Receipts and payments use their voucher view. Entries without their own
+// document page stay static.
 export const txnTarget = (r) => {
   if (!r || !r.id) return null;
   if (r.collectionName === 'invoices') return `/invoice-view?id=${encodeURIComponent(r.id)}`;
@@ -1581,8 +1590,30 @@ function ProfileTab({ p, t }) {
 /* ──────────────────────── Ledger (double entry) ──────────────────────── */
 
 export function LedgerTab({ party, t, feed, openingBalance }) {
-  const [range, setRange] = useState('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const requestedRange = params.get('ledgerRange');
+  const range = ['last365', 'thisMonth', 'thisFy', 'custom'].includes(requestedRange) ? requestedRange : 'all';
+  const customFrom = params.get('ledgerFrom') || '';
+  const customTo = params.get('ledgerTo') || '';
+  const custom = { from: customFrom, to: customTo };
+  const setLedgerRange = (value, dates = custom) => {
+    const next = new URLSearchParams(params);
+    if (value === 'all') next.delete('ledgerRange'); else next.set('ledgerRange', value);
+    if (dates.from) next.set('ledgerFrom', dates.from); else next.delete('ledgerFrom');
+    if (dates.to) next.set('ledgerTo', dates.to); else next.delete('ledgerTo');
+    setParams(next, { replace: true });
+  };
+  const changeRange = (value) => {
+    if (value === 'custom' && !customFrom && !customTo) {
+      const d = new Date();
+      setLedgerRange(value, { from: isoDate(new Date(d.getFullYear(), d.getMonth(), 1)), to: isoDate(d) });
+    } else {
+      setLedgerRange(value);
+    }
+  };
+  const returnState = { returnTo: `${location.pathname}${location.search}` };
 
   // Built from the DOCUMENT feed rather than the journal, because a customer
   // statement has to show voucher numbers and payment modes — a journal line
@@ -1596,8 +1627,8 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
     if (range === 'thisMonth') { const d = new Date(); from = isoDate(new Date(d.getFullYear(), d.getMonth(), 1)); }
     else if (range === 'thisFy') from = fyStartDate();
     else if (range === 'last365') { const d = new Date(); d.setDate(d.getDate() - 365); from = isoDate(d); }
-    else if (range === 'custom') from = custom.from || null;
-    const to = range === 'custom' ? (custom.to || null) : null;
+    else if (range === 'custom') from = customFrom || null;
+    const to = range === 'custom' ? (customTo || null) : null;
 
     // Oldest first — a running balance only reads correctly forwards.
     const list = [...(feed || [])]
@@ -1631,7 +1662,7 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
       return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, balance, overdueBy, isPaid, origNo };
     });
     return { list: out, closing: balance };
-  }, [feed, range, openingBalance, isClient]);
+  }, [feed, range, customFrom, customTo, openingBalance, isClient]);
 
   const totals = useMemo(() => ({
     invoiced: round2(rows.list.filter((r) => ['invoice', 'cash'].includes(r.docType)).reduce((s, r) => s + r.amount, 0)),
@@ -1697,14 +1728,14 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
       </div>
 
       <div className="flex items-center" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <select style={sel} value={range} onChange={(e) => pickRange(e.target.value, setRange, custom, setCustom)}>
+        <select style={sel} value={range} onChange={(e) => changeRange(e.target.value)}>
           <option value="all">{t('allTime')}</option>
           <option value="last365">{t('last365')}</option>
           <option value="thisMonth">{t('thisMonth')}</option>
           <option value="thisFy">{t('thisFy')}</option>
           <option value="custom">{t('customRange')}</option>
         </select>
-        {range === 'custom' && <CustomRange value={custom} onChange={setCustom} t={t} />}
+        {range === 'custom' && <CustomRange value={custom} onChange={(dates) => setLedgerRange(range, dates)} t={t} />}
         <div style={{ marginLeft: 'auto' }}>
           <ExportButtons title={docTitle} grid={grid} fileBase={fileBase} size="xs"
             labels={{ excel: 'Download Excel', print: `🖨 Print PDF` }} />
@@ -1741,33 +1772,45 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
               </tr>
             )}
 
-            {rows.list.map((r) => (
-              <tr key={r.collectionName + r.id}>
-                <td style={{ ...cellLine(0), color: 'var(--text2)' }}>{fmtDate(r.date) || '-'}</td>
-                <td style={{ ...cellLine(1), fontWeight: 600 }}>{r.label}</td>
-                <td style={{ ...cellLine(2), color: 'var(--text2)' }}>{r.number || '-'}</td>
-                <td style={{ ...cellLine(3), color: 'var(--text2)' }}>{r.origNo || '-'}</td>
-                <td style={{ ...cellLine(4), color: 'var(--text3)' }}>{r.mode || '-'}</td>
-                <td style={{ ...cellLine(5, true), fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)' }}>
-                  {r.credit ? inr(r.credit) : '-'}
-                </td>
-                <td style={{ ...cellLine(6, true), fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>
-                  {r.debit ? inr(r.debit) : '-'}
-                </td>
-                <td style={{ ...cellLine(7, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
-                <td style={{ ...cellLine(8), fontSize: 11.5 }}>
-                  {r.isPaid ? (
-                    <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
-                  ) : r.dueDate && r.overdueBy > 0 ? (
-                    <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
-                  ) : r.dueDate ? (
-                    <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>
-                  ) : (
-                    <span style={{ color: 'var(--text3)' }}>-</span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {rows.list.map((r) => {
+              const target = txnTarget(r);
+              return (
+                <tr key={r.collectionName + r.id}
+                  className={target ? 'party-ledger-link-row' : undefined}
+                  onClick={target ? () => navigate(target, { state: returnState }) : undefined}>
+                  <td style={{ ...cellLine(0), color: 'var(--text2)' }}>{fmtDate(r.date) || '-'}</td>
+                  <td style={{ ...cellLine(1), fontWeight: 600 }}>{r.label}</td>
+                  <td style={{ ...cellLine(2), color: 'var(--text2)' }}>
+                    {target ? (
+                      <Link to={target} state={returnState} aria-label={`Open ${r.label} ${r.number || ''}`.trim()}
+                        onClick={(event) => event.stopPropagation()} style={{ color: 'var(--blue)', textDecoration: 'underline' }}>
+                        {r.number || '-'}
+                      </Link>
+                    ) : (r.number || '-')}
+                  </td>
+                  <td style={{ ...cellLine(3), color: 'var(--text2)' }}>{r.origNo || '-'}</td>
+                  <td style={{ ...cellLine(4), color: 'var(--text3)' }}>{r.mode || '-'}</td>
+                  <td style={{ ...cellLine(5, true), fontWeight: r.credit ? 600 : 400, color: r.credit ? 'var(--green, #059669)' : 'var(--text3)' }}>
+                    {r.credit ? inr(r.credit) : '-'}
+                  </td>
+                  <td style={{ ...cellLine(6, true), fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>
+                    {r.debit ? inr(r.debit) : '-'}
+                  </td>
+                  <td style={{ ...cellLine(7, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
+                  <td style={{ ...cellLine(8), fontSize: 11.5 }}>
+                    {r.isPaid ? (
+                      <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
+                    ) : r.dueDate && r.overdueBy > 0 ? (
+                      <span style={{ color: 'var(--red, #DC2626)' }}>{fmtDate(r.dueDate)} · {r.overdueBy}d {t('overdue')}</span>
+                    ) : r.dueDate ? (
+                      <span style={{ color: 'var(--text3)' }}>{fmtDate(r.dueDate)}</span>
+                    ) : (
+                      <span style={{ color: 'var(--text3)' }}>-</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
 
             <StatementRow bold cellLine={cellLine}
               cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />

@@ -144,6 +144,8 @@ table.crm-table{width:100%;border-collapse:collapse;}
 .crm-table th,.crm-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px;}
 .crm-table th{background:var(--surface2);font-weight:600;color:var(--text2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
 .crm-table th,.crm-table td{font-variant-numeric:lining-nums tabular-nums;}
+.party-ledger-link-row { cursor: pointer; }
+.party-ledger-link-row:hover, .party-ledger-link-row:focus-within { background: var(--surface2); }
 .form-group label{font-size:var(--type-label);font-weight:600;}
 .btn{font-weight:600;}
 .input:focus-visible{outline:2px solid var(--blue);outline-offset:1px;}
