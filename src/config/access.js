@@ -18,7 +18,12 @@ export const PERM_OF = {
   '/analytics': 'analytics',
   '/production': 'production', '/assign-prod': 'production', '/prod-steps': 'production',
   '/qc': 'qc', '/dispatch': 'dispatch',
-  '/designers': 'designers', '/designer': 'designers', '/designers-view': 'designers',
+  '/designers': 'designers',
+  // A designer's own work queue. `designers` stays in the list so the people
+  // who reach it today keep reaching it the moment this ships; the new key is
+  // what lets you grant the queue WITHOUT the admin page.
+  '/designer': ['designerPanel', 'designers'],
+  '/designers-view': ['designersView', 'designers'],
   // A quotation is a priced sales document, so it sits with invoices rather
   // than with leads — whoever may see what was billed may see what was quoted.
   '/quotations': 'invoices',
@@ -112,7 +117,8 @@ const ADMIN_ROLES = ['admin', 'superadmin', 'owner'];
 // Gated modules (allow-list) — must stay in sync with the backend
 // (src/config/visibility.js) and the app (src/config/nav.js).
 export const CORE_MODULES = [
-  'jobs', 'production', 'qc', 'dispatch', 'designers', 'clients', 'leads', 'salesAdmin',
+  'jobs', 'production', 'qc', 'dispatch', 'designers', 'designerPanel', 'designersView',
+  'clients', 'leads', 'salesAdmin',
   'invoices', 'expenses', 'stock', 'products', 'vendors', 'machines', 'attendance'];
 const ACCOUNTING_MODULES = ['parties', 'purchases', 'inventory', 'cashbank', 'gst', 'reports', 'entries', 'tds'];
 export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'companyEmail', 'officialWhatsApp', ...ACCOUNTING_MODULES];
@@ -121,8 +127,9 @@ export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivit
 // with only the basics (non-gated routes); admins bypass entirely.
 export const ROLE_READ_DEFAULTS = {
   manager: [...CORE_MODULES, 'productivity', 'review', 'completed', 'hold', 'jobsetter', 'analytics', 'parties', 'gst', 'reports', 'salesAdmin'],
-  floor_manager: ['jobs', 'production', 'qc', 'dispatch', 'designers', 'machines', 'stock', 'completed', 'hold', 'jobsetter'],
-  designer: ['designers', 'jobs', 'completed', 'hold', 'jobsetter'],
+  floor_manager: ['jobs', 'production', 'qc', 'dispatch', 'designers', 'designersView', 'machines', 'stock', 'completed', 'hold', 'jobsetter'],
+  // Their own queue and the board — not the page that edits the team.
+  designer: ['designerPanel', 'designersView', 'jobs', 'completed', 'hold', 'jobsetter'],
   jobsetter: ['jobs', 'production', 'completed', 'hold', 'jobsetter'],
   // A field rep: their customers, their tasks, their shop visits — and their
   // own location shared while punched in. Deliberately NOT `invoices`,
@@ -154,7 +161,9 @@ export const PERMISSION_CATALOG = [
     { key: 'jobsetter', manage: false },
     { key: 'production', manage: true },
     { key: 'qc', manage: true }, { key: 'dispatch', manage: true },
-    { key: 'designers', manage: true }, { key: 'machines', manage: true },
+    { key: 'designers', manage: true },
+    { key: 'designerPanel', manage: true }, { key: 'designersView', manage: false },
+    { key: 'machines', manage: true },
     // Not a screen — a capability. Granting Manage lets somebody add a kind
     // of work to the shop's list from the job card or the bill, which is
     // shop-wide, so it is an admin's decision rather than open to anyone
