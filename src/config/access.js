@@ -16,7 +16,6 @@ export const PERM_OF = {
   '/job-cards': 'jobs', '/job-detail': 'jobs', '/jobsetter': 'jobsetter',
   '/completed': 'completed', '/hold': 'hold',
   '/analytics': 'analytics',
-  '/tasks': 'tasks',
   '/production': 'production', '/assign-prod': 'production', '/prod-steps': 'production',
   '/qc': 'qc', '/dispatch': 'dispatch',
   '/designers': 'designers', '/designer': 'designers', '/designers-view': 'designers',
@@ -114,8 +113,7 @@ const ADMIN_ROLES = ['admin', 'superadmin', 'owner'];
 // (src/config/visibility.js) and the app (src/config/nav.js).
 export const CORE_MODULES = [
   'jobs', 'production', 'qc', 'dispatch', 'designers', 'clients', 'leads', 'salesAdmin',
-  'invoices', 'expenses', 'stock', 'products', 'vendors', 'machines', 'tasks', 'attendance',
-];
+  'invoices', 'expenses', 'stock', 'products', 'vendors', 'machines', 'attendance'];
 const ACCOUNTING_MODULES = ['parties', 'purchases', 'inventory', 'cashbank', 'gst', 'reports', 'entries', 'tds'];
 export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'companyEmail', 'officialWhatsApp', ...ACCOUNTING_MODULES];
 
@@ -123,9 +121,9 @@ export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivit
 // with only the basics (non-gated routes); admins bypass entirely.
 export const ROLE_READ_DEFAULTS = {
   manager: [...CORE_MODULES, 'productivity', 'review', 'completed', 'hold', 'jobsetter', 'analytics', 'parties', 'gst', 'reports', 'salesAdmin'],
-  floor_manager: ['jobs', 'production', 'qc', 'dispatch', 'designers', 'machines', 'stock', 'tasks', 'completed', 'hold', 'jobsetter'],
-  designer: ['designers', 'jobs', 'tasks', 'completed', 'hold', 'jobsetter'],
-  jobsetter: ['jobs', 'production', 'tasks', 'completed', 'hold', 'jobsetter'],
+  floor_manager: ['jobs', 'production', 'qc', 'dispatch', 'designers', 'machines', 'stock', 'completed', 'hold', 'jobsetter'],
+  designer: ['designers', 'jobs', 'completed', 'hold', 'jobsetter'],
+  jobsetter: ['jobs', 'production', 'completed', 'hold', 'jobsetter'],
   // A field rep: their customers, their tasks, their shop visits — and their
   // own location shared while punched in. Deliberately NOT `invoices`,
   // `parties` or `reports`: those unlocked the whole Accounting menu (the
@@ -134,8 +132,8 @@ export const ROLE_READ_DEFAULTS = {
   // wants a rep to see invoices can tick it in Permissions — that is what the
   // allow-list is for. Leads and the Sales Panel are out too: the rep's work
   // now starts from a shop visit.
-  sales: ['clients', 'tasks', 'review', 'fieldTrack', 'visits'],
-  hr: ['attendance', 'tasks', 'leaves', 'payroll', 'productivity'],
+  sales: ['clients', 'review', 'fieldTrack', 'visits'],
+  hr: ['attendance', 'leaves', 'payroll', 'productivity'],
   accountant: [...CORE_MODULES, ...ACCOUNTING_MODULES, 'leaves', 'payroll', 'productivity'],
   cashier: ['clients', 'invoices', 'payments', 'parties', 'cashbank'], // no reports/gst — payments + cash only
   inventory: ['products', 'stock', 'vendors', 'purchases', 'inventory', 'parties'],
@@ -161,34 +159,29 @@ export const PERMISSION_CATALOG = [
     // of work to the shop's list from the job card or the bill, which is
     // shop-wide, so it is an admin's decision rather than open to anyone
     // with a document in front of them.
-    { key: 'jobCategories', manage: true },
-  ] },
+    { key: 'jobCategories', manage: true }] },
   { group: 'salesCust', features: [
     { key: 'companyEmail', manage: true },
     { key: 'officialWhatsApp', manage: true },
     { key: 'leads', manage: true }, { key: 'clients', manage: true },
     { key: 'salesAdmin', manage: false },
     { key: 'products', manage: true }, { key: 'stock', manage: true },
-    { key: 'vendors', manage: true }, { key: 'review', manage: false },
-  ] },
+    { key: 'vendors', manage: true }, { key: 'review', manage: false }] },
   { group: 'accounting', features: [
     { key: 'invoices', manage: true }, { key: 'expenses', manage: true },
     { key: 'parties', manage: true }, { key: 'purchases', manage: true },
     { key: 'inventory', manage: true }, { key: 'cashbank', manage: true },
     { key: 'entries', manage: true }, { key: 'gst', manage: false },
-    { key: 'reports', manage: false }, { key: 'tds', manage: true },
-  ] },
+    { key: 'reports', manage: false }, { key: 'tds', manage: true }] },
   // NOTE: payroll is intentionally absent — it's in the backend SENSITIVE_NO_GRANT
   // set (salary data, owner/HR-only). Including it would make sanitizePermissions
   // reject the whole save. Make it grantable only by removing payroll from that
   // backend set (a deliberate decision).
   { group: 'hr', features: [
     { key: 'attendance', manage: true }, { key: 'leaves', manage: true },
-    { key: 'productivity', manage: false },
-  ] },
+    { key: 'productivity', manage: false }] },
   { group: 'workspace', features: [
-    { key: 'tasks', manage: true }, { key: 'analytics', manage: false },
-  ] },
+    { key: 'analytics', manage: false }] },
   // Field tracking. Two separate things, deliberately: WATCHING the team
   // (`tracking`) and a person's own phone SHARING its position (`fieldTrack`).
   // Nobody watches by default; sales reps share by role default, and this is
@@ -196,9 +189,7 @@ export const PERMISSION_CATALOG = [
   { group: 'tracking', features: [
     { key: 'tracking', manage: false },
     { key: 'fieldTrack', manage: false },
-    { key: 'visits', manage: false },
-  ] },
-];
+    { key: 'visits', manage: false }] }];
 
 // Can this role see this gated module? Explicit grant/revoke wins, else role default.
 export function canViewModule(role, module, permissions) {

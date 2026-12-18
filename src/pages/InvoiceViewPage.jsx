@@ -4,7 +4,7 @@ import Icon from '../components/common/Icon';
  * Left: a selectable list of invoices. Right: a detail card for the
  * selected invoice plus a Print button (window.print()).
  *
- * Same realtime pattern as TasksPage: onValue(ref(db, 'mpw/invoices')).
+ * Same realtime pattern as DailyTasksPage: onValue(ref(db, 'mpw/invoices')).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';

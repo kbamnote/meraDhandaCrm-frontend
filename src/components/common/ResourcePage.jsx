@@ -3,7 +3,7 @@ import Icon from './Icon';
  * ResourcePage — a data-driven CRUD page used to port the legacy collection
  * pages (vendors, products, clients, leads, machines, ...) to real React.
  *
- * It follows the exact pattern from TasksPage.jsx:
+ * It follows the exact pattern from DailyTasksPage.jsx:
  *   - real-time list via onValue(ref(db, 'mpw/<collection>'))
  *   - writes via dbApi.create / update / remove  (server enforces role checks)
  *   - role-gated create/edit/delete via useAuth

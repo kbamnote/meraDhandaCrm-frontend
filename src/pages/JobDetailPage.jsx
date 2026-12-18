@@ -4,7 +4,7 @@ import Icon from '../components/common/Icon';
  * Left: a selectable list of jobs. Right: a detail card showing every field
  * of the selected job.
  *
- * Same realtime pattern as TasksPage: onValue(ref(db, 'mpw/jobs')).
+ * Same realtime pattern as DailyTasksPage: onValue(ref(db, 'mpw/jobs')).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';

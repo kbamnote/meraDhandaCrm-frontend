@@ -147,7 +147,6 @@ const SECTIONS = [
       { to: '/job-cards',     label: '📋 Job Cards',          legacy: 'page-job-cards' },
       { to: '/completed',     label: '✅ Completed',          legacy: 'page-completed' },
       { to: '/hold',          label: '⏸ Hold Jobs',          legacy: 'page-hold' },
-      { to: '/tasks',         label: '✅ Tasks',              legacy: 'page-tasks' },
       { to: '/daily-tasks',   label: '📌 Daily Tasks',        legacy: 'page-daily-tasks' },
       { to: '/projects',      label: 'Brands & Projects',     legacy: 'page-projects' },
       // { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },

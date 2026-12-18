@@ -12,7 +12,7 @@
  * To finish porting a page:
  *   1. Open  legacy/original.html  and search for  id="page-xxxx".
  *   2. Find the matching `function refreshXxxx()` / render code further down.
- *   3. Re-create the JSX using the pattern in TasksPage.jsx.
+ *   3. Re-create the JSX using the pattern in DailyTasksPage.jsx.
  *   4. Replace <PageStub … /> in App.jsx with your real component.
  */
 import { useEffect, useState } from 'react';
@@ -52,7 +52,7 @@ export default function PageStub({ title, legacyId, dbPath, hint }) {
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           {hint || (
             <>Find <code>id="{legacyId}"</code> in <code>legacy/original.html</code>,
-              then re-implement using the same pattern as <code>TasksPage.jsx</code>.</>
+              then re-implement using the same pattern as <code>DailyTasksPage.jsx</code>.</>
           )}
         </div>
       </div>

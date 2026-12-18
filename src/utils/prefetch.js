@@ -9,7 +9,6 @@
 const PREFETCH_LOADERS = {
   '/admin': () => import('../pages/RoleDashboard'),
   '/job-cards': () => import('../pages/JobCardsPage'),
-  '/tasks': () => import('../pages/TasksPage'),
   '/chat': () => import('../pages/ChatPage'),
   '/accounting': () => import('../pages/accounting/AccountingDashboardPage'),
   '/accounting/sales': () => import('../pages/accounting/SalesInvoicesPage'),
@@ -47,7 +46,7 @@ export function prefetchRoute(routePath) {
  * Idle-prefetches top frequent routes 2 seconds after the app shell mounts.
  */
 export function prefetchCoreRoutes() {
-  const core = ['/job-cards', '/admin', '/accounting/sales', '/tasks'];
+  const core = ['/job-cards', '/admin', '/accounting/sales', '/daily-tasks'];
   const run = () => {
     core.forEach((p) => prefetchRoute(p));
   };

@@ -29,7 +29,6 @@ const RoleDashboard          = lazy(() => import('./pages/RoleDashboard'));
 const AdminPage              = lazy(() => import('./pages/AdminPage'));
 const CompanyDetailPage      = lazy(() => import('./pages/CompanyDetailPage'));
 const PlatformBroadcastPage  = lazy(() => import('./pages/PlatformBroadcastPage'));
-const TasksPage              = lazy(() => import('./pages/TasksPage'));
 const DailyTasksPage         = lazy(() => import('./pages/DailyTasksPage'));
 const SubscriptionsPage      = lazy(() => import('./pages/SubscriptionsPage'));
 // const BugReportsPage         = lazy(() => import('./pages/BugReportsPage'));
@@ -439,7 +438,6 @@ export default function App() {
               <Route element={<ProtectedRoute><RequireOnboarded><AppLayout /></RequireOnboarded></ProtectedRoute>}>
                 <Route index element={<Navigate to="/admin" replace />} />
                 <Route path="/admin" element={<RoleDashboard />} />
-                <Route path="/tasks" element={<SectionGuard path="/tasks"><TasksPage /></SectionGuard>} />
                 <Route path="/daily-tasks" element={<DailyTasksPage />} />
                 <Route path="/subscriptions" element={<SubscriptionsPage />} />
                 {/* <Route path="/bug-reports" element={<BugReportsPage />} /> */}

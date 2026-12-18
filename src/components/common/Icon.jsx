@@ -198,7 +198,6 @@ const legacyIcons = {
 };
 
 const moduleIcons = {
-  '/tasks': ListTodo,
   '/daily-tasks': ListChecks,
   '/communications': Inbox,
   '/projects': FolderOpen,
