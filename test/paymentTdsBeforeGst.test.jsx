@@ -12,6 +12,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const openBills = vi.fn();
+const partyPayment = vi.fn();
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
@@ -24,6 +25,7 @@ vi.mock('../src/services/api.js', () => ({
   accountingApi: {
     paymentNumber: () => Promise.resolve({ number: 'INV/PI/26-27/67' }),
     openBills: (...a) => openBills(...a),
+    partyPayment: (...a) => partyPayment(...a),
     // 2% — the rate on the receipt that prompted this.
     tdsSections: () => Promise.resolve([{ code: '194H', name: 'Commission or Brokerage', defaultRate: 2 }]),
     addTdsRate: () => Promise.resolve({ code: 'X', rate: 2 }),
@@ -165,12 +167,33 @@ describe('Applying TDS fills in what the bill still needs', () => {
     openBills.mockResolvedValue({ rows: [BILL, second], totalDue: 24529 });
     mount();
     await waitFor(() => expect(screen.getAllByTestId('bill-tds')).toHaveLength(2));
+    fireEvent.click(screen.getByTestId('bill-select-all'));
     // TDS on the first bill only; the second still needs its full ₹5,000.
     fireEvent.click(screen.getAllByTestId('bill-tds')[0]);
     fireEvent.change(screen.getByTestId('tds-rate'), { target: { value: '0' } });
     fireEvent.click(screen.getByTestId('apply-save'));
     await waitFor(() => expect(screen.getByTestId('bill-tds-set')).toBeTruthy());
     expect(Number(receipt().value)).toBeCloseTo(19198 + 5000, 2);
+  });
+});
+
+describe('Invoice selection controls the saved allocation', () => {
+  it('sends the selected later invoice even without editing the row amount', async () => {
+    openBills.mockResolvedValue({ rows: [
+      { ...BILL, id: 'first', no: 'MW-25-26-210', total: 12620, due: 12620 },
+      { ...BILL, id: 'later', no: 'MW-25-26-220', total: 9552, due: 9552 },
+    ] });
+    partyPayment.mockResolvedValue({ payment: { paymentNo: '571' } });
+    mount();
+    await waitFor(() => expect(screen.getAllByTestId('bill-pick')).toHaveLength(2));
+    expect(screen.getAllByTestId('bill-pick').every((box) => !box.checked)).toBe(true);
+    fireEvent.change(receipt(), { target: { value: '9452' } });
+    fireEvent.click(screen.getAllByTestId('bill-pick')[1]);
+    fireEvent.click(screen.getByTestId('payment-save'));
+    await waitFor(() => expect(partyPayment).toHaveBeenCalledWith('c1', expect.objectContaining({
+      amount: 9452,
+      allocations: [{ invoiceId: 'later', applied: 9452, tds: 0, discount: 0 }],
+    })));
   });
 });
 

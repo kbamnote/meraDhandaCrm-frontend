@@ -1,9 +1,8 @@
 /**
  * Record Payment In / Payment Out.
  *
- * Choose the party, and their open bills appear; the money is applied to them
- * oldest-first as you type, which is what happens if you say nothing, and each
- * row can then be overridden.
+ * Choose the party and select the invoices that this receipt settles.
+ * Amounts are distributed among the selected bills and can be overridden.
  *
  * The amount and the discount are separate: a settlement discount is money
  * written off, not money received, so ₹9,800 with ₹200 discount clears a
@@ -18,6 +17,7 @@ import BankAccountSelect from '../../components/common/BankAccountSelect';
 import { PAY_MODES, isCashMode, modeOptions } from '../../config/payModes';
 
 const R2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const initialSelection = (rows) => new Set(rows.length === 1 ? [rows[0].id] : []);
 // A <select> value that is not a rate but an action. Distinctive enough that
 // it can never collide with a list index.
 const ADD_NEW = '__add_tds_rate__';
@@ -58,10 +58,9 @@ export function PaymentForm({
   const [rowTds, setRowTds] = useState({});
   const [rowDisc, setRowDisc] = useState({});
   const [applying, setApplying] = useState(null); // { bill, kind: 'tds' | 'discount' }
-  // Which bills this payment is settling. Everything open starts ticked,
-  // because that is what the money does if you say nothing; untick to keep
-  // a bill out of it.
+  // Select the intended bills before allocating a payment with multiple open invoices.
   const [picked, setPicked] = useState(() => new Set());
+  const [keepOnAccount, setKeepOnAccount] = useState(false);
   const [billQ, setBillQ] = useState('');
   const [sections, setSections] = useState([]);
   const [form, setForm] = useState({
@@ -97,7 +96,7 @@ export function PaymentForm({
         setParty({ id: p.partyId, name: p.partyName, type: p.partyType });
         setForm({
           amount: String(p.amount ?? ''),
-          discount: String(p.discount ?? ''),
+          discount: String(p.paymentDiscount ?? p.discount ?? ''),
           date: p.date || todayStr(),
           mode: p.mode || 'Cash',
           bankAccountId: p.bankAccountId || '',
@@ -123,6 +122,7 @@ export function PaymentForm({
         setAlloc(money); setRowTds(tds); setRowDisc(disc);
         setTouched(true);
         setPicked(new Set(p.settled.map((a) => a.invoiceId).filter(Boolean)));
+        setKeepOnAccount(p.settled.length === 0);
       } catch (e) {
         if (!dead) showToast(describeError(e, 'Could not open this payment'), 'error');
       }
@@ -138,7 +138,7 @@ export function PaymentForm({
     const settles = out ? lockedParty.type === 'vendor' : lockedParty.type === 'client';
     if (!settles) { setBills([]); return; }
     accountingApi.openBills(lockedParty.id, lockedParty.type)
-      .then((r) => { setBills(r.rows || []); setOffers(Number(r.offers) || 0); setPicked(new Set((r.rows || []).map((b) => b.id))); })
+      .then((r) => { setBills(r.rows || []); setOffers(Number(r.offers) || 0); setPicked(initialSelection(r.rows || [])); })
       .catch((e) => {
         setBills([]);
         showToast(describeError(e, 'Could not load this party\u2019s bills'), 'error');
@@ -178,13 +178,14 @@ export function PaymentForm({
   const pickParty = async (p) => {
     setParty(p); setMatches([]); setBills(null);
     setAlloc({}); setTouched(false); setRowTds({}); setRowDisc({}); setPicked(new Set());
+    setKeepOnAccount(false);
     const settles = out ? p.type === 'vendor' : p.type === 'client';
     if (!settles) { setBills([]); return; }
     try {
       const r = await accountingApi.openBills(p.id, p.type);
       setBills(r.rows || []);
       setOffers(Number(r.offers) || 0);
-      setPicked(new Set((r.rows || []).map((b) => b.id)));
+      setPicked(initialSelection(r.rows || []));
     } catch (e) {
       setBills([]);
       showToast(describeError(e, 'Could not load this party’s bills'), 'error');
@@ -209,10 +210,6 @@ export function PaymentForm({
   const settleable = R2(Number(form.amount) + Number(form.discount));
   // TDS and write-offs settle a bill without being money, so they add to what
   // this payment can clear.
-  const nonCash = R2(chosenBills.reduce(
-    (a, b) => a + Number(rowTds[b.id] || 0) + Number(rowDisc[b.id] || 0), 0,
-  ));
-  const capacity = R2(settleable + nonCash);
 
   /**
    * Oldest-first spread of whatever is available — the default behaviour.
@@ -223,24 +220,22 @@ export function PaymentForm({
    */
   const autoAlloc = useMemo(() => {
     const outp = {};
-    let left = capacity;
+    let left = settleable;
     for (const b of chosenBills) {
-      if (left <= 0) break;
-      const relief = R2(Math.min(b.due, left));
-      if (relief <= 0) continue;
       const nc = R2(Number(rowTds[b.id] || 0) + Number(rowDisc[b.id] || 0));
-      outp[b.id] = R2(Math.max(0, relief - nc));
-      left = R2(left - relief);
+      const money = R2(Math.min(Math.max(0, b.due - nc), Math.max(0, left)));
+      if (money > 0 || nc > 0) outp[b.id] = money;
+      left = R2(left - money);
     }
     return outp;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosenBills, capacity, JSON.stringify(rowTds), JSON.stringify(rowDisc)]);
+  }, [chosenBills, settleable, JSON.stringify(rowTds), JSON.stringify(rowDisc)]);
 
   // Until the user edits a row, the allocation follows the amount as it is
   // typed. After that it is theirs and must not be rewritten underneath them.
   const effective = touched ? alloc : autoAlloc;
   // The money on the rows, which is what the Amount Received has to cover.
-  const allocated = R2(Object.values(effective).reduce((a, n) => a + (Number(n) || 0), 0));
+  const allocated = R2(chosenBills.reduce((a, b) => a + (Number(effective[b.id]) || 0), 0));
   const unapplied = R2(settleable - allocated);
   const over = allocated > settleable + 0.001;
   // Column totals, as the screenshot's footer shows them.
@@ -256,24 +251,34 @@ export function PaymentForm({
    * moment the box was ticked again.
    */
   const togglePick = (id) => {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-        setAlloc((m) => { const c = { ...m }; delete c[id]; return c; });
-        setRowTds((m) => { const c = { ...m }; delete c[id]; return c; });
-        setRowDisc((m) => { const c = { ...m }; delete c[id]; return c; });
-      } else next.add(id);
-      return next;
-    });
+    const next = new Set(picked);
+    if (next.has(id)) {
+      next.delete(id);
+      setAlloc((m) => { const c = { ...m }; delete c[id]; return c; });
+      setRowTds((m) => { const c = { ...m }; delete c[id]; return c; });
+      setRowDisc((m) => { const c = { ...m }; delete c[id]; return c; });
+      if (next.size === 0) setTouched(false);
+    } else {
+      next.add(id);
+      setKeepOnAccount(false);
+    }
+    setPicked(next);
   };
 
   // The header box acts on what is VISIBLE, which is what a filtered list
   // makes you expect: tick these, not the forty you cannot see.
   const allShownPicked = shownBills.length > 0 && shownBills.every((b) => picked.has(b.id));
   const toggleAllShown = () => {
-    if (allShownPicked) shownBills.forEach((b) => picked.has(b.id) && togglePick(b.id));
-    else setPicked((prev) => new Set([...prev, ...shownBills.map((b) => b.id)]));
+    if (allShownPicked) {
+      const hidden = new Set([...picked].filter((id) => !shownBills.some((b) => b.id === id)));
+      setPicked(hidden);
+      const retain = (values) => Object.fromEntries(Object.entries(values).filter(([id]) => hidden.has(id)));
+      setAlloc(retain); setRowTds(retain); setRowDisc(retain);
+      if (hidden.size === 0) setTouched(false);
+    } else {
+      setPicked((prev) => new Set([...prev, ...shownBills.map((b) => b.id)]));
+      setKeepOnAccount(false);
+    }
   };
 
   /**
@@ -295,6 +300,8 @@ export function PaymentForm({
   };
 
   const setRow = (billId, value) => {
+    setPicked((prev) => new Set([...prev, billId]));
+    setKeepOnAccount(false);
     setAlloc({ ...effective, [billId]: value });
     setTouched(true);
   };
@@ -304,18 +311,24 @@ export function PaymentForm({
   const save = async () => {
     if (!party) { showToast('Choose a party first', 'error'); return; }
     if (!(Number(form.amount) > 0)) { showToast('Enter the amount', 'error'); return; }
+    if (settlesBills && bills === null) { showToast('Wait for the invoices to load', 'error'); return; }
+    if (settlesBills && bills.length > 0 && picked.size === 0 && !keepOnAccount) {
+      showToast('Select the invoice this payment belongs to, or choose Keep on account', 'error'); return;
+    }
+    if (chosenBills.some((b) => Number(effective[b.id] || 0) < 0 || R2(Number(effective[b.id] || 0) + Number(rowTds[b.id] || 0) + Number(rowDisc[b.id] || 0)) > b.due)) {
+      showToast('The settlement for an invoice cannot exceed its due amount', 'error'); return;
+    }
     if (over) { showToast('You have allocated more than the payment', 'error'); return; }
     setSaving(true);
     try {
       // `applied` is the MONEY on the row; the server adds the row's TDS and
       // write-off to get the relief the bill actually receives.
-      const allocations = Object.entries(effective)
-        .filter(([invoiceId]) => picked.has(invoiceId))
-        .map(([invoiceId, applied]) => ({
-          invoiceId,
-          applied: R2(applied),
-          tds: R2(rowTds[invoiceId]),
-          discount: R2(rowDisc[invoiceId]),
+      const allocations = chosenBills
+        .map((bill) => ({
+          invoiceId: bill.id,
+          applied: R2(effective[bill.id]),
+          tds: R2(rowTds[bill.id]),
+          discount: R2(rowDisc[bill.id]),
         }))
         .filter((a) => a.applied > 0 || a.tds > 0 || a.discount > 0);
       const body = {
@@ -331,12 +344,7 @@ export function PaymentForm({
         bankAccountId: cashSelected ? null : (form.bankAccountId || null),
         reference: form.reference || null,
         notes: form.notes || null,
-        // Sent when the user chose the split, or when any row carries TDS or
-        // a write-off — those live nowhere else, so leaving them out would
-        // silently drop them. Otherwise the server does its own oldest-first,
-        // which is the same thing minus a round trip of numbers that could
-        // disagree.
-        ...(touched || tdsTotal > 0 || discTotal > 0 ? { allocations } : {}),
+        allocations,
       };
       const r = editId
         // The party can be changed on an edit, so it travels in the body:
@@ -539,6 +547,9 @@ export function PaymentForm({
                   {' · '}{inr(dueTotal)} selected of {inr(totalDue)}
                 </span>
               </span>
+              {picked.size === 0 && <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                <input type="checkbox" checked={keepOnAccount} onChange={(e) => setKeepOnAccount(e.target.checked)} /> Keep on account
+              </label>}
               <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {picked.size > 0 && (
                   <span data-testid="picked-chip"
@@ -546,7 +557,7 @@ export function PaymentForm({
                     {picked.size} Invoice{picked.size > 1 ? 's' : ''} Selected
                     <button type="button" className="btn btn-ghost btn-xs" title="Clear the selection"
                       data-testid="picked-clear"
-                      onClick={() => { setPicked(new Set()); setAlloc({}); setRowTds({}); setRowDisc({}); }}
+                      onClick={() => { setPicked(new Set()); setAlloc({}); setRowTds({}); setRowDisc({}); setTouched(false); setKeepOnAccount(false); }}
                       style={{ padding: 0, lineHeight: 1 }}>✕</button>
                   </span>
                 )}
