@@ -143,8 +143,8 @@
 .company-email-frame {
   display: block;
   width: 100%;
-  height: calc(100vh - 210px);
-  min-height: 520px;
+  height: calc(100vh - 150px);
+  min-height: 480px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;

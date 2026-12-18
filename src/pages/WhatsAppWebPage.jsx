@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '../components/common/Icon';
+import './companyEmail.css';
+import './communications.css';
 
 /**
  * WhatsApp Web, inside the CRM where the browser allows it.

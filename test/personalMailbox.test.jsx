@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * Company Email opens the provider's own webmail.
  *
@@ -28,4 +29,19 @@ it('offers a way out if signing in inside the frame misbehaves', async () => {
   renderScreen(CompanyEmailPage);
   const link = await screen.findByRole('link', { name: 'Open in new tab' });
   expect(link.getAttribute('href')).toBe('https://mail.hostinger.com');
+});
+
+// The frame is sized entirely in CSS. Dropped in a rewrite, the page still
+// renders and every test above still passes — the iframe just falls back to
+// its intrinsic 300x150 and the panel looks broken. That happened, so it is
+// worth a test that reads the import rather than the render.
+it('each page imports the stylesheet that sizes its frame', () => {
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+
+  expect(read('../src/pages/CompanyEmailPage.jsx')).toMatch(/import '\.\/companyEmail\.css'/);
+  // WhatsApp borrows the frame rules from companyEmail.css and takes its own
+  // from communications.css, so it needs both.
+  const whatsapp = read('../src/pages/WhatsAppWebPage.jsx');
+  expect(whatsapp).toMatch(/import '\.\/companyEmail\.css'/);
+  expect(whatsapp).toMatch(/import '\.\/communications\.css'/);
 });

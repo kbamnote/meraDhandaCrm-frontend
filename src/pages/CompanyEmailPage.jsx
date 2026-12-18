@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import Icon from '../components/common/Icon';
+import './companyEmail.css';
 
 /**
  * Company Email — the provider's own webmail, opened in the page.
