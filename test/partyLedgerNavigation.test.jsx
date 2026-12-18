@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { renderScreen } from './renderScreen';
 
 const data = vi.hoisted(() => ({
@@ -8,13 +8,19 @@ const data = vi.hoisted(() => ({
   invoices: { i1: { type: 'invoice', invoiceNo: 'INV-101', clientName: 'Example Customer',
     date: '2026-03-01', total: 1000, subtotal: 1000, status: 'unpaid', items: [] } },
   transactions: [
-    { id: 'i1', docType: 'invoice', collectionName: 'invoices', label: 'Sales Invoice', number: 'INV-101', date: '2026-03-01', amount: 1000, unpaid: 600 },
+    { id: 'i1', docType: 'invoice', collectionName: 'invoices', label: 'Sales Invoice', number: 'INV-101', date: '2026-03-01', amount: 1000, unpaid: 600, status: 'unpaid' },
     { id: 'p1', docType: 'payment_in', collectionName: 'payments', label: 'Payment In', number: 'RCPT-101', date: '2026-03-02', amount: 400 },
     { id: 'p2', docType: 'payment_out', collectionName: 'payments', label: 'Payment Out', number: 'RCPT-102', date: '2026-03-03', amount: 100 },
     { id: 'n1', docType: 'credit_note', collectionName: 'creditNotes', label: 'Credit Note', number: 'CN-1', date: '2026-03-04', amount: 50 },
   ],
   payment: vi.fn(async (id) => ({ paymentNo: id === 'p1' ? 'RCPT-101' : 'RCPT-102',
     direction: id === 'p1' ? 'in' : 'out', amount: id === 'p1' ? 400 : 100, settled: [] })),
+  undoPayment: vi.fn(),
+  deleteInvoice: vi.fn(),
+  bankTransactions: vi.fn(async () => ({ opening: 0, closing: 100, rows: [
+    { id: 'bank-entry', date: '2026-03-03', type: 'payment-out', party: 'Example Customer',
+      source: 'payments', sourceId: 'p2', paid: 100, received: 0, balance: 0 },
+  ] })),
 }));
 
 vi.mock('../src/services/realtime.js', () => ({
@@ -31,12 +37,25 @@ vi.mock('../src/services/api.js', async (original) => {
     ledger: async () => [], vendorLedger: async () => [],
     party: async (id) => ({ transactions: id === 'c1' ? data.transactions : [], summary: null }),
     payment: data.payment,
+    undoPayment: data.undoPayment,
+    deleteInvoice: data.deleteInvoice,
+    bankAccounts: async () => ({ accounts: [
+      { id: 'cash', type: 'cash', name: 'Cash in hand', balance: 0 },
+      { id: 'bank1', type: 'bank', name: 'Example Bank', balance: 100 },
+    ], totalBalance: 100 }),
+    bankTransactions: data.bankTransactions,
+    payments: async () => ({ rows: [
+      { id: 'p1', paymentNo: 'RCPT-101', partyName: 'Example Customer', date: '2026-03-02', amount: 400, settled: 400, discount: 0, onAccount: 0, mode: 'Cash' },
+    ] }),
   } };
 });
 
 const { default: PartiesPage } = await import('../src/pages/accounting/PartiesPage.jsx');
 const { default: InvoiceViewPage } = await import('../src/pages/InvoiceViewPage.jsx');
 const { default: PaymentViewPage } = await import('../src/pages/accounting/PaymentViewPage.jsx');
+const { default: CashBankPage } = await import('../src/pages/accounting/CashBankPage.jsx');
+const { PaymentInPage } = await import('../src/pages/accounting/PaymentsPage.jsx');
+const { default: SalesInvoicesPage } = await import('../src/pages/accounting/SalesInvoicesPage.jsx');
 
 function Harness() {
   const location = useLocation();
@@ -46,12 +65,24 @@ function Harness() {
       <Route path="/accounting/parties" element={<PartiesPage />} />
       <Route path="/invoice-view" element={<InvoiceViewPage />} />
       <Route path="/payment-view" element={<PaymentViewPage />} />
+      <Route path="/accounting/cash" element={<CashBankPage />} />
+      <Route path="/payments/in" element={<PaymentInPage />} />
+      <Route path="/accounting/sales" element={<SalesInvoicesPage />} />
     </Routes>
   </>;
 }
 
 const route = '/accounting/parties?party=c1&tab=ledger&ledgerRange=custom&ledgerFrom=2026-03-01&ledgerTo=2026-03-31';
 const currentUrl = () => screen.getByTestId('current-url').textContent;
+const originalTransactions = [...data.transactions];
+
+afterEach(() => {
+  data.transactions = [...originalTransactions];
+  data.undoPayment.mockReset();
+  data.deleteInvoice.mockReset();
+  data.bankTransactions.mockClear();
+  vi.restoreAllMocks();
+});
 
 it('opens the selected receipt when its amount is clicked and Back restores the ledger date range', async () => {
   renderScreen(Harness, { route });
@@ -96,4 +127,140 @@ it('updates custom dates in place and clears the ledger selection for a differen
   expect(currentUrl()).toContain('ledgerFrom=2026-03-02');
   fireEvent.click(screen.getByText('Other Customer').closest('button'));
   expect(currentUrl()).toBe('/accounting/parties?party=c2');
+});
+
+it('deleting a payment from a ledger returns to the same statement with its dates', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.undoPayment.mockImplementation(async (id) => {
+    data.transactions = data.transactions.filter((row) => row.id !== id);
+  });
+  renderScreen(Harness, { route });
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Payment In RCPT-101' }));
+  fireEvent.click(await screen.findByTestId('payment-view-delete'));
+
+  await screen.findByRole('link', { name: 'Open Sales Invoice INV-101' });
+  expect(data.undoPayment).toHaveBeenCalledWith('p1');
+  expect(currentUrl()).toBe(route);
+  expect(screen.getByTestId('range-from').value).toBe('2026-03-01');
+  expect(screen.getByTestId('range-to').value).toBe('2026-03-31');
+  expect(screen.queryByRole('link', { name: 'Open Payment In RCPT-101' })).toBeNull();
+});
+
+it('deleting a bill restores the party transaction period, type and status filters', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.deleteInvoice.mockImplementation(async (id) => {
+    data.transactions = data.transactions.filter((row) => row.id !== id);
+  });
+  renderScreen(Harness, { route: '/accounting/parties?party=c1' });
+  await screen.findByText('INV-101');
+  const filters = screen.getAllByRole('combobox');
+  fireEvent.change(filters[0], { target: { value: 'custom' } });
+  fireEvent.change(screen.getByTestId('range-from'), { target: { value: '2026-03-01' } });
+  fireEvent.change(screen.getByTestId('range-to'), { target: { value: '2026-03-31' } });
+  fireEvent.change(filters[1], { target: { value: 'invoice' } });
+  fireEvent.change(filters[2], { target: { value: 'unpaid' } });
+  fireEvent.click(await screen.findByTitle('Open INV-101'));
+  fireEvent.click(await screen.findByTestId('inv-delete'));
+
+  await waitFor(() => expect(currentUrl()).toBe('/accounting/parties?party=c1'));
+  await screen.findByTestId('range-from');
+  const restored = screen.getAllByRole('combobox');
+  expect(restored[0].value).toBe('custom');
+  expect(restored[1].value).toBe('invoice');
+  expect(restored[2].value).toBe('unpaid');
+  expect(screen.getByTestId('range-from').value).toBe('2026-03-01');
+  expect(screen.getByTestId('range-to').value).toBe('2026-03-31');
+  expect(data.deleteInvoice).toHaveBeenCalledWith('i1');
+  expect(screen.queryByText('INV-101')).toBeNull();
+});
+
+it('deleting a bill from the ledger returns to the selected ledger range', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.deleteInvoice.mockImplementation(async (id) => {
+    data.transactions = data.transactions.filter((row) => row.id !== id);
+  });
+  renderScreen(Harness, { route });
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Sales Invoice INV-101' }));
+  fireEvent.click(await screen.findByTestId('inv-delete'));
+
+  await screen.findByRole('link', { name: 'Open Payment In RCPT-101' });
+  expect(currentUrl()).toBe(route);
+  expect(screen.getByTestId('range-from').value).toBe('2026-03-01');
+  expect(screen.getByTestId('range-to').value).toBe('2026-03-31');
+  expect(data.deleteInvoice).toHaveBeenCalledWith('i1');
+  expect(screen.queryByRole('link', { name: 'Open Sales Invoice INV-101' })).toBeNull();
+});
+
+it('stays on the payment when a deletion fails', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.undoPayment.mockRejectedValueOnce(new Error('Payment is locked'));
+  renderScreen(Harness, { route });
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Payment Out RCPT-102' }));
+  fireEvent.click(await screen.findByTestId('payment-view-delete'));
+  await waitFor(() => expect(data.undoPayment).toHaveBeenCalledWith('p2'));
+  await waitFor(() => expect(screen.getByTestId('payment-view-delete').disabled).toBe(false));
+  expect(currentUrl()).toBe('/payment-view?id=p2');
+});
+
+it('returns to the selected bank statement, custom dates and sort order after deleting a payment', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.undoPayment.mockResolvedValue({});
+  renderScreen(Harness, { route: '/accounting/cash' });
+  fireEvent.click(await screen.findByRole('button', { name: /Example Bank/ }));
+  fireEvent.change(screen.getByTestId('statement-range'), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByTestId('statement-from'), { target: { value: '2026-03-01' } });
+  fireEvent.change(screen.getByTestId('statement-to'), { target: { value: '2026-03-31' } });
+  fireEvent.click(screen.getByRole('button', { name: /Oldest first/ }));
+  fireEvent.click(await screen.findByTestId('statement-row'));
+  fireEvent.click(await screen.findByTestId('payment-view-delete'));
+
+  await screen.findByTestId('statement-row');
+  expect(currentUrl()).toBe('/accounting/cash');
+  expect(screen.getByTestId('statement-range').value).toBe('custom');
+  expect(screen.getByTestId('statement-from').value).toBe('2026-03-01');
+  expect(screen.getByTestId('statement-to').value).toBe('2026-03-31');
+  expect(screen.getByRole('button', { name: /Newest first/ })).toBeTruthy();
+  expect(data.bankTransactions).toHaveBeenLastCalledWith('bank1', { from: '2026-03-01', to: '2026-03-31' });
+});
+
+it('restores the payment register search and custom period after deletion', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.undoPayment.mockResolvedValue({});
+  renderScreen(Harness, { route: '/payments/in' });
+  await screen.findByTestId('payment-row');
+  fireEvent.change(screen.getByTestId('payment-search'), { target: { value: 'RCPT-101' } });
+  fireEvent.change(screen.getByTestId('report-period'), { target: { value: 'custom' } });
+  const dates = Array.from(document.querySelectorAll('input[type="date"]'));
+  fireEvent.change(dates[0], { target: { value: '2026-03-01' } });
+  fireEvent.change(dates[1], { target: { value: '2026-03-31' } });
+  fireEvent.click(await screen.findByTestId('payment-row'));
+  fireEvent.click(await screen.findByTestId('payment-view-delete'));
+
+  await screen.findByTestId('payment-row');
+  expect(currentUrl()).toBe('/payments/in');
+  expect(screen.getByTestId('payment-search').value).toBe('RCPT-101');
+  expect(screen.getByTestId('report-period').value).toBe('custom');
+  expect(Array.from(document.querySelectorAll('input[type="date"]')).map((input) => input.value)).toEqual(['2026-03-01', '2026-03-31']);
+});
+
+it('restores bill list search, period and amount filters after deletion', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  data.deleteInvoice.mockResolvedValue({});
+  renderScreen(Harness, { route: '/accounting/sales' });
+  await screen.findByTestId('invoice-row');
+  fireEvent.change(screen.getByPlaceholderText(/Search invoice/i), { target: { value: 'INV-101' } });
+  fireEvent.change(screen.getByTestId('invoice-period'), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByTestId('invoice-from'), { target: { value: '2026-03-01' } });
+  fireEvent.change(screen.getByTestId('invoice-to'), { target: { value: '2026-03-31' } });
+  fireEvent.change(screen.getByTestId('invoice-min'), { target: { value: '500' } });
+  fireEvent.click(within(await screen.findByTestId('invoice-row')).getByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByTestId('inv-delete'));
+
+  await screen.findByTestId('invoice-period');
+  expect(currentUrl()).toBe('/accounting/sales');
+  expect(screen.getByPlaceholderText(/Search invoice/i).value).toBe('INV-101');
+  expect(screen.getByTestId('invoice-period').value).toBe('custom');
+  expect(screen.getByTestId('invoice-from').value).toBe('2026-03-01');
+  expect(screen.getByTestId('invoice-to').value).toBe('2026-03-31');
+  expect(screen.getByTestId('invoice-min').value).toBe('500');
 });

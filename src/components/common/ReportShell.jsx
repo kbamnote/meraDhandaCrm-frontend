@@ -58,9 +58,9 @@ export const PERIODS = [
   { key: 'custom', label: 'Custom…', range: null },
 ];
 
-export function usePeriod(initial = 'month') {
+export function usePeriod(initial = 'month', initialCustom) {
   const [key, setKey] = useState(initial);
-  const [custom, setCustom] = useState(() => PERIODS.find((p) => p.key === initial)?.range?.() || { from: '', to: '' });
+  const [custom, setCustom] = useState(() => initialCustom ?? (PERIODS.find((p) => p.key === initial)?.range?.() || { from: '', to: '' }));
   const range = useMemo(() => {
     const p = PERIODS.find((x) => x.key === key);
     return p && p.range ? p.range() : custom;

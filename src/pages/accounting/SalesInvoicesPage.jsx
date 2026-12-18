@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 // The same period presets the Reports screens use, so 'This Financial
 // Year' means one thing across the app.
 import { PERIODS } from '../../components/common/ReportShell';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db } from '../../services/realtime';
 import { accountingApi, dbApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -178,21 +179,23 @@ const STATUS_TONE = { paid: 'badge-green', partial: 'badge-amber', unpaid: 'badg
 
 export default function SalesInvoicesPage() {
   const t = useT(INVOICE_STRINGS);
+  const restored = useLocation().state?.accountingFilters || {};
   const [invoices, setInvoices] = useState({});
   const [showCreate, setShowCreate] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [q, setQ] = useState('');
-  const [pageView, setPageView] = useState('invoices'); // 'invoices' | 'creditNotes'
+  const [filter, setFilter] = useState(restored.filter ?? 'all');
+  const [q, setQ] = useState(restored.q ?? '');
+  const [pageView, setPageView] = useState(restored.pageView ?? 'invoices'); // 'invoices' | 'creditNotes'
   const [creditNotes, setCreditNotes] = useState([]);
   const [crnLoading, setCrnLoading] = useState(false);
   const [showImport, setShowImport] = useState(false);
   // Period, amount band and overdue-only. Separate from the status chips
   // above them: a chip answers 'which state', these answer 'which ones'.
-  const [period, setPeriod] = useState('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [minAmt, setMinAmt] = useState('');
-  const [maxAmt, setMaxAmt] = useState('');
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [period, setPeriod] = useState(restored.period ?? 'all');
+  const [custom, setCustom] = useState(restored.custom ?? { from: '', to: '' });
+  const [minAmt, setMinAmt] = useState(restored.minAmt ?? '');
+  const [maxAmt, setMaxAmt] = useState(restored.maxAmt ?? '');
+  const [overdueOnly, setOverdueOnly] = useState(restored.overdueOnly ?? false);
+  const returnFilters = { filter, q, pageView, period, custom, minAmt, maxAmt, overdueOnly };
 
   useEffect(() => {
     const u = onValue(ref(db, 'mpw/invoices'), (s) => setInvoices(s.val() || {}), { fields: INVOICE_LIST_FIELDS });
@@ -404,7 +407,7 @@ export default function SalesInvoicesPage() {
           </div>
 
           {!filtered.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
-          {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} />)}
+          {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
         </>
       )}
 
@@ -447,8 +450,9 @@ export default function SalesInvoicesPage() {
   );
 }
 
-export function InvoiceRow({ inv, t }) {
+export function InvoiceRow({ inv, t, returnFilters }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [paying, setPaying] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -591,7 +595,7 @@ export function InvoiceRow({ inv, t }) {
             ? <div style={{ fontSize: 11, color: 'var(--text3)' }}>was <s>{inr(inv.total)}</s>{inv.voidedAt ? ` · cancelled ${inv.voidedAt}` : ''}</div>
             : <div style={{ fontSize: 11, color: 'var(--text3)' }}>{t('taxable')} {inr(inv.subtotal)} + {inr(inv.taxTotal)} GST</div>}
           <div className="flex" style={{ gap: 6, marginTop: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button className="btn btn-sm btn-ghost" onClick={() => navigate(`/invoice-view?id=${inv.id}`)}>{t('view')}</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => navigate(`/invoice-view?id=${inv.id}`, { state: documentReturnState(location, returnFilters) })}>{t('view')}</button>
             <button className="btn btn-sm btn-ghost" data-testid="invoice-pdf" disabled={paying}
               onClick={async () => {
                 setPaying(true);

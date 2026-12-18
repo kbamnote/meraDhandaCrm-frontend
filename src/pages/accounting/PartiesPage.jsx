@@ -16,6 +16,7 @@ import Icon from '../../components/common/Icon';
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -335,17 +336,19 @@ function SummaryCard({ icon, label, value, tone, testId }) {
 
 export default function PartiesPage() {
   const t = useT(S);
+  const location = useLocation();
+  const restoredList = location.state?.accountingFilters?.partyList || {};
   const [clients, setClients] = useState(null);
   const [vendors, setVendors] = useState(null);
   const [vendorLedger, setVendorLedger] = useState([]);
   const [clientLedger, setClientLedger] = useState([]);
-  const [tab, setTab] = useState('all');
-  const [q, setQ] = useState('');
+  const [tab, setTab] = useState(restoredList.tab ?? 'all');
+  const [q, setQ] = useState(restoredList.q ?? '');
   const [params, setParams] = useSearchParams();
   const [partyForm, setPartyForm] = useState(null);
   const [showImport, setShowImport] = useState(false);
-  const [showInactive, setShowInactive] = useState(false);
-  const [cat, setCat] = useState('all');
+  const [showInactive, setShowInactive] = useState(restoredList.showInactive ?? false);
+  const [cat, setCat] = useState(restoredList.cat ?? 'all');
   const [balanceRevision, setBalanceRevision] = useState(0);
 
   const refreshBalances = useCallback(() => {
@@ -703,7 +706,8 @@ export default function PartiesPage() {
         {/* The split only renders with a party open, so there is no
             "pick one" state to show here any more — the table is that. */}
         <PartyDetail key={sel.type + sel.id} party={sel} t={t} onBack={() => selectParty(null)}
-          balanceRevision={balanceRevision} onAmountsChanged={refreshBalances} />
+          balanceRevision={balanceRevision} onAmountsChanged={refreshBalances}
+          partyListFilters={{ tab, q, showInactive, cat }} />
       </div>
       )}
 
@@ -714,7 +718,7 @@ export default function PartiesPage() {
 
 /* ─────────────────────────── Party detail pane ─────────────────────────── */
 
-function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
+function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, partyListFilters }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [params, setParams] = useSearchParams();
@@ -938,12 +942,14 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged }) {
         {err && <div style={{ color: 'var(--red)', fontSize: 13, padding: 10 }}>{err}</div>}
         {!data && !err && <div style={{ color: 'var(--text3)', fontSize: 13, padding: 24 }}>{t('loading')}</div>}
         {data && tab === 'txns' && (
-          <TransactionsTab rows={data.transactions} t={t} party={party} onChanged={refreshAfterEntry} />
+          <TransactionsTab rows={data.transactions} t={t} party={party} onChanged={refreshAfterEntry}
+            partyListFilters={partyListFilters} />
         )}
         {data && tab === 'profile' && <ProfileTab p={p} t={t} />}
         {data && tab === 'ledger' && (
           <LedgerTab
             party={party} t={t}
+            partyListFilters={partyListFilters}
             feed={data.transactions}
             openingBalance={p && p.openingBalanceType === 'to_pay'
               ? -round2(p.openingBalance || 0)
@@ -1051,13 +1057,19 @@ export const canOpenTxn = (r) => txnTarget(r) !== null;
  *                  re-addressing a bill makes no sense.
  * @param onChanged called after a successful move, to reload the party.
  */
-export function TransactionsTab({ rows, t, party, onChanged }) {
+export function TransactionsTab({ rows, t, party, onChanged, partyListFilters }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [range, setRange] = useState('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [docType, setDocType] = useState('all');
-  const [status, setStatus] = useState('all');
+  const saved = location.state?.accountingFilters?.transactions;
+  const restored = saved?.partyId === party?.id ? saved : {};
+  const [range, setRange] = useState(restored?.range ?? 'all');
+  const [custom, setCustom] = useState(restored?.custom ?? { from: '', to: '' });
+  const [docType, setDocType] = useState(restored?.docType ?? 'all');
+  const [status, setStatus] = useState(restored?.status ?? 'all');
+  const returnState = documentReturnState(location, {
+    partyList: partyListFilters,
+    transactions: { partyId: party?.id, range, custom, docType, status },
+  });
   const [moving, setMoving] = useState(null);   // the invoice row being moved
   const [busyId, setBusyId] = useState(null);
   // The draft for an offer being turned into a tax invoice.
@@ -1172,8 +1184,9 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
   const statusOptions = useMemo(() => {
     const seen = new Set();
     rows.forEach((r) => { if (r.status) seen.add(r.status); });
+    if (status !== 'all') seen.add(status);
     return [...seen];
-  }, [rows]);
+  }, [rows, status]);
 
   const filtered = useMemo(() => {
     let from = null; let to = null;
@@ -1229,9 +1242,7 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
             const st = r.status ? STATUS_STYLE[r.status] : null;
             const target = txnTarget(r);
             const openable = !!target;
-            const open = () => navigate(target, {
-              state: { returnTo: `${location.pathname}${location.search}` },
-            });
+            const open = () => navigate(target, { state: returnState });
             return (
               <div
                 key={r.collectionName + r.id}
@@ -1388,7 +1399,7 @@ export function TransactionsTab({ rows, t, party, onChanged }) {
           onCreated={(inv) => {
             setConverting(null);
             if (onChanged) onChanged();
-            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`);
+            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`, { state: returnState });
           }}
         />
       )}
@@ -1589,7 +1600,7 @@ function ProfileTab({ p, t }) {
 
 /* ──────────────────────── Ledger (double entry) ──────────────────────── */
 
-export function LedgerTab({ party, t, feed, openingBalance }) {
+export function LedgerTab({ party, t, feed, openingBalance, partyListFilters }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -1613,7 +1624,10 @@ export function LedgerTab({ party, t, feed, openingBalance }) {
       setLedgerRange(value);
     }
   };
-  const returnState = { returnTo: `${location.pathname}${location.search}` };
+  const returnState = documentReturnState(location, {
+    ...location.state?.accountingFilters,
+    partyList: partyListFilters,
+  });
 
   // Built from the DOCUMENT feed rather than the journal, because a customer
   // statement has to show voucher numbers and payment modes — a journal line

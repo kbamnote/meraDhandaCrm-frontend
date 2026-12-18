@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { documentReturnState, returnFromDocument } from '../../utils/documentNavigation';
 import { accountingApi, describeError } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { inr } from '../../components/common/DashboardCharts';
@@ -55,16 +56,10 @@ export default function PaymentViewPage() {
    * on a screen you had never been on, with the party you were working
    * through lost.
    *
-   * react-router records its position in history.state.idx, so anything
-   * above 0 means there is an in-app screen behind this one. A payment
-   * opened from a bookmark or a fresh tab has nothing behind it, and falls
-   * back to the list it belongs to.
+   * A captured origin includes its filters. A payment opened directly falls
+   * back to the previous in-app screen or the register it belongs to.
    */
-  const goBack = () => {
-    if (window.history.state?.idx > 0) return navigate(-1);
-    const returnTo = location.state?.returnTo;
-    navigate(returnTo?.startsWith('/accounting/parties?') ? returnTo : listPath, { replace: true });
-  };
+  const goBack = () => returnFromDocument(navigate, location, listPath);
 
   const remove = async () => {
     if (!window.confirm(
@@ -76,7 +71,7 @@ export default function PaymentViewPage() {
     try {
       await accountingApi.undoPayment(id);
       showToast('Deleted', 'success');
-      navigate(listPath);
+      goBack();
     } catch (e) {
       showToast(describeError(e, 'Could not delete'), 'error');
       setBusy(false);
@@ -198,7 +193,7 @@ export default function PaymentViewPage() {
                     <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>
                       {r.invoiceId && !r.missing ? (
                         <button type="button" className="btn btn-ghost"
-                          onClick={() => navigate(`/${out ? 'purchase-view' : 'invoice-view'}?id=${encodeURIComponent(r.invoiceId)}`)}
+                          onClick={() => navigate(`/${out ? 'purchase-view' : 'invoice-view'}?id=${encodeURIComponent(r.invoiceId)}`, { state: documentReturnState(location) })}
                           style={{ padding: 0, color: 'var(--primary, #2563EB)', fontWeight: 600, fontSize: 11.5 }}>
                           {r.invoiceNo || '—'}
                         </button>

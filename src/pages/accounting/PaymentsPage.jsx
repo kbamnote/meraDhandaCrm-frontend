@@ -11,7 +11,8 @@
  * only the money is how an on-account receipt becomes invisible.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { documentReturnState } from '../../utils/documentNavigation';
 import { accountingApi, describeError } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { inr } from '../../components/common/DashboardCharts';
@@ -22,13 +23,18 @@ const pretty = (iso) => (iso ? iso.split('-').reverse().join('-') : '—');
 
 export default function PaymentsPage({ direction = 'in' }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const restored = location.state?.accountingFilters || {};
   const out = direction === 'out';
-  const period = usePeriod('year');
-  const [q, setQ] = useState('');
+  const period = usePeriod(restored.period ?? 'year', restored.custom);
+  const [q, setQ] = useState(restored.q ?? '');
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [menuFor, setMenuFor] = useState(null);
   const { from, to } = period.range;
+  const openPayment = (id) => navigate(`/payment-view?id=${encodeURIComponent(id)}`, {
+    state: documentReturnState(location, { q, period: period.key, custom: period.custom }),
+  });
 
   const load = useCallback(async () => {
     if (!from || !to) return;
@@ -122,12 +128,12 @@ export default function PaymentsPage({ direction = 'in' }) {
               <div key={r.id} data-testid="payment-row"
                 role="button" tabIndex={0}
                 title={`Open ${r.paymentNo || 'this payment'}`}
-                onClick={() => navigate(`/payment-view?id=${encodeURIComponent(r.id)}`)}
+                onClick={() => openPayment(r.id)}
                 // Reachable without a mouse: the row is the control.
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    navigate(`/payment-view?id=${encodeURIComponent(r.id)}`);
+                    openPayment(r.id);
                   }
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--surface2)'; }}
@@ -176,7 +182,7 @@ export default function PaymentsPage({ direction = 'in' }) {
                           data-testid="payment-open"
                           onClick={(e) => {
                             e.stopPropagation(); setMenuFor(null);
-                            navigate(`/payment-view?id=${encodeURIComponent(r.id)}`);
+                            openPayment(r.id);
                           }}>
                           View payment
                         </button>

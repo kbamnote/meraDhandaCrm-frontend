@@ -22,6 +22,7 @@ import Icon from '../../components/common/Icon';
  * so a fix to one is a fix to both.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
 // The same period presets Sales Invoices and the report screens use, so
 // 'This Financial Year' means one thing wherever you pick it.
@@ -62,15 +63,17 @@ const S = {
 
 export default function CashBillsPage() {
   const t = useT(S);
+  const restored = useLocation().state?.accountingFilters || {};
   const [invoices, setInvoices] = useState({});
   const [showCreate, setShowCreate] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [q, setQ] = useState('');
-  const [period, setPeriod] = useState('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [minAmt, setMinAmt] = useState('');
-  const [maxAmt, setMaxAmt] = useState('');
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [filter, setFilter] = useState(restored.filter ?? 'all');
+  const [q, setQ] = useState(restored.q ?? '');
+  const [period, setPeriod] = useState(restored.period ?? 'all');
+  const [custom, setCustom] = useState(restored.custom ?? { from: '', to: '' });
+  const [minAmt, setMinAmt] = useState(restored.minAmt ?? '');
+  const [maxAmt, setMaxAmt] = useState(restored.maxAmt ?? '');
+  const [overdueOnly, setOverdueOnly] = useState(restored.overdueOnly ?? false);
+  const returnFilters = { filter, q, period, custom, minAmt, maxAmt, overdueOnly };
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -230,7 +233,7 @@ export default function CashBillsPage() {
       )}
       {/* The row is Sales Invoices' own, so Record payment, Credit note,
           Debit note, Edit and Delete all behave exactly as they do there. */}
-      {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} />)}
+      {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
 
       {/* The document kind is already decided by the screen you are on, so
           the type picker is skipped. */}

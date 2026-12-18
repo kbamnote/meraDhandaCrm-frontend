@@ -8,6 +8,7 @@ import Icon from '../components/common/Icon';
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { returnFromDocument } from '../utils/documentNavigation';
 import { ref, onValue, db } from '../services/realtime';
 import { accountingApi, dbApi, describeError } from '../services/api';
 import ShareToChat from '../components/common/ShareToChat';
@@ -110,11 +111,7 @@ export default function InvoiceViewPage() {
   // there is no useful in-app history entry to return to, so keep Back inside
   // the accounting area instead of letting the browser land on an unrelated
   // page (or the app's root redirect).
-  const backFromDocument = () => {
-    if (window.history.state?.idx > 0) return navigate(-1);
-    const returnTo = location.state?.returnTo;
-    navigate(returnTo?.startsWith('/accounting/parties?') ? returnTo : '/accounting/sales', { replace: true });
-  };
+  const backFromDocument = () => returnFromDocument(navigate, location, '/accounting/sales');
   // How many sheets to print. null = whatever the document kind does by
   // default (three for a tax invoice, one for a cash bill).
   const [copyCount, setCopyCount] = useState(null);

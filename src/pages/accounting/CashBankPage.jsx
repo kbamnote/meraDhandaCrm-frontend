@@ -21,7 +21,8 @@ import { showToast } from '../../components/common/toast';
 import { inr } from '../../components/common/DashboardCharts';
 import { invalidateFundingAccounts } from '../../components/common/BankAccountSelect';
 import { isCashMode, modeOptions } from '../../config/payModes';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { documentReturnState } from '../../utils/documentNavigation';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -113,13 +114,15 @@ function Balance({ value, bold }) {
 
 export default function CashBankPage() {
   const t = useT(S);
+  const location = useLocation();
+  const restored = location.state?.accountingFilters || {};
   const [accounts, setAccounts] = useState([]);
   const [totalBalance, setTotalBalance] = useState(0);
-  const [selectedId, setSelectedId] = useState('cash');
-  const [range, setRange] = useState('30');
+  const [selectedId, setSelectedId] = useState(restored.selectedId ?? 'cash');
+  const [range, setRange] = useState(restored.range ?? '30');
   // Seeded with this month so picking "Custom Range" shows a sensible window
   // immediately instead of two empty boxes and the whole ledger.
-  const [custom, setCustom] = useState(() => ({ from: todayStr().slice(0, 8) + '01', to: todayStr() }));
+  const [custom, setCustom] = useState(() => restored.custom ?? ({ from: todayStr().slice(0, 8) + '01', to: todayStr() }));
   const [statement, setStatement] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -139,7 +142,9 @@ export default function CashBankPage() {
    */
   const openRow = (r) => {
     if (r.source === 'payments' && r.sourceId) {
-      navigate(`/payment-view?id=${encodeURIComponent(r.sourceId)}`);
+      navigate(`/payment-view?id=${encodeURIComponent(r.sourceId)}`, {
+        state: documentReturnState(location, { selectedId, range, custom, newestFirst }),
+      });
       return;
     }
     setOpenEntryId(r.id);
@@ -147,7 +152,7 @@ export default function CashBankPage() {
   // Banks offer both; the running balance on each row is unaffected either
   // way, because it is the balance AFTER that transaction, not a re-total of
   // whatever happens to be above it on screen.
-  const [newestFirst, setNewestFirst] = useState(false);
+  const [newestFirst, setNewestFirst] = useState(restored.newestFirst ?? false);
 
   const loadAccounts = useCallback(async () => {
     try {

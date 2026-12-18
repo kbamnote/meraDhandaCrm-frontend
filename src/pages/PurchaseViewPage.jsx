@@ -13,6 +13,7 @@ import Icon from '../components/common/Icon';
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { returnFromDocument } from '../utils/documentNavigation';
 import { accountingApi, describeError } from '../services/api';
 import ShareToChat from '../components/common/ShareToChat';
 import PurchaseDocument from '../components/common/PurchaseDocument';
@@ -29,11 +30,7 @@ export default function PurchaseViewPage() {
   const location = useLocation();
   const returnTo = location.state?.returnTo;
   const fromParty = returnTo?.startsWith('/accounting/parties?');
-  const goBack = () => {
-    if (fromParty && window.history.state?.idx > 0) return navigate(-1);
-    const listPath = asOrder ? '/purchase-orders' : '/accounting/purchases';
-    navigate(fromParty ? returnTo : listPath, { replace: true });
-  };
+  const goBack = () => returnFromDocument(navigate, location, asOrder ? '/purchase-orders' : '/accounting/purchases');
   const [purchase, setPurchase] = useState(null);
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(false);

@@ -21,7 +21,8 @@ import Icon from '../../components/common/Icon';
  * accept.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db } from '../../services/realtime';
 // The same period presets Sales Invoices and the report screens use, so
 // 'This Financial Year' means one thing wherever you pick it.
@@ -69,14 +70,17 @@ const S = {
 export default function ProformaPage() {
   const t = useT(S);
   const navigate = useNavigate();
+  const location = useLocation();
+  const restored = location.state?.accountingFilters || {};
   const [invoices, setInvoices] = useState({});
   const [showCreate, setShowCreate] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [q, setQ] = useState('');
-  const [period, setPeriod] = useState('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [minAmt, setMinAmt] = useState('');
-  const [maxAmt, setMaxAmt] = useState('');
+  const [filter, setFilter] = useState(restored.filter ?? 'all');
+  const [q, setQ] = useState(restored.q ?? '');
+  const [period, setPeriod] = useState(restored.period ?? 'all');
+  const [custom, setCustom] = useState(restored.custom ?? { from: '', to: '' });
+  const [minAmt, setMinAmt] = useState(restored.minAmt ?? '');
+  const [maxAmt, setMaxAmt] = useState(restored.maxAmt ?? '');
+  const returnFilters = { filter, q, period, custom, minAmt, maxAmt };
   const [converting, setConverting] = useState(null);
   const [busy, setBusy] = useState(null);
 
@@ -255,7 +259,7 @@ export default function ProformaPage() {
       )}
       {filtered.map((inv) => (
         <div key={inv.id}>
-          <InvoiceRow inv={inv} t={t} />
+          <InvoiceRow inv={inv} t={t} returnFilters={returnFilters} />
           {/* The one action a proforma has that a bill does not: become one.
               Once it has, the row says which bill it became instead. */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 10 }}>
@@ -298,7 +302,7 @@ export default function ProformaPage() {
           onClose={() => setConverting(null)}
           onCreated={(inv) => {
             setConverting(null);
-            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`);
+            if (inv && inv.id) navigate(`/invoice-view?id=${encodeURIComponent(inv.id)}`, { state: documentReturnState(location, returnFilters) });
           }}
         />
       )}
