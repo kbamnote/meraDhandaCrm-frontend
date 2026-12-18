@@ -57,6 +57,40 @@ function EmailMessage({ message, canReply, uidValidity, accountId }) {
   );
 }
 
+// The provider's own webmail, opened here.
+//
+// Reading mail through the CRM needs IMAP and sending needs SMTP, and this
+// server's host blocks every outgoing mail port — so sending could not work
+// from here whatever we wrote. Loading the provider's webmail instead moves
+// the connection to the BROWSER, which talks to the mail host directly and
+// never passes through our server. Sending works again, and no mailbox
+// password is ever typed into the CRM or stored by it.
+//
+// Hostinger sets no framing restriction, so it loads in place. Titan answers
+// X-Frame-Options: SAMEORIGIN and refuses to be framed by anyone, so it only
+// gets a button — an empty box would just look broken.
+const WEBMAIL = {
+  hostinger: { url: 'https://mail.hostinger.com', name: 'Hostinger Mail', embeddable: true },
+  titan: { url: 'https://app.titan.email', name: 'Titan Mail', embeddable: false },
+};
+
+function Webmail({ webmail }) {
+  if (!webmail.embeddable) {
+    return (
+      <section className="card company-email-webmail-blocked">
+        <h3>{webmail.name}</h3>
+        <p>{webmail.name} does not allow itself to be opened inside another site, so it has to open in its own tab.</p>
+        <a className="btn btn-primary btn-sm" href={webmail.url} target="_blank" rel="noreferrer">Open {webmail.name}</a>
+      </section>
+    );
+  }
+  return (
+    <section className="company-email-webmail" aria-label={webmail.name}>
+      <iframe src={webmail.url} title={webmail.name} className="company-email-frame" />
+    </section>
+  );
+}
+
 function MailboxSetup({ personal, canConnect, onChanged }) {
   const [email, setEmail] = useState(personal?.address || '');
   const [password, setPassword] = useState('');
@@ -117,6 +151,8 @@ function MailboxSetup({ personal, canConnect, onChanged }) {
 
 export default function CompanyEmailPage() {
   const [status, setStatus] = useState(null);
+  // Webmail first: it is the one that can send.
+  const [view, setView] = useState('webmail');
   const [statusError, setStatusError] = useState('');
   const [folder, setFolder] = useState('inbox');
   const [offset, setOffset] = useState(0);
@@ -131,6 +167,7 @@ export default function CompanyEmailPage() {
   const accounts = status?.accounts || (status?.connected ? [{ address: status.address, canSend: status.canSend }] : []);
   const personal = accounts.find((account) => account.kind === 'personal');
   const account = accounts.find((item) => item.id === mailer) || accounts[0];
+  const webmail = WEBMAIL[personal?.provider] || WEBMAIL.hostinger;
   const accountId = account?.id;
   const connected = !!account;
 
@@ -199,12 +236,24 @@ export default function CompanyEmailPage() {
           <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
           {account?.address && <p className="company-email-muted">{account.address}</p>}
         </div>
-        {connected && (
-          <button type="button" className="btn btn-ghost" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
-            <Icon name="RefreshCw" /> Refresh
-          </button>
-        )}
+        <div className="company-email-views">
+          <button type="button" className={`btn btn-sm ${view === 'webmail' ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={view === 'webmail'} onClick={() => setView('webmail')}>Webmail</button>
+          <button type="button" className={`btn btn-sm ${view === 'crm' ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={view === 'crm'} onClick={() => setView('crm')}>In CRM</button>
+          {view === 'webmail' ? (
+            // If signing in inside the frame ever misbehaves, the same mailbox
+            // is one click away in a tab of its own.
+            <a className="btn btn-ghost btn-sm" href={webmail.url} target="_blank" rel="noreferrer">Open in new tab</a>
+          ) : connected && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
+              <Icon name="RefreshCw" /> Refresh
+            </button>
+          )}
+        </div>
       </header>
+      {view === 'webmail' && <Webmail webmail={webmail} />}
+      {view === 'crm' && (<>
       {statusError && <p className="company-email-error" role="alert">{statusError}</p>}
       {!status && !statusError && <p role="status">Loading company email…</p>}
       {connected && (status.canConnect || personal) && (
@@ -224,6 +273,14 @@ export default function CompanyEmailPage() {
             {accounts.map((item) => <option key={item.id} value={item.id}>{item.address}{item.kind === 'shared' ? ' (Shared)' : ''}</option>)}
           </select>
         </label>
+      )}
+      {connected && account && account.canSend === false && (
+        // The mailbox opened but this server cannot reach its outgoing mail
+        // ports, so replying is hidden. Say why, or the missing Reply button
+        // reads as the mailbox being broken.
+        <p className="company-email-readonly" role="status">
+          Reading only — this server cannot reach {account.address.split('@').pop()}&rsquo;s outgoing mail service, so replies are turned off.
+        </p>
       )}
       {connected && (
         <>
@@ -270,6 +327,7 @@ export default function CompanyEmailPage() {
           </div>
         </>
       )}
+      </>)}
     </div>
   );
 }

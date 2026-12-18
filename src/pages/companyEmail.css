@@ -119,3 +119,35 @@
 .company-email-setup form { display: grid; gap: 10px; margin-bottom: 10px; }
 .company-email-setup form .btn { justify-self: start; }
 .company-email-account { display: block; max-width: 440px; margin: 12px 0; }
+
+/* Reading-only notice: the mailbox opened, but this server cannot reach its
+   outgoing mail ports, so replying is hidden. */
+.company-email-readonly {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--amber, #D97706);
+  border-radius: 6px;
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 12.5px;
+}
+
+/* The provider's webmail, opened in place. It carries its own toolbar and
+   scrolling, so it is given the height of the page rather than a box inside
+   one — a cramped frame makes a mail client unusable. */
+.company-email-views { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+.company-email-webmail { margin-top: 10px; }
+
+.company-email-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 210px);
+  min-height: 520px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.company-email-webmail-blocked { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
