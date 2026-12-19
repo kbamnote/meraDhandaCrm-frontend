@@ -596,6 +596,7 @@ export const accountingApi = {
   // The read-only GST registers behind the returns. All three read the
   // documents, not the ledger, so a register and the return agree.
   gstr1:         (params)   => api.get('/accounting/gstr1', { params }).then(r => r.data),
+  gstr1Workbook: (params)   => api.get('/accounting/gstr1-workbook', { params }).then(r => r.data),
   gstr2:         (params)   => api.get('/accounting/gstr2', { params }).then(r => r.data),
   // Mail the spreadsheet the reader is looking at. `content` is base64 of a
   // workbook the BROWSER built, so the mail matches the filtered view on

@@ -28,14 +28,21 @@ export function downloadCsv(filename, grid) {
 /** The workbook, as bytes. Shared by the download and the email. */
 async function buildWorkbook(grid, type) {
   const XLSX = await import('xlsx');
-  const ws = XLSX.utils.aoa_to_sheet([grid.headers, ...grid.rows]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Report');
+  let wb;
+  if (grid.workbook) {
+    wb = await grid.workbook(XLSX);
+  } else {
+    const ws = XLSX.utils.aoa_to_sheet([grid.headers, ...grid.rows]);
+    wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Report');
+  }
   return { XLSX, wb, out: type ? XLSX.write(wb, { bookType: 'xlsx', type }) : null };
 }
 
 export function downloadExcel(filename, grid) {
-  buildWorkbook(grid).then(({ XLSX, wb }) => XLSX.writeFile(wb, filename)).catch(() => {});
+  return buildWorkbook(grid).then(({ XLSX, wb }) => XLSX.writeFile(wb, filename)).catch((error) => {
+    showToast(error.response?.data?.error || 'Could not download the Excel report', 'error');
+  });
 }
 
 // Pretty-printed JSON (GSTR-1 export, backup, etc.)
@@ -119,9 +126,11 @@ export async function emailExcel({ title, grid, filename }) {
  */
 export default function ExportButtons({ title, grid, fileBase, size = 'sm', labels = {}, children }) {
   const [emailing, setEmailing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   // A spreadsheet with only headers in it looks like the data was lost rather
   // than absent, so nothing is exportable until there is something to export.
   const empty = !grid || !grid.rows || grid.rows.length === 0;
+  const excelEmpty = grid?.workbook ? false : empty;
   const cls = `btn btn-${size} btn-ghost`;
   // Some callers pass the report's title as the base ("P&L", "Cash & Bank"),
   // so strip whatever a filename cannot carry rather than trusting it.
@@ -132,15 +141,20 @@ export default function ExportButtons({ title, grid, fileBase, size = 'sm', labe
     try { await emailExcel({ title, grid, filename: name('xlsx') }); }
     finally { setEmailing(false); }
   };
+  const download = async () => {
+    setDownloading(true);
+    try { await downloadExcel(name('xlsx'), grid); }
+    finally { setDownloading(false); }
+  };
 
   return (
     <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
       <button className={cls} disabled={empty}
         onClick={() => downloadCsv(name('csv'), grid)}><Icon name="FileDown" size={14} />{labels.csv || 'CSV'}</button>
-      <button className={cls} data-testid="report-email" disabled={empty || emailing}
+      <button className={cls} data-testid="report-email" disabled={excelEmpty || emailing}
         onClick={send}><Icon name="Mail" size={14} />{emailing ? 'Sending…' : (labels.email || 'Email Excel')}</button>
-      <button className={cls} data-testid="report-excel" disabled={empty}
-        onClick={() => downloadExcel(name('xlsx'), grid)}><Icon name="Download" size={14} />{labels.excel || 'Download Excel'}</button>
+      <button className={cls} data-testid="report-excel" disabled={excelEmpty || downloading}
+        onClick={download}><Icon name="Download" size={14} />{downloading ? 'Downloading…' : (labels.excel || 'Download Excel')}</button>
       <button className={cls} disabled={empty}
         onClick={() => downloadPdf(title, grid, name('pdf'))}><Icon name="FileText" size={14} />{labels.pdf || 'PDF'}</button>
       <button className={cls} data-testid="report-print" disabled={empty}

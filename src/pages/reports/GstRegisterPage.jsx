@@ -15,6 +15,7 @@ import { accountingApi } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { downloadJson } from '../../components/common/reportExport';
 import ReportShell, { usePeriod } from '../../components/common/ReportShell';
+import { buildGstr1Workbook } from './gstr1Workbook';
 
 const money = (n) => (Math.round((Number(n) || 0) * 100) / 100)
   .toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -128,6 +129,13 @@ export default function GstRegisterPage({ register }) {
     }
   };
 
+  // The reference Excel format is a full-period workbook, independent of the
+  // selected on-screen tab or rate view. Other exports keep the visible grid.
+  const exportGrid = register === 'gstr1' && from && to && from <= to ? {
+    ...grid,
+    workbook: async (XLSX) => buildGstr1Workbook(XLSX, await accountingApi.gstr1Workbook({ from, to })),
+  } : register === 'gstr1' ? { ...grid, rows: [] } : grid;
+
   const controls = (
     <>
       <div className="flex" style={{ gap: 4, flexWrap: 'wrap' }}>
@@ -154,7 +162,7 @@ export default function GstRegisterPage({ register }) {
 
   return (
     <ReportShell reportKey={register} title={cfg.title} period={period}
-      grid={grid} busy={busy} extraControls={controls}>
+      grid={exportGrid} busy={busy} extraControls={controls}>
 
       {!tab.doc ? (
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>
