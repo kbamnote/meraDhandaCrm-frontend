@@ -101,10 +101,9 @@ it('shows the statement closing balance without quotation values in the party ra
   });
 
   renderScreen(Harness, { route: '/accounting/parties?party=c1&tab=ledger' });
-  const quote = await screen.findByRole('link', { name: 'Open Quotation QT-011' });
-  expect(quote.closest('tr').cells[5].textContent.trim()).toBe('-');
-  expect(quote.closest('tr').cells[6].textContent.trim()).toBe('-');
-  expect(screen.getByRole('link', { name: 'Open Quotation QT-016' })).toBeTruthy();
+  await screen.findByRole('link', { name: 'Open Cash Bill BILL-1' });
+  expect(screen.queryByText('QT-011')).toBeNull();
+  expect(screen.queryByText('QT-016')).toBeNull();
   const rail = screen.getByRole('button', { name: /Example Customer/ });
   expect(within(rail).getByTestId('rail-balance').textContent).toContain('₹11,261');
   const header = screen.getByText(/Aapko milenge|You will get/i).parentElement;
@@ -129,14 +128,14 @@ it('keeps a fully paid customer settled even when a new quotation is created', a
     ],
   });
   renderScreen(Harness, { route: '/accounting/parties?party=c1&tab=ledger' });
-  const quote = await screen.findByRole('link', { name: 'Open Quotation QT-021' });
-  const row = quote.closest('tr');
-  expect(row.cells[5].textContent.trim()).toBe('-');
-  expect(row.cells[6].textContent.trim()).toBe('-');
-  expect(row.cells[7].textContent.trim()).toBe('₹0');
+  await screen.findByRole('link', { name: 'Open Sales Invoice INV-1' });
+  expect(screen.queryByText('QT-021')).toBeNull();
   expect(within(screen.getByText('Closing Balance').closest('tr')).getByText('₹0')).toBeTruthy();
   expect(within(screen.getByRole('button', { name: /Example Customer/ })).getByTestId('rail-balance').textContent.trim()).toBe('₹0');
   expect(screen.queryByText('Advance held', { exact: false })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Transactions/ }));
+  const quotation = await screen.findByText('QT-021');
+  expect(within(quotation.closest('[title="Open QT-021"]')).getByText('₹1,392')).toBeTruthy();
 });
 
 it('opens the selected receipt when its amount is clicked and Back restores the ledger date range', async () => {

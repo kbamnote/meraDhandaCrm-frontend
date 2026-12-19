@@ -1648,8 +1648,10 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     else if (range === 'custom') from = customFrom || null;
     const to = range === 'custom' ? (customTo || null) : null;
 
+    // Quotations belong to Transactions, not the financial statement.
     // Oldest first — a running balance only reads correctly forwards.
     const list = [...(feed || [])]
+      .filter((r) => r.docType !== 'quotation')
       .filter((r) => !from || (r.date && r.date >= from))
       .filter((r) => !to || (r.date && r.date <= to))
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
@@ -1669,9 +1671,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     let balance = round2(openingBalance || 0);
     const out = list.map((r) => {
       const isDebit = debitTypes.includes(r.docType);
-      // A quotation remains a reference row, but it is neither money received
-      // nor a billed sale. It cannot create a credit or a customer advance.
-      const amt = r.docType === 'quotation' ? 0 : round2(r.relief ?? r.amount);
+      const amt = round2(r.relief ?? r.amount);
       balance = round2(balance + (isDebit ? amt : -amt));
       const overdueBy = r.dueDate && r.unpaid > 0 && r.dueDate < today
         ? Math.floor((new Date(today) - new Date(r.dueDate)) / 86400000)

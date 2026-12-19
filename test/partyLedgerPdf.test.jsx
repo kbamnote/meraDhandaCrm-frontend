@@ -17,6 +17,7 @@ const logo = 'data:image/png;base64,' + fs.readFileSync('public/logo.png').toStr
 const feed = [
   { id: 'pay', collectionName: 'payments', docType: 'payment_in', label: 'Payment In', number: 'PAY/26-27/279', date: '2026-07-27', amount: 8400, mode: 'Cheque', reference: 'BB/CHQ DEP/00015/27-07-2026/EXAMPLE', bankLabel: 'IDFB 6206' },
   { id: 'inv', collectionName: 'invoices', docType: 'invoice', label: 'Sales Invoice', number: 'INV/26-27/73', date: '2026-07-30', amount: 12000, unpaid: 3600, status: 'Partial Paid' },
+  { id: 'quote', collectionName: 'invoices', docType: 'quotation', label: 'Quotation', number: 'QT-EXAMPLE', date: '2026-07-31', amount: 5000, countsToBalance: false },
 ];
 
 it('downloads the branded statement through the actual ledger PDF action', async () => {
@@ -35,6 +36,8 @@ it('downloads the branded statement through the actual ledger PDF action', async
   expect(json).toContain('01-07-2026 - 31-07-2026');
   expect(json).toContain('IDFB 6206');
   expect(json).toContain('Partially Paid');
+  expect(json).not.toContain('QT-EXAMPLE');
+  expect(json).not.toContain('Quotation');
   const body = definition.content[3].table.body;
   expect(body[0].map((cell) => cell.text)).toEqual(['Date', 'Voucher', 'Sr No', 'Payment Mode', 'Credit', 'Debit', 'Balance', 'Due Date (overdue by)']);
   expect(body[2][4].text).toBe('8,400.00');
