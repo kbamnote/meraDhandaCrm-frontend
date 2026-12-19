@@ -339,6 +339,8 @@ export function deriveInvoiceView(invoice, copiesWanted) {
     title,
     copies,
     words: amountInWords(inv.total),
+    currentBalanceWords: inv.previousBalance != null && inv.currentBalance != null
+      ? amountInWords(inv.currentBalance) : null,
   };
 }
 

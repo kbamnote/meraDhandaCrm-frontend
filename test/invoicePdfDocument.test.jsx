@@ -58,6 +58,21 @@ describe('pdfmake has its fonts', () => {
 });
 
 describe('what the file says', () => {
+  it('prints the current balance in words after the bill amount in words', () => {
+    for (const bill of [CASH_BILL, GST_BILL]) {
+      const text = flat({ ...bill, total: 1680, previousBalance: 3361, currentBalance: 5041 }, 1);
+      const total = text.indexOf('One Thousand Six Hundred Eighty Rupees Only');
+      const balance = text.indexOf('Five Thousand Forty One Rupees Only');
+      expect(total).toBeGreaterThan(-1);
+      expect(balance).toBeGreaterThan(total);
+      expect(text).toContain('Current Balance (in words)');
+      expect(text).toContain('Previous Balance');
+      expect(text).toContain('₹ 5,041');
+    }
+    expect(flat(CASH_BILL, 1)).not.toContain('Current Balance (in words)');
+    expect(flat(GST_BILL, 1)).not.toContain('Current Balance (in words)');
+  });
+
   it('is an A4 bill carrying its own number, party and lines', () => {
     const doc = build(GST_BILL, 1);
     expect(doc.pageSize).toBe('A4');

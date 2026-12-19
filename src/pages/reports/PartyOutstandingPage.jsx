@@ -58,7 +58,7 @@ export default function PartyOutstandingPage() {
     const b = onValue(ref(db, 'mpw/vendors'), (s) => setVendors(s.val() || {}));
     Promise.all([
       accountingApi.ledger({ view: 'statement' }).catch(() => []),
-      accountingApi.vendorLedger().catch(() => []),
+      accountingApi.vendorLedger({ view: 'statement' }).catch(() => []),
       accountingApi.partyGroups().catch(() => []),
     ])
       .then(([cl, vl, g]) => { setClientLedger(cl); setVendorLedger(vl); setGroups(g); })
@@ -111,7 +111,7 @@ export default function PartyOutstandingPage() {
         id, type: 'vendor', name, phone: partyPhone(v),
         category: groupLabel(v.accountGroup),
         // A supplier's outstanding is money you OWE, so it is negative here.
-        net: R2(-(hit ? hit.outstanding : 0)),
+        net: R2(hit?.statementClosing ?? -(hit?.outstanding || 0)),
       });
     }
 

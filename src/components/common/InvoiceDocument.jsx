@@ -225,9 +225,8 @@ function NonGstBillPage({ v, copy }) {
                 <td style={{ padding: '4px 0', fontWeight: 700 }}>Balance</td>
                 <td style={{ padding: '4px 0', textAlign: 'right', fontWeight: 700 }}>{money(balance)}</td>
               </tr>
-              {/* The running account, on non-GST bills only — see
-                  previousBalance.js for why these are live and why they are
-                  not on a tax invoice. Absent unless both were attached, so
+              {/* The running account — see previousBalance.js for why
+                  these are live. Absent unless both were attached, so
                   a failed lookup prints the bill without them rather than
                   printing a zero the customer would read as "nothing owed". */}
               {inv.previousBalance != null && inv.currentBalance != null && (
@@ -248,6 +247,12 @@ function NonGstBillPage({ v, copy }) {
           <div style={{ marginTop: 14, textAlign: 'right' }}>
             <div style={{ fontWeight: 700 }}>Total Amount (in words)</div>
             <div style={{ marginTop: 2, color: '#222' }}>{words}</div>
+            {v.currentBalanceWords != null && (
+              <div style={{ marginTop: 8 }} data-testid="inv-current-balance-words">
+                <div style={{ fontWeight: 700 }}>Current Balance (in words)</div>
+                <div style={{ marginTop: 2, color: '#222' }}>{v.currentBalanceWords}</div>
+              </div>
+            )}
           </div>
 
           <div style={{ marginTop: 22, textAlign: 'right' }}>
@@ -553,10 +558,31 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
               </table>
             )}
 
+            {v.currentBalanceWords != null && (
+              <table className="inv-t" style={{ marginTop: 6 }}>
+                <tbody>
+                  <tr data-testid="inv-prev-balance">
+                    <td>Previous Balance</td>
+                    <td className="inv-r">{money(inv.previousBalance)}</td>
+                  </tr>
+                  <tr data-testid="inv-current-balance" style={{ fontWeight: 700 }}>
+                    <td>Current Balance</td>
+                    <td className="inv-r">{money(inv.currentBalance)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+
             {/* Amount in words */}
             <div className="inv-b" style={{ marginTop: 6, padding: '4px 6px' }}>
               <b>Total Amount (in words)</b>
               <div>{words}</div>
+              {v.currentBalanceWords != null && (
+                <div style={{ marginTop: 5 }} data-testid="inv-current-balance-words">
+                  <b>Current Balance (in words)</b>
+                  <div>{v.currentBalanceWords}</div>
+                </div>
+              )}
             </div>
 
             {/* Bank details + payment QR */}

@@ -1,16 +1,13 @@
 /**
- * What the customer owed before this bill, printed on a non-GST bill.
+ * The customer's running balance printed on GST and non-GST sales bills.
  *
  *   Total Amount      ₹ 11,200
  *   Received Amount   ₹ 0
  *   Previous Balance  ₹ 54,600
  *   Current Balance   ₹ 65,800
  *
- * Asked for on NON-GST BILLS ONLY. A cash bill is usually a counter sale
- * to somebody who runs a tab, and the shop wants the running total in
- * their hand; a GST invoice goes to a registered buyer who reconciles
- * from their own books and does not want our figure of their account on
- * it. So this is deliberately not applied to every document.
+ * Both sales invoices and cash bills show these figures when linked to a
+ * customer. Quotations, proformas and delivery challans are not sales bills.
  *
  * Deliberately LIVE, not frozen onto the bill when it is made. The shop
  * prints these to chase money, so the number has to be true on the day it
@@ -30,7 +27,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /** Does this document print the two balance rows at all? */
 export function wantsPreviousBalance(inv) {
-  return !!inv && (inv.type === 'cash') && !!inv.clientId;
+  return !!inv && ['invoice', 'cash'].includes(inv.type || 'invoice') && !!inv.clientId;
 }
 
 /**

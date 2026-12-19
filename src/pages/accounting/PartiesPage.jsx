@@ -354,7 +354,7 @@ export default function PartiesPage() {
 
   const refreshBalances = useCallback(() => {
     accountingApi.ledger({ view: 'statement' }).then(setClientLedger).catch(() => setClientLedger([]));
-    accountingApi.vendorLedger().then(setVendorLedger).catch(() => setVendorLedger([]));
+    accountingApi.vendorLedger({ view: 'statement' }).then(setVendorLedger).catch(() => setVendorLedger([]));
     setBalanceRevision((n) => n + 1);
   }, []);
 
@@ -407,8 +407,9 @@ export default function PartiesPage() {
   const vendorOut = useMemo(() => {
     const m = {};
     vendorLedger.forEach((r) => {
-      if (r.vendorId) m[r.vendorId] = r.outstanding;
-      if (r.vendorName) m[r.vendorName] = r.outstanding;
+      const payable = r.statementClosing == null ? r.outstanding : -r.statementClosing;
+      if (r.vendorId) m[r.vendorId] = payable;
+      if (r.vendorName) m[r.vendorName] = payable;
     });
     return m;
   }, [vendorLedger]);
@@ -419,7 +420,7 @@ export default function PartiesPage() {
     .sort((a, b) => a.name.localeCompare(b.name)), [clients, clientOut]);
 
   const supplierRows = useMemo(() => Object.entries(vendors || {})
-    .map(([id, v]) => ({ id, type: 'vendor', name: partyName(v), phone: partyPhone(v), gstNo: v.gstNo || v.gstin || '', category: v.category || v.accountGroup || '', balance: vendorOut[id] || vendorOut[v.name] || 0, archived: !!v.archived }))
+    .map(([id, v]) => ({ id, type: 'vendor', name: partyName(v), phone: partyPhone(v), gstNo: v.gstNo || v.gstin || '', category: v.category || v.accountGroup || '', balance: vendorOut[id] ?? vendorOut[v.name] ?? 0, archived: !!v.archived }))
     .filter((r) => r.name !== '—')
     .sort((a, b) => a.name.localeCompare(b.name)), [vendors, vendorOut]);
 
@@ -767,7 +768,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
   const p = data?.party;
   const sum = data?.summary;
   const isClient = party.type === 'client';
-  const balance = sum ? (isClient ? (sum.statementClosing ?? sum.outstanding) : sum.outstanding) : 0;
+  const balance = sum ? (sum.statementClosing == null ? sum.outstanding : (isClient ? sum.statementClosing : -sum.statementClosing)) : 0;
 
   /**
    * Delete, or retire.

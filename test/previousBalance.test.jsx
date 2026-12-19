@@ -1,14 +1,12 @@
 /**
- * The running account printed on a non-GST bill.
+ * The running account printed on GST and non-GST sales bills.
  *
  *   Total Amount      ₹ 11,200
  *   Received Amount   ₹ 0
  *   Previous Balance  ₹ 54,600
  *   Current Balance   ₹ 65,800
  *
- * Non-GST bills ONLY, by request: a cash bill goes to somebody running a
- * tab who wants the total in their hand, while a GST invoice goes to a
- * registered buyer who reconciles from their own books.
+ * Both real sales bill types display the ledger balance when linked to a customer.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
@@ -70,8 +68,9 @@ describe('which documents ask for it', () => {
     expect(wantsPreviousBalance(CASH)).toBe(true);
   });
 
-  it('a GST invoice, quotation and proforma do not', () => {
-    for (const type of ['invoice', 'quotation', 'proforma', 'challan']) {
+  it('a GST invoice does, while offers and challans do not', () => {
+    expect(wantsPreviousBalance({ ...CASH, type: 'invoice' })).toBe(true);
+    for (const type of ['quotation', 'proforma', 'challan']) {
       expect(wantsPreviousBalance({ ...CASH, type })).toBe(false);
     }
   });
@@ -94,12 +93,25 @@ describe('when the lookup fails', () => {
 });
 
 describe('on the printed page', () => {
+  it('shows the same ledger balance and words on a GST sales invoice', async () => {
+    const { accountingApi } = await import('../src/services/api.js');
+    accountingApi.party.mockResolvedValueOnce({ summary: { statementClosing: 5041 } });
+    const bill = await withPreviousBalance({ ...CASH, type: 'invoice', total: 1680 });
+    renderScreen(InvoiceDocument, { props: { invoice: bill, copies: 1 } });
+    expect(screen.getByTestId('inv-prev-balance').textContent).toContain('3,361');
+    expect(screen.getByTestId('inv-current-balance').textContent).toContain('5,041');
+    expect(screen.getByTestId('inv-current-balance-words').textContent).toContain('Five Thousand Forty One Rupees Only');
+  });
+
   it('uses the statement closing balance for the previous and current figures', async () => {
     const { accountingApi } = await import('../src/services/api.js');
     accountingApi.party.mockResolvedValueOnce({ summary: { outstanding: 12941, statementClosing: 5041 } });
     const bill = await withPreviousBalance({ ...CASH, total: 1680, paidAmount: 0 });
     expect(bill.previousBalance).toBe(3361);
     expect(bill.currentBalance).toBe(5041);
+    renderScreen(InvoiceDocument, { props: { invoice: bill, copies: 1 } });
+    expect(screen.getByText('One Thousand Six Hundred Eighty Rupees Only')).toBeTruthy();
+    expect(screen.getByTestId('inv-current-balance-words').textContent).toContain('Five Thousand Forty One Rupees Only');
   });
 
   it('prints both rows once they are attached', async () => {
@@ -117,5 +129,6 @@ describe('on the printed page', () => {
     await waitFor(() => expect(screen.getByText(/MW-NG-26-27-0040/)).toBeTruthy());
     expect(screen.queryByTestId('inv-prev-balance')).toBeNull();
     expect(screen.queryByTestId('inv-current-balance')).toBeNull();
+    expect(screen.queryByTestId('inv-current-balance-words')).toBeNull();
   });
 });

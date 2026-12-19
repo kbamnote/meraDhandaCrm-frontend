@@ -46,7 +46,7 @@ const LEDGER = [
   },
 ];
 
-const VENDOR_LEDGER = [{ vendorId: 'keyal', vendorName: 'KEYAL TRADERS', outstanding: 354759 }];
+const VENDOR_LEDGER = [{ vendorId: 'keyal', vendorName: 'KEYAL TRADERS', outstanding: 354759, statementClosing: -350000 }];
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
@@ -97,6 +97,7 @@ describe('the report as a whole', () => {
     await open();
     fireEvent.click(screen.getByTestId('po-tab-pay'));
     await waitFor(() => expect(names()).toContain('KEYAL TRADERS'));
+    expect(within(rowFor('KEYAL TRADERS')).getByText('₹3,50,000')).toBeTruthy();
     expect(names()).not.toContain('OM Enterprice');
   });
 });

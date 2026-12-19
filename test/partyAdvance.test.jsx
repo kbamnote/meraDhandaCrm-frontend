@@ -17,6 +17,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
+import { accountingApi } from '../src/services/api.js';
 
 const CLIENTS = {
   c1: { name: 'The wings party', phone: '9000000001', category: 'Retail' },
@@ -29,7 +30,7 @@ const LEDGER = [
   { clientId: 'c1', outstanding: -19000, onAccount: 19000 },
   { clientId: 'c2', outstanding: 6069 },
 ];
-const VENDOR_LEDGER = [{ vendorId: 'v1', vendorName: 'PRINT WORLD', outstanding: 23140 }];
+const VENDOR_LEDGER = [{ vendorId: 'v1', vendorName: 'PRINT WORLD', outstanding: 25000, statementClosing: -23140 }];
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
@@ -86,6 +87,25 @@ describe('which way the money goes', () => {
 });
 
 describe('the parties list', () => {
+  it('uses the supplier ledger closing balance in the rail, payable header and statement', async () => {
+    const detail = vi.spyOn(accountingApi, 'party').mockResolvedValueOnce({
+      party: { id: 'v1', name: 'PRINT WORLD' },
+      summary: { outstanding: 25000, statementClosing: -23140, purchased: 23140, expensed: 0 },
+      transactions: [
+        { id: 'po', docType: 'purchase_order', collectionName: 'purchaseOrders', label: 'Purchase Order', number: 'PO-1', amount: 23140, date: '2026-12-03' },
+      ],
+    });
+    renderScreen(PartiesPage, { route: '/accounting/parties?party=v1&tab=ledger' });
+    await screen.findByText('Total Payable Amount');
+    const row = screen.getByRole('button', { name: /PRINT WORLD Supplier/ });
+    expect(within(row).getByTestId('rail-balance').textContent).toContain('₹23,140');
+    const header = screen.getByText(/Aapko dene hain|You will pay/i).parentElement;
+    expect(within(header).getByText('₹23,140')).toBeTruthy();
+    expect(within(screen.getByText('Total Payable Amount').parentElement).getByText('₹23,140')).toBeTruthy();
+    expect(within(screen.getByText('Closing Balance').closest('tr')).getByText(/23,140/)).toBeTruthy();
+    detail.mockRestore();
+  });
+
   it('puts the advance on the row instead of a bare zero', async () => {
     renderScreen(PartiesPage, { route: '/accounting/parties' });
     await waitFor(() => expect(screen.getByText('The wings party')).toBeTruthy());

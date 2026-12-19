@@ -535,6 +535,12 @@ function oneCashPage(v, images, copy, first) {
     { text: 'Total Amount (in words)', bold: true, alignment: 'right', margin: [0, 12, 0, 2], fontSize: 7.5 },
     { text: words, alignment: 'right', fontSize: 7.5, color: '#222222' },
   ];
+  if (v.currentBalanceWords != null) {
+    rightStack.push(
+      { text: 'Current Balance (in words)', bold: true, alignment: 'right', margin: [0, 8, 0, 2], fontSize: 7.5 },
+      { text: v.currentBalanceWords, alignment: 'right', fontSize: 7.5, color: '#222222' },
+    );
+  }
 
   const signStack = [];
   if (images.signature) signStack.push({ image: images.signature, fit: [100, 38], alignment: 'right', margin: [0, 0, 0, 4] });
@@ -585,7 +591,18 @@ function onePage(v, images, copy, first) {
   content.push(itemsTable(v));
   const hsn = hsnTable(v);
   if (hsn) content.push(hsn);
+  if (v.currentBalanceWords != null) {
+    content.push({
+      table: { widths: ['*', 'auto'], body: [
+        [{ text: 'Previous Balance' }, { text: money(v.inv.previousBalance), alignment: 'right' }],
+        [{ text: 'Current Balance', bold: true }, { text: money(v.inv.currentBalance), alignment: 'right', bold: true }],
+      ] },
+      layout: grid,
+      margin: [0, 5, 0, 0],
+    });
+  }
   content.push(boxed('Total Amount (in words)', v.words));
+  if (v.currentBalanceWords != null) content.push(boxed('Current Balance (in words)', v.currentBalanceWords));
   content.push(bankTable(v, images));
   content.push(termsTable(v, images));
   if (v.inv.notes) content.push(boxed('Notes', v.inv.notes));

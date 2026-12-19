@@ -588,7 +588,7 @@ export const accountingApi = {
   alerts:        ()         => api.get('/accounting/alerts').then(r => r.data),
   ledger:        (params)   => api.get('/accounting/ledger', { params }).then(r => r.data),
   // The supplier side of the same figure: purchases less what has been paid.
-  vendorLedger:  ()         => api.get('/accounting/vendor-ledger').then(r => r.data),
+  vendorLedger:  (params)   => api.get('/accounting/vendor-ledger', { params }).then(r => r.data),
   pnl:           (params)   => api.get('/accounting/pnl', { params }).then(r => r.data),
   gstReport:     (params)   => api.get('/accounting/gst-report', { params }).then(r => r.data),
   // GSTR-1 offline-tool JSON (GSTN common schema) for the period — file-ready.
