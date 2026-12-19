@@ -20,6 +20,7 @@ import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/common/toast';
 import { inr } from '../../components/common/DashboardCharts';
 import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
@@ -949,6 +950,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
         {data && tab === 'ledger' && (
           <LedgerTab
             party={party} t={t}
+            partyDetails={p}
             partyListFilters={partyListFilters}
             feed={data.transactions}
             openingBalance={p && p.openingBalanceType === 'to_pay'
@@ -1600,7 +1602,8 @@ function ProfileTab({ p, t }) {
 
 /* ──────────────────────── Ledger (double entry) ──────────────────────── */
 
-export function LedgerTab({ party, t, feed, openingBalance, partyListFilters }) {
+export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyListFilters }) {
+  const { tenant } = useAuth() || {};
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -1675,7 +1678,7 @@ export function LedgerTab({ party, t, feed, openingBalance, partyListFilters }) 
       const origNo = r.originalInvoiceNo || r.supplierInvoiceNo || (isBill ? (r.number || '-') : '-');
       return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, balance, overdueBy, isPaid, origNo };
     });
-    return { list: out, closing: balance };
+    return { list: out, closing: balance, from, to };
   }, [feed, range, customFrom, customTo, openingBalance, isClient]);
 
   const totals = useMemo(() => ({
@@ -1716,6 +1719,24 @@ export function LedgerTab({ party, t, feed, openingBalance, partyListFilters }) 
 
   const fileBase = `statement-${String(party.name || 'party').replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const docTitle = `${t('statement')} - ${party.name || ''}`;
+  const exportGrid = {
+    ...grid,
+    pdfDocument: async () => {
+      const [{ company }, { partyLedgerPdfDocument }] = await Promise.all([
+        accountingApi.invoiceDefaults('invoice'),
+        import('../../components/common/partyLedgerPdf'),
+      ]);
+      const today = isoDate(new Date());
+      const lastDate = rows.list.at(-1)?.date || '';
+      const end = rows.to || (range !== 'all' && range !== 'custom' ? (lastDate > today ? lastDate : today) : null);
+      return partyLedgerPdfDocument({
+        company: { ...company, name: company?.name || tenant?.name || '' },
+        party: { ...party, ...partyDetails },
+        from: rows.from, to: end, opening: openAmt, closing: rows.closing, totals,
+        rows: rows.list.map((row) => ({ ...row, displayDate: row.date ? fmtDate(row.date) : '', dueText: dueText(row) })),
+      }, tenant?.settings?.branding?.logo);
+    },
+  };
   const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
   const COL_WIDTHS = ['9%', '13%', '10%', '12%', '11%', '10%', '10%', '12%', '13%'];
   const cellLine = (i, right = false) => ({
@@ -1751,8 +1772,8 @@ export function LedgerTab({ party, t, feed, openingBalance, partyListFilters }) 
         </select>
         {range === 'custom' && <CustomRange value={custom} onChange={(dates) => setLedgerRange(range, dates)} t={t} />}
         <div style={{ marginLeft: 'auto' }}>
-          <ExportButtons title={docTitle} grid={grid} fileBase={fileBase} size="xs"
-            labels={{ excel: 'Download Excel', print: `🖨 Print PDF` }} />
+          <ExportButtons title={docTitle} grid={exportGrid} fileBase={fileBase} size="xs"
+            labels={{ excel: 'Download Excel', pdf: 'Download PDF', print: `🖨 Print PDF` }} />
         </div>
       </div>
 

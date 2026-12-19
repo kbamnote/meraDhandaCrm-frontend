@@ -58,6 +58,10 @@ export async function downloadPdf(title, grid, filename) {
   try {
     const { loadPdfMake } = await import('./pdfMakeLoader');
     const pdfMake = await loadPdfMake();
+    if (grid.pdfDocument) {
+      pdfMake.createPdf(await grid.pdfDocument()).download(filename);
+      return;
+    }
     const body = [grid.headers.map((h) => ({ text: h, bold: true })), ...grid.rows.map((r) => r.map((c) => ({ text: String(c) })))];
     const doc = {
       content: [
@@ -68,12 +72,19 @@ export async function downloadPdf(title, grid, filename) {
       styles: { title: { fontSize: 16, bold: true, margin: [0, 0, 0, 4] }, sub: { fontSize: 10, margin: [0, 0, 0, 12] } },
     };
     pdfMake.createPdf(doc).download(filename);
-  } catch (e) { /* pdfmake failed to load — the CSV/Excel/Print paths still work */ }
+  } catch (e) { showToast('Could not download the PDF report', 'error'); }
 }
 
 export function printReport(title, grid) {
   const w = window.open('', '_blank', 'width=900,height=650');
   if (!w) return;
+  if (grid.pdfDocument) {
+    import('./pdfMakeLoader').then(async ({ loadPdfMake }) => {
+      const pdfMake = await loadPdfMake();
+      pdfMake.createPdf(await grid.pdfDocument()).print({}, w);
+    }).catch(() => { w.close(); showToast('Could not prepare the PDF report', 'error'); });
+    return;
+  }
   const right = (h) => /₹|Amount|Debit|Credit|Balance|Total|In|Out|Net/.test(h);
   w.document.write(`<html><head><title>${title}</title><style>
     body{font-family:Arial,Helvetica,sans-serif;padding:24px;color:#111}
