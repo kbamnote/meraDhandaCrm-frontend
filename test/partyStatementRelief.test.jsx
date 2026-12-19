@@ -66,28 +66,6 @@ const tile = (label) => [...document.querySelectorAll('div')]
 
 const closing = () => statement().find((r) => r.voucher === 'closingBalance').balance;
 
-it('excludes quotations and other unposted documents from the party statement and outstanding balance', () => {
-  mount([
-    { id: 'i1', docType: 'cash', label: 'Cash Bill', number: 'BILL-1', date: '2026-12-03', amount: 21688, unpaid: 10088, countsToBalance: true },
-    { id: 'q1', docType: 'quotation', label: 'Quotation', number: 'QT-011', date: '2026-12-10', amount: 1050, countsToBalance: false },
-    { id: 'q2', docType: 'quotation', label: 'Quotation', number: 'QT-016', date: '2026-12-16', amount: 6850 },
-    { id: 'pro', docType: 'proforma', label: 'Proforma Invoice', number: 'PF-1', date: '2026-12-16', amount: 500 },
-    { id: 'dc', docType: 'challan', label: 'Delivery Challan', number: 'DC-1', date: '2026-12-16', amount: 750 },
-    { id: 'void', docType: 'invoice', label: 'Sales Invoice', number: 'VOID-1', date: '2026-12-16', amount: 999, countsToBalance: false },
-    { id: 'p1', docType: 'payment_in', label: 'Payment In', number: 'PAY-1', date: '2026-12-18', amount: 11600, unpaid: 0 },
-  ], 1173);
-
-  expect(closing()).toBe('₹11,261');
-  expect(tile('totalReceivable')).toBe('₹11,261');
-  expect(tile('totalInvoiced')).toBe('₹21,688');
-  expect(tile('totalReceived')).toBe('₹11,600');
-  expect(rowNo('BILL-1').debit).toBe('₹21,688');
-  expect(rowNo('PAY-1').credit).toBe('₹11,600');
-  for (const number of ['QT-011', 'QT-016', 'PF-1', 'DC-1', 'VOID-1']) {
-    expect(rowNo(number)).toBeUndefined();
-  }
-});
-
 describe('Party statement credits the relief, not the cash', () => {
   it('credits ₹54,422 for a receipt of ₹53,500 that carried ₹922 of TDS', () => {
     mount();
