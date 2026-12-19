@@ -3,7 +3,7 @@ import Icon from './Icon';
  * Apply for a salary advance, and watch what happened to the ones you asked for.
  *
  * The cap is the SERVER's answer (`/me/advance-limit`) — half a month's salary
- * normally, a fifth once an advance is already running, and what is still owed
+ * normally, up to 90% for long-term advances, a fifth once an advance is already running, and what is still owed
  * comes off either figure. It is shown rather than silently enforced, because a
  * refusal after typing a number is worse than a sentence beforehand saying what
  * the number can be.
@@ -20,6 +20,9 @@ import { useT } from '../../i18n/LanguageContext';
 const S = {
   title:     { en: 'Salary advance', hi: 'सैलरी एडवांस', hinglish: 'Salary advance', gu: 'પગાર એડવાન્સ', mr: 'पगार अ‍ॅडव्हान्स', mwr: 'सैलरी एडवांस' },
   apply:     { en: 'Apply for advance', hi: 'एडवांस के लिए आवेदन', hinglish: 'Advance ke liye apply', gu: 'એડવાન્સ માટે અરજી', mr: 'अ‍ॅडव्हान्ससाठी अर्ज', mwr: 'एडवांस खातर अरजी' },
+  advanceType: { en: 'Advance type', hi: 'एडवांस का प्रकार', hinglish: 'Advance type', gu: 'એડવાન્સનો પ્રકાર', mr: 'अ‍ॅडव्हान्सचा प्रकार', mwr: 'एडवांस रो प्रकार' },
+  regular: { en: 'Regular Advance', hi: 'सामान्य एडवांस', hinglish: 'Regular Advance', gu: 'નિયમિત એડવાન્સ', mr: 'नियमित अ‍ॅडव्हान्स', mwr: 'सामान्य एडवांस' },
+  longTerm: { en: 'Long-Term Advance', hi: 'लंबी अवधि का एडवांस', hinglish: 'Long-Term Advance', gu: 'લાંબા ગાળાનો એડવાન્સ', mr: 'दीर्घकालीन अ‍ॅडव्हान्स', mwr: 'लांबी अवधि रो एडवांस' },
   amount:    { en: 'How much do you need?', hi: 'कितना चाहिए?', hinglish: 'Kitna chahiye?', gu: 'કેટલું જોઈએ?', mr: 'किती हवे?', mwr: 'कितरो चाइजै?' },
   canTake:   { en: 'You can take up to', hi: 'आप ले सकते हैं अधिकतम', hinglish: 'Aap le sakte hain max', gu: 'તમે વધુમાં વધુ લઈ શકો', mr: 'तुम्ही जास्तीत जास्त घेऊ शकता', mwr: 'थे ज्यादा सूं ज्यादा लै सको' },
   repay:     { en: 'How will it be repaid?', hi: 'वापसी कैसे होगी?', hinglish: 'Wapsi kaise hogi?', gu: 'પરત કેવી રીતે?', mr: 'परतफेड कशी?', mwr: 'वापसी कियां होसी?' },
@@ -51,6 +54,7 @@ const STATUS = {
   cancelled: { label: 'Withdrawn',         color: '#9CA3AF' },
 };
 const MODE_LABEL = { next_salary: 'From next salary', emi: 'Instalments', other: 'Other arrangement' };
+const EMPTY_FORM = { advanceType: 'regular', amount: '', repayMode: 'next_salary', emiMonths: 3, reason: '', otherTerms: '' };
 
 export default function AdvanceApply() {
   const t = useT(S);
@@ -58,7 +62,7 @@ export default function AdvanceApply() {
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ amount: '', repayMode: 'next_salary', emiMonths: 3, reason: '', otherTerms: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const load = useCallback(async () => {
     try {
@@ -71,9 +75,11 @@ export default function AdvanceApply() {
   useEffect(() => { load(); }, [load]);
 
   const submit = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       await meApi.applyAdvance({
+        advanceType: form.advanceType,
         amount: Number(form.amount),
         repayMode: form.repayMode,
         emiMonths: form.repayMode === 'emi' ? Number(form.emiMonths) : undefined,
@@ -82,12 +88,13 @@ export default function AdvanceApply() {
       });
       showToast(t('sent'), 'success');
       setOpen(false);
-      setForm({ amount: '', repayMode: 'next_salary', emiMonths: 3, reason: '', otherTerms: '' });
+      setForm(EMPTY_FORM);
       load();
     } catch (e) {
       // The server's refusal already explains the cap in words — showing our
       // own version here would eventually disagree with it.
       showToast(e?.response?.data?.error || t('failed'), 'error');
+      load();
     } finally { setBusy(false); }
   };
 
@@ -99,7 +106,10 @@ export default function AdvanceApply() {
     } catch (e) { showToast(e?.response?.data?.error || t('failed'), 'error'); }
   };
 
-  const canApply = !!(limit && limit.salary > 0 && limit.cap > 0);
+  const selectedLimit = form.advanceType === 'long_term' ? limit?.longTerm : limit;
+  const canApply = !!(limit && limit.salary > 0 && Math.max(limit.cap, limit.longTerm?.cap || 0) > 0);
+  const amount = Number(form.amount);
+  const exceedsLimit = amount > (selectedLimit?.cap ?? 0);
   const perEmi = form.repayMode === 'emi' && Number(form.amount) > 0 && Number(form.emiMonths) > 1
     ? Math.round((Number(form.amount) / Number(form.emiMonths)) * 100) / 100
     : 0;
@@ -109,7 +119,10 @@ export default function AdvanceApply() {
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0, fontSize: 15 }}><Icon name="Wallet" className="crm-icon-inline" /> {t('title')}</h3>
         {!open && canApply && (
-          <button className="btn btn-sm btn-primary" data-testid="advance-apply" onClick={() => setOpen(true)}>
+          <button className="btn btn-sm btn-primary" data-testid="advance-apply" onClick={() => {
+            if (limit.cap <= 0 && limit.longTerm?.cap > 0) setForm((f) => ({ ...f, advanceType: 'long_term', repayMode: 'emi' }));
+            setOpen(true);
+          }}>
             {t('apply')}
           </button>
         )}
@@ -120,19 +133,35 @@ export default function AdvanceApply() {
           {t('noSalary')}
         </p>
       ) : limit ? (
-        <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 6 }} data-testid="advance-limit">
-          {t('canTake')} <b>{inr(limit.cap)}</b> ({limit.pct}% of {inr(limit.salary)}
-          {limit.outstanding ? `, ${inr(limit.outstanding)} ${t('owing')}` : ''})
-        </p>
+        <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 6 }} data-testid="advance-limit">
+          {open && selectedLimit ? <p>{t('canTake')} <b>{inr(selectedLimit.cap)}</b> ({selectedLimit.pct}% of {inr(limit.salary)}
+            {limit.outstanding ? `, ${inr(limit.outstanding)} ${t('owing')}` : ''})</p> : <>
+            <p>{t('regular')} · {t('canTake')} <b>{inr(limit.cap)}</b> ({limit.pct}% of {inr(limit.salary)})</p>
+            {limit.longTerm && <p>{t('longTerm')} · {t('canTake')} <b>{inr(limit.longTerm.cap)}</b> ({limit.longTerm.pct}% of {inr(limit.salary)})</p>}
+            {limit.outstanding > 0 && <p>{inr(limit.outstanding)} {t('owing')}</p>}
+          </>}
+        </div>
       ) : null}
 
       {open && (
         <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+          {limit?.longTerm && <div className="form-group">
+            <label htmlFor="advance-type">{t('advanceType')}</label>
+            <select className="input" id="advance-type" data-testid="advance-type" value={form.advanceType} disabled={busy}
+              onChange={(e) => {
+                const advanceType = e.target.value;
+                setForm((f) => ({ ...f, advanceType, repayMode: advanceType === 'long_term' ? 'emi' : 'next_salary' }));
+              }}>
+              <option value="regular">{t('regular')}</option>
+              <option value="long_term">{t('longTerm')}</option>
+            </select>
+          </div>}
           <div className="form-group">
             <label>{t('amount')}</label>
-            <input className="input" type="number" min="1" max={limit?.cap || undefined}
+            <input className="input" type="number" min="1" max={selectedLimit?.cap ?? 0}
               data-testid="advance-amount" value={form.amount}
               onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
+            {exceedsLimit && <div className="form-error" role="alert">{t('canTake')} {inr(selectedLimit?.cap)}</div>}
           </div>
 
           <div className="form-group">
@@ -175,7 +204,7 @@ export default function AdvanceApply() {
 
           <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
             <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)} disabled={busy}>{t('cancel')}</button>
-            <button className="btn btn-sm btn-primary" onClick={submit} disabled={busy} data-testid="advance-submit">
+            <button className="btn btn-sm btn-primary" onClick={submit} disabled={busy || !(amount > 0) || exceedsLimit} data-testid="advance-submit">
               {t('submit')}
             </button>
           </div>
@@ -192,6 +221,7 @@ export default function AdvanceApply() {
             <div key={a.id} data-testid="advance-row"
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
               <b style={{ fontSize: 13 }}>{inr(a.amount)}</b>
+              {a.advanceType === 'long_term' && <span className="badge badge-amber">{t('longTerm')}</span>}
               <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>
                 {MODE_LABEL[a.repayMode] || a.repayMode}
                 {a.emiMonths ? ` · ${a.emiMonths} × ${inr(a.emiAmount)}` : ''}

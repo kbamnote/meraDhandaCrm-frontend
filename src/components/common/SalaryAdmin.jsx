@@ -27,6 +27,7 @@ const S = {
   recordHint:{ en: 'Record an advance given to staff. It is approved immediately and scheduled for payroll deduction.', hi: 'स्टाफ को दिया गया एडवांस दर्ज करें। यह तुरंत मंज़ूर होगा और आगामी पेरोल से कटेगा।', hinglish: 'Staff ko diya gaya advance record karein. Seedha approved hoga aur payroll se katega.', gu: 'સ્ટાફને આપેલ એડવાન્સ નોંધો. સીધું મંજૂર થશે અને પગારમાંથી કપાશે.', mr: 'कर्मचाऱ्याला दिलेला अ‍ॅडव्हान्स नोंदवा. थेट मंजूर होईल आणि पगारातून कापला जाईल.', mwr: 'स्टाफ नै दियो गयो एडवांस दरज करो। सीधो मंजूर हुसी अर सैलरी सूं कटसी।' },
   staff:     { en: 'Staff member', hi: 'स्टाफ सदस्य', hinglish: 'Staff member', gu: 'સ્ટાફ સભ્ય', mr: 'कर्मचारी', mwr: 'स्टाफ' },
   amount:    { en: 'Advance amount', hi: 'एडवांस राशि', hinglish: 'Advance amount', gu: 'એડવાન્સ રકમ', mr: 'अ‍ॅडव्हान्स रक्कम', mwr: 'एडवांस रकम' },
+  longTerm: { en: 'Long-Term Advance', hi: 'लंबी अवधि का एडवांस', hinglish: 'Long-Term Advance', gu: 'લાંબા ગાળાનો એડવાન્સ', mr: 'दीर्घकालीन अ‍ॅडव्हान्स', mwr: 'लांबी अवधि रो एडवांस' },
   repayHow:  { en: 'How will it be repaid?', hi: 'वापसी कैसे होगी?', hinglish: 'Wapsi kaise hogi?', gu: 'પરત કેવી રીતે?', mr: 'परतफेड कशी?', mwr: 'वापसी किया होसी?' },
   nextSal:   { en: 'Next salary', hi: 'अगली सैलरी', hinglish: 'Next salary', gu: 'આગલો પગાર', mr: 'पुढचा पगार', mwr: 'अगली सैलरी' },
   emi:       { en: 'Instalments', hi: 'किस्तों में', hinglish: 'Instalments', gu: 'હપ્તા', mr: 'हप्ते', mwr: 'किस्तां' },
@@ -436,6 +437,7 @@ export default function SalaryAdmin() {
               <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <b style={{ fontSize: 13 }}>{a.userName}</b>
                 <b style={{ fontSize: 13 }}>{inr(a.amount)}</b>
+                {a.advanceType === 'long_term' && <span className="badge badge-amber">{t('longTerm')}</span>}
                 {a.recordedByAdmin ? (
                   <span className="badge badge-amber" style={{ fontSize: 10 }}>{t('byAdmin')}</span>
                 ) : null}
