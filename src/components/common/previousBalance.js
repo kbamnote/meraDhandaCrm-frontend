@@ -20,11 +20,9 @@
  * holding. That is the trade the shop chose.
  *
  * The figure comes from the SAME endpoint the Parties page reads rather
- * than from a second calculation here. Outstanding is not a simple sum —
- * it drops voided bills and offers, and folds in credit notes, debit
- * notes and the opening balance — and a private copy of that rule would
- * drift until the printed bill and the Parties screen disagreed about
- * what one customer owes. There is no worse number to get wrong twice.
+ * than from a second calculation here. Use the customer statement closing
+ * balance exposed by that endpoint so the printed bill and the Parties
+ * screen show the same running balance.
  */
 import { accountingApi } from '../../services/api';
 
@@ -62,7 +60,7 @@ export async function withPreviousBalance(inv) {
   if (!wantsPreviousBalance(inv)) return inv;
   try {
     const data = await accountingApi.party(inv.clientId, 'client');
-    const outstanding = data && data.summary && data.summary.outstanding;
+    const outstanding = data?.summary?.statementClosing ?? data?.summary?.outstanding;
     if (outstanding == null) return inv;
     return { ...inv, ...splitBalance(outstanding, inv) };
   } catch {

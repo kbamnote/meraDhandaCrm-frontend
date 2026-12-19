@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
+import { accountingApi } from '../src/services/api.js';
 
 const CLIENTS = {
   om: { name: 'OM Enterprice', phone: '9000000001', accountGroup: 'sundry_debtors' },
@@ -101,6 +102,26 @@ describe('the report as a whole', () => {
 });
 
 describe('narrowing to one kind of bill', () => {
+  it('uses the statement closing balance in both GST and non-GST filters', async () => {
+    const load = vi.spyOn(accountingApi, 'ledger').mockResolvedValueOnce([
+      { clientId: 'om', statementClosing: 5041, outstanding: 12941, billKinds: ['cash'] },
+      { clientId: 'caliber', statementClosing: 50000, outstanding: 60000, billKinds: ['invoice', 'cash'] },
+      { clientId: 'settled', statementClosing: 850, billKinds: ['invoice'] },
+    ]);
+    await open();
+    expect(load).toHaveBeenCalledWith({ view: 'statement' });
+    expect(within(rowFor('OM Enterprice')).getByText('₹5,041')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('po-kind-invoice'));
+    expect(names()).not.toContain('OM Enterprice');
+    expect(within(rowFor('CALIBER MINING')).getByText('₹50,000')).toBeTruthy();
+    expect(within(rowFor('PAID UP TRADERS')).getByText('₹850')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('po-kind-cash'));
+    expect(within(rowFor('OM Enterprice')).getByText('₹5,041')).toBeTruthy();
+    expect(within(rowFor('CALIBER MINING')).getByText('₹50,000')).toBeTruthy();
+    expect(names()).not.toContain('PAID UP TRADERS');
+    load.mockRestore();
+  });
+
   it('shows full ledger balances and totals when filtering by non-GST bills', async () => {
     await open();
     fireEvent.click(screen.getByTestId('po-kind-cash'));

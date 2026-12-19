@@ -94,6 +94,14 @@ describe('when the lookup fails', () => {
 });
 
 describe('on the printed page', () => {
+  it('uses the statement closing balance for the previous and current figures', async () => {
+    const { accountingApi } = await import('../src/services/api.js');
+    accountingApi.party.mockResolvedValueOnce({ summary: { outstanding: 12941, statementClosing: 5041 } });
+    const bill = await withPreviousBalance({ ...CASH, total: 1680, paidAmount: 0 });
+    expect(bill.previousBalance).toBe(3361);
+    expect(bill.currentBalance).toBe(5041);
+  });
+
   it('prints both rows once they are attached', async () => {
     const withIt = await withPreviousBalance(CASH);
     renderScreen(InvoiceDocument, { props: { invoice: withIt, copies: 1 } });
