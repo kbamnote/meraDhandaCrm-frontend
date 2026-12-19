@@ -1647,8 +1647,14 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     else if (range === 'custom') from = customFrom || null;
     const to = range === 'custom' ? (customTo || null) : null;
 
+    // The transaction feed includes offers, cancelled bills and unreceived
+    // purchase orders for reference. Only entries that affect the party's
+    // balance belong in the statement or its exports. Older feeds may omit
+    // countsToBalance, so explicitly exclude the non-financial sales kinds.
     // Oldest first — a running balance only reads correctly forwards.
     const list = [...(feed || [])]
+      .filter((r) => r.countsToBalance !== false && !r.voided
+        && !['quotation', 'proforma', 'challan'].includes(r.docType))
       .filter((r) => !from || (r.date && r.date >= from))
       .filter((r) => !to || (r.date && r.date <= to))
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
