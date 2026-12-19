@@ -85,13 +85,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('shows the existing statement closing balance in the party rail and receivable header', async () => {
+it('shows the statement closing balance without quotation values in the party rail and receivable header', async () => {
   const list = vi.spyOn(accountingApi, 'ledger').mockResolvedValue([
-    { clientId: 'c1', outstanding: 11261, statementClosing: 3361 },
+    { clientId: 'c1', outstanding: 11261, statementClosing: 11261 },
   ]);
   vi.spyOn(accountingApi, 'party').mockResolvedValue({
     party: { id: 'c1', name: 'Example Customer', openingBalance: 1173 },
-    summary: { outstanding: 11261, statementClosing: 3361, invoiced: 21688, paid: 11600 },
+    summary: { outstanding: 11261, statementClosing: 11261, invoiced: 21688, paid: 11600 },
     transactions: [
       { id: 'i1', docType: 'cash', collectionName: 'invoices', label: 'Cash Bill', number: 'BILL-1', amount: 21688, date: '2026-12-03' },
       { id: 'q1', docType: 'quotation', collectionName: 'invoices', label: 'Quotation', number: 'QT-011', amount: 1050, date: '2026-12-10', countsToBalance: false },
@@ -102,17 +102,41 @@ it('shows the existing statement closing balance in the party rail and receivabl
 
   renderScreen(Harness, { route: '/accounting/parties?party=c1&tab=ledger' });
   const quote = await screen.findByRole('link', { name: 'Open Quotation QT-011' });
-  expect(within(quote.closest('tr')).getByText('₹1,050')).toBeTruthy();
+  expect(quote.closest('tr').cells[5].textContent.trim()).toBe('-');
+  expect(quote.closest('tr').cells[6].textContent.trim()).toBe('-');
   expect(screen.getByRole('link', { name: 'Open Quotation QT-016' })).toBeTruthy();
   const rail = screen.getByRole('button', { name: /Example Customer/ });
-  expect(within(rail).getByTestId('rail-balance').textContent).toContain('₹3,361');
+  expect(within(rail).getByTestId('rail-balance').textContent).toContain('₹11,261');
   const header = screen.getByText(/Aapko milenge|You will get/i).parentElement;
-  expect(within(header).getByText('₹3,361')).toBeTruthy();
+  expect(within(header).getByText('₹11,261')).toBeTruthy();
   const receivable = screen.getByText('Total Receivable Amount').parentElement;
-  expect(within(receivable).getByText('₹3,361')).toBeTruthy();
+  expect(within(receivable).getByText('₹11,261')).toBeTruthy();
   const closing = screen.getByText('Closing Balance').closest('tr');
-  expect(within(closing).getByText('₹3,361')).toBeTruthy();
+  expect(within(closing).getByText('₹11,261')).toBeTruthy();
   expect(list).toHaveBeenCalledWith({ view: 'statement' });
+});
+
+it('keeps a fully paid customer settled even when a new quotation is created', async () => {
+  vi.spyOn(accountingApi, 'ledger').mockResolvedValue([{ clientId: 'c1', statementClosing: 0 }]);
+  vi.spyOn(accountingApi, 'party').mockResolvedValue({
+    party: { id: 'c1', name: 'Example Customer', openingBalance: 0 },
+    summary: { outstanding: 0, statementClosing: 0, invoiced: 10001, paid: 10001 },
+    transactions: [
+      { id: 'p1', docType: 'payment_in', collectionName: 'payments', label: 'Payment In', number: 'PAY-1', amount: 5001, date: '2026-03-19' },
+      { id: 'p2', docType: 'payment_in', collectionName: 'payments', label: 'Payment In', number: 'PAY-2', amount: 5000, date: '2026-04-16' },
+      { id: 'i1', docType: 'invoice', collectionName: 'invoices', label: 'Sales Invoice', number: 'INV-1', amount: 10001, date: '2026-07-23', status: 'paid', unpaid: 0 },
+      { id: 'q1', docType: 'quotation', collectionName: 'invoices', label: 'Quotation', number: 'QT-021', amount: 1392, date: '2026-12-19', countsToBalance: false },
+    ],
+  });
+  renderScreen(Harness, { route: '/accounting/parties?party=c1&tab=ledger' });
+  const quote = await screen.findByRole('link', { name: 'Open Quotation QT-021' });
+  const row = quote.closest('tr');
+  expect(row.cells[5].textContent.trim()).toBe('-');
+  expect(row.cells[6].textContent.trim()).toBe('-');
+  expect(row.cells[7].textContent.trim()).toBe('₹0');
+  expect(within(screen.getByText('Closing Balance').closest('tr')).getByText('₹0')).toBeTruthy();
+  expect(within(screen.getByRole('button', { name: /Example Customer/ })).getByTestId('rail-balance').textContent.trim()).toBe('₹0');
+  expect(screen.queryByText('Advance held', { exact: false })).toBeNull();
 });
 
 it('opens the selected receipt when its amount is clicked and Back restores the ledger date range', async () => {
