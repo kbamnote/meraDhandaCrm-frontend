@@ -75,6 +75,9 @@ const S = {
   thAccess: { en: 'Access', hi: 'एक्सेस', hinglish: 'Access', gu: 'એક્સેસ', mr: 'अॅक्सेस', mwr: 'एक्सेस' },
   hike: { en: '📈 Hike', hi: '📈 बढ़ोतरी', hinglish: '📈 Hike', gu: '📈 વધારો', mr: '📈 वाढ', mwr: '📈 बढ़ोतरी' },
   thHike: { en: 'Salary', hi: 'सैलरी', hinglish: 'Salary', gu: 'પગાર', mr: 'पगार', mwr: 'सैलरी' },
+  thTiming: { en: 'Timing', hi: 'टाइमिंग', hinglish: 'Timing', gu: 'ટાઇમિંગ', mr: 'वेळ', mwr: 'टाइमिंग' },
+  timing: { en: '⏰ Timing', hi: '⏰ टाइमिंग', hinglish: '⏰ Timing', gu: '⏰ ટાઇમિંગ', mr: '⏰ वेळ', mwr: '⏰ टाइमिंग' },
+  timingSaved: { en: 'Employee timing updated', hi: 'कर्मचारी टाइमिंग अपडेट हो गई', hinglish: 'Employee timing update ho gayi', gu: 'કર્મચારી ટાઇમિંગ અપડેટ થઈ', mr: 'कर्मचारी वेळ अपडेट झाली', mwr: 'कर्मचारी टाइमिंग अपडेट हो ग्यो' },
   manageAccess: { en: '🔧 Access', hi: '🔧 एक्सेस', hinglish: '🔧 Access', gu: '🔧 એક્સેસ', mr: '🔧 अॅक्सेस', mwr: '🔧 एक्सेस' },
   edit: { en: 'Edit', hi: 'एडिट', hinglish: 'Edit', gu: 'એડિટ', mr: 'एडिट', mwr: 'एडिट' },
   editUser: { en: 'Edit user', hi: 'यूज़र एडिट करें', hinglish: 'User edit karein', gu: 'યૂઝર એડિટ કરો', mr: 'युझर एडिट करा', mwr: 'यूज़र एडिट करो' },
@@ -332,6 +335,7 @@ export default function PermissionsPage() {
                 {canEdit && <th>{t('edit')}</th>}
                 {canEdit && <th>{t('thAccess')}</th>}
                 {canEdit && <th>{t('thHike')}</th>}
+                {canEdit && <th>{t('thTiming')}</th>}
                 {canEdit && <th>{t('remove')}</th>}
               </tr>
             </thead>
@@ -444,6 +448,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
   const [showAccess, setShowAccess] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showHike, setShowHike] = useState(false);
+  const [showTiming, setShowTiming] = useState(false);
 
   const badgeClass = ROLE_BADGE[u.role] || 'badge-blue';
 
@@ -520,6 +525,15 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
             {t('hike')}
           </button>
           {showHike && <SalaryHikeModal user={u} onClose={() => setShowHike(false)} />}
+        </td>
+      )}
+      {canEdit && (
+        <td>
+          <button className="btn btn-ghost btn-xs" onClick={() => setShowTiming(true)}
+            title={u.workTiming ? `In ${u.workTiming.startTime} · Late ${u.workTiming.lateTime} · Half-day ${u.workTiming.halfDayTime} · Out ${u.workTiming.endTime}` : undefined}>
+            {u.workTiming ? `⏰ ${u.workTiming.startTime}–${u.workTiming.endTime}` : t('timing')}
+          </button>
+          {showTiming && <TimingModal u={u} t={t} onClose={() => setShowTiming(false)} />}
         </td>
       )}
       {canEdit && (
@@ -807,6 +821,85 @@ function EditUserModal({ u, t, onClose, meId }) {
 
         <div className="flex gap-2 mt-2">
           <button type="submit" className="btn btn-primary flex-1" disabled={busy}>
+            {busy ? t('saving') : t('save')}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>
+        </div>
+      </form>
+    </div>,
+    document.body
+  );
+}
+
+function TimingModal({ u, t, onClose }) {
+  const wt = u.workTiming || {};
+  const [form, setForm] = useState({
+    startTime: wt.startTime || '10:00',
+    lateTime: wt.lateTime || '10:30',
+    halfDayTime: wt.halfDayTime || '13:00',
+    endTime: wt.endTime || '19:00',
+  });
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await authApi.updateUser(u.id, { workTiming: form });
+      showToast(t('timingSaved'), 'success');
+      onClose();
+    } catch (err) {
+      showToast(err.response?.data?.error || t('failed'), 'error');
+    } finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <form
+        className="card"
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 440, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}
+      >
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0 }}>⏰ Employee Timing — {u.name || u.email}</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="form-group">
+            <label>Coming Time *</label>
+            <input type="time" className="input" value={form.startTime}
+              onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} required />
+          </div>
+          <div className="form-group">
+            <label>Late Time *</label>
+            <input type="time" className="input" value={form.lateTime}
+              onChange={(e) => setForm((f) => ({ ...f, lateTime: e.target.value }))} required />
+          </div>
+          <div className="form-group">
+            <label>Half Day Time *</label>
+            <input type="time" className="input" value={form.halfDayTime}
+              onChange={(e) => setForm((f) => ({ ...f, halfDayTime: e.target.value }))} required />
+          </div>
+          <div className="form-group">
+            <label>Home Going Time *</label>
+            <input type="time" className="input" value={form.endTime}
+              onChange={(e) => setForm((f) => ({ ...f, endTime: e.target.value }))} required />
+          </div>
+        </div>
+
+        <div style={{ fontSize: 12, color: 'var(--text2)', background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px', marginTop: 4 }}>
+          • Punch-in after <b>Late Time</b> marks the day <b>Late</b>.<br />
+          • Punch-in at/after <b>Half Day Time</b> or punch-out before <b>Half Day Time</b> marks <b>Half Day</b> — Payroll automatically deducts <b>50% (half day)</b> salary.<br />
+          • <b>Home Going Time</b> sets the end-of-day punch-out reminder.
+        </div>
+
+        <div className="flex gap-2" style={{ marginTop: 14 }}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? t('saving') : t('save')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>
