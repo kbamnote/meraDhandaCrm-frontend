@@ -33,6 +33,8 @@ const S = {
   won:     { en: 'Won', hi: 'जीते', hinglish: 'Won', gu: 'જીત્યા', mr: 'जिंकले', mwr: 'जीत्या' },
   lost:    { en: 'Lost', hi: 'हारे', hinglish: 'Lost', gu: 'હાર્યા', mr: 'हरले', mwr: 'हार्या' },
   pending: { en: 'Pending', hi: 'पेंडिंग', hinglish: 'Pending', gu: 'પેન્ડિંગ', mr: 'प्रलंबित', mwr: 'पेंडिंग' },
+  deptTitle: { en: '🏢 Department-wise Detailed Analytics', hi: '🏢 विभाग अनुसार विस्तृत एनालिटिक्स', hinglish: '🏢 Department-wise Detailed Analytics', gu: '🏢 વિભાગ મુજબ વિગતવાર એનાલિટિક્સ', mr: '🏢 विभागनिहाय सविस्तर अॅनालिटिक्स', mwr: '🏢 विभाग अनुसार विस्तृत एनालिटिक्स' },
+  allDepts: { en: 'All Departments', hi: 'सभी विभाग', hinglish: 'All Departments', gu: 'બધા વિભાગો', mr: 'सर्व विभाग', mwr: 'सगळा विभाग' },
   noData:  { en: 'No data in this period.', hi: 'इस अवधि में डेटा नहीं।', hinglish: 'Is period mein data nahi.', gu: 'આ સમયગાળામાં ડેટા નથી.', mr: 'या कालावधीत डेटा नाही.', mwr: 'इण अवधि मांय डेटा कोनी।' },
 };
 
@@ -43,6 +45,7 @@ export default function AnalyticsPage() {
   const fy = currentFY();
   const [range, setRange] = useState('fy');
   const [data, setData] = useState(null);
+  const [selectedDept, setSelectedDept] = useState('');
 
   useEffect(() => {
     const params = range === 'fy' ? { from: fy.from, to: fy.to } : {};
@@ -107,8 +110,195 @@ export default function AnalyticsPage() {
               <Bar label={t('pending')} value={data.salesFunnel.pending} max={data.salesFunnel.total} color="#F59E0B" />
             </div>
           </div>
+
+          <DepartmentAnalyticsSection
+            departments={data.departments || []}
+            selectedDept={selectedDept}
+            onSelectDept={setSelectedDept}
+            title={t('deptTitle')}
+            allLabel={t('allDepts')}
+          />
         </>
       )}
+    </div>
+  );
+}
+
+function DepartmentAnalyticsSection({ departments, selectedDept, onSelectDept, title, allLabel }) {
+  const activeDept = departments.find((d) => d.department === selectedDept) || null;
+  const thStyle = (right = false) => ({
+    padding: '8px 10px',
+    fontSize: 11.5,
+    fontWeight: 700,
+    color: 'var(--text2)',
+    background: 'var(--surface2, #f8fafc)',
+    borderBottom: '1px solid var(--border)',
+    borderRight: '1px solid var(--border)',
+    textAlign: right ? 'right' : 'left',
+  });
+  const tdStyle = (right = false) => ({
+    padding: '8px 10px',
+    fontSize: 12.5,
+    borderBottom: '1px solid var(--border)',
+    borderRight: '1px solid var(--border)',
+    textAlign: right ? 'right' : 'left',
+    wordBreak: 'break-word',
+  });
+
+  return (
+    <div style={{ marginTop: 20 }}>
+      <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{title} ({departments.length})</h3>
+        <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => onSelectDept('')}
+            style={{
+              background: !selectedDept ? RUST : 'var(--surface2)',
+              color: !selectedDept ? '#fff' : 'var(--text2)',
+              border: 'none',
+              borderRadius: 12,
+            }}
+          >
+            {allLabel} ({departments.length})
+          </button>
+          {departments.map((d) => (
+            <button
+              key={d.department}
+              type="button"
+              className="btn btn-xs"
+              onClick={() => onSelectDept(d.department === selectedDept ? '' : d.department)}
+              style={{
+                background: selectedDept === d.department ? RUST : 'var(--surface2)',
+                color: selectedDept === d.department ? '#fff' : 'var(--text2)',
+                border: 'none',
+                borderRadius: 12,
+              }}
+            >
+              {d.department} ({d.staffCount})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* All Departments Summary Table */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+          <thead>
+            <tr>
+              <th style={thStyle()}>Department</th>
+              <th style={thStyle(true)}>Staff</th>
+              <th style={thStyle()}>Attendance (P / L / HD)</th>
+              <th style={thStyle()}>Daily Tasks (Done / Total)</th>
+              <th style={thStyle(true)}>Task %</th>
+              <th style={thStyle(true)}>Overdue</th>
+              <th style={thStyle(true)}>Reports</th>
+              <th style={thStyle()}>Jobs (Deliv / Total)</th>
+              <th style={thStyle()}>Leads (Won / Total)</th>
+              <th style={{ ...thStyle(true), borderRight: 'none' }}>Rating</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!departments.length ? (
+              <tr><td colSpan={10} style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>No departments found.</td></tr>
+            ) : departments.map((d) => {
+              const isSelected = selectedDept === d.department;
+              return (
+                <tr
+                  key={d.department}
+                  onClick={() => onSelectDept(isSelected ? '' : d.department)}
+                  style={{ cursor: 'pointer', background: isSelected ? 'rgba(192,86,33,.06)' : undefined }}
+                >
+                  <td style={{ ...tdStyle(), fontWeight: 700 }}>{d.department}</td>
+                  <td style={tdStyle(true)}>{d.staffCount}</td>
+                  <td style={tdStyle()}>
+                    <span style={{ color: 'var(--green)' }}>{d.presentDays}P</span>
+                    {' / '}
+                    <span style={{ color: 'var(--amber)' }}>{d.lateDays}L</span>
+                    {' / '}
+                    <span style={{ color: 'var(--red)' }}>{d.halfDays}HD</span>
+                  </td>
+                  <td style={tdStyle()}>{d.tasksCompleted} / {d.tasksTotal}</td>
+                  <td style={{ ...tdStyle(true), fontWeight: 700 }}>
+                    <span className={`badge ${d.taskCompletionPct >= 80 ? 'badge-green' : d.taskCompletionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
+                      {d.taskCompletionPct}%
+                    </span>
+                  </td>
+                  <td style={{ ...tdStyle(true), color: d.tasksOverdue > 0 ? 'var(--red)' : 'inherit', fontWeight: d.tasksOverdue > 0 ? 700 : 400 }}>
+                    {d.tasksOverdue}
+                  </td>
+                  <td style={tdStyle(true)}>{d.dailyReportsSubmitted}</td>
+                  <td style={tdStyle()}>{d.jobsDelivered} / {d.jobsTotal}</td>
+                  <td style={tdStyle()}>{d.leadsWon} / {d.leadsTotal}</td>
+                  <td style={{ ...tdStyle(true), borderRight: 'none' }}>{d.avgQualityRating ? `⭐ ${d.avgQualityRating}` : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Selected Department Detail + Team Breakdown */}
+      {(activeDept ? [activeDept] : departments).map((d) => (
+        <div key={d.department} className="card" style={{ padding: 14, marginBottom: 12 }}>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>🏢 {d.department} — Detailed Breakdown</div>
+            <div style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <span>👥 Staff: <b>{d.staffCount}</b></span>
+              <span>✅ Tasks: <b>{d.tasksCompleted}/{d.tasksTotal}</b> ({d.taskCompletionPct}%)</span>
+              <span>⏱ Time Spent: <b>{d.totalTaskMinutes ? `${d.totalTaskMinutes} min` : '—'}</b></span>
+              <span>📝 Reports: <b>{d.dailyReportsSubmitted}</b></span>
+              <span>📦 Jobs: <b>{d.jobsDelivered}/{d.jobsTotal}</b> delivered</span>
+              <span>💼 Leads: <b>{d.leadsWon}/{d.leadsTotal}</b> won ({d.conversionPct}%)</span>
+            </div>
+          </div>
+          {!d.employees || !d.employees.length ? (
+            <div style={{ fontSize: 12.5, color: 'var(--text3)', padding: '6px 0' }}>No employees assigned to this department yet.</div>
+          ) : (
+            <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle()}>Employee</th>
+                    <th style={thStyle()}>Role</th>
+                    <th style={thStyle()}>Attendance (P / L / HD)</th>
+                    <th style={thStyle()}>Tasks (Done / Total)</th>
+                    <th style={thStyle(true)}>Completion</th>
+                    <th style={thStyle(true)}>Overdue</th>
+                    <th style={thStyle(true)}>Reports</th>
+                    <th style={{ ...thStyle(true), borderRight: 'none' }}>Avg Rating</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.employees.map((e) => (
+                    <tr key={e.userId}>
+                      <td style={{ ...tdStyle(), fontWeight: 600 }}>{e.name}</td>
+                      <td style={{ ...tdStyle(), color: 'var(--text2)' }}>{e.role}</td>
+                      <td style={tdStyle()}>
+                        <span style={{ color: 'var(--green)' }}>{e.presentDays}P</span>
+                        {' / '}
+                        <span style={{ color: 'var(--amber)' }}>{e.lateDays}L</span>
+                        {' / '}
+                        <span style={{ color: 'var(--red)' }}>{e.halfDays}HD</span>
+                      </td>
+                      <td style={tdStyle()}>{e.tasksCompleted} / {e.tasksTotal}</td>
+                      <td style={tdStyle(true)}>
+                        <span className={`badge ${e.taskCompletionPct >= 80 ? 'badge-green' : e.taskCompletionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
+                          {e.taskCompletionPct}%
+                        </span>
+                      </td>
+                      <td style={{ ...tdStyle(true), color: e.tasksOverdue > 0 ? 'var(--red)' : 'inherit' }}>{e.tasksOverdue}</td>
+                      <td style={tdStyle(true)}>{e.reportsSubmitted}</td>
+                      <td style={{ ...tdStyle(true), borderRight: 'none' }}>{e.avgQualityRating ? `⭐ ${e.avgQualityRating}` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
