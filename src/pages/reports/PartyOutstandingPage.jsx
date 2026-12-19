@@ -57,7 +57,7 @@ export default function PartyOutstandingPage() {
     const a = onValue(ref(db, 'mpw/clients'), (s) => setClients(s.val() || {}));
     const b = onValue(ref(db, 'mpw/vendors'), (s) => setVendors(s.val() || {}));
     Promise.all([
-      accountingApi.ledger().catch(() => []),
+      accountingApi.ledger({ view: 'statement' }).catch(() => []),
       accountingApi.vendorLedger().catch(() => []),
       accountingApi.partyGroups().catch(() => []),
     ])
@@ -89,11 +89,11 @@ export default function PartyOutstandingPage() {
       if (c.archived) continue;
       const name = partyName(c);
       const hit = byId.get(id);
-      if (kind !== 'all' && !hit?.byKind?.[kind]) continue;
+      if (kind !== 'all' && !(hit?.billKinds?.includes(kind) ?? Boolean(hit?.byKind?.[kind]))) continue;
       out.push({
         id, type: 'client', name, phone: partyPhone(c),
         category: groupLabel(c.accountGroup),
-        net: R2(hit?.outstanding),
+        net: R2(hit?.statementClosing ?? hit?.outstanding),
       });
     }
 
