@@ -353,7 +353,7 @@ export default function PartiesPage() {
   const [balanceRevision, setBalanceRevision] = useState(0);
 
   const refreshBalances = useCallback(() => {
-    accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
+    accountingApi.ledger({ view: 'statement' }).then(setClientLedger).catch(() => setClientLedger([]));
     accountingApi.vendorLedger().then(setVendorLedger).catch(() => setVendorLedger([]));
     setBalanceRevision((n) => n + 1);
   }, []);
@@ -387,7 +387,7 @@ export default function PartiesPage() {
 
   const clientOut = useMemo(() => {
     const m = {};
-    clientLedger.forEach((r) => { if (r.clientId) m[r.clientId] = r.outstanding; });
+    clientLedger.forEach((r) => { if (r.clientId) m[r.clientId] = r.statementClosing ?? r.outstanding; });
     return m;
   }, [clientLedger]);
 
@@ -767,7 +767,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
   const p = data?.party;
   const sum = data?.summary;
   const isClient = party.type === 'client';
-  const balance = sum ? sum.outstanding : 0;
+  const balance = sum ? (isClient ? (sum.statementClosing ?? sum.outstanding) : sum.outstanding) : 0;
 
   /**
    * Delete, or retire.

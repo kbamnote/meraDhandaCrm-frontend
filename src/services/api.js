@@ -586,7 +586,7 @@ export const accountingApi = {
   // Public (no-auth) payment-page lookup — returns { valid, invoice, seller, items }.
   publicPay:     (token)    => api.get(`/public/pay/${token}`).then(r => r.data),
   alerts:        ()         => api.get('/accounting/alerts').then(r => r.data),
-  ledger:        ()         => api.get('/accounting/ledger').then(r => r.data),
+  ledger:        (params)   => api.get('/accounting/ledger', { params }).then(r => r.data),
   // The supplier side of the same figure: purchases less what has been paid.
   vendorLedger:  ()         => api.get('/accounting/vendor-ledger').then(r => r.data),
   pnl:           (params)   => api.get('/accounting/pnl', { params }).then(r => r.data),
