@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ref, onValue, db } from '../services/realtime';
-import { authApi } from '../services/api';
+import { authApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT, useLang } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
@@ -78,6 +78,9 @@ const S = {
   thTiming: { en: 'Timing', hi: 'टाइमिंग', hinglish: 'Timing', gu: 'ટાઇમિંગ', mr: 'वेळ', mwr: 'टाइमिंग' },
   timing: { en: '⏰ Timing', hi: '⏰ टाइमिंग', hinglish: '⏰ Timing', gu: '⏰ ટાઇમિંગ', mr: '⏰ वेळ', mwr: '⏰ टाइमिंग' },
   timingSaved: { en: 'Employee timing updated', hi: 'कर्मचारी टाइमिंग अपडेट हो गई', hinglish: 'Employee timing update ho gayi', gu: 'કર્મચારી ટાઇમિંગ અપડેટ થઈ', mr: 'कर्मचारी वेळ अपडेट झाली', mwr: 'कर्मचारी टाइमिंग अपडेट हो ग्यो' },
+  thDocs: { en: 'Docs', hi: 'डॉक्यूमेंट्स', hinglish: 'Docs', gu: 'ડોક્યુમેન્ટ્સ', mr: 'कागदपत्रे', mwr: 'कागजात' },
+  docs: { en: '📄 Docs', hi: '📄 डॉक्स', hinglish: '📄 Docs', gu: '📄 ડોક્સ', mr: '📄 डॉक्स', mwr: '📄 डॉक्स' },
+  docsSaved: { en: 'Documents updated', hi: 'डॉक्यूमेंट्स अपडेट हो गए', hinglish: 'Documents update ho gaye', gu: 'ડોક્યુમેન્ટ્સ અપડેટ થયા', mr: 'कागदपत्रे अपडेट झाली', mwr: 'कागजात अपडेट हो ग्या' },
   manageAccess: { en: '🔧 Access', hi: '🔧 एक्सेस', hinglish: '🔧 Access', gu: '🔧 એક્સેસ', mr: '🔧 अॅक्सेस', mwr: '🔧 एक्सेस' },
   edit: { en: 'Edit', hi: 'एडिट', hinglish: 'Edit', gu: 'એડિટ', mr: 'एडिट', mwr: 'एडिट' },
   editUser: { en: 'Edit user', hi: 'यूज़र एडिट करें', hinglish: 'User edit karein', gu: 'યૂઝર એડિટ કરો', mr: 'युझर एडिट करा', mwr: 'यूज़र एडिट करो' },
@@ -336,6 +339,7 @@ export default function PermissionsPage() {
                 {canEdit && <th>{t('thAccess')}</th>}
                 {canEdit && <th>{t('thHike')}</th>}
                 {canEdit && <th>{t('thTiming')}</th>}
+                {canEdit && <th>{t('thDocs')}</th>}
                 {canEdit && <th>{t('remove')}</th>}
               </tr>
             </thead>
@@ -449,6 +453,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
   const [showEdit, setShowEdit] = useState(false);
   const [showHike, setShowHike] = useState(false);
   const [showTiming, setShowTiming] = useState(false);
+  const [showDocs, setShowDocs] = useState(false);
 
   const badgeClass = ROLE_BADGE[u.role] || 'badge-blue';
 
@@ -534,6 +539,14 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
             {u.workTiming ? `⏰ ${u.workTiming.startTime}–${u.workTiming.endTime}` : t('timing')}
           </button>
           {showTiming && <TimingModal u={u} t={t} onClose={() => setShowTiming(false)} />}
+        </td>
+      )}
+      {canEdit && (
+        <td>
+          <button className="btn btn-ghost btn-xs" onClick={() => setShowDocs(true)}>
+            {Array.isArray(u.documents) && u.documents.length > 0 ? `${t('docs')} (${u.documents.length})` : t('docs')}
+          </button>
+          {showDocs && <DocumentsModal u={u} t={t} onClose={() => setShowDocs(false)} />}
         </td>
       )}
       {canEdit && (
@@ -905,6 +918,134 @@ function TimingModal({ u, t, onClose }) {
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>
         </div>
       </form>
+    </div>,
+    document.body
+  );
+}
+
+const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Resume / CV', 'Offer Letter', 'Bank Passbook', 'Photo / ID', 'Other'];
+
+function DocumentsModal({ u, t, onClose }) {
+  const [docs, setDocs] = useState(Array.isArray(u.documents) ? u.documents : []);
+  const [docType, setDocType] = useState('Aadhaar Card');
+  const [label, setLabel] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const persistDocs = async (nextDocs) => {
+    await authApi.updateUser(u.id, { documents: nextDocs });
+    setDocs(nextDocs);
+    showToast(t('docsSaved'), 'success');
+  };
+
+  const handleFile = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await uploadApi.upload(file);
+      if (!res?.url) throw new Error('Upload failed');
+      const nextDocs = [
+        ...docs,
+        {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          docType,
+          name: label.trim() || file.name,
+          url: res.url,
+          type: file.type || '',
+          size: file.size || 0,
+          uploadedAt: Date.now(),
+        },
+      ];
+      await persistDocs(nextDocs);
+      setLabel('');
+    } catch (err) {
+      showToast(err?.response?.data?.error || err?.message || t('failed'), 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeDoc = async (docId) => {
+    if (!window.confirm('Delete this document?')) return;
+    setUploading(true);
+    try {
+      await persistDocs(docs.filter((d) => d.id !== docId));
+    } catch (err) {
+      showToast(err?.response?.data?.error || t('failed'), 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="card"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 540, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}
+      >
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 style={{ margin: 0 }}>📄 Employee Documents — {u.name || u.email}</h3>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
+        </div>
+
+        {/* Upload New Document */}
+        <div style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface2, #f8fafc)', marginBottom: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label>Document Type</label>
+              <select className="input" value={docType} onChange={(e) => setDocType(e.target.value)} disabled={uploading}>
+                {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
+              </select>
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label>Document Name (optional)</label>
+              <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Defaults to filename" disabled={uploading} />
+            </div>
+          </div>
+          <label className="btn btn-primary btn-sm" style={{ display: 'inline-block', cursor: uploading ? 'wait' : 'pointer' }}>
+            {uploading ? 'Uploading…' : '📎 Choose & Upload Document'}
+            <input type="file" accept="image/*,.pdf,.doc,.docx" style={{ display: 'none' }} disabled={uploading} onChange={handleFile} />
+          </label>
+        </div>
+
+        {/* Uploaded Documents List */}
+        {!docs.length ? (
+          <div style={{ textAlign: 'center', padding: 20, color: 'var(--text3)', fontSize: 13 }}>
+            No documents uploaded yet.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {docs.map((d) => (
+              <div key={d.id} className="flex items-center justify-between" style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, gap: 8 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>
+                    <span className="badge badge-blue" style={{ marginRight: 6 }}>{d.docType || 'Other'}</span>
+                    {d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString('en-IN') : ''}
+                  </div>
+                </div>
+                <div className="flex" style={{ gap: 6 }}>
+                  <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}>
+                    👁 View
+                  </a>
+                  <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} disabled={uploading} onClick={() => removeDoc(d.id)}>
+                    🗑
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end" style={{ marginTop: 14 }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+        </div>
+      </div>
     </div>,
     document.body
   );
