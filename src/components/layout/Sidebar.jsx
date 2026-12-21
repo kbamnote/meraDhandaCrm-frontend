@@ -226,6 +226,7 @@ const SECTIONS = [
       { to: '/expenses',         label: '🧾 Expenses',         legacy: 'page-expenses' },
       { to: '/purchase-orders',  label: '📦 Purchase Orders',  legacy: 'page-purchase-orders' },
       { to: '/accounting/purchases', label: '📦 Purchase Invoices',     legacy: 'page-accounting-purchases' },
+      { to: '/accounting/purchase-returns', label: '↩️ Purchase Return', legacy: 'page-accounting-purchase-returns' },
       // The one Reports entry. Everything — the GST registers, the six ledger
       // reports that used to sit at /accounting/reports, and the rest — is
       // reached from this directory, so there is a single place to look and no

@@ -610,6 +610,12 @@ export const accountingApi = {
   creditNoteReturnable: (invoiceId)         => api.get(`/accounting/credit-note/returnable/${invoiceId}`).then(r => r.data),
   creditNoteStatus:     (id, status, reason)=> api.patch(`/accounting/credit-note/${id}/status`, { status, reason }).then(r => r.data),
   creditNoteRefund:     (id, body)          => api.post(`/accounting/credit-note/${id}/refund`, body).then(r => r.data),
+  purchaseReturns:      (params)            => api.get('/accounting/purchase-returns', { params }).then(r => r.data),
+  purchaseReturnReturnable: (purchaseId)    => api.get(`/accounting/purchase-return/returnable/${purchaseId}`).then(r => r.data),
+  purchaseReturn:       (body)              => api.post('/accounting/purchase-return', body).then(r => r.data),
+  updatePurchaseReturn: (id, body)          => api.put(`/accounting/purchase-return/${id}`, body).then(r => r.data),
+  purchaseReturnStatus: (id, status, reason)=> api.patch(`/accounting/purchase-return/${id}/status`, { status, reason }).then(r => r.data),
+  deletePurchaseReturn: (id)                => api.delete(`/accounting/purchase-return/${id}`).then(r => r.data),
   debitNote:     (body)     => api.post('/accounting/debit-note', body).then(r => r.data),
   debitNotes:    ()         => api.get('/accounting/debit-notes').then(r => r.data),
   // Expenses CRUD

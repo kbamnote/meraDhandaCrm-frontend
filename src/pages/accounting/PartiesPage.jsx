@@ -908,6 +908,11 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
               </>
             ) : (
               <>
+                <button className="btn btn-sm" data-testid="party-purchase-return"
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'purchase_return' })}
+                  style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
+                 ↩️ Purchase Return
+                </button>
                 <button className="btn btn-ghost btn-sm" data-testid="party-create-purchase-order"
                   onClick={() => setOrdering(true)}>
                  <Icon name="FilePenLine" />  {t('createPurchaseOrder')}
@@ -945,6 +950,9 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             )}
             {!isClient && sum.received > 0 && (
               <Tile label={t('recvdFromParty')} value={inr(sum.received)} color="var(--blue, #2563EB)" />
+            )}
+            {!isClient && sum.purchaseReturned > 0 && (
+              <Tile label="Purchase Returns" value={inr(sum.purchaseReturned)} />
             )}
             {isClient && (() => {
               const srTotal = round2((data?.transactions || []).filter((r) => r.docType === 'sales_return').reduce((s, r) => s + (Number(r.amount) || 0), 0));
@@ -1099,6 +1107,9 @@ export const txnTarget = (r) => {
       ? `/accounting/sales-returns?view=${encodeURIComponent(r.id)}`
       : `/accounting/credit-notes?view=${encodeURIComponent(r.id)}`;
   }
+  if (r.collectionName === 'purchaseReturns') {
+    return `/accounting/purchase-returns?view=${encodeURIComponent(r.id)}`;
+  }
   return null;
 };
 
@@ -1145,7 +1156,7 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
    * notes are corrections to a bill, so they are undone where they were
    * raised.
    */
-  const canDelete = (r) => !!party && ['invoices', 'payments', 'creditNotes'].includes(r.collectionName);
+  const canDelete = (r) => !!party && ['invoices', 'payments', 'creditNotes', 'purchaseReturns'].includes(r.collectionName);
 
   /**
    * A proforma or quotation that has not become a bill yet.
@@ -1196,23 +1207,27 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
   const removeTxn = async (r) => {
     const isInvoice = r.collectionName === 'invoices';
     const isCreditNote = r.collectionName === 'creditNotes';
+    const isPurchaseReturn = r.collectionName === 'purchaseReturns';
     const isSalesReturn = isCreditNote && r.docType === 'sales_return';
     const what = isInvoice
       ? `invoice ${r.number || ''}`.trim()
-      : isCreditNote
-        ? `${isSalesReturn ? 'sales return' : 'credit note'} ${r.number || ''}`.trim()
-        : `payment of ${inr(r.amount)}`;
+      : isPurchaseReturn
+        ? `purchase return ${r.number || ''}`.trim()
+        : isCreditNote
+          ? `${isSalesReturn ? 'sales return' : 'credit note'} ${r.number || ''}`.trim()
+          : `payment of ${inr(r.amount)}`;
     const note = isInvoice
       // unwindInvoice puts the stock back and reverses the ledger.
       ? '\n\nAny stock it consumed goes back and its ledger entries are reversed.'
-      : isCreditNote
-        ? '\n\nIts ledger entries and any restocked inventory will be reversed.'
+      : (isCreditNote || isPurchaseReturn)
+        ? '\n\nIts ledger entries and any stock movements will be reversed.'
         : '\n\nThe bill it settled gets its balance back and may stop showing as paid.';
     if (!window.confirm(`Delete this ${what}?${note}\n\nThis cannot be undone.`)) return;
 
     setBusyId(r.id);
     try {
       if (isInvoice) await accountingApi.deleteInvoice(r.id);
+      else if (isPurchaseReturn) await accountingApi.deletePurchaseReturn(r.id);
       else if (isCreditNote) await accountingApi.deleteCreditNote(r.id);
       else await accountingApi.undoPayment(r.id);
       showToast('Deleted', 'success');
@@ -1234,6 +1249,7 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
     return [
       ['invoice', 'Sales'],
       ['purchase_order', 'Purchase'],
+      ['purchase_return', 'Purchase Return'],
       ['payment_in', 'Payment In'],
       ['payment_out', 'Payment Out'],
       ['quotation', 'Quotation'],
@@ -1430,9 +1446,11 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                     <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-delete"
                       title={r.collectionName === 'invoices'
                         ? 'Delete this invoice'
-                        : r.collectionName === 'creditNotes'
-                          ? (r.docType === 'sales_return' ? 'Delete this sales return' : 'Delete this credit note')
-                          : 'Delete this payment'}
+                        : r.collectionName === 'purchaseReturns'
+                          ? 'Delete this purchase return'
+                          : r.collectionName === 'creditNotes'
+                            ? (r.docType === 'sales_return' ? 'Delete this sales return' : 'Delete this credit note')
+                            : 'Delete this payment'}
                       disabled={busyId === r.id}
                       onClick={(e) => { e.stopPropagation(); removeTxn(r); }}
                       onKeyDown={(e) => e.stopPropagation()}

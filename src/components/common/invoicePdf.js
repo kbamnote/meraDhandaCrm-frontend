@@ -123,7 +123,7 @@ function companyBlock(v, images) {
 
 function metaTable(v) {
   const { inv } = v;
-  const isReturnOrCredit = inv.type === 'sales_return' || inv.type === 'credit_note';
+  const isReturnOrCredit = inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return';
   const noLbl = inv.type === 'credit_note' ? 'Credit Note No.' : 'Return No.';
   const dtLbl = inv.type === 'credit_note' ? 'Credit Note Date' : 'Return Date';
   const body = isReturnOrCredit
@@ -191,7 +191,7 @@ function partyTable(v) {
     table: {
       widths: ['50%', '50%'],
       body: [
-        [th((inv.type === 'sales_return' || inv.type === 'credit_note') ? 'PARTY NAME' : 'BILL TO', { alignment: 'left' }), th((inv.type === 'sales_return' || inv.type === 'credit_note') ? 'SHIP FROM' : 'SHIP TO', { alignment: 'left' })],
+        [th(inv.type === 'purchase_return' ? 'SUPPLIER NAME' : (inv.type === 'sales_return' || inv.type === 'credit_note') ? 'PARTY NAME' : 'BILL TO', { alignment: 'left' }), th(inv.type === 'purchase_return' ? 'SHIP TO' : (inv.type === 'sales_return' || inv.type === 'credit_note') ? 'SHIP FROM' : 'SHIP TO', { alignment: 'left' })],
         [{ stack: billTo }, { stack: shipTo }],
       ],
     },

@@ -87,6 +87,8 @@ export const PERM_OF = {
   // and the route guard hid the page.
   '/accounting/items': ['products', 'inventory'],
   '/accounting/credit-notes': 'invoices',
+  '/accounting/sales-returns': 'invoices',
+  '/accounting/purchase-returns': 'purchases',
   '/accounting/debit-notes': 'invoices',
   '/accounting/challans': 'invoices',
   '/accounting/recurring': 'invoices',

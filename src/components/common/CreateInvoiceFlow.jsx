@@ -170,6 +170,7 @@ const DOC_TYPES = [
   { value: 'challan', label: 'Delivery Challan' },
   { value: 'sales_return', label: 'Sales Return' },
   { value: 'credit_note', label: 'Credit Note' },
+  { value: 'purchase_return', label: 'Purchase Return' },
 ];
 const GST_RATES = ['0', '5', '12', '18', '28'];
 
@@ -602,22 +603,26 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   const [defaults, setDefaults] = useState(null); // GET /invoice-defaults result
   const isSalesReturn = type === 'sales_return';
   const isCreditNote = type === 'credit_note';
-  const isReturnOrCredit = isSalesReturn || isCreditNote;
+  const isPurchaseReturn = type === 'purchase_return';
+  const isReturnOrCredit = isSalesReturn || isCreditNote || isPurchaseReturn;
   const [sourceInvoices, setSourceInvoices] = useState([]);
-  const [returnInvoiceId, setReturnInvoiceId] = useState(() => invoice?.invoiceId || '');
+  const [returnInvoiceId, setReturnInvoiceId] = useState(() => invoice?.invoiceId || invoice?.purchaseId || '');
 
   useEffect(() => {
     if (!isReturnOrCredit) return undefined;
-    const unsub = onValue(ref(db, 'mpw/invoices'), (snap) => {
+    const path = isPurchaseReturn ? 'mpw/purchaseOrders' : 'mpw/invoices';
+    const unsub = onValue(ref(db, path), (snap) => {
       const raw = snap.val() || {};
       const list = Object.entries(raw)
         .map(([id, v]) => ({ id, ...v }))
-        .filter((i) => !['proforma', 'quotation', 'challan'].includes(i.type) && i.status !== 'void' && !i.voided)
+        .filter((i) => (isPurchaseReturn
+          ? String(i.status || '').toLowerCase() === 'received'
+          : (!['proforma', 'quotation', 'challan'].includes(i.type) && i.status !== 'void' && !i.voided)))
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       setSourceInvoices(list);
     });
     return () => unsub();
-  }, [isReturnOrCredit]);
+  }, [isReturnOrCredit, isPurchaseReturn]);
 
   const pickSourceInvoice = async (id) => {
     setReturnInvoiceId(id);
@@ -625,19 +630,22 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
     let full = sourceInvoices.find((x) => x.id === id) || null;
     try {
       const [fetched, retInfo] = await Promise.all([
-        dbApi.get('invoices', id),
-        accountingApi.creditNoteReturnable(id).catch(() => null),
+        dbApi.get(isPurchaseReturn ? 'purchaseOrders' : 'invoices', id),
+        (isPurchaseReturn
+          ? accountingApi.purchaseReturnReturnable(id)
+          : accountingApi.creditNoteReturnable(id)
+        ).catch(() => null),
       ]);
       if (fetched) full = { ...full, ...fetched, id };
       if (!full) return;
       const remList = Array.isArray(retInfo?.items) ? retInfo.items : [];
       setParty((p) => ({
         ...p,
-        clientId: full.clientId || null,
-        clientName: full.clientName || '',
-        clientPhone: full.clientPhone || '',
-        clientAddress: full.clientAddress || '',
-        gstNo: full.clientGstNo || '',
+        clientId: (isPurchaseReturn ? full.vendorId : full.clientId) || null,
+        clientName: (isPurchaseReturn ? full.vendorName : full.clientName) || '',
+        clientPhone: (isPurchaseReturn ? full.vendorPhone : full.clientPhone) || '',
+        clientAddress: (isPurchaseReturn ? full.vendorAddress : full.clientAddress) || '',
+        gstNo: (isPurchaseReturn ? full.vendorGstNo : full.clientGstNo) || '',
         clientPan: full.clientPan || '',
         shipDifferent: !!(full.shipToName || full.shipToAddress),
         shipToName: full.shipToName || '',
@@ -647,7 +655,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       setForm((f) => ({
         ...f,
         placeOfSupply: full.placeOfSupply || f.placeOfSupply,
-        poNumber: full.poNumber || full.invoiceNo || f.poNumber,
+        poNumber: full.poNumber || full.purchaseNo || full.invoiceNo || f.poNumber,
         approvedBy: full.approvedBy || f.approvedBy,
         salesPerson: full.salesPerson || f.salesPerson,
         deliveryType: full.deliveryType || f.deliveryType,
@@ -1109,25 +1117,47 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       };
       if (isReturnOrCredit) {
         if (!returnInvoiceId) {
-          showToast('Please select the original Sales Invoice / Bill', 'error');
+          showToast(`Please select the original ${isPurchaseReturn ? 'Purchase Invoice / Bill' : 'Sales Invoice / Bill'}`, 'error');
           setBusy(false);
+          return;
+        }
+        const itemsPayload = billed.map((it) => ({
+          name: it.name,
+          hsn: it.hsn,
+          qty: Number(it.qty),
+          rate: Number(it.rate),
+          unit: it.unit || null,
+          taxRate: effectiveRate(it, billGst),
+          itemId: it.itemId || null,
+          condition: it.condition || 'good',
+        }));
+        const extraSum = round2(charges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0));
+        if (isPurchaseReturn) {
+          const payload = {
+            purchaseId: returnInvoiceId,
+            status: isEdit ? (invoice.status || 'confirmed') : 'confirmed',
+            items: itemsPayload,
+            additionalCharges: extraSum,
+            total: totals.total,
+            referenceNo: form.poNumber || null,
+            reason: form.notes || 'Purchase Return',
+            notes: form.notes || null,
+            date: form.date,
+          };
+          const pr = isEdit && invoice?.id
+            ? await accountingApi.updatePurchaseReturn(invoice.id, payload)
+            : await accountingApi.purchaseReturn(payload);
+          showToast(`${pr.returnNo || 'Purchase Return'} ${isEdit ? 'updated' : 'created'}`, 'success');
+          onCreated?.(pr);
+          onClose();
           return;
         }
         const payload = {
           invoiceId: returnInvoiceId,
           kind: isSalesReturn ? 'sales_return' : 'credit_note',
           status: isEdit ? (invoice.status || 'confirmed') : 'confirmed',
-          items: billed.map((it) => ({
-            name: it.name,
-            hsn: it.hsn,
-            qty: Number(it.qty),
-            rate: Number(it.rate),
-            unit: it.unit || null,
-            taxRate: effectiveRate(it, billGst),
-            itemId: it.itemId || null,
-            condition: it.condition || 'good',
-          })),
-          additionalCharges: round2(charges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0)),
+          items: itemsPayload,
+          additionalCharges: extraSum,
           total: totals.total,
           referenceNo: form.poNumber || null,
           reason: form.notes || (isSalesReturn ? 'Sales Return' : 'Credit Note'),
@@ -1184,8 +1214,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
             {isEdit
-              ? `${isSalesReturn ? 'Edit Sales Return' : isCreditNote ? 'Edit Credit Note' : 'Edit Invoice'} ${invoice.invoiceNo || ''}`
-              : (isSalesReturn ? '↩️ Create Sales Return' : isCreditNote ? '📝 Create Credit Note' : 'Create Sales Invoice')}
+              ? `${isSalesReturn ? 'Edit Sales Return' : isPurchaseReturn ? 'Edit Purchase Return' : isCreditNote ? 'Edit Credit Note' : 'Edit Invoice'} ${invoice.invoiceNo || ''}`
+              : (isSalesReturn ? '↩️ Create Sales Return' : isPurchaseReturn ? '↩️ Create Purchase Return' : isCreditNote ? '📝 Create Credit Note' : 'Create Sales Invoice')}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
@@ -1209,20 +1239,26 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
 
         {isReturnOrCredit && (
           <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>Original Sales Invoice / Bill *:</div>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>
+              {isPurchaseReturn ? 'Original Purchase Invoice / Bill *:' : 'Original Sales Invoice / Bill *:'}
+            </div>
             <select
               className="input"
               style={{ flex: '1 1 320px', maxWidth: 520 }}
               value={returnInvoiceId}
               onChange={(e) => pickSourceInvoice(e.target.value)}
             >
-              <option value="">— Select Original Invoice to auto-fill party &amp; items —</option>
+              <option value="">
+                {isPurchaseReturn ? '— Select Original Purchase Bill to auto-fill supplier & items —' : '— Select Original Invoice to auto-fill party & items —'}
+              </option>
               {(party.clientId
-                ? [...sourceInvoices.filter((i) => i.clientId === party.clientId), ...sourceInvoices.filter((i) => i.clientId !== party.clientId)]
+                ? [...sourceInvoices.filter((i) => (isPurchaseReturn ? i.vendorId : i.clientId) === party.clientId), ...sourceInvoices.filter((i) => (isPurchaseReturn ? i.vendorId : i.clientId) !== party.clientId)]
                 : sourceInvoices
               ).map((inv) => (
                 <option key={inv.id} value={inv.id}>
-                  {inv.invoiceNo} — {inv.clientName} ({inr(inv.total)}) · {inv.date}
+                  {isPurchaseReturn
+                    ? `${inv.purchaseNo || inv.poNo || inv.id} — ${inv.vendorName || 'Supplier'} (${inr(inv.total)}) · ${inv.date}`
+                    : `${inv.invoiceNo} — ${inv.clientName} (${inr(inv.total)}) · ${inv.date}`}
                 </option>
               ))}
             </select>
@@ -1232,7 +1268,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         <div className="invoice-form-pair">
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>
-              {isReturnOrCredit ? 'Party Name' : 'Bill To'}
+              {isPurchaseReturn ? 'Supplier Name' : isReturnOrCredit ? 'Party Name' : 'Bill To'}
             </div>
             {party.clientName ? (
               <div className="card" style={{ background: 'var(--surface2)', marginBottom: 8, padding: 12 }}>
@@ -1339,12 +1375,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           <div>
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}>
-                <label>{isSalesReturn ? 'Return Prefix' : isCreditNote ? 'Credit Note Prefix' : 'Invoice Prefix'}</label>
+                <label>{(isSalesReturn || isPurchaseReturn) ? 'Return Prefix' : isCreditNote ? 'Credit Note Prefix' : 'Invoice Prefix'}</label>
                 <input className="input" data-testid="invoice-prefix" value={form.invoicePrefix} disabled={numberLocked}
                   onChange={(e) => setF('invoicePrefix', e.target.value)} />
               </div>
               <div className="form-group" style={{ flex: 1 }}>
-                <label>{isSalesReturn ? 'Return Number' : isCreditNote ? 'Credit Note Number' : 'Invoice Number'}</label>
+                <label>{(isSalesReturn || isPurchaseReturn) ? 'Return Number' : isCreditNote ? 'Credit Note Number' : 'Invoice Number'}</label>
                 <input className="input" data-testid="invoice-number" value={form.invoiceNumber} disabled={numberLocked}
                   onChange={(e) => setF('invoiceNumber', e.target.value)} />
               </div>
