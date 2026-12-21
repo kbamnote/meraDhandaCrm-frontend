@@ -768,7 +768,22 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
   const p = data?.party;
   const sum = data?.summary;
   const isClient = party.type === 'client';
-  const balance = sum ? (sum.statementClosing == null ? sum.outstanding : (isClient ? sum.statementClosing : -sum.statementClosing)) : 0;
+  const balance = useMemo(() => {
+    if (Array.isArray(data?.transactions)) {
+      const openBal = p && p.openingBalanceType === 'to_pay'
+        ? -round2(p.openingBalance || 0)
+        : round2((p && p.openingBalance) || 0);
+      const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'expense'];
+      const closing = data.transactions
+        .filter((r) => r.docType !== 'quotation' && r.docType !== 'challan')
+        .reduce((bal, r) => {
+          const amt = round2(r.relief ?? r.amount);
+          return round2(bal + (debitTypes.includes(r.docType) ? amt : -amt));
+        }, openBal);
+      return isClient ? closing : -closing;
+    }
+    return sum ? (sum.statementClosing == null ? sum.outstanding : (isClient ? sum.statementClosing : -sum.statementClosing)) : 0;
+  }, [data, p, sum, isClient]);
 
   /**
    * Delete, or retire.
