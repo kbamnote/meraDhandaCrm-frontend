@@ -887,7 +887,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             {isClient ? (
               <>
                 <button className="btn btn-sm" data-testid="party-sales-return"
-                  onClick={() => setCreditModalMode('sales_return')}
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'sales_return' })}
                   style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
                  ↩️ {t('salesReturn')}
                 </button>

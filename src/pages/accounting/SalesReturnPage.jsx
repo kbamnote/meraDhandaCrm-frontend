@@ -15,6 +15,7 @@ import { ref, onValue, db } from '../../services/realtime';
 import { showToast } from '../../components/common/toast';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 import InvoiceDocument from '../../components/common/InvoiceDocument';
+import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -569,150 +570,11 @@ export default function SalesReturnPage() {
       </div>
 
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '32px 16px', overflowY: 'auto' }}
-          onClick={() => setShowForm(false)}>
-          <div className="card" style={{ width: '100%', maxWidth: 820, padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>↩️ New Sales Return / Credit Note</h3>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setShowForm(false)}>✕</button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Original Sales Invoice / Bill *</label>
-                <select className="input" value={invoiceId} onChange={(e) => pickInvoice(e.target.value)}>
-                  <option value="">— Select Invoice —</option>
-                  {invoices.map((inv) => (
-                    <option key={inv.id} value={inv.id}>
-                      {inv.invoiceNo} — {inv.clientName} ({inr(inv.total)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Return Date</label>
-                <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Reference No.</label>
-                <input className="input" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} placeholder="e.g. Gate Pass / LR" />
-              </div>
-            </div>
-
-            {selectedInv && (
-              <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 12 }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                  <thead>
-                    <tr style={{ background: 'var(--surface2, #f8fafc)' }}>
-                      <th style={{ padding: 8, width: 32, borderBottom: '1px solid var(--border)' }}></th>
-                      <th style={{ padding: 8, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Item</th>
-                      <th style={{ padding: 8, textAlign: 'right', borderBottom: '1px solid var(--border)' }}>Returnable</th>
-                      <th style={{ padding: 8, textAlign: 'right', borderBottom: '1px solid var(--border)', width: 92 }}>Return Qty</th>
-                      <th style={{ padding: 8, textAlign: 'left', borderBottom: '1px solid var(--border)', width: 118 }}>Condition</th>
-                      <th style={{ padding: 8, textAlign: 'right', borderBottom: '1px solid var(--border)' }}>Rate</th>
-                      <th style={{ padding: 8, textAlign: 'right', borderBottom: '1px solid var(--border)' }}>GST %</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {returnItems.map((it, idx) => (
-                      <tr key={idx} style={{ opacity: it.remainingQty <= 0 ? 0.5 : 1 }}>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'center' }}>
-                          <input
-                            type="checkbox"
-                            checked={!!it.selected}
-                            disabled={it.remainingQty <= 0}
-                            onChange={(e) => setReturnItems((prev) => prev.map((r, i) => (i === idx ? { ...r, selected: e.target.checked } : r)))}
-                          />
-                        </td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', fontWeight: 600 }}>
-                          {it.name}
-                          {it.origDiscount > 0 && (
-                            <div style={{ fontSize: 11, color: 'var(--text3)', fontWeight: 400 }}>Orig Discount: {inr(it.origDiscount)}</div>
-                          )}
-                        </td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' }}>
-                          {it.remainingQty} / {it.origQty} {it.unit}
-                        </td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' }}>
-                          <input
-                            type="number"
-                            min="0"
-                            max={it.remainingQty}
-                            step="any"
-                            disabled={!it.selected || it.remainingQty <= 0}
-                            className="input"
-                            style={{ width: 80, textAlign: 'right', padding: '4px 6px' }}
-                            value={it.qty}
-                            onChange={(e) => {
-                              const v = Math.max(0, Math.min(it.remainingQty, Number(e.target.value) || 0));
-                              setReturnItems((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: v } : r)));
-                            }}
-                          />
-                        </td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)' }}>
-                          <select
-                            className="input"
-                            style={{ padding: '4px 6px', fontSize: 12 }}
-                            disabled={!it.selected}
-                            value={it.condition}
-                            onChange={(e) => setReturnItems((prev) => prev.map((r, i) => (i === idx ? { ...r, condition: e.target.value } : r)))}
-                          >
-                            <option value="good">Good (Restock)</option>
-                            <option value="damaged">Damaged (No Stock)</option>
-                            <option value="defective">Defective (No Stock)</option>
-                          </select>
-                        </td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{inr(it.rate)}</td>
-                        <td style={{ padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' }}>{it.taxRate}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div style={{ padding: '10px 12px', background: 'var(--surface2, #f8fafc)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12.5, alignItems: 'center' }}>
-                  <div className="flex" style={{ gap: 12, alignItems: 'center' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      Additional Charges (₹):
-                      <input type="number" step="any" className="input" style={{ width: 84, padding: '3px 6px' }}
-                        value={additionalCharges} onChange={(e) => setAdditionalCharges(e.target.value)} />
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <input type="checkbox" checked={autoRoundOff} onChange={(e) => setAutoRoundOff(e.target.checked)} />
-                      Auto Round-Off ({preview.roundOff >= 0 ? `+${preview.roundOff}` : preview.roundOff})
-                    </label>
-                  </div>
-                  <div>
-                    <span>Taxable: <b>{inr(preview.subtotal)}</b> · GST: <b>{inr(preview.tax)}</b> · </span>
-                    <span>Credit Value: <b style={{ color: 'var(--primary, #2563EB)' }}>{inr(preview.total)}</b></span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Reason</label>
-                <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Damaged goods, wrong print, customer return" />
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Notes</label>
-                <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Internal remarks or inspection notes" />
-              </div>
-            </div>
-
-            <div className="flex justify-end" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowForm(false)}>Cancel</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={saving || !invoiceId} onClick={() => submit('draft')}>
-                Save as Draft
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={saving || !invoiceId} onClick={() => submit('pending_approval')}>
-                Submit for Approval
-              </button>
-              <button type="button" className="btn btn-primary btn-sm" disabled={saving || !invoiceId} onClick={() => submit('confirmed')}>
-                {saving ? 'Saving…' : 'Confirm & Post Return'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CreateInvoiceFlow
+          forceType="sales_return"
+          onClose={() => setShowForm(false)}
+          onCreated={() => { setShowForm(false); loadReturns(); }}
+        />
       )}
 
       {refundTarget && (

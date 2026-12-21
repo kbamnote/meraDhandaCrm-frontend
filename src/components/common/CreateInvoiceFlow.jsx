@@ -168,6 +168,7 @@ const DOC_TYPES = [
   { value: 'invoice', label: 'Tax Invoice' },
   { value: 'cash', label: 'Cash / Non-GST Bill' },
   { value: 'challan', label: 'Delivery Challan' },
+  { value: 'sales_return', label: 'Sales Return' },
 ];
 const GST_RATES = ['0', '5', '12', '18', '28'];
 
@@ -598,6 +599,90 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   );
   const [uploading, setUploading] = useState(false);
   const [defaults, setDefaults] = useState(null); // GET /invoice-defaults result
+  const isSalesReturn = type === 'sales_return';
+  const [sourceInvoices, setSourceInvoices] = useState([]);
+  const [returnInvoiceId, setReturnInvoiceId] = useState('');
+
+  useEffect(() => {
+    if (!isSalesReturn) return undefined;
+    const unsub = onValue(ref(db, 'mpw/invoices'), (snap) => {
+      const raw = snap.val() || {};
+      const list = Object.entries(raw)
+        .map(([id, v]) => ({ id, ...v }))
+        .filter((i) => !['proforma', 'quotation', 'challan'].includes(i.type) && i.status !== 'void' && !i.voided)
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      setSourceInvoices(list);
+    });
+    return () => unsub();
+  }, [isSalesReturn]);
+
+  const pickSourceInvoice = async (id) => {
+    setReturnInvoiceId(id);
+    if (!id) return;
+    let full = sourceInvoices.find((x) => x.id === id) || null;
+    try {
+      const [fetched, retInfo] = await Promise.all([
+        dbApi.get('invoices', id),
+        accountingApi.creditNoteReturnable(id).catch(() => null),
+      ]);
+      if (fetched) full = { ...full, ...fetched, id };
+      if (!full) return;
+      const remList = Array.isArray(retInfo?.items) ? retInfo.items : [];
+      setParty((p) => ({
+        ...p,
+        clientId: full.clientId || null,
+        clientName: full.clientName || '',
+        clientPhone: full.clientPhone || '',
+        clientAddress: full.clientAddress || '',
+        gstNo: full.clientGstNo || '',
+        clientPan: full.clientPan || '',
+        shipDifferent: !!(full.shipToName || full.shipToAddress),
+        shipToName: full.shipToName || '',
+        shipToAddress: full.shipToAddress || '',
+      }));
+      const isNonGstOrig = full.type === 'cash' || full.nonGst === true;
+      setForm((f) => ({
+        ...f,
+        placeOfSupply: full.placeOfSupply || f.placeOfSupply,
+        poNumber: full.poNumber || full.invoiceNo || f.poNumber,
+        approvedBy: full.approvedBy || f.approvedBy,
+        salesPerson: full.salesPerson || f.salesPerson,
+        deliveryType: full.deliveryType || f.deliveryType,
+        terms: full.terms || f.terms,
+        reverseCharge: !!full.reverseCharge,
+        gstRate: isNonGstOrig ? '0' : (full.gstRate != null ? String(full.gstRate) : f.gstRate),
+      }));
+      const origItems = Array.isArray(full.items) ? full.items : [];
+      if (origItems.length) {
+        setItems(origItems.map((it, idx) => {
+          const remMeta = remList[idx];
+          const qtyVal = remMeta ? Number(remMeta.remainingQty) : (Number(it.qty) || 1);
+          const r = isNonGstOrig ? 0 : (it.taxRate ?? it.gstRate ?? full.gstRate ?? '');
+          return {
+            name: it.name || '',
+            hsn: it.hsn || '',
+            qty: String(qtyVal),
+            rate: String(it.rate ?? it.price ?? 0),
+            unit: it.unit || '',
+            description: it.description || '',
+            taxRate: r !== '' ? String(r) : '',
+            itemId: it.itemId || null,
+            discountType: it.discountType === 'amount' ? 'amount' : 'percent',
+            discountValue: it.discountValue != null ? String(it.discountValue) : '',
+            extras: Array.isArray(it.extras) ? it.extras : [],
+            jobCategory: it.jobCategory || '',
+            length: it.length || '',
+            width: it.width || '',
+            weight: it.weight || '',
+            rateOn: it.rateOn || 'qty',
+            condition: 'good',
+          };
+        }));
+      }
+    } catch {
+      showToast('Failed to load invoice details', 'error');
+    }
+  };
   // Whether a PAN card / cancelled cheque is on file at all. Below
   // `defaults` deliberately — reading it above is a TDZ crash.
   const hasKycDocs = !!(defaults?.hasPanCard || defaults?.hasCancelledCheque);
@@ -1019,6 +1104,39 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           rateOn: it.rateOn === 'area' ? 'area' : 'qty',
         })),
       };
+      if (isSalesReturn) {
+        if (!returnInvoiceId) {
+          showToast('Please select the original Sales Invoice / Bill', 'error');
+          setBusy(false);
+          return;
+        }
+        const sr = await accountingApi.creditNote({
+          invoiceId: returnInvoiceId,
+          kind: 'sales_return',
+          status: 'confirmed',
+          items: billed.map((it) => ({
+            name: it.name,
+            hsn: it.hsn,
+            qty: Number(it.qty),
+            rate: Number(it.rate),
+            unit: it.unit || null,
+            taxRate: effectiveRate(it, billGst),
+            itemId: it.itemId || null,
+            condition: it.condition || 'good',
+          })),
+          additionalCharges: round2(charges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0)),
+          total: totals.total,
+          referenceNo: form.poNumber || null,
+          reason: form.notes || 'Sales Return',
+          notes: form.notes || null,
+          date: form.date,
+        });
+        showToast(`${sr.creditNo || 'Sales Return'} created`, 'success');
+        onCreated?.(sr);
+        onClose();
+        return;
+      }
+
       const inv = isEdit
         ? await accountingApi.updateInvoice(invoice.id, body)
         : await accountingApi.createInvoice(body);
@@ -1059,7 +1177,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       <div className="card" style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
-            {isEdit ? `Edit Invoice ${invoice.invoiceNo || ''}` : 'Create Sales Invoice'}
+            {isEdit ? `Edit Invoice ${invoice.invoiceNo || ''}` : (isSalesReturn ? '↩️ Create Sales Return' : 'Create Sales Invoice')}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
@@ -1081,9 +1199,33 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           </div>
         )}
 
+        {isSalesReturn && (
+          <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>Original Sales Invoice / Bill *:</div>
+            <select
+              className="input"
+              style={{ flex: '1 1 320px', maxWidth: 520 }}
+              value={returnInvoiceId}
+              onChange={(e) => pickSourceInvoice(e.target.value)}
+            >
+              <option value="">— Select Original Invoice to auto-fill party &amp; items —</option>
+              {(party.clientId
+                ? [...sourceInvoices.filter((i) => i.clientId === party.clientId), ...sourceInvoices.filter((i) => i.clientId !== party.clientId)]
+                : sourceInvoices
+              ).map((inv) => (
+                <option key={inv.id} value={inv.id}>
+                  {inv.invoiceNo} — {inv.clientName} ({inr(inv.total)}) · {inv.date}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="invoice-form-pair">
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>Bill To</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>
+              {isSalesReturn ? 'Party Name' : 'Bill To'}
+            </div>
             {party.clientName ? (
               <div className="card" style={{ background: 'var(--surface2)', marginBottom: 8, padding: 12 }}>
                 <div className="flex items-center justify-between">
@@ -1189,12 +1331,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           <div>
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}>
-                <label>Invoice Prefix</label>
+                <label>{isSalesReturn ? 'Return Prefix' : 'Invoice Prefix'}</label>
                 <input className="input" data-testid="invoice-prefix" value={form.invoicePrefix} disabled={numberLocked}
                   onChange={(e) => setF('invoicePrefix', e.target.value)} />
               </div>
               <div className="form-group" style={{ flex: 1 }}>
-                <label>Invoice Number</label>
+                <label>{isSalesReturn ? 'Return Number' : 'Invoice Number'}</label>
                 <input className="input" data-testid="invoice-number" value={form.invoiceNumber} disabled={numberLocked}
                   onChange={(e) => setF('invoiceNumber', e.target.value)} />
               </div>
