@@ -141,7 +141,7 @@ export default function PurchaseReturnPage() {
       roundOff: pr.roundOff || 0,
       total: pr.total || 0,
       gstRate: firstRate,
-      nonGst: totalTaxAmt === 0,
+      nonGst: pr.nonGst === true || totalTaxAmt === 0,
       status: pr.status || 'confirmed',
     };
   };

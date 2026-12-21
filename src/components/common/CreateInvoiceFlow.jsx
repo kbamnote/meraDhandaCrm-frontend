@@ -78,7 +78,7 @@ const EMPTY_PARTY = {
  * components/common/invoiceView.js. A quotation is a price put to a
  * customer, and the shop quotes flat rates as often as GST ones.
  */
-const GST_OPTIONAL_KINDS = ['proforma', 'quotation', 'challan'];
+const GST_OPTIONAL_KINDS = ['proforma', 'quotation', 'challan', 'sales_return', 'credit_note', 'purchase_return'];
 const gstIsOptional = (k) => GST_OPTIONAL_KINDS.includes(k);
 
 const TYPE_CARDS = [
@@ -651,7 +651,10 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         shipToName: full.shipToName || '',
         shipToAddress: full.shipToAddress || '',
       }));
-      const isNonGstOrig = full.type === 'cash' || full.nonGst === true;
+      const hasTaxAmt = (Number(full.cgst || 0) + Number(full.sgst || 0) + Number(full.igst || 0)) > 0;
+      const hasLineTax = Array.isArray(full.items) && full.items.some((it) => Number(it.taxRate ?? it.gstRate) > 0);
+      const isNonGstOrig = full.type === 'cash' || full.nonGst === true || (!hasTaxAmt && !(Number(full.gstRate) > 0) && !hasLineTax);
+      setNonGst(isNonGstOrig);
       setForm((f) => ({
         ...f,
         placeOfSupply: full.placeOfSupply || f.placeOfSupply,
@@ -1135,6 +1138,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         if (isPurchaseReturn) {
           const payload = {
             purchaseId: returnInvoiceId,
+            nonGst: !!nonGst,
             status: isEdit ? (invoice.status || 'confirmed') : 'confirmed',
             items: itemsPayload,
             additionalCharges: extraSum,
@@ -1155,6 +1159,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         const payload = {
           invoiceId: returnInvoiceId,
           kind: isSalesReturn ? 'sales_return' : 'credit_note',
+          nonGst: !!nonGst,
           status: isEdit ? (invoice.status || 'confirmed') : 'confirmed',
           items: itemsPayload,
           additionalCharges: extraSum,
@@ -1262,6 +1267,22 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 </option>
               ))}
             </select>
+            <div className="flex" style={{ gap: 4, alignItems: 'center' }}>
+              <button
+                type="button"
+                className={`btn btn-xs ${!nonGst ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setNonGst(false)}
+              >
+                GST Bill
+              </button>
+              <button
+                type="button"
+                className={`btn btn-xs ${nonGst ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setNonGst(true)}
+              >
+                Non-GST Bill
+              </button>
+            </div>
           </div>
         )}
 

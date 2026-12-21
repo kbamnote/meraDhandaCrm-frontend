@@ -124,7 +124,7 @@ export function upiQrUrl(inv) {
  * Without this a flat-priced quotation still printed CGST and SGST rows and
  * an HSN summary, every figure in them zero.
  */
-const OFFER_KINDS = ['proforma', 'quotation', 'challan'];
+const OFFER_KINDS = ['proforma', 'quotation', 'challan', 'sales_return', 'credit_note', 'purchase_return'];
 export const isNonGstDoc = (inv) => {
   const d = inv || {};
   return d.type === 'cash' || (OFFER_KINDS.includes(d.type) && d.nonGst === true);
