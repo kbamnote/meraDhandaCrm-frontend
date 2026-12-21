@@ -123,13 +123,21 @@ function companyBlock(v, images) {
 
 function metaTable(v) {
   const { inv } = v;
-  const body = [
-    [th('Invoice No.'), th('Invoice Date'), th('Due Date')],
-    [c(inv.invoiceNo || DASH), c(fmtDate(inv.date)), c(fmtDate(inv.dueDate))],
-    [th('Approved By'), th('Event Type'), th('Sales Person')],
-    [c(inv.approvedBy || DASH), c(inv.eventType || DASH), c(inv.salesPerson || DASH)],
-  ];
-  if (inv.ewayBillNo || inv.poNumber) {
+  const isReturn = inv.type === 'sales_return';
+  const body = isReturn
+    ? [
+      [th('Return No.', { colSpan: 2 }), {}, th('Return Date')],
+      [{ ...c(inv.invoiceNo || DASH), colSpan: 2 }, {}, c(fmtDate(inv.date))],
+      [th('PO Number'), th('Approved By'), th('Sales Person')],
+      [c(inv.poNumber || DASH), c(inv.approvedBy || DASH), c(inv.salesPerson || DASH)],
+    ]
+    : [
+      [th('Invoice No.'), th('Invoice Date'), th('Due Date')],
+      [c(inv.invoiceNo || DASH), c(fmtDate(inv.date)), c(fmtDate(inv.dueDate))],
+      [th('Approved By'), th('Event Type'), th('Sales Person')],
+      [c(inv.approvedBy || DASH), c(inv.eventType || DASH), c(inv.salesPerson || DASH)],
+    ];
+  if (!isReturn && (inv.ewayBillNo || inv.poNumber)) {
     body.push([th('E-Way Bill No.'), th('P.O. No.', { colSpan: 2 }), {}]);
     body.push([
       c(inv.ewayBillNo || DASH),
@@ -181,7 +189,7 @@ function partyTable(v) {
     table: {
       widths: ['50%', '50%'],
       body: [
-        [th('BILL TO', { alignment: 'left' }), th('SHIP TO', { alignment: 'left' })],
+        [th(inv.type === 'sales_return' ? 'PARTY NAME' : 'BILL TO', { alignment: 'left' }), th(inv.type === 'sales_return' ? 'SHIP FROM' : 'SHIP TO', { alignment: 'left' })],
         [{ stack: billTo }, { stack: shipTo }],
       ],
     },

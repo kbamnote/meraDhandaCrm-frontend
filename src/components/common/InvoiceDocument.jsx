@@ -397,29 +397,51 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                   <td style={{ padding: 0 }}>
                     <table className="inv-t" style={{ border: 'none' }}>
                       <tbody>
-                        <tr>
-                          <th>Invoice No.</th><th>Invoice Date</th><th>Due Date</th>
-                        </tr>
-                        <tr className="inv-c">
-                          <td>{inv.invoiceNo || '—'}</td>
-                          <td>{fmtDate(inv.date)}</td>
-                          <td>{fmtDate(inv.dueDate)}</td>
-                        </tr>
-                        <tr>
-                          <th>Approved By</th><th>Event Type</th><th>Sales Person</th>
-                        </tr>
-                        <tr className="inv-c">
-                          <td>{inv.approvedBy || '—'}</td>
-                          <td>{inv.eventType || '—'}</td>
-                          <td>{inv.salesPerson || '—'}</td>
-                        </tr>
-                        {(inv.ewayBillNo || inv.poNumber) && (
+                        {inv.type === 'sales_return' ? (
                           <>
-                            <tr><th>E-Way Bill No.</th><th colSpan={2}>P.O. No.</th></tr>
-                            <tr className="inv-c">
-                              <td>{inv.ewayBillNo || '—'}</td>
-                              <td colSpan={2}>{inv.poNumber || '—'}</td>
+                            <tr>
+                              <th colSpan={2}>Return No.</th><th>Return Date</th>
                             </tr>
+                            <tr className="inv-c">
+                              <td colSpan={2}>{inv.invoiceNo || '—'}</td>
+                              <td>{fmtDate(inv.date)}</td>
+                            </tr>
+                            <tr>
+                              <th>PO Number</th><th>Approved By</th><th>Sales Person</th>
+                            </tr>
+                            <tr className="inv-c">
+                              <td>{inv.poNumber || '—'}</td>
+                              <td>{inv.approvedBy || '—'}</td>
+                              <td>{inv.salesPerson || '—'}</td>
+                            </tr>
+                          </>
+                        ) : (
+                          <>
+                            <tr>
+                              <th>Invoice No.</th><th>Invoice Date</th><th>Due Date</th>
+                            </tr>
+                            <tr className="inv-c">
+                              <td>{inv.invoiceNo || '—'}</td>
+                              <td>{fmtDate(inv.date)}</td>
+                              <td>{fmtDate(inv.dueDate)}</td>
+                            </tr>
+                            <tr>
+                              <th>Approved By</th><th>Event Type</th><th>Sales Person</th>
+                            </tr>
+                            <tr className="inv-c">
+                              <td>{inv.approvedBy || '—'}</td>
+                              <td>{inv.eventType || '—'}</td>
+                              <td>{inv.salesPerson || '—'}</td>
+                            </tr>
+                            {(inv.ewayBillNo || inv.poNumber) && (
+                              <>
+                                <tr><th>E-Way Bill No.</th><th colSpan={2}>P.O. No.</th></tr>
+                                <tr className="inv-c">
+                                  <td>{inv.ewayBillNo || '—'}</td>
+                                  <td colSpan={2}>{inv.poNumber || '—'}</td>
+                                </tr>
+                              </>
+                            )}
                           </>
                         )}
                         <tr><th colSpan={3} style={{ textAlign: 'left' }}>Delivery Type</th></tr>
@@ -435,8 +457,8 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
             <table className="inv-t" style={{ marginTop: 6 }}>
               <tbody>
                 <tr>
-                  <th style={{ width: '50%', textAlign: 'left' }}>BILL TO</th>
-                  <th style={{ textAlign: 'left' }}>SHIP TO</th>
+                  <th style={{ width: '50%', textAlign: 'left' }}>{inv.type === 'sales_return' ? 'PARTY NAME' : 'BILL TO'}</th>
+                  <th style={{ textAlign: 'left' }}>{inv.type === 'sales_return' ? 'SHIP FROM' : 'SHIP TO'}</th>
                 </tr>
                 <tr>
                   <td>

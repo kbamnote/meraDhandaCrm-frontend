@@ -9,6 +9,7 @@ import { accountingApi, dbApi, describeError } from '../../services/api';
 import { ref, onValue, db } from '../../services/realtime';
 import { showToast } from '../../components/common/toast';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
+import InvoiceDocument from '../../components/common/InvoiceDocument';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -25,6 +26,64 @@ export default function SalesReturnPage() {
   const [date, setDate] = useState(today());
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [viewingDoc, setViewingDoc] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const openReturnDoc = async (sr) => {
+    let orig = invoices.find((x) => x.id === sr.invoiceId) || {};
+    if (sr.invoiceId && !orig.company) {
+      try {
+        const fetched = await dbApi.get('invoices', sr.invoiceId);
+        if (fetched) orig = { ...orig, ...fetched };
+      } catch {}
+    }
+    const totalTaxAmt = round2((Number(sr.cgst) || 0) + (Number(sr.sgst) || 0) + (Number(sr.igst) || 0));
+    const items = (Array.isArray(sr.items) ? sr.items : []).map((it) => {
+      const qty = Number(it.qty) || 1;
+      const rate = Number(it.rate) || 0;
+      const amt = it.amount != null ? Number(it.amount) : round2(qty * rate);
+      const taxRate = Number(it.taxRate ?? it.gstRate ?? orig.gstRate ?? 0);
+      const tax = it.tax != null ? Number(it.tax) : round2((amt * taxRate) / 100);
+      return { ...it, qty, rate, amount: amt, taxable: amt, taxRate, tax };
+    });
+    const firstRate = items.find((i) => i.taxRate > 0)?.taxRate || orig.gstRate || 0;
+    setViewingDoc({
+      ...orig,
+      id: sr.id,
+      type: 'sales_return',
+      docTitle: 'SALES RETURN',
+      invoiceNo: sr.creditNo,
+      date: sr.date,
+      dueDate: null,
+      poNumber: orig.poNumber || sr.invoiceNo || '',
+      clientName: sr.clientName || orig.clientName || '',
+      items,
+      subtotal: sr.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      taxableValue: sr.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      cgst: sr.cgst || 0,
+      sgst: sr.sgst || 0,
+      igst: sr.igst || 0,
+      total: sr.total || 0,
+      gstRate: firstRate,
+      nonGst: orig.type === 'cash' || totalTaxAmt === 0,
+      status: orig.status || 'unpaid',
+    });
+  };
+
+  const downloadReturnPdf = async () => {
+    if (!viewingDoc || pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      const { downloadInvoicePdf } = await import('../../components/common/invoicePdf');
+      const safe = (v) => String(v == null ? '' : v).replace(/[\\/:*?"<>|]+/g, '-').trim();
+      const fname = [safe(viewingDoc.clientName), safe(viewingDoc.invoiceNo)].filter(Boolean).join(' - ') || 'Sales Return';
+      await downloadInvoicePdf(viewingDoc, 1, fname);
+    } catch {
+      showToast('Could not build PDF. Use Print instead.', 'error');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   const loadReturns = () => {
     accountingApi.creditNotes({ kind: 'sales_return' })
@@ -153,6 +212,27 @@ export default function SalesReturnPage() {
   const thStyle = { padding: '10px 12px', textAlign: 'left', fontSize: 12, fontWeight: 700, color: 'var(--text2)', background: 'var(--surface2, #f8fafc)', borderBottom: '1px solid var(--border)' };
   const tdStyle = { padding: '10px 12px', fontSize: 13, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
 
+  if (viewingDoc) {
+    return (
+      <div>
+        <div className="flex items-center justify-between mb-3 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingDoc(null)}>
+            ← Back to Sales Returns
+          </button>
+          <div className="flex" style={{ gap: 8 }}>
+            <button type="button" className="btn btn-sm" onClick={downloadReturnPdf} disabled={pdfBusy}>
+              {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+              🖨 Print PDF
+            </button>
+          </div>
+        </div>
+        <InvoiceDocument invoice={viewingDoc} copies={1} />
+      </div>
+    );
+  }
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
@@ -203,7 +283,15 @@ export default function SalesReturnPage() {
             <tbody>
               {filtered.map((sr) => (
                 <tr key={sr.id}>
-                  <td style={{ ...tdStyle, fontFamily: 'monospace', fontWeight: 700 }}>{sr.creditNo}</td>
+                  <td style={{ ...tdStyle, fontFamily: 'monospace', fontWeight: 700 }}>
+                    <button
+                      type="button"
+                      onClick={() => openReturnDoc(sr)}
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary, #2563EB)', fontWeight: 700, fontFamily: 'monospace', cursor: 'pointer' }}
+                    >
+                      {sr.creditNo}
+                    </button>
+                  </td>
                   <td style={tdStyle}>{sr.date}</td>
                   <td style={{ ...tdStyle, fontFamily: 'monospace' }}>{sr.invoiceNo}</td>
                   <td style={tdStyle}>{sr.clientName || '—'}</td>
@@ -214,7 +302,15 @@ export default function SalesReturnPage() {
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: 'var(--amber)' }}>{inr(sr.total)}</td>
                   <td style={{ ...tdStyle, fontSize: 12, color: 'var(--text2)' }}>{sr.reason || '—'}</td>
-                  <td style={{ ...tdStyle, textAlign: 'right' }}>
+                  <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={() => openReturnDoc(sr)}
+                      style={{ marginRight: 6 }}
+                    >
+                      👁 View / Print
+                    </button>
                     <button
                       type="button"
                       className="btn btn-xs btn-ghost"
