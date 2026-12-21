@@ -616,8 +616,9 @@ export const accountingApi = {
   updatePurchaseReturn: (id, body)          => api.put(`/accounting/purchase-return/${id}`, body).then(r => r.data),
   purchaseReturnStatus: (id, status, reason)=> api.patch(`/accounting/purchase-return/${id}/status`, { status, reason }).then(r => r.data),
   deletePurchaseReturn: (id)                => api.delete(`/accounting/purchase-return/${id}`).then(r => r.data),
-  debitNote:     (body)     => api.post('/accounting/debit-note', body).then(r => r.data),
-  debitNotes:    ()         => api.get('/accounting/debit-notes').then(r => r.data),
+  debitNote:            (body)              => api.post('/accounting/debit-note', body).then(r => r.data),
+  updateDebitNote:      (id, body)          => api.put(`/accounting/debit-note/${id}`, body).then(r => r.data),
+  debitNotes:           ()                  => api.get('/accounting/debit-notes').then(r => r.data),
   // Expenses CRUD
   expenses:      ()         => api.get('/accounting/expenses').then(r => r.data),
   createExpense: (body)     => api.post('/accounting/expenses', body).then(r => r.data),

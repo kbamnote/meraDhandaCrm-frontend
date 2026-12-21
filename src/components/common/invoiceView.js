@@ -38,7 +38,7 @@ export const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
 export const CHALLAN_COPIES = ['ORIGINAL FOR CONSIGNEE', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR CONSIGNOR'];
 
 /** How many sheets this kind prints when nobody has chosen. */
-export const defaultCopyCount = (inv) => ((inv && (inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return')) || isNonGstDoc(inv) ? 1 : 3);
+export const defaultCopyCount = (inv) => ((inv && (inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return' || inv.type === 'debit_note')) || isNonGstDoc(inv) ? 1 : 3);
 
 export const MAX_COPIES = 3;
 
@@ -124,7 +124,7 @@ export function upiQrUrl(inv) {
  * Without this a flat-priced quotation still printed CGST and SGST rows and
  * an HSN summary, every figure in them zero.
  */
-const OFFER_KINDS = ['proforma', 'quotation', 'challan', 'sales_return', 'credit_note', 'purchase_return'];
+const OFFER_KINDS = ['proforma', 'quotation', 'challan', 'sales_return', 'credit_note', 'purchase_return', 'debit_note'];
 export const isNonGstDoc = (inv) => {
   const d = inv || {};
   return d.type === 'cash' || (OFFER_KINDS.includes(d.type) && d.nonGst === true);
@@ -132,7 +132,7 @@ export const isNonGstDoc = (inv) => {
 
 /** The sheets to print, and what each one calls itself. */
 export function copyLabels(inv, copiesWanted) {
-  if (inv && (inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return')) return [null];
+  if (inv && (inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return' || inv.type === 'debit_note')) return [null];
   const isCash = isNonGstDoc(inv);
   const isChallan = inv && inv.type === 'challan';
   const n = Math.round(Number(copiesWanted));
@@ -302,7 +302,8 @@ export function deriveInvoiceView(invoice, copiesWanted) {
     || (inv.type === 'sales_return' ? 'SALES RETURN'
       : inv.type === 'credit_note' ? 'CREDIT NOTE'
         : inv.type === 'purchase_return' ? 'PURCHASE RETURN'
-          : inv.type === 'proforma' ? 'PROFORMA INVOICE'
+          : inv.type === 'debit_note' ? 'DEBIT NOTE'
+            : inv.type === 'proforma' ? 'PROFORMA INVOICE'
             : inv.type === 'quotation' ? 'QUOTATION / ESTIMATE'
               : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
 

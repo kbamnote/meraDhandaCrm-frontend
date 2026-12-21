@@ -909,9 +909,14 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             ) : (
               <>
                 <button className="btn btn-sm" data-testid="party-purchase-return"
-                  onClick={() => setInvoiceFor({ party: p, forceType: 'purchase_return' })}
+                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'purchase_return' })}
                   style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
                  ↩️ Purchase Return
+                </button>
+                <button className="btn btn-sm" data-testid="party-debit-note"
+                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'debit_note' })}
+                  style={{ background: 'rgba(37,99,235,.08)', color: '#1d4ed8', border: '1px solid rgba(37,99,235,.28)' }}>
+                 📝 Debit Note
                 </button>
                 <button className="btn btn-ghost btn-sm" data-testid="party-create-purchase-order"
                   onClick={() => setOrdering(true)}>
@@ -953,6 +958,9 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             )}
             {!isClient && sum.purchaseReturned > 0 && (
               <Tile label="Purchase Returns" value={inr(sum.purchaseReturned)} />
+            )}
+            {!isClient && sum.vendorDebited > 0 && (
+              <Tile label="Debit Notes" value={inr(sum.vendorDebited)} />
             )}
             {isClient && (() => {
               const srTotal = round2((data?.transactions || []).filter((r) => r.docType === 'sales_return').reduce((s, r) => s + (Number(r.amount) || 0), 0));
@@ -1110,6 +1118,9 @@ export const txnTarget = (r) => {
   if (r.collectionName === 'purchaseReturns') {
     return `/accounting/purchase-returns?view=${encodeURIComponent(r.id)}`;
   }
+  if (r.collectionName === 'debitNotes') {
+    return `/accounting/debit-notes?view=${encodeURIComponent(r.id)}`;
+  }
   return null;
 };
 
@@ -1156,7 +1167,7 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
    * notes are corrections to a bill, so they are undone where they were
    * raised.
    */
-  const canDelete = (r) => !!party && ['invoices', 'payments', 'creditNotes', 'purchaseReturns'].includes(r.collectionName);
+  const canDelete = (r) => !!party && ['invoices', 'payments', 'creditNotes', 'purchaseReturns', 'debitNotes'].includes(r.collectionName);
 
   /**
    * A proforma or quotation that has not become a bill yet.
@@ -1208,18 +1219,21 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
     const isInvoice = r.collectionName === 'invoices';
     const isCreditNote = r.collectionName === 'creditNotes';
     const isPurchaseReturn = r.collectionName === 'purchaseReturns';
+    const isDebitNote = r.collectionName === 'debitNotes';
     const isSalesReturn = isCreditNote && r.docType === 'sales_return';
     const what = isInvoice
       ? `invoice ${r.number || ''}`.trim()
       : isPurchaseReturn
         ? `purchase return ${r.number || ''}`.trim()
-        : isCreditNote
-          ? `${isSalesReturn ? 'sales return' : 'credit note'} ${r.number || ''}`.trim()
-          : `payment of ${inr(r.amount)}`;
+        : isDebitNote
+          ? `debit note ${r.number || ''}`.trim()
+          : isCreditNote
+            ? `${isSalesReturn ? 'sales return' : 'credit note'} ${r.number || ''}`.trim()
+            : `payment of ${inr(r.amount)}`;
     const note = isInvoice
       // unwindInvoice puts the stock back and reverses the ledger.
       ? '\n\nAny stock it consumed goes back and its ledger entries are reversed.'
-      : (isCreditNote || isPurchaseReturn)
+      : (isCreditNote || isPurchaseReturn || isDebitNote)
         ? '\n\nIts ledger entries and any stock movements will be reversed.'
         : '\n\nThe bill it settled gets its balance back and may stop showing as paid.';
     if (!window.confirm(`Delete this ${what}?${note}\n\nThis cannot be undone.`)) return;
@@ -1228,6 +1242,7 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
     try {
       if (isInvoice) await accountingApi.deleteInvoice(r.id);
       else if (isPurchaseReturn) await accountingApi.deletePurchaseReturn(r.id);
+      else if (isDebitNote) await accountingApi.deleteDebitNote(r.id);
       else if (isCreditNote) await accountingApi.deleteCreditNote(r.id);
       else await accountingApi.undoPayment(r.id);
       showToast('Deleted', 'success');
@@ -1448,9 +1463,11 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                         ? 'Delete this invoice'
                         : r.collectionName === 'purchaseReturns'
                           ? 'Delete this purchase return'
-                          : r.collectionName === 'creditNotes'
-                            ? (r.docType === 'sales_return' ? 'Delete this sales return' : 'Delete this credit note')
-                            : 'Delete this payment'}
+                          : r.collectionName === 'debitNotes'
+                            ? 'Delete this debit note'
+                            : r.collectionName === 'creditNotes'
+                              ? (r.docType === 'sales_return' ? 'Delete this sales return' : 'Delete this credit note')
+                              : 'Delete this payment'}
                       disabled={busyId === r.id}
                       onClick={(e) => { e.stopPropagation(); removeTxn(r); }}
                       onKeyDown={(e) => e.stopPropagation()}
