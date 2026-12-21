@@ -1648,10 +1648,10 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     else if (range === 'custom') from = customFrom || null;
     const to = range === 'custom' ? (customTo || null) : null;
 
-    // Quotations belong to Transactions, not the financial statement.
+    // Quotations & Delivery Challans (GST and non-GST) belong to Transactions, not the financial statement.
     // Oldest first — a running balance only reads correctly forwards.
     const list = [...(feed || [])]
-      .filter((r) => r.docType !== 'quotation')
+      .filter((r) => r.docType !== 'quotation' && r.docType !== 'challan')
       .filter((r) => !from || (r.date && r.date >= from))
       .filter((r) => !to || (r.date && r.date <= to))
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
