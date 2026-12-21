@@ -1154,6 +1154,52 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
   // Held apart from `converting` because a purchase order becomes a
   // purchase bill, which is a different flow from a sales invoice.
   const [billingPo, setBillingPo] = useState(null);
+  const [editingNote, setEditingNote] = useState(null);
+
+  const editNoteTxn = async (r) => {
+    setBusyId(r.id);
+    try {
+      const rec = await dbApi.get(r.collectionName, r.id);
+      if (!rec) throw new Error('Document not found');
+      const forceType = r.collectionName === 'purchaseReturns'
+        ? 'purchase_return'
+        : r.collectionName === 'debitNotes'
+          ? 'debit_note'
+          : (rec.kind === 'sales_return' ? 'sales_return' : 'credit_note');
+      const isVendorSide = forceType === 'purchase_return' || (forceType === 'debit_note' && (rec.partyType === 'vendor' || !!rec.purchaseId || party?.type === 'vendor'));
+      const docNo = rec.returnNo || rec.debitNo || rec.creditNo || r.number || '';
+      const parts = String(docNo).match(/^(.*)-(\d+)$/);
+      const items = (Array.isArray(rec.items) ? rec.items : []).map((it) => {
+        const qty = Number(it.qty) || 1;
+        const rate = Number(it.rate ?? it.amount) || 0;
+        const amt = it.amount != null ? Number(it.amount) : round2(qty * rate);
+        return { ...it, qty, rate, amount: amt, taxRate: Number(it.taxRate ?? it.gstRate ?? 0) };
+      });
+      setEditingNote({
+        forceType,
+        party: isVendorSide ? { ...party, type: 'vendor' } : party,
+        doc: {
+          ...rec,
+          id: rec.id || r.id,
+          type: forceType,
+          partyType: isVendorSide ? 'vendor' : 'client',
+          invoiceNo: docNo,
+          invoicePrefix: parts ? parts[1] : undefined,
+          invoiceNumber: parts ? parts[2] : docNo,
+          poNumber: rec.referenceNo || rec.purchaseNo || rec.invoiceNo || '',
+          notes: rec.notes || rec.reason || '',
+          clientId: (isVendorSide ? rec.vendorId : rec.clientId) || party?.id || null,
+          clientName: (isVendorSide ? rec.vendorName : rec.clientName) || party?.name || '',
+          items,
+          nonGst: rec.nonGst === true || (round2((rec.cgst || 0) + (rec.sgst || 0) + (rec.igst || 0)) === 0),
+        },
+      });
+    } catch (e) {
+      showToast(describeError(e, 'Could not load document for editing'), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
   // Only a sales invoice moves. A payment follows the bill it settles, and a
   // purchase belongs to the supplier who sent it.
   const canMove = (r) => !!party && party.type === 'client' && r.collectionName === 'invoices' && !r.voided;
@@ -1457,6 +1503,16 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                       onKeyDown={(e) => e.stopPropagation()}
                       style={{ padding: '2px 6px' }}>⇄</button>
                   )}
+                  {['purchaseReturns', 'debitNotes', 'creditNotes'].includes(r.collectionName) && (
+                    <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-edit"
+                      title="Edit"
+                      disabled={busyId === r.id}
+                      onClick={(e) => { e.stopPropagation(); editNoteTxn(r); }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      style={{ padding: '2px 6px' }}>
+                      ✏️
+                    </button>
+                  )}
                   {canDelete(r) && (
                     <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-delete"
                       title={r.collectionName === 'invoices'
@@ -1490,6 +1546,18 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
             setBillingPo(null);
             // The order is now a bill, so the ledger it sits in has
             // changed — reload rather than leave a stale Open row.
+            if (onChanged) onChanged();
+          }}
+        />
+      )}
+      {editingNote && (
+        <CreateInvoiceFlow
+          invoice={editingNote.doc}
+          forceType={editingNote.forceType}
+          party={editingNote.party}
+          onClose={() => setEditingNote(null)}
+          onCreated={() => {
+            setEditingNote(null);
             if (onChanged) onChanged();
           }}
         />

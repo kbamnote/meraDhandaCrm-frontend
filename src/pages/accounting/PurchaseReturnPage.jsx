@@ -269,6 +269,18 @@ export default function PurchaseReturnPage() {
                 ✏️ Edit
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              style={{ color: 'var(--red)' }}
+              disabled={busyId === viewingDoc.id}
+              onClick={async () => {
+                await remove({ id: viewingDoc.id, returnNo: viewingDoc.invoiceNo });
+                setViewingDoc(null);
+              }}
+            >
+              🗑 Delete
+            </button>
             <button type="button" className="btn btn-sm" onClick={downloadReturnPdf} disabled={pdfBusy}>
               {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
             </button>

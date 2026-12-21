@@ -206,6 +206,18 @@ export default function DebitNotesPage() {
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
               ✏️ Edit
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              style={{ color: 'var(--red)' }}
+              disabled={deleting === viewingDoc.id}
+              onClick={async () => {
+                await remove({ id: viewingDoc.id, debitNo: viewingDoc.invoiceNo, total: viewingDoc.total });
+                setViewingDoc(null);
+              }}
+            >
+              🗑 Delete
+            </button>
             <button type="button" className="btn btn-sm" onClick={downloadDebitPdf} disabled={pdfBusy}>
               {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
             </button>
