@@ -1084,6 +1084,11 @@ export const txnTarget = (r) => {
   // A receipt has its own voucher now — the bills it settled, what was
   // written off, and what each one still owes.
   if (r.collectionName === 'payments') return `/payment-view?id=${encodeURIComponent(r.id)}`;
+  if (r.collectionName === 'creditNotes') {
+    return r.docType === 'sales_return'
+      ? `/accounting/sales-returns?view=${encodeURIComponent(r.id)}`
+      : `/accounting/credit-notes?view=${encodeURIComponent(r.id)}`;
+  }
   return null;
 };
 
@@ -1214,7 +1219,8 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
       ['payment_out', 'Payment Out'],
       ['quotation', 'Quotation'],
       ['proforma', 'Proforma Invoice'],
-      ['credit_note', 'Sales Return / Credit Note'],
+      ['sales_return', 'Sales Return'],
+      ['credit_note', 'Credit Note'],
       ['debit_note', 'Debit Note'],
       ['cash', 'Cash Bill'],
       ['expense', 'Expense'],

@@ -9,7 +9,9 @@
  *    (records stock movement history without inflating saleable stock).
  *  - Refund via Cash / Bank / UPI, Excel/CSV register export, A4 Print & PDF.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { returnFromDocument } from '../../utils/documentNavigation';
 import { accountingApi, dbApi, describeError } from '../../services/api';
 import { ref, onValue, db } from '../../services/realtime';
 import { showToast } from '../../components/common/toast';
@@ -43,6 +45,11 @@ function StatusBadge({ status }) {
 }
 
 export default function SalesReturnPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const viewId = searchParams.get('view');
+  const openedViewRef = useRef(null);
   const [returns, setReturns] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -98,6 +105,15 @@ export default function SalesReturnPage() {
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!viewId || openedViewRef.current === viewId || !returns.length) return;
+    const match = returns.find((r) => r.id === viewId);
+    if (match) {
+      openedViewRef.current = viewId;
+      openReturnDoc(match);
+    }
+  }, [viewId, returns]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickInvoice = async (id) => {
     setInvoiceId(id);
@@ -411,7 +427,11 @@ export default function SalesReturnPage() {
     return (
       <div>
         <div className="flex items-center justify-between mb-3 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingDoc(null)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+            setViewingDoc(null);
+            if (location.state?.from) returnFromDocument(navigate, location, '/accounting/sales-returns');
+            else if (viewId) setSearchParams({}, { replace: true });
+          }}>
             ← Back to Sales Returns
           </button>
           <div className="flex" style={{ gap: 8, alignItems: 'center' }}>

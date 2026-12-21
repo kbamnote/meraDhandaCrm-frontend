@@ -2,7 +2,9 @@
  * Credit Notes — lists all credit notes and allows issuing new ones against
  * existing GST invoices. Posts reverse ledger entries automatically.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { returnFromDocument } from '../../utils/documentNavigation';
 import { accountingApi, dbApi, describeError } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { useT } from '../../i18n/LanguageContext';
@@ -48,6 +50,11 @@ const S = {
 
 export default function CreditNotesPage() {
   const t = useT(S);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const viewId = searchParams.get('view');
+  const openedViewRef = useRef(null);
   const [notes, setNotes] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -180,6 +187,15 @@ export default function CreditNotesPage() {
     }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!viewId || openedViewRef.current === viewId || !notes.length) return;
+    const match = notes.find((n) => n.id === viewId);
+    if (match) {
+      openedViewRef.current = viewId;
+      openCreditDoc(match);
+    }
+  }, [viewId, notes]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const filtered = useMemo(() => {
     if (!q) return notes;
     const s = q.toLowerCase();
@@ -192,7 +208,11 @@ export default function CreditNotesPage() {
     return (
       <div>
         <div className="flex items-center justify-between mb-3 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingDoc(null)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+            setViewingDoc(null);
+            if (location.state?.from) returnFromDocument(navigate, location, '/accounting/credit-notes');
+            else if (viewId) setSearchParams({}, { replace: true });
+          }}>
             ← Back to Credit Notes
           </button>
           <div className="flex" style={{ gap: 8 }}>

@@ -164,10 +164,10 @@ it('opens the sales invoice from its ledger row and returns to the same ledger',
   expect(currentUrl()).toBe(route);
 });
 
-it('opens a payment-out voucher through its reference and keeps non-document rows static', async () => {
+it('opens a payment-out voucher through its reference and links credit notes to their document view', async () => {
   renderScreen(Harness, { route });
-  fireEvent.click(await screen.findByText('CN-1'));
-  expect(currentUrl()).toBe(route);
+  const cnLink = await screen.findByRole('link', { name: 'Open Credit Note CN-1' });
+  expect(cnLink.getAttribute('href')).toBe('/accounting/credit-notes?view=n1');
   fireEvent.click(screen.getByRole('link', { name: 'Open Payment Out RCPT-102' }));
   expect(await screen.findByRole('heading', { name: 'Payment Out RCPT-102' })).toBeTruthy();
   expect(data.payment).toHaveBeenLastCalledWith('p2');
