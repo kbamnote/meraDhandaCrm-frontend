@@ -69,6 +69,9 @@ const BASE_STRINGS = {
   allEmps:         { en: 'All Employees', hi: 'सभी कर्मचारी', hinglish: 'All Employees' },
   todo:            { en: 'To do', hi: 'करना है', hinglish: 'To do' },
   completed:       { en: 'Completed', hi: 'पूरा हुआ', hinglish: 'Completed' },
+  earlierDone:     { en: 'Show my earlier completed tasks', hi: 'मेरे पिछले पूरे हुए काम दिखाएँ', hinglish: 'Mere pichhle poore hue kaam dikhayein' },
+  earlierDoneHelp: { en: 'What you finished on earlier days, newest first.', hi: 'पिछले दिनों में आपने जो पूरा किया, नया पहले।', hinglish: 'Pichhle dinon mein aapne jo poora kiya, naya pehle.' },
+  noEarlierDone:   { en: 'Nothing completed in the last 30 days.', hi: 'पिछले 30 दिनों में कुछ पूरा नहीं हुआ।', hinglish: 'Pichhle 30 din mein kuch poora nahi hua.' },
   overdue:         { en: 'Overdue', hi: 'समय बीत गया', hinglish: 'Overdue' },
   overdueTag:      { en: '⏰ Overdue', hi: '⏰ समय बीत गया', hinglish: '⏰ Overdue' },
   urgent:          { en: '🔥 Urgent', hi: '🔥 ज़रूरी', hinglish: '🔥 Urgent' },
@@ -321,7 +324,48 @@ export default function DailyTasksPage() {
    * and split here, which makes the counts on the tabs possible.
    */
   const [bucket, setBucket] = useState('todo');
+  /*
+   * My completed work from earlier days.
+   *
+   * The day's fetch is one date plus whatever is still open from before it,
+   * so a finished task leaves the screen the moment the date moves on. The
+   * person who did it then has no way to see it again short of stepping back
+   * through the calendar a day at a time, guessing which day it was on.
+   *
+   * null means not asked for yet. It is a second request, made only when
+   * somebody opens Done and asks, because most people want today.
+   */
+  const [earlier, setEarlier] = useState(null);
+  const [earlierLoading, setEarlierLoading] = useState(false);
   const [addingMine, setAddingMine] = useState(false);
+
+  /*
+   * Thirty days back from the day on screen, mine only, completed only.
+   *
+   * assignedTo is sent for a manager, whose unfiltered list is the whole
+   * company — "my completed tasks" has to mean the person asking. A
+   * non-manager is already scoped to themselves by the server and the
+   * parameter is ignored there.
+   */
+  async function loadEarlierDone() {
+    setEarlierLoading(true);
+    try {
+      const to = date;
+      const from = new Date(new Date(`${date}T00:00:00Z`).getTime() - 29 * 86400000)
+        .toISOString().slice(0, 10);
+      const params = { from, to, status: 'completed' };
+      if (myId) params.assignedTo = myId;
+      const res = await dailyTasksApi.list(params);
+      // The day on screen is already listed above; this is what came before.
+      const rows = (res?.tasks || []).filter((x) => x.date !== date);
+      rows.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      setEarlier(rows);
+    } catch {
+      setEarlier([]);
+    } finally {
+      setEarlierLoading(false);
+    }
+  }
   // listId -> true/false, set only for headings the user has clicked.
   // Anything untouched follows the default for the size of the day, so
   // the day's shape keeps deciding until somebody overrides it.
@@ -338,6 +382,10 @@ export default function DailyTasksPage() {
   // Yesterday's "I opened that one" should not decide what today's lists
   // do, and a key collision between two days' lists would be invisible.
   useEffect(() => { setOpenOverride({}); }, [date, bucket, empFilter, deptFilter, isTeamView, teamFilter]);
+  // The earlier-completed list is read relative to the day on screen, so it
+  // is dropped when that day moves. Showing one day's history under another
+  // day's heading is worse than showing none.
+  useEffect(() => { setEarlier(null); }, [date, myId]);
 
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
@@ -1021,6 +1069,48 @@ export default function DailyTasksPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Finished work, from before the day on screen. Only under Done:
+              it answers "what have I got through?", which is not a question
+              anybody is asking while looking at what is still to do. */}
+          {bucket === 'done' && (
+            <div style={{ marginTop: 16 }} data-testid="earlier-done">
+              {earlier === null ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  data-testid="earlier-done-load"
+                  disabled={earlierLoading}
+                  onClick={loadEarlierDone}
+                >{earlierLoading ? t('loadingTasks') : t('earlierDone')}</button>
+              ) : !earlier.length ? (
+                <div style={{ fontSize: 12.5, color: 'var(--text3)' }} data-testid="earlier-done-empty">
+                  {t('noEarlierDone')}
+                </div>
+              ) : (
+                <>
+                  <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 8 }}>
+                    {t('earlierDoneHelp')}
+                  </div>
+                  <div className="card" style={{ padding: 0 }} data-testid="earlier-done-list">
+                    {earlier.map((x) => (
+                      <div
+                        key={x.id}
+                        data-testid="earlier-done-row"
+                        className="flex items-center justify-between"
+                        style={{ gap: 10, padding: '9px 12px', borderBottom: '1px solid var(--border)' }}
+                      >
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {x.title}
+                        </span>
+                        <span style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{x.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
