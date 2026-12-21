@@ -946,7 +946,17 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             {!isClient && sum.received > 0 && (
               <Tile label={t('recvdFromParty')} value={inr(sum.received)} color="var(--blue, #2563EB)" />
             )}
-            {isClient && sum.credited > 0 && <Tile label="Credit Notes" value={inr(sum.credited)} />}
+            {isClient && (() => {
+              const srTotal = round2((data?.transactions || []).filter((r) => r.docType === 'sales_return').reduce((s, r) => s + (Number(r.amount) || 0), 0));
+              const cnTotal = round2((data?.transactions || []).filter((r) => r.docType === 'credit_note').reduce((s, r) => s + (Number(r.amount) || 0), 0));
+              return (
+                <>
+                  {srTotal > 0 && <Tile label="Sales Returns" value={inr(srTotal)} />}
+                  {cnTotal > 0 && <Tile label="Credit Notes" value={inr(cnTotal)} />}
+                  {srTotal === 0 && cnTotal === 0 && sum.credited > 0 && <Tile label="Credit Notes" value={inr(sum.credited)} />}
+                </>
+              );
+            })()}
             {isClient && sum.debited > 0 && <Tile label="Debit Notes" value={inr(sum.debited)} />}
           </div>
         )}
