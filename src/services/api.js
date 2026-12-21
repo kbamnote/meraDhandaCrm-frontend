@@ -605,7 +605,7 @@ export const accountingApi = {
   gstr3b:        (params)   => api.get('/accounting/gstr3b', { params }).then(r => r.data),
   gstHsn:        (params)   => api.get('/accounting/gst-hsn', { params }).then(r => r.data),
   creditNote:    (body)     => api.post('/accounting/credit-note', body).then(r => r.data),
-  creditNotes:   ()         => api.get('/accounting/credit-notes').then(r => r.data),
+  creditNotes:   (params)   => api.get('/accounting/credit-notes', { params }).then(r => r.data),
   debitNote:     (body)     => api.post('/accounting/debit-note', body).then(r => r.data),
   debitNotes:    ()         => api.get('/accounting/debit-notes').then(r => r.data),
   // Expenses CRUD

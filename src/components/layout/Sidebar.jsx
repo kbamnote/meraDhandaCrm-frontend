@@ -54,9 +54,8 @@ const SECTION_S = {
   '🤝 Parties':           { en: '🤝 Parties',           hi: '🤝 पार्टी',               hinglish: '🤝 Parties',            gu: '🤝 પાર્ટી',              mr: '🤝 पार्टी',              mwr: '🤝 पार्टी' },
   '📊 Reports':           { en: '📊 Reports',           hi: '📊 रिपोर्ट',              hinglish: '📊 Reports',            gu: '📊 રિપોર્ટ',             mr: '📊 रिपोर्ट',             mwr: '📊 रिपोर्ट' },
   '🧮 GST':               { en: '🧮 GST',               hi: '🧮 जीएसटी',               hinglish: '🧮 GST',                gu: '🧮 જીએસટી',              mr: '🧮 जीएसटी',              mwr: '🧮 जीएसटी' },
-  // A sales return is not a separate document here — it is one of the
-  // reasons a credit note is raised — so both words are in the label.
-  '📝 Sales Return / Credit Note': { en: '📝 Sales Return / Credit Note', hi: '📝 सेल्स रिटर्न / क्रेडिट नोट', hinglish: '📝 Sales Return / Credit Note', gu: '📝 સેલ્સ રિટર્ન / ક્રેડિટ નોટ', mr: '📝 सेल्स रिटर्न / क्रेडिट नोट', mwr: '📝 सेल्स रिटर्न / क्रेडिट नोट' },
+  '↩️ Sales Return':      { en: '↩️ Sales Return',      hi: '↩️ सेल्स रिटर्न',         hinglish: '↩️ Sales Return',       gu: '↩️ સેલ્સ રિટર્ન',         mr: '↩️ सेल्स रिटर्न',         mwr: '↩️ सेल्स रिटर्न' },
+  '📝 Credit Note':       { en: '📝 Credit Note',       hi: '📝 क्रेडिट नोट',           hinglish: '📝 Credit Note',        gu: '📝 ક્રેડિટ નોટ',          mr: '📝 क्रेडिट नोट',          mwr: '📝 क्रेडिट नोट' },
   '📝 Debit Notes':       { en: '📝 Debit Notes',       hi: '📝 डेबिट नोट',           hinglish: '📝 Debit Notes',        gu: '📝 ડેબિટ નોટ',            mr: '📝 डेबिट नोट',            mwr: '📝 डेबिट नोट' },
   '💵 Cash & Bank':       { en: '💵 Cash & Bank',       hi: '💵 कैश / बैंक',           hinglish: '💵 Cash & Bank',        gu: '💵 કેશ / બેંક',           mr: '💵 कॅश / बँक',           mwr: '💵 कैश / बैंक' },
   '🏦 Bank Recon':         { en: '🏦 Bank Recon',         hi: '🏦 बैंक मिलान',           hinglish: '🏦 Bank Recon',         gu: '🏦 બેંક મેળ',            mr: '🏦 बँक मिलाफ',           mwr: '🏦 बैंक मिलान' },
@@ -211,10 +210,8 @@ const SECTIONS = [
       { to: '/accounting/sales', label: '🧾 Sales Invoices',   legacy: 'page-accounting-sales' },
       { to: '/quotations',       label: '📄 Quotation / Estimate', legacy: 'page-quotations' },
       { to: '/payments/in',      label: '💲 Payment In',       legacy: 'page-payment-in' },
-      // A sales return IS a credit note here — 'Sales Return' is one of
-      // the reasons you raise one, not a separate document — so this is
-      // one entry named so both words find it.
-      { to: '/accounting/credit-notes', label: '📝 Sales Return / Credit Note', legacy: 'page-accounting-credit-notes' },
+      { to: '/accounting/sales-returns', label: '↩️ Sales Return', legacy: 'page-accounting-sales-returns' },
+      { to: '/accounting/credit-notes',  label: '📝 Credit Note',  legacy: 'page-accounting-credit-notes' },
       { to: '/accounting/challans',     label: '🚚 Delivery Challan', legacy: 'page-accounting-challans' },
       { to: '/accounting/proforma', label: '📄 Proforma Invoices', legacy: 'page-accounting-proforma' },
 

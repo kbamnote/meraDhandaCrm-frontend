@@ -85,7 +85,7 @@ export default function CreditNotesPage() {
   };
 
   const load = () => {
-    accountingApi.creditNotes().then(setNotes).catch(() => setNotes([]));
+    accountingApi.creditNotes({ kind: 'credit_note' }).then(setNotes).catch(() => setNotes([]));
     accountingApi.ledger().then((list) => {
       // Get unpaid/partial invoices
       accountingApi.gstReport({}).then((r) => {
@@ -98,7 +98,7 @@ export default function CreditNotesPage() {
   };
 
   useEffect(() => {
-    accountingApi.creditNotes().then(setNotes).catch(() => setNotes([]));
+    accountingApi.creditNotes({ kind: 'credit_note' }).then(setNotes).catch(() => setNotes([]));
     // We need invoice list — use the ledger endpoint which has all clients/invoices
     // Actually, let's fetch from a lightweight endpoint. The gst-report has invoice data.
     accountingApi.gstReport({}).then((r) => {
