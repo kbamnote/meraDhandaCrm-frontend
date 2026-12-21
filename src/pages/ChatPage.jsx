@@ -940,11 +940,12 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           onError={(msg) => showToast(msg, 'error')}
           onDone={sendVoice}
         />
-        <input
+        <textarea
           className="input"
           data-testid="chat-input"
-          style={{ flex: 1 }}
-          placeholder={t('typeMessage')}
+          rows={Math.min(5, Math.max(1, text.split('\n').length))}
+          style={{ flex: 1, resize: 'none', lineHeight: 1.4, paddingTop: 8, paddingBottom: 8, overflowY: 'auto' }}
+          placeholder={`${t('typeMessage')} (Shift+Enter for new line)`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
