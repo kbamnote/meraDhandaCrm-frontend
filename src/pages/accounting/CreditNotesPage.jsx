@@ -61,7 +61,59 @@ export default function CreditNotesPage() {
   const [q, setQ] = useState('');
   const [deleting, setDeleting] = useState(null);
   const [viewingDoc, setViewingDoc] = useState(null);
+  const [editingDoc, setEditingDoc] = useState(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+
+  const buildCreditDoc = async (cn) => {
+    let orig = invoices.find((x) => x.id === cn.invoiceId) || {};
+    if (cn.invoiceId && !orig.company) {
+      try {
+        const fetched = await dbApi.get('invoices', cn.invoiceId);
+        if (fetched) orig = { ...orig, ...fetched };
+      } catch {}
+    }
+    const totalTaxAmt = round2((Number(cn.cgst) || 0) + (Number(cn.sgst) || 0) + (Number(cn.igst) || 0));
+    const items = (Array.isArray(cn.items) ? cn.items : []).map((it) => {
+      const qty = Number(it.qty) || 1;
+      const rate = Number(it.rate ?? it.amount) || 0;
+      const amt = it.amount != null ? Number(it.amount) : round2(qty * rate);
+      const taxRate = Number(it.taxRate ?? it.gstRate ?? orig.gstRate ?? 0);
+      const tax = it.tax != null ? Number(it.tax) : round2((amt * taxRate) / 100);
+      return { ...it, qty, rate, amount: amt, taxable: amt, taxRate, tax };
+    });
+    const firstRate = items.find((i) => i.taxRate > 0)?.taxRate || orig.gstRate || 0;
+    const parts = String(cn.creditNo || '').match(/^(.*)-(\d+)$/);
+    return {
+      ...orig,
+      id: cn.id,
+      invoiceId: cn.invoiceId,
+      type: 'credit_note',
+      docTitle: 'CREDIT NOTE',
+      invoiceNo: cn.creditNo,
+      invoicePrefix: parts ? parts[1] : 'CRN',
+      invoiceNumber: parts ? parts[2] : cn.creditNo,
+      date: cn.date,
+      dueDate: null,
+      poNumber: cn.referenceNo || orig.poNumber || cn.invoiceNo || '',
+      notes: cn.notes || cn.reason || '',
+      clientName: cn.clientName || orig.clientName || '',
+      items,
+      subtotal: cn.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      taxableValue: cn.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      cgst: cn.cgst || 0,
+      sgst: cn.sgst || 0,
+      igst: cn.igst || 0,
+      roundOff: cn.roundOff || 0,
+      total: cn.total || 0,
+      gstRate: firstRate,
+      nonGst: orig.type === 'cash' || totalTaxAmt === 0,
+      status: cn.status || 'confirmed',
+    };
+  };
+
+  const openEditCredit = async (cn) => {
+    setEditingDoc(await buildCreditDoc(cn));
+  };
 
   const reloadNotes = () => {
     accountingApi.creditNotes({ kind: 'credit_note' }).then(setNotes).catch(() => setNotes([]));
@@ -216,6 +268,11 @@ export default function CreditNotesPage() {
             ← Back to Credit Notes
           </button>
           <div className="flex" style={{ gap: 8 }}>
+            {viewingDoc.status !== 'cancelled' && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
+                ✏️ Edit
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={downloadCreditPdf} disabled={pdfBusy}>
               {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
             </button>
@@ -225,6 +282,14 @@ export default function CreditNotesPage() {
           </div>
         </div>
         <InvoiceDocument invoice={viewingDoc} copies={1} />
+        {editingDoc && (
+          <CreateInvoiceFlow
+            invoice={editingDoc}
+            forceType="credit_note"
+            onClose={() => setEditingDoc(null)}
+            onCreated={() => { setEditingDoc(null); setViewingDoc(null); reloadNotes(); }}
+          />
+        )}
       </div>
     );
   }
@@ -281,6 +346,11 @@ export default function CreditNotesPage() {
                     <button type="button" className="btn btn-ghost btn-xs" onClick={() => openCreditDoc(cn)} style={{ marginRight: 6 }}>
                       👁 View / PDF
                     </button>
+                    {cn.status !== 'cancelled' && (
+                      <button type="button" className="btn btn-ghost btn-xs" onClick={() => openEditCredit(cn)} style={{ marginRight: 6 }}>
+                        ✏️ Edit
+                      </button>
+                    )}
                     <button type="button" className="btn btn-ghost btn-xs" data-testid="cn-delete"
                       style={{ color: 'var(--red)' }} disabled={deleting === cn.id}
                       onClick={() => remove(cn)}>
@@ -306,6 +376,14 @@ export default function CreditNotesPage() {
           forceType="credit_note"
           onClose={() => setShowForm(false)}
           onCreated={() => { setShowForm(false); reloadNotes(); }}
+        />
+      )}
+      {editingDoc && (
+        <CreateInvoiceFlow
+          invoice={editingDoc}
+          forceType="credit_note"
+          onClose={() => setEditingDoc(null)}
+          onCreated={() => { setEditingDoc(null); reloadNotes(); }}
         />
       )}
     </div>

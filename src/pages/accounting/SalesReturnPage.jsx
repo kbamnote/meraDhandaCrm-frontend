@@ -74,9 +74,61 @@ export default function SalesReturnPage() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
-  // Document view / PDF
+  // Document view / PDF / Edit
   const [viewingDoc, setViewingDoc] = useState(null);
+  const [editingDoc, setEditingDoc] = useState(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+
+  const buildDocObject = async (sr) => {
+    let orig = invoices.find((x) => x.id === sr.invoiceId) || {};
+    if (sr.invoiceId && !orig.company) {
+      try {
+        const fetched = await dbApi.get('invoices', sr.invoiceId);
+        if (fetched) orig = { ...orig, ...fetched };
+      } catch {}
+    }
+    const totalTaxAmt = round2((Number(sr.cgst) || 0) + (Number(sr.sgst) || 0) + (Number(sr.igst) || 0));
+    const items = (Array.isArray(sr.items) ? sr.items : []).map((it) => {
+      const qty = Number(it.qty) || 1;
+      const rate = Number(it.rate) || 0;
+      const amt = it.amount != null ? Number(it.amount) : round2(qty * rate);
+      const taxRate = Number(it.taxRate ?? it.gstRate ?? orig.gstRate ?? 0);
+      const tax = it.tax != null ? Number(it.tax) : round2((amt * taxRate) / 100);
+      return { ...it, qty, rate, amount: amt, taxable: amt, taxRate, tax };
+    });
+    const firstRate = items.find((i) => i.taxRate > 0)?.taxRate || orig.gstRate || 0;
+    const parts = String(sr.creditNo || '').match(/^(.*)-(\d+)$/);
+    return {
+      ...orig,
+      id: sr.id,
+      invoiceId: sr.invoiceId,
+      type: 'sales_return',
+      docTitle: 'SALES RETURN',
+      invoiceNo: sr.creditNo,
+      invoicePrefix: parts ? parts[1] : `SRN-${sr.date ? sr.date.slice(2, 4) : '26'}`,
+      invoiceNumber: parts ? parts[2] : sr.creditNo,
+      date: sr.date,
+      dueDate: null,
+      poNumber: sr.referenceNo || orig.poNumber || sr.invoiceNo || '',
+      notes: sr.notes || sr.reason || '',
+      clientName: sr.clientName || orig.clientName || '',
+      items,
+      subtotal: sr.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      taxableValue: sr.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      cgst: sr.cgst || 0,
+      sgst: sr.sgst || 0,
+      igst: sr.igst || 0,
+      roundOff: sr.roundOff || 0,
+      total: sr.total || 0,
+      gstRate: firstRate,
+      nonGst: orig.type === 'cash' || totalTaxAmt === 0,
+      status: sr.status || 'confirmed',
+    };
+  };
+
+  const openEditReturn = async (sr) => {
+    setEditingDoc(await buildDocObject(sr));
+  };
 
   // Refund modal
   const [refundTarget, setRefundTarget] = useState(null);
@@ -436,6 +488,11 @@ export default function SalesReturnPage() {
           </button>
           <div className="flex" style={{ gap: 8, alignItems: 'center' }}>
             <StatusBadge status={viewingDoc.status} />
+            {viewingDoc.status !== 'cancelled' && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
+                ✏️ Edit
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={downloadReturnPdf} disabled={pdfBusy}>
               {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
             </button>
@@ -445,6 +502,14 @@ export default function SalesReturnPage() {
           </div>
         </div>
         <InvoiceDocument invoice={viewingDoc} copies={1} />
+        {editingDoc && (
+          <CreateInvoiceFlow
+            invoice={editingDoc}
+            forceType="sales_return"
+            onClose={() => setEditingDoc(null)}
+            onCreated={() => { setEditingDoc(null); setViewingDoc(null); loadReturns(); }}
+          />
+        )}
       </div>
     );
   }
@@ -555,6 +620,11 @@ export default function SalesReturnPage() {
                       <button type="button" className="btn btn-xs btn-ghost" onClick={() => openReturnDoc(sr)} style={{ marginRight: 4 }}>
                         👁 View / PDF
                       </button>
+                      {st !== 'cancelled' && (
+                        <button type="button" className="btn btn-xs btn-ghost" onClick={() => openEditReturn(sr)} style={{ marginRight: 4 }}>
+                          ✏️ Edit
+                        </button>
+                      )}
                       {(st === 'draft' || st === 'pending_approval') && (
                         <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'approved')} style={{ color: '#1d4ed8', marginRight: 4 }}>
                           ✓ Approve
@@ -594,6 +664,14 @@ export default function SalesReturnPage() {
           forceType="sales_return"
           onClose={() => setShowForm(false)}
           onCreated={() => { setShowForm(false); loadReturns(); }}
+        />
+      )}
+      {editingDoc && (
+        <CreateInvoiceFlow
+          invoice={editingDoc}
+          forceType="sales_return"
+          onClose={() => setEditingDoc(null)}
+          onCreated={() => { setEditingDoc(null); loadReturns(); }}
         />
       )}
 

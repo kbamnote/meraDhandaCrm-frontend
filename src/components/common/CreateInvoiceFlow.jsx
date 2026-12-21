@@ -604,7 +604,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   const isCreditNote = type === 'credit_note';
   const isReturnOrCredit = isSalesReturn || isCreditNote;
   const [sourceInvoices, setSourceInvoices] = useState([]);
-  const [returnInvoiceId, setReturnInvoiceId] = useState('');
+  const [returnInvoiceId, setReturnInvoiceId] = useState(() => invoice?.invoiceId || '');
 
   useEffect(() => {
     if (!isReturnOrCredit) return undefined;
@@ -1113,10 +1113,10 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           setBusy(false);
           return;
         }
-        const sr = await accountingApi.creditNote({
+        const payload = {
           invoiceId: returnInvoiceId,
           kind: isSalesReturn ? 'sales_return' : 'credit_note',
-          status: 'confirmed',
+          status: isEdit ? (invoice.status || 'confirmed') : 'confirmed',
           items: billed.map((it) => ({
             name: it.name,
             hsn: it.hsn,
@@ -1133,8 +1133,11 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           reason: form.notes || (isSalesReturn ? 'Sales Return' : 'Credit Note'),
           notes: form.notes || null,
           date: form.date,
-        });
-        showToast(`${sr.creditNo || (isSalesReturn ? 'Sales Return' : 'Credit Note')} created`, 'success');
+        };
+        const sr = isEdit && invoice?.id
+          ? await accountingApi.updateCreditNote(invoice.id, payload)
+          : await accountingApi.creditNote(payload);
+        showToast(`${sr.creditNo || (isSalesReturn ? 'Sales Return' : 'Credit Note')} ${isEdit ? 'updated' : 'created'}`, 'success');
         onCreated?.(sr);
         onClose();
         return;
@@ -1180,7 +1183,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       <div className="card" style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
-            {isEdit ? `Edit Invoice ${invoice.invoiceNo || ''}` : (isSalesReturn ? '↩️ Create Sales Return' : isCreditNote ? '📝 Create Credit Note' : 'Create Sales Invoice')}
+            {isEdit
+              ? `${isSalesReturn ? 'Edit Sales Return' : isCreditNote ? 'Edit Credit Note' : 'Edit Invoice'} ${invoice.invoiceNo || ''}`
+              : (isSalesReturn ? '↩️ Create Sales Return' : isCreditNote ? '📝 Create Credit Note' : 'Create Sales Invoice')}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
