@@ -1914,7 +1914,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     },
   };
   const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5 };
-  const COL_WIDTHS = ['9%', '13%', '10%', '12%', '11%', '10%', '10%', '12%', '13%'];
+  const COL_WIDTHS = ['8.5%', '11.5%', '10%', '11%', '10%', '9.5%', '9.5%', '9%', '10.5%', '10.5%'];
   const cellLine = (i, right = false) => ({
     padding: '8px 8px',
     borderBottom: '1px solid var(--border)',
