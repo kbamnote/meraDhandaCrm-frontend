@@ -43,6 +43,7 @@ const EMPTY_FORM = {
   category: CATEGORIES[0],
   brandOrProject: '',
   registeredEmail: '',
+  mobileNo: '',
   purpose: '',
   amount: '',
   currency: 'INR',
@@ -220,7 +221,10 @@ export default function SubscriptionsPage() {
                       <span className="badge" style={{ background: 'var(--surface2)' }}>{r.category}</span>
                       {r.brandOrProject && <div style={{ fontSize: 11.5, marginTop: 2 }}>{r.brandOrProject}</div>}
                     </td>
-                    <td style={{ fontSize: 12 }}>{r.registeredEmail || '—'}</td>
+                    <td style={{ fontSize: 12 }}>
+                      <div>{r.registeredEmail || (r.mobileNo ? '' : '—')}</div>
+                      {r.mobileNo && <div style={{ fontWeight: 600 }}>📱 {r.mobileNo}</div>}
+                    </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{money(r.amount, r.currency)}</div>
                       <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>{r.billingCycle}</div>
@@ -348,6 +352,19 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
             <label>Registered Email / Account</label>
             <input className="input" value={f.registeredEmail} onChange={(e) => set('registeredEmail', e.target.value)} placeholder="account@company.com" />
           </div>
+          {(f.category === 'Mobile Recharge' || f.mobileNo) && (
+            <div className="form-group">
+              <label>Mobile Number {f.category === 'Mobile Recharge' ? '*' : ''}</label>
+              <input
+                type="tel"
+                className="input"
+                value={f.mobileNo || ''}
+                onChange={(e) => set('mobileNo', e.target.value)}
+                placeholder="e.g. 9876543210"
+                required={f.category === 'Mobile Recharge'}
+              />
+            </div>
+          )}
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label>Purpose of Subscription</label>
             <input className="input" value={f.purpose} onChange={(e) => set('purpose', e.target.value)} placeholder="e.g. Production hosting / Domain renewal / WhatsApp alerts" />
