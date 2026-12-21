@@ -604,6 +604,7 @@ export const accountingApi = {
   emailReport:   (body)     => api.post('/accounting/report-email', body).then(r => r.data),
   gstr3b:        (params)   => api.get('/accounting/gstr3b', { params }).then(r => r.data),
   gstHsn:        (params)   => api.get('/accounting/gst-hsn', { params }).then(r => r.data),
+  tdsReceivable: (params)   => api.get('/accounting/tds-receivable', { params }).then(r => r.data),
   creditNote:           (body)              => api.post('/accounting/credit-note', body).then(r => r.data),
   updateCreditNote:     (id, body)          => api.put(`/accounting/credit-note/${id}`, body).then(r => r.data),
   creditNotes:          (params)            => api.get('/accounting/credit-notes', { params }).then(r => r.data),

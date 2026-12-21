@@ -94,6 +94,7 @@ export const PERM_OF = {
   '/accounting/recurring': 'invoices',
   '/accounting/branches': 'reports',
   '/accounting/search': 'reports',
+  '/reports/tds-receivable': 'reports',
   // Same hole on the sales side: these three read the enquiry/sample/bulk-order
   // pipeline, which is what the Leads module covers.
   '/enquiry': 'leads', '/sample-dm': 'leads', '/bulk-orders': 'leads',

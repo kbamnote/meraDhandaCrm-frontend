@@ -54,6 +54,8 @@ const GROUPS = [
       // The older GST screen, kept: it carries the net-liability view (output
       // tax less input credit) that none of the registers above show.
       { key: 'gst-liability', name: 'GST Liability & Input Credit', to: '/accounting/gst', tags: ['summary'] },
+      { key: 'tds-payable', name: 'TDS Payable', to: '/accounting/tds', tags: ['summary'] },
+      { key: 'tds-receivable', name: 'TDS Receivable', to: '/reports/tds-receivable', tags: ['invoice', 'summary'] },
     ],
   },
   {

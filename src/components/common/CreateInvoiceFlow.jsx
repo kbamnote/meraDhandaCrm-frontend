@@ -527,6 +527,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
     placeOfSupply: seed?.placeOfSupply || 'auto',
     reverseCharge: !!seed?.reverseCharge,
     showQuantity: seed?.showQuantity !== false,
+    tdsRate: seed?.tdsRate != null ? String(seed.tdsRate) : '0',
+    tdsAmount: seed?.tdsAmount != null && Number(seed.tdsAmount) > 0 ? String(seed.tdsAmount) : '',
+    tdsSection: seed?.tdsSection || '',
     // A stored rate outside the slab list opens on "Other…", with the figure in
     // the box beside it — otherwise the select falls back to its first option
     // and a 1.5% invoice silently reopens as 0%.
@@ -1103,6 +1106,9 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         bankAccountId: form.bankAccountId || undefined,
         sendPaymentLink: form.sendPaymentLink,
         notes: form.notes, terms: form.terms, attachments,
+        tdsRate: Number(form.tdsRate) || 0,
+        tdsAmount: form.tdsAmount !== '' ? round2(Number(form.tdsAmount) || 0) : (Number(form.tdsRate) > 0 ? round2((totals.taxableValue * Number(form.tdsRate)) / 100) : 0),
+        tdsSection: form.tdsSection || null,
         items: billed.map((it) => ({
           name: it.name, hsn: it.hsn, qty: Number(it.qty), rate: Number(it.rate),
           unit: it.unit || null, description: it.description || null,
@@ -2143,6 +2149,53 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 <Row label="Round Off" value={`${totals.roundOff > 0 ? '+' : '−'} ${inr(Math.abs(totals.roundOff))}`} />
               )}
               <Row label="Total Amount" value={inr(totals.total)} bold />
+              {!isReturnOrCredit && !['proforma', 'quotation', 'challan'].includes(type) && (() => {
+                const tdsVal = form.tdsAmount !== ''
+                  ? round2(Number(form.tdsAmount) || 0)
+                  : (Number(form.tdsRate) > 0 ? round2((totals.taxableValue * Number(form.tdsRate)) / 100) : 0);
+                const netReceivable = round2(Math.max(0, totals.total - tdsVal));
+                return (
+                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
+                    <div className="flex items-center justify-between" style={{ gap: 6, padding: '3px 0' }}>
+                      <span style={{ fontSize: 12.5 }}>TDS (Party)</span>
+                      <div className="flex" style={{ gap: 6, alignItems: 'center' }}>
+                        <select
+                          className="input"
+                          style={{ width: 92, fontSize: 12 }}
+                          value={form.tdsRate}
+                          onChange={(e) => {
+                            const r = Number(e.target.value) || 0;
+                            setForm((f) => ({
+                              ...f,
+                              tdsRate: e.target.value,
+                              tdsAmount: r > 0 ? String(round2((totals.taxableValue * r) / 100)) : '',
+                            }));
+                          }}
+                        >
+                          <option value="0">0%</option>
+                          <option value="1">1%</option>
+                          <option value="2">2%</option>
+                          <option value="5">5%</option>
+                          <option value="10">10%</option>
+                        </select>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="₹ 0"
+                          className="input input-num"
+                          style={{ width: 90, textAlign: 'right' }}
+                          value={form.tdsAmount}
+                          onChange={(e) => setF('tdsAmount', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    {tdsVal > 0 && (
+                      <Row label="Net Receivable (after TDS)" value={inr(netReceivable)} bold />
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13 }}>

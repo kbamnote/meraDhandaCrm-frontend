@@ -52,10 +52,10 @@ const mount = (feed = FEED, openingBalance = 0) => render(
  * either way.
  */
 const statement = () => [...document.querySelectorAll('table tbody tr')]
-  .filter((tr) => tr.children.length === 9)
+  .filter((tr) => tr.children.length === 10)
   .map((tr) => [...tr.children].map((c) => c.textContent.trim()))
-  .map(([date, voucher, no, origNo, mode, credit, debit, balance, due]) =>
-    ({ date, voucher, no, origNo, mode, credit, debit, balance, due }));
+  .map(([date, voucher, no, origNo, mode, credit, debit, tds, balance, due]) =>
+    ({ date, voucher, no, origNo, mode, credit, debit, tds, balance, due }));
 
 const rowNo = (no) => statement().find((r) => r.no === no);
 // A summary tile's value, by its label.

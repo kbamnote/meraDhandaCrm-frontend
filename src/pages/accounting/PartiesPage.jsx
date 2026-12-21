@@ -118,6 +118,7 @@ export const S = {
   // Ledger tab
   ref:      { en: 'Reference', hi: 'रेफ', hinglish: 'Reference' },
   debit:    { en: 'Debit', hi: 'डेबिट', hinglish: 'Debit', gu: 'ઉધાર', mr: 'नावे' },
+  tdsParty: { en: 'TDS (Party)', hi: 'टीडीएस (पार्टी)', hinglish: 'TDS (Party)' },
   credit:   { en: 'Credit', hi: 'क्रेडिट', hinglish: 'Credit', gu: 'જમા', mr: 'जमा' },
   empty:    { en: 'No ledger activity yet.', hi: 'कोई लेन-देन नहीं।', hinglish: 'No activity yet.' },
   statement:      { en: 'Statement', hi: 'स्टेटमेंट', hinglish: 'Statement' },
@@ -1841,14 +1842,15 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     const out = list.map((r) => {
       const isDebit = debitTypes.includes(r.docType);
       const amt = round2(r.relief ?? r.amount);
-      balance = round2(balance + (isDebit ? amt : -amt));
+      const isBill = ['invoice', 'cash', 'purchase_order', 'purchase', 'purchase_bill'].includes(r.docType);
+      const billTds = (isClient && ['invoice', 'cash'].includes(r.docType)) ? round2(r.tds || 0) : 0;
+      balance = round2(balance + (isDebit ? amt - billTds : -amt));
       const overdueBy = r.dueDate && r.unpaid > 0 && r.dueDate < today
         ? Math.floor((new Date(today) - new Date(r.dueDate)) / 86400000)
         : 0;
-      const isBill = ['invoice', 'cash', 'purchase_order', 'purchase', 'purchase_bill'].includes(r.docType);
       const isPaid = String(r.status || '').toLowerCase() === 'paid' || (isBill && r.countsToBalance !== false && Number(r.unpaid) === 0);
       const origNo = r.originalInvoiceNo || r.supplierInvoiceNo || (isBill ? (r.number || '-') : '-');
-      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, balance, overdueBy, isPaid, origNo };
+      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, tds: billTds || round2(r.tds || 0), balance, overdueBy, isPaid, origNo };
     });
     return { list: out, closing: balance, from, to };
   }, [feed, range, customFrom, customTo, openingBalance, isClient]);
@@ -1877,15 +1879,17 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
   // The exact grid handed to the export helpers, so what downloads is what is on
   // screen rather than a second implementation that can drift from it.
   const grid = useMemo(() => ({
-    headers: [t('date'), t('voucher'), t('srNo'), t('origInvNo'), t('paymentMode'), t('credit'), t('debit'), t('balance'), t('dueOverdue')],
+    headers: [t('date'), t('voucher'), t('srNo'), t('origInvNo'), t('paymentMode'), t('credit'), t('debit'), t('tdsParty'), t('balance'), t('dueOverdue')],
     rows: [
-      ['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-'],
+      ['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, '-', fmtBal(openAmt), '-'],
       ...rows.list.map((r) => [
         fmtDate(r.date) || '-', r.label, r.number || '-', r.origNo || '-', r.mode || '-',
-        r.credit ? inr(r.credit) : '-', r.debit ? inr(r.debit) : '-', fmtBal(r.balance),
+        r.credit ? inr(r.credit) : '-', r.debit ? inr(r.debit) : '-',
+        ['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : (r.tds > 0 ? inr(r.tds) : '-'),
+        fmtBal(r.balance),
         dueText(r),
       ]),
-      ['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-'],
+      ['-', t('closingBalance'), '-', '-', '-', '-', '-', '-', fmtBal(rows.closing), '-'],
     ],
   }), [rows, openingBalance]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1963,17 +1967,18 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
               <th style={cellLine(4)}>{t('paymentMode')}</th>
               <th style={cellLine(5, true)}>{t('credit')}</th>
               <th style={cellLine(6, true)}>{t('debit')}</th>
-              <th style={cellLine(7, true)}>{t('balance')}</th>
-              <th style={cellLine(8)}>{t('dueOverdue')}</th>
+              <th style={cellLine(7, true)}>{t('tdsParty')}</th>
+              <th style={cellLine(8, true)}>{t('balance')}</th>
+              <th style={cellLine(9)}>{t('dueOverdue')}</th>
             </tr>
           </thead>
           <tbody>
             <StatementRow bold muted cellLine={cellLine}
-              cells={['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, fmtBal(openAmt), '-']} />
+              cells={['-', t('openingBalance'), '-', '-', '-', openCredit, openDebit, '-', fmtBal(openAmt), '-']} />
 
             {!rows.list.length && (
               <tr>
-                <td colSpan={9} style={{ padding: 26, textAlign: 'center', color: 'var(--text3)', fontSize: 13, borderBottom: '1px solid var(--border)' }}>
+                <td colSpan={10} style={{ padding: 26, textAlign: 'center', color: 'var(--text3)', fontSize: 13, borderBottom: '1px solid var(--border)' }}>
                   {t('empty')}
                 </td>
               </tr>
@@ -2003,8 +2008,11 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
                   <td style={{ ...cellLine(6, true), fontWeight: r.debit ? 600 : 400, color: r.debit ? undefined : 'var(--text3)' }}>
                     {r.debit ? inr(r.debit) : '-'}
                   </td>
-                  <td style={{ ...cellLine(7, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
-                  <td style={{ ...cellLine(8), fontSize: 11.5 }}>
+                  <td style={{ ...cellLine(7, true), color: r.tds > 0 ? undefined : 'var(--text3)' }}>
+                    {['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : (r.tds > 0 ? inr(r.tds) : '-')}
+                  </td>
+                  <td style={{ ...cellLine(8, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
+                  <td style={{ ...cellLine(9), fontSize: 11.5 }}>
                     {r.isPaid ? (
                       <span style={{ color: 'var(--green, #059669)', fontWeight: 600 }}>Paid</span>
                     ) : r.dueDate && r.overdueBy > 0 ? (
@@ -2020,7 +2028,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
             })}
 
             <StatementRow bold cellLine={cellLine}
-              cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />
+              cells={['-', t('closingBalance'), '-', '-', '-', '-', '-', '-', fmtBal(rows.closing), '-']} />
           </tbody>
         </table>
       </div>

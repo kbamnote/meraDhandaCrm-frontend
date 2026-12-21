@@ -57,8 +57,8 @@ export function buildPartyLedgerPdf({ company, party, from, to, opening, closing
     layout: { ...border, paddingLeft: () => 6, paddingRight: () => 6 },
   };
 
-  const openingRow = ['', 'Opening Balance', '', '', number(opening < 0 ? -opening : null), number(opening >= 0 ? opening : null), number(opening), ''];
-  const closingRow = ['', 'Closing Balance', '', '', number(closing < 0 ? -closing : null), number(closing >= 0 ? closing : null), number(closing), ''];
+  const openingRow = ['', 'Opening Balance', '', '', number(opening < 0 ? -opening : null), number(opening >= 0 ? opening : null), '', number(opening), ''];
+  const closingRow = ['', 'Closing Balance', '', '', number(closing < 0 ? -closing : null), number(closing >= 0 ? closing : null), '', number(closing), ''];
   const detailRows = rows.map((row) => {
     const voucher = [{ text: row.label || '' }];
     if (row.reference) voucher.push({ text: row.reference, fontSize: 7.5 });
@@ -67,10 +67,10 @@ export function buildPartyLedgerPdf({ company, party, from, to, opening, closing
     const mode = row.mode || '';
     const bank = row.bankLabel && !mode.includes(row.bankLabel) ? `\n(${row.bankLabel})` : '';
     return [row.displayDate || '', { stack: voucher }, row.number || '', mode + bank,
-      number(row.credit || null), number(row.debit || null), number(row.balance), entryStatus(row)];
+      number(row.credit || null), number(row.debit || null), number(row.tds || null), number(row.balance), entryStatus(row)];
   });
   const sum = (field) => rows.reduce((total, row) => total + (Number(row[field]) || 0), 0);
-  const totalRow = [{ text: 'Total', bold: true }, '', '', '', { ...number(sum('credit')), bold: true }, { ...number(sum('debit')), bold: true }, '', ''];
+  const totalRow = [{ text: 'Total', bold: true }, '', '', '', { ...number(sum('credit')), bold: true }, { ...number(sum('debit')), bold: true }, { ...number(sum('tds')), bold: true }, '', ''];
 
   return {
     pageSize: 'A4', pageMargins: [27, 27, 27, 28], defaultStyle: { fontSize: 8.5, color: INK, lineHeight: 1.1 },
@@ -84,8 +84,8 @@ export function buildPartyLedgerPdf({ company, party, from, to, opening, closing
       ], columnGap: 16, margin: [3, 15, 0, 17] },
       {
         table: {
-          headerRows: 1, widths: [45, '*', 65, 60, 45, 45, 47, 72],
-          body: [['Date', 'Voucher', 'Sr No', 'Payment Mode', 'Credit', 'Debit', 'Balance', 'Due Date (overdue by)'].map((text) => ({ text, bold: true, fontSize: 8 })),
+          headerRows: 1, widths: [42, '*', 62, 54, 42, 42, 42, 46, 66],
+          body: [['Date', 'Voucher', 'Sr No', 'Payment Mode', 'Credit', 'Debit', 'TDS (Party)', 'Balance', 'Due Date (overdue by)'].map((text) => ({ text, bold: true, fontSize: 8 })),
             openingRow, ...detailRows, closingRow, totalRow],
         },
         layout: { ...border, vLineWidth: (index, node) => index === 0 || index === node.table.widths.length ? 0 : 0.5 },

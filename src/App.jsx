@@ -123,6 +123,7 @@ const ClientLedgerPage       = lazy(() => import('./pages/accounting/ClientLedge
 const CreditNotesPage        = lazy(() => import('./pages/accounting/CreditNotesPage'));
 const SalesReturnPage        = lazy(() => import('./pages/accounting/SalesReturnPage'));
 const PurchaseReturnPage     = lazy(() => import('./pages/accounting/PurchaseReturnPage'));
+const TdsReceivablePage      = lazy(() => import('./pages/reports/TdsReceivablePage'));
 const DebitNotesPage         = lazy(() => import('./pages/accounting/DebitNotesPage'));
 const DeliveryChallansPage   = lazy(() => import('./pages/accounting/DeliveryChallansPage'));
 const RecurringInvoicesPage  = lazy(() => import('./pages/accounting/RecurringInvoicesPage'));
@@ -222,6 +223,7 @@ const CUSTOM_PAGES = {
   'accounting/credit-notes': CreditNotesPage,
   'accounting/sales-returns': SalesReturnPage,
   'accounting/purchase-returns': PurchaseReturnPage,
+  'reports/tds-receivable': TdsReceivablePage,
   'accounting/debit-notes': DebitNotesPage,
   'accounting/challans': DeliveryChallansPage,
   'accounting/recurring': RecurringInvoicesPage,
@@ -345,6 +347,7 @@ const STUB_ROUTES = [
   ['accounting/credit-notes', '📝 Credit Notes', 'page-accounting-credit-notes', null],
   ['accounting/sales-returns', '↩️ Sales Return', 'page-accounting-sales-returns', null],
   ['accounting/purchase-returns', '↩️ Purchase Return', 'page-accounting-purchase-returns', null],
+  ['reports/tds-receivable', '🧾 TDS Receivable', 'page-reports-tds-receivable', null],
   ['accounting/debit-notes',  '📝 Debit Notes',  'page-accounting-debit-notes',  null],
   ['accounting/challans',     '🚚 Delivery Challans', 'page-accounting-challans', null],
   ['accounting/recurring',    '🔁 Recurring Invoices', 'page-accounting-recurring', null],
