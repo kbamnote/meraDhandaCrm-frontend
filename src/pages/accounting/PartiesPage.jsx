@@ -892,7 +892,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
                  ↩️ {t('salesReturn')}
                 </button>
                 <button className="btn btn-sm" data-testid="party-credit-note"
-                  onClick={() => setCreditModalMode('credit_note')}
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'credit_note' })}
                   style={{ background: 'rgba(37,99,235,.08)', color: '#1d4ed8', border: '1px solid rgba(37,99,235,.28)' }}>
                  📝 {t('creditNote')}
                 </button>

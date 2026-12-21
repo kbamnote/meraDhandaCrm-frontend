@@ -3,10 +3,12 @@
  * existing GST invoices. Posts reverse ledger entries automatically.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { accountingApi, describeError } from '../../services/api';
+import { accountingApi, dbApi, describeError } from '../../services/api';
 import { showToast } from '../../components/common/toast';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
+import InvoiceDocument from '../../components/common/InvoiceDocument';
+import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -50,9 +52,70 @@ export default function CreditNotesPage() {
   const [invoices, setInvoices] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [q, setQ] = useState('');
-  const [form, setForm] = useState({ invoiceId: '', total: '', reason: '', date: today() });
-  const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [viewingDoc, setViewingDoc] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const reloadNotes = () => {
+    accountingApi.creditNotes({ kind: 'credit_note' }).then(setNotes).catch(() => setNotes([]));
+  };
+
+  const openCreditDoc = async (cn) => {
+    let orig = invoices.find((x) => x.id === cn.invoiceId) || {};
+    if (cn.invoiceId && !orig.company) {
+      try {
+        const fetched = await dbApi.get('invoices', cn.invoiceId);
+        if (fetched) orig = { ...orig, ...fetched };
+      } catch {}
+    }
+    const totalTaxAmt = round2((Number(cn.cgst) || 0) + (Number(cn.sgst) || 0) + (Number(cn.igst) || 0));
+    const items = (Array.isArray(cn.items) ? cn.items : []).map((it) => {
+      const qty = Number(it.qty) || 1;
+      const rate = Number(it.rate ?? it.amount) || 0;
+      const amt = it.amount != null ? Number(it.amount) : round2(qty * rate);
+      const taxRate = Number(it.taxRate ?? it.gstRate ?? orig.gstRate ?? 0);
+      const tax = it.tax != null ? Number(it.tax) : round2((amt * taxRate) / 100);
+      return { ...it, qty, rate, amount: amt, taxable: amt, taxRate, tax };
+    });
+    const firstRate = items.find((i) => i.taxRate > 0)?.taxRate || orig.gstRate || 0;
+    setViewingDoc({
+      ...orig,
+      id: cn.id,
+      type: 'credit_note',
+      docTitle: 'CREDIT NOTE',
+      invoiceNo: cn.creditNo,
+      date: cn.date,
+      dueDate: null,
+      poNumber: orig.poNumber || cn.invoiceNo || '',
+      clientName: cn.clientName || orig.clientName || '',
+      items,
+      subtotal: cn.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      taxableValue: cn.subtotal ?? round2(items.reduce((s, i) => s + i.amount, 0)),
+      cgst: cn.cgst || 0,
+      sgst: cn.sgst || 0,
+      igst: cn.igst || 0,
+      roundOff: cn.roundOff || 0,
+      total: cn.total || 0,
+      gstRate: firstRate,
+      nonGst: orig.type === 'cash' || totalTaxAmt === 0,
+      status: cn.status || 'confirmed',
+    });
+  };
+
+  const downloadCreditPdf = async () => {
+    if (!viewingDoc || pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      const { downloadInvoicePdf } = await import('../../components/common/invoicePdf');
+      const safe = (v) => String(v == null ? '' : v).replace(/[\\/:*?"<>|]+/g, '-').trim();
+      const fname = [safe(viewingDoc.clientName), safe(viewingDoc.invoiceNo)].filter(Boolean).join(' - ') || 'Credit Note';
+      await downloadInvoicePdf(viewingDoc, 1, fname);
+    } catch {
+      showToast('Could not build PDF. Use Print instead.', 'error');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   /**
    * Undo a credit note raised by mistake.
@@ -125,25 +188,26 @@ export default function CreditNotesPage() {
 
   const totalAll = round2(notes.reduce((s, n) => s + (Number(n.total) || 0), 0));
 
-  const selectedInv = invoices.find((i) => i.id === form.invoiceId);
-  const maxCredit = selectedInv ? round2((selectedInv.total || 0) - (selectedInv.paidAmount || 0)) : 0;
-
-  const save = async () => {
-    if (!form.invoiceId || !form.total || Number(form.total) <= 0) return;
-    setSaving(true);
-    try {
-      await accountingApi.creditNote({
-        invoiceId: form.invoiceId,
-        total: Number(form.total),
-        reason: form.reason,
-        date: form.date,
-      });
-      setShowForm(false);
-      setForm({ invoiceId: '', total: '', reason: '', date: today() });
-      accountingApi.creditNotes().then(setNotes).catch(() => setNotes([]));
-    } catch (e) { alert(e?.response?.data?.error || 'Failed'); }
-    setSaving(false);
-  };
+  if (viewingDoc) {
+    return (
+      <div>
+        <div className="flex items-center justify-between mb-3 no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingDoc(null)}>
+            ← Back to Credit Notes
+          </button>
+          <div className="flex" style={{ gap: 8 }}>
+            <button type="button" className="btn btn-sm" onClick={downloadCreditPdf} disabled={pdfBusy}>
+              {pdfBusy ? '⏳ Preparing…' : '⬇ Download PDF'}
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+              🖨 Print PDF
+            </button>
+          </div>
+        </div>
+        <InvoiceDocument invoice={viewingDoc} copies={1} />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -179,16 +243,24 @@ export default function CreditNotesPage() {
             <tbody>
               {filtered.map((cn) => (
                 <tr key={cn.id}>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>{cn.creditNo}</td>
+                  <td style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>
+                    <button
+                      type="button"
+                      onClick={() => openCreditDoc(cn)}
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary, #2563EB)', fontWeight: 700, fontFamily: 'monospace', cursor: 'pointer' }}
+                    >
+                      {cn.creditNo}
+                    </button>
+                  </td>
                   <td style={{ fontSize: 12 }}>{cn.date}</td>
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{cn.invoiceNo}</td>
                   <td>{cn.clientName || '—'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--amber)' }}>{inr(cn.total)}</td>
                   <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>{cn.reason || '—'}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    {/* The mirror of the debit note's: without it, undoing a
-                        credit note raised in error needed a debit note to
-                        cancel it, leaving two wrong documents behind. */}
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => openCreditDoc(cn)} style={{ marginRight: 6 }}>
+                      👁 View / PDF
+                    </button>
                     <button type="button" className="btn btn-ghost btn-xs" data-testid="cn-delete"
                       style={{ color: 'var(--red)' }} disabled={deleting === cn.id}
                       onClick={() => remove(cn)}>
@@ -209,54 +281,12 @@ export default function CreditNotesPage() {
         </div>
       )}
 
-      {/* Issue Credit Note Modal */}
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}>
-          <div className="card" style={{ width: '100%', maxWidth: 480, padding: 20 }}>
-            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>{t('newCN')}</h3>
-
-            <div className="form-group" style={{ marginBottom: 10 }}>
-              <label>{t('selectInvoice')}</label>
-              <select className="input" value={form.invoiceId} onChange={(e) => setForm({ ...form, invoiceId: e.target.value })}>
-                <option value="">— {t('selectInvoice')} —</option>
-                {invoices.map((inv) => (
-                  <option key={inv.id} value={inv.id}>
-                    {inv.invoiceNo} — {inv.clientName} — {inr((inv.total || 0) - (inv.paidAmount || 0))} due
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {selectedInv && (
-              <div style={{ padding: '8px 12px', borderRadius: 6, background: 'var(--surface2)', marginBottom: 10, fontSize: 12 }}>
-                <div>Invoice Total: <b>{inr(selectedInv.total)}</b> | Paid: <b>{inr(selectedInv.paidAmount)}</b></div>
-                <div>Outstanding: <b style={{ color: 'var(--red)' }}>{inr(maxCredit)}</b></div>
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <div className="form-group">
-                <label>{t('creditAmount')} (max {inr(maxCredit)})</label>
-                <input className="input" type="number" step="0.01" min="0" max={maxCredit} value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>{t('date')}</label>
-                <input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 14 }}>
-              <label>{t('reason')}</label>
-              <input className="input" placeholder={t('reasonPH')} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button className="btn btn-ghost" onClick={() => setShowForm(false)}>{t('cancel')}</button>
-              <button className="btn btn-primary" disabled={saving || !form.invoiceId || !form.total} onClick={save}>{saving ? '…' : t('save')}</button>
-            </div>
-          </div>
-        </div>
+        <CreateInvoiceFlow
+          forceType="credit_note"
+          onClose={() => setShowForm(false)}
+          onCreated={() => { setShowForm(false); reloadNotes(); }}
+        />
       )}
     </div>
   );

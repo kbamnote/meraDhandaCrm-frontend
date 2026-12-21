@@ -123,10 +123,12 @@ function companyBlock(v, images) {
 
 function metaTable(v) {
   const { inv } = v;
-  const isReturn = inv.type === 'sales_return';
-  const body = isReturn
+  const isReturnOrCredit = inv.type === 'sales_return' || inv.type === 'credit_note';
+  const noLbl = inv.type === 'credit_note' ? 'Credit Note No.' : 'Return No.';
+  const dtLbl = inv.type === 'credit_note' ? 'Credit Note Date' : 'Return Date';
+  const body = isReturnOrCredit
     ? [
-      [th('Return No.', { colSpan: 2 }), {}, th('Return Date')],
+      [th(noLbl, { colSpan: 2 }), {}, th(dtLbl)],
       [{ ...c(inv.invoiceNo || DASH), colSpan: 2 }, {}, c(fmtDate(inv.date))],
       [th('PO Number'), th('Approved By'), th('Sales Person')],
       [c(inv.poNumber || DASH), c(inv.approvedBy || DASH), c(inv.salesPerson || DASH)],
@@ -137,7 +139,7 @@ function metaTable(v) {
       [th('Approved By'), th('Event Type'), th('Sales Person')],
       [c(inv.approvedBy || DASH), c(inv.eventType || DASH), c(inv.salesPerson || DASH)],
     ];
-  if (!isReturn && (inv.ewayBillNo || inv.poNumber)) {
+  if (!isReturnOrCredit && (inv.ewayBillNo || inv.poNumber)) {
     body.push([th('E-Way Bill No.'), th('P.O. No.', { colSpan: 2 }), {}]);
     body.push([
       c(inv.ewayBillNo || DASH),
@@ -189,7 +191,7 @@ function partyTable(v) {
     table: {
       widths: ['50%', '50%'],
       body: [
-        [th(inv.type === 'sales_return' ? 'PARTY NAME' : 'BILL TO', { alignment: 'left' }), th(inv.type === 'sales_return' ? 'SHIP FROM' : 'SHIP TO', { alignment: 'left' })],
+        [th((inv.type === 'sales_return' || inv.type === 'credit_note') ? 'PARTY NAME' : 'BILL TO', { alignment: 'left' }), th((inv.type === 'sales_return' || inv.type === 'credit_note') ? 'SHIP FROM' : 'SHIP TO', { alignment: 'left' })],
         [{ stack: billTo }, { stack: shipTo }],
       ],
     },

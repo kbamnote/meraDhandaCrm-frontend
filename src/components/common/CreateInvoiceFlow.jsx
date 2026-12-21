@@ -169,6 +169,7 @@ const DOC_TYPES = [
   { value: 'cash', label: 'Cash / Non-GST Bill' },
   { value: 'challan', label: 'Delivery Challan' },
   { value: 'sales_return', label: 'Sales Return' },
+  { value: 'credit_note', label: 'Credit Note' },
 ];
 const GST_RATES = ['0', '5', '12', '18', '28'];
 
@@ -600,11 +601,13 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   const [uploading, setUploading] = useState(false);
   const [defaults, setDefaults] = useState(null); // GET /invoice-defaults result
   const isSalesReturn = type === 'sales_return';
+  const isCreditNote = type === 'credit_note';
+  const isReturnOrCredit = isSalesReturn || isCreditNote;
   const [sourceInvoices, setSourceInvoices] = useState([]);
   const [returnInvoiceId, setReturnInvoiceId] = useState('');
 
   useEffect(() => {
-    if (!isSalesReturn) return undefined;
+    if (!isReturnOrCredit) return undefined;
     const unsub = onValue(ref(db, 'mpw/invoices'), (snap) => {
       const raw = snap.val() || {};
       const list = Object.entries(raw)
@@ -614,7 +617,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       setSourceInvoices(list);
     });
     return () => unsub();
-  }, [isSalesReturn]);
+  }, [isReturnOrCredit]);
 
   const pickSourceInvoice = async (id) => {
     setReturnInvoiceId(id);
@@ -1104,7 +1107,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           rateOn: it.rateOn === 'area' ? 'area' : 'qty',
         })),
       };
-      if (isSalesReturn) {
+      if (isReturnOrCredit) {
         if (!returnInvoiceId) {
           showToast('Please select the original Sales Invoice / Bill', 'error');
           setBusy(false);
@@ -1112,7 +1115,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         }
         const sr = await accountingApi.creditNote({
           invoiceId: returnInvoiceId,
-          kind: 'sales_return',
+          kind: isSalesReturn ? 'sales_return' : 'credit_note',
           status: 'confirmed',
           items: billed.map((it) => ({
             name: it.name,
@@ -1127,11 +1130,11 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           additionalCharges: round2(charges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0)),
           total: totals.total,
           referenceNo: form.poNumber || null,
-          reason: form.notes || 'Sales Return',
+          reason: form.notes || (isSalesReturn ? 'Sales Return' : 'Credit Note'),
           notes: form.notes || null,
           date: form.date,
         });
-        showToast(`${sr.creditNo || 'Sales Return'} created`, 'success');
+        showToast(`${sr.creditNo || (isSalesReturn ? 'Sales Return' : 'Credit Note')} created`, 'success');
         onCreated?.(sr);
         onClose();
         return;
@@ -1177,7 +1180,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       <div className="card" style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>
-            {isEdit ? `Edit Invoice ${invoice.invoiceNo || ''}` : (isSalesReturn ? '↩️ Create Sales Return' : 'Create Sales Invoice')}
+            {isEdit ? `Edit Invoice ${invoice.invoiceNo || ''}` : (isSalesReturn ? '↩️ Create Sales Return' : isCreditNote ? '📝 Create Credit Note' : 'Create Sales Invoice')}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
@@ -1199,7 +1202,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           </div>
         )}
 
-        {isSalesReturn && (
+        {isReturnOrCredit && (
           <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: 'var(--surface2, #f8fafc)', border: '1px solid var(--border)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>Original Sales Invoice / Bill *:</div>
             <select
@@ -1224,7 +1227,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         <div className="invoice-form-pair">
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>
-              {isSalesReturn ? 'Party Name' : 'Bill To'}
+              {isReturnOrCredit ? 'Party Name' : 'Bill To'}
             </div>
             {party.clientName ? (
               <div className="card" style={{ background: 'var(--surface2)', marginBottom: 8, padding: 12 }}>
@@ -1331,12 +1334,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           <div>
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}>
-                <label>{isSalesReturn ? 'Return Prefix' : 'Invoice Prefix'}</label>
+                <label>{isSalesReturn ? 'Return Prefix' : isCreditNote ? 'Credit Note Prefix' : 'Invoice Prefix'}</label>
                 <input className="input" data-testid="invoice-prefix" value={form.invoicePrefix} disabled={numberLocked}
                   onChange={(e) => setF('invoicePrefix', e.target.value)} />
               </div>
               <div className="form-group" style={{ flex: 1 }}>
-                <label>{isSalesReturn ? 'Return Number' : 'Invoice Number'}</label>
+                <label>{isSalesReturn ? 'Return Number' : isCreditNote ? 'Credit Note Number' : 'Invoice Number'}</label>
                 <input className="input" data-testid="invoice-number" value={form.invoiceNumber} disabled={numberLocked}
                   onChange={(e) => setF('invoiceNumber', e.target.value)} />
               </div>

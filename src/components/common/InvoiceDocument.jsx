@@ -397,10 +397,11 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                   <td style={{ padding: 0 }}>
                     <table className="inv-t" style={{ border: 'none' }}>
                       <tbody>
-                        {inv.type === 'sales_return' ? (
+                        {(inv.type === 'sales_return' || inv.type === 'credit_note') ? (
                           <>
                             <tr>
-                              <th colSpan={2}>Return No.</th><th>Return Date</th>
+                              <th colSpan={2}>{inv.type === 'credit_note' ? 'Credit Note No.' : 'Return No.'}</th>
+                              <th>{inv.type === 'credit_note' ? 'Credit Note Date' : 'Return Date'}</th>
                             </tr>
                             <tr className="inv-c">
                               <td colSpan={2}>{inv.invoiceNo || '—'}</td>
@@ -457,8 +458,8 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
             <table className="inv-t" style={{ marginTop: 6 }}>
               <tbody>
                 <tr>
-                  <th style={{ width: '50%', textAlign: 'left' }}>{inv.type === 'sales_return' ? 'PARTY NAME' : 'BILL TO'}</th>
-                  <th style={{ textAlign: 'left' }}>{inv.type === 'sales_return' ? 'SHIP FROM' : 'SHIP TO'}</th>
+                  <th style={{ width: '50%', textAlign: 'left' }}>{(inv.type === 'sales_return' || inv.type === 'credit_note') ? 'PARTY NAME' : 'BILL TO'}</th>
+                  <th style={{ textAlign: 'left' }}>{(inv.type === 'sales_return' || inv.type === 'credit_note') ? 'SHIP FROM' : 'SHIP TO'}</th>
                 </tr>
                 <tr>
                   <td>

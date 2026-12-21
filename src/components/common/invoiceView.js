@@ -38,7 +38,7 @@ export const PLAIN_COPIES = ['ORIGINAL', 'DUPLICATE', 'TRIPLICATE'];
 export const CHALLAN_COPIES = ['ORIGINAL FOR CONSIGNEE', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR CONSIGNOR'];
 
 /** How many sheets this kind prints when nobody has chosen. */
-export const defaultCopyCount = (inv) => ((inv && inv.type === 'sales_return') || isNonGstDoc(inv) ? 1 : 3);
+export const defaultCopyCount = (inv) => ((inv && (inv.type === 'sales_return' || inv.type === 'credit_note')) || isNonGstDoc(inv) ? 1 : 3);
 
 export const MAX_COPIES = 3;
 
@@ -132,7 +132,7 @@ export const isNonGstDoc = (inv) => {
 
 /** The sheets to print, and what each one calls itself. */
 export function copyLabels(inv, copiesWanted) {
-  if (inv && inv.type === 'sales_return') return [null];
+  if (inv && (inv.type === 'sales_return' || inv.type === 'credit_note')) return [null];
   const isCash = isNonGstDoc(inv);
   const isChallan = inv && inv.type === 'challan';
   const n = Math.round(Number(copiesWanted));
@@ -300,9 +300,10 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   // field, hence the fallback.
   const title = inv.docTitle
     || (inv.type === 'sales_return' ? 'SALES RETURN'
-      : inv.type === 'proforma' ? 'PROFORMA INVOICE'
-        : inv.type === 'quotation' ? 'QUOTATION / ESTIMATE'
-          : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
+      : inv.type === 'credit_note' ? 'CREDIT NOTE'
+        : inv.type === 'proforma' ? 'PROFORMA INVOICE'
+          : inv.type === 'quotation' ? 'QUOTATION / ESTIMATE'
+            : isCash ? 'BILL OF SUPPLY' : 'TAX INVOICE');
 
   // How many sheets, and what each one calls itself. Left alone this is what
   // it always was — three designated copies of a tax invoice, one of a cash
