@@ -69,7 +69,7 @@ const HIDDEN = new Set(['paymentLink']);
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-/** "vipin Kotari - MW-NG-26-27-007" — what the saved PDF is called. */
+/** "vipin Kotari - MPWSL-26-27-0179" — what the saved PDF is called. */
 export function pdfName(inv) {
   // Both Windows and macOS refuse these outright, and a browser tends to
   // mangle the download silently rather than say so.
