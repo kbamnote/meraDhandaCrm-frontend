@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db, socket } from '../../services/realtime';
-import { accountingApi, ordersApi, describeError } from '../../services/api';
+import { accountingApi, dbApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/common/toast';
@@ -50,6 +50,8 @@ export const S = {
   sendReminder: { en: 'Send Reminder', hi: 'रिमाइंडर भेजें', hinglish: 'Send Reminder' },
   createInvoice:{ en: 'Create Sales Invoice', hi: 'सेल्स इनवॉइस बनाएं', hinglish: 'Create Sales Invoice' },
   createQuotation:{ en: 'Create Quotation', hi: 'कोटेशन बनाएं', hinglish: 'Create Quotation' },
+  salesReturn:  { en: 'Sales Return', hi: 'सेल्स रिटर्न', hinglish: 'Sales Return' },
+  creditNote:   { en: 'Credit Note', hi: 'क्रेडिट नोट', hinglish: 'Credit Note' },
   createPurchase:{ en: 'Create Purchase', hi: 'खरीद दर्ज करें', hinglish: 'Purchase banayein' },
   createPurchaseOrder:{ en: 'Create Purchase Order', hi: 'खरीद आदेश बनाएँ', hinglish: 'Create Purchase Order' },
   paymentIn:    { en: 'Payment In', hi: 'भुगतान प्राप्त', hinglish: 'Payment In' },
@@ -732,6 +734,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
     setParams(next, { replace: true });
   };
   const [invoiceFor, setInvoiceFor] = useState(null);
+  const [creditModalMode, setCreditModalMode] = useState(null);
   const [editingParty, setEditingParty] = useState(null);
   const [paying, setPaying] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
@@ -883,6 +886,16 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             )}
             {isClient ? (
               <>
+                <button className="btn btn-sm" data-testid="party-sales-return"
+                  onClick={() => setCreditModalMode('sales_return')}
+                  style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
+                 ↩️ {t('salesReturn')}
+                </button>
+                <button className="btn btn-sm" data-testid="party-credit-note"
+                  onClick={() => setCreditModalMode('credit_note')}
+                  style={{ background: 'rgba(37,99,235,.08)', color: '#1d4ed8', border: '1px solid rgba(37,99,235,.28)' }}>
+                 📝 {t('creditNote')}
+                </button>
                 <button className="btn btn-sm" data-testid="party-create-quotation"
                   onClick={() => setInvoiceFor({ party: p, forceType: 'quotation' })}
                   style={{ background: 'rgba(192,86,33,.12)', color: 'var(--blue, #C05621)', border: '1px solid rgba(192,86,33,.35)' }}>
@@ -1019,6 +1032,15 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
           forceType={invoiceFor.forceType}
           onClose={() => setInvoiceFor(null)}
           onCreated={() => { setInvoiceFor(null); refreshAfterEntry(); }}
+        />
+      )}
+      {creditModalMode && (
+        <PartyCreditOrReturnModal
+          partyName={p.name}
+          invoices={(data?.transactions || []).filter((r) => ['invoice', 'cash'].includes(r.docType) && !r.voided)}
+          mode={creditModalMode}
+          onClose={() => setCreditModalMode(null)}
+          onSaved={() => { setCreditModalMode(null); refreshAfterEntry(); }}
         />
       )}
     </div>
@@ -2555,6 +2577,310 @@ export function PartyFormModal({ type, t, onClose, onCreated, party: editing }) 
           </Section>
 
           {error && <div style={{ color: 'var(--red)', fontSize: 12.5, marginTop: 12 }}>{error}</div>}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved }) {
+  const isReturn = mode === 'sales_return';
+  const [selectedId, setSelectedId] = useState(invoices[0]?.id || '');
+  const [loadingInv, setLoadingInv] = useState(false);
+  const [returnItems, setReturnItems] = useState([]);
+  const [amount, setAmount] = useState(() => {
+    const first = invoices[0];
+    return first ? String(Math.max(0, Number(first.unpaid ?? first.amount ?? 0))) : '';
+  });
+  const [reason, setReason] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!selectedId) {
+      setReturnItems([]);
+      return;
+    }
+    const row = invoices.find((inv) => inv.id === selectedId);
+    if (!isReturn) {
+      if (row) setAmount(String(Math.max(0, Number(row.unpaid ?? row.amount ?? 0))));
+      return;
+    }
+    let cancelled = false;
+    setLoadingInv(true);
+    setError('');
+    dbApi.get('invoices', selectedId)
+      .then((inv) => {
+        if (cancelled) return;
+        const rows = Array.isArray(inv?.items) ? inv.items : [];
+        setReturnItems(rows.map((it) => ({
+          itemId: it.itemId || '',
+          sku: it.sku || '',
+          name: it.name || 'Item',
+          hsn: it.hsn || '',
+          unit: it.unit || 'PCS',
+          billedQty: Number(it.qty || 1),
+          returnQty: 0,
+          rate: Number(it.rate ?? it.price ?? 0),
+          gstRate: Number(it.gstRate ?? it.taxRate ?? 0),
+        })));
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setReturnItems([]);
+          setError(describeError(e, 'Failed to load invoice items'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingInv(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedId, isReturn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const computed = useMemo(() => {
+    let sub = 0;
+    let tax = 0;
+    for (const it of returnItems) {
+      const q = Number(it.returnQty) || 0;
+      if (q <= 0) continue;
+      const lineSub = q * (Number(it.rate) || 0);
+      sub += lineSub;
+      tax += lineSub * ((Number(it.gstRate) || 0) / 100);
+    }
+    return {
+      sub: Math.round(sub * 100) / 100,
+      tax: Math.round(tax * 100) / 100,
+      total: Math.round((sub + tax) * 100) / 100,
+    };
+  }, [returnItems]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedId) {
+      setError('Please select a sales invoice or cash bill.');
+      return;
+    }
+    setError('');
+    if (isReturn) {
+      const chosen = returnItems
+        .filter((it) => Number(it.returnQty) > 0)
+        .map((it) => {
+          const q = Number(it.returnQty);
+          const lineSub = Math.round(q * it.rate * 100) / 100;
+          const lineTax = Math.round(lineSub * (it.gstRate / 100) * 100) / 100;
+          return {
+            itemId: it.itemId || undefined,
+            sku: it.sku || undefined,
+            name: it.name,
+            hsn: it.hsn || undefined,
+            unit: it.unit || 'PCS',
+            qty: q,
+            rate: it.rate,
+            gstRate: it.gstRate,
+            taxAmount: lineTax,
+            amount: Math.round((lineSub + lineTax) * 100) / 100,
+          };
+        });
+      if (!chosen.length || computed.total <= 0) {
+        setError('Enter return quantity for at least one item.');
+        return;
+      }
+      setSaving(true);
+      try {
+        await accountingApi.creditNote({
+          invoiceId: selectedId,
+          kind: 'sales_return',
+          items: chosen,
+          total: computed.total,
+          reason: reason.trim() || 'Sales return',
+          date,
+        });
+        showToast('Sales Return recorded');
+        onSaved();
+      } catch (err) {
+        setError(describeError(err, 'Failed to record sales return'));
+      } finally {
+        setSaving(false);
+      }
+    } else {
+      const amt = Number(amount);
+      if (!amt || amt <= 0) {
+        setError('Enter a valid credit amount.');
+        return;
+      }
+      setSaving(true);
+      try {
+        await accountingApi.creditNote({
+          invoiceId: selectedId,
+          kind: 'credit_note',
+          total: amt,
+          reason: reason.trim() || 'Credit note',
+          date,
+        });
+        showToast('Credit Note issued');
+        onSaved();
+      } catch (err) {
+        setError(describeError(err, 'Failed to issue credit note'));
+      } finally {
+        setSaving(false);
+      }
+    }
+  };
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, background: 'rgba(15,23,42,.52)',
+      zIndex: 1000, display: 'grid', placeItems: 'center', padding: 16,
+    }} onClick={onClose}>
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: 'var(--surface)', borderRadius: 12, width: isReturn ? 720 : 500, maxWidth: '100%',
+          maxHeight: '90vh', display: 'flex', flexDirection: 'column',
+          border: '1px solid var(--border)', boxShadow: '0 24px 60px rgba(0,0,0,.25)',
+        }}>
+        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>
+              {isReturn ? '↩️ Sales Return' : '📝 Issue Credit Note'}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{partyName}</div>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ padding: 18, overflowY: 'auto', display: 'grid', gap: 12 }}>
+          {!invoices.length ? (
+            <div style={{ padding: 16, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
+              No sales invoices or cash bills found for this party yet.
+            </div>
+          ) : (
+            <>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  Against Invoice / Bill *
+                </label>
+                <select className="input" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
+                  {invoices.map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.number || inv.id} · {inv.date || ''} · Total {inr(inv.amount || 0)}
+                      {Number(inv.unpaid) > 0 ? ` (Due ${inr(inv.unpaid)})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {isReturn ? (
+                loadingInv ? (
+                  <div style={{ padding: 16, color: 'var(--text3)', fontSize: 13 }}>Loading invoice items…</div>
+                ) : (
+                  <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+                    <table className="table" style={{ width: '100%', fontSize: 12.5 }}>
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th style={{ textAlign: 'right' }}>Billed Qty</th>
+                          <th style={{ textAlign: 'right' }}>Rate</th>
+                          <th style={{ textAlign: 'right' }}>GST %</th>
+                          <th style={{ textAlign: 'right', width: 110 }}>Return Qty</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {returnItems.map((it, idx) => (
+                          <tr key={idx}>
+                            <td>
+                              <div style={{ fontWeight: 600 }}>{it.name}</div>
+                              {it.sku && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{it.sku}</div>}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>{it.billedQty} {it.unit}</td>
+                            <td style={{ textAlign: 'right' }}>{inr(it.rate)}</td>
+                            <td style={{ textAlign: 'right' }}>{it.gstRate}%</td>
+                            <td style={{ textAlign: 'right' }}>
+                              <input
+                                type="number"
+                                className="input"
+                                min={0}
+                                max={it.billedQty}
+                                step="any"
+                                style={{ width: 90, textAlign: 'right', padding: '4px 8px' }}
+                                value={it.returnQty}
+                                onChange={(e) => {
+                                  const v = Math.max(0, Math.min(it.billedQty, Number(e.target.value) || 0));
+                                  setReturnItems((prev) => prev.map((r, i) => (i === idx ? { ...r, returnQty: v } : r)));
+                                }}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div style={{ padding: '10px 14px', background: 'var(--bg)', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: 18, fontSize: 13 }}>
+                      <span>Subtotal: <b>{inr(computed.sub)}</b></span>
+                      <span>GST: <b>{inr(computed.tax)}</b></span>
+                      <span>Return Total: <b style={{ color: '#b91c1c' }}>{inr(computed.total)}</b></span>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                      Credit Amount (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      className="input"
+                      min="0.01"
+                      step="any"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                      Date
+                    </label>
+                    <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: isReturn ? '2fr 1fr' : '1fr', gap: 10 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                    Reason / Notes
+                  </label>
+                  <input
+                    className="input"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={isReturn ? 'e.g. Damaged goods, wrong size returned' : 'e.g. Rate difference, discount adjustment'}
+                  />
+                </div>
+                {isReturn && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                      Return Date
+                    </label>
+                    <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+          {error && <div style={{ color: 'var(--red)', fontSize: 12.5 }}>{error}</div>}
+        </div>
+
+        <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          {invoices.length > 0 && (
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Saving…' : (isReturn ? 'Save Sales Return' : 'Issue Credit Note')}
+            </button>
+          )}
         </div>
       </form>
     </div>
