@@ -24,6 +24,9 @@ const CATEGORIES = [
   'Third-Party APIs',
   'AI Tools & Services',
   'Developer Accounts',
+  'Mobile Recharge',
+  'WiFi Bill',
+  'Electricity Bill',
   'Other Recurring',
 ];
 
