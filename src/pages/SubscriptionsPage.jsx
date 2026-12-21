@@ -100,7 +100,7 @@ export default function SubscriptionsPage() {
     }
     if (q) {
       const s = q.toLowerCase();
-      const hay = [r.serviceName, r.brandOrProject, r.registeredEmail, r.purpose, r.paymentMethodMasked].filter(Boolean).join(' ').toLowerCase();
+      const hay = [r.serviceName, r.brandOrProject, r.registeredEmail, r.mobileNo, r.purpose, r.paymentMethodMasked].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(s)) return false;
     }
     return true;
@@ -108,12 +108,12 @@ export default function SubscriptionsPage() {
 
   const exportGrid = () => {
     const header = [
-      'Platform / Service', 'Category', 'Company / Brand / Project', 'Registered Email / Account',
+      'Platform / Service', 'Category', 'Company / Brand / Project', 'Registered Email / Account', 'Mobile Number',
       'Purpose', 'Amount', 'Currency', 'Billing Cycle', 'Last Payment Date', 'Next Payment Date',
       'Payment Method (Masked)', 'Auto-Renewal', 'Currently Used', 'Necessity', 'Notes',
     ];
     const body = filtered.map((r) => [
-      r.serviceName, r.category, r.brandOrProject || '', r.registeredEmail || '',
+      r.serviceName, r.category, r.brandOrProject || '', r.registeredEmail || '', r.mobileNo || '',
       r.purpose || '', r.amount, r.currency || 'INR', r.billingCycle,
       r.lastPaymentDate || '', r.nextPaymentDate || '', r.paymentMethodMasked || '',
       r.autoRenewal, r.currentlyUsed === false ? 'No' : 'Yes', r.necessity, r.notes || '',
@@ -160,7 +160,7 @@ export default function SubscriptionsPage() {
         <input
           className="input"
           style={{ maxWidth: 260 }}
-          placeholder="Search service, project, email, card…"
+          placeholder="Search service, project, email, mobile, card…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -201,6 +201,7 @@ export default function SubscriptionsPage() {
                 <th>Platform / Service</th>
                 <th>Category &amp; Project</th>
                 <th>Registered Account</th>
+                <th>Mobile No.</th>
                 <th>Amount &amp; Cycle</th>
                 <th>Last / Next Payment</th>
                 <th>Payment Method</th>
@@ -222,8 +223,10 @@ export default function SubscriptionsPage() {
                       {r.brandOrProject && <div style={{ fontSize: 11.5, marginTop: 2 }}>{r.brandOrProject}</div>}
                     </td>
                     <td style={{ fontSize: 12 }}>
-                      <div>{r.registeredEmail || (r.mobileNo ? '' : '—')}</div>
-                      {r.mobileNo && <div style={{ fontWeight: 600 }}>📱 {r.mobileNo}</div>}
+                      <div>{r.registeredEmail || '—'}</div>
+                    </td>
+                    <td style={{ fontSize: 12 }}>
+                      {r.mobileNo ? <span style={{ fontWeight: 600 }}>{r.mobileNo}</span> : '—'}
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{money(r.amount, r.currency)}</div>
