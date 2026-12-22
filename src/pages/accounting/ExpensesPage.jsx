@@ -98,6 +98,7 @@ const S = {
   openingBalance:{ en: 'Opening Balance', hi: 'ओपनिंग बैलेंस', hinglish: 'Opening Balance' },
   closingBalance:{ en: 'Closing Balance', hi: 'क्लोज़िंग बैलेंस', hinglish: 'Closing Balance' },
   periodTotal:   { en: 'Period Total', hi: 'अवधि का कुल', hinglish: 'Period Total' },
+  balance:       { en: 'Balance', hi: 'बैलेंस', hinglish: 'Balance' },
   unnumbered: { en: 'not numbered yet', hi: 'नंबर नहीं', hinglish: 'number nahi' },
 };
 
@@ -112,6 +113,17 @@ export default function ExpensesPage() {
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [baseOpeningInput, setBaseOpeningInput] = useState(() => {
+    try { return localStorage.getItem('expenses_opening_balance') || ''; } catch { return ''; }
+  });
+  const handleOpeningChange = (val) => {
+    setBaseOpeningInput(val);
+    try {
+      if (val === '') localStorage.removeItem('expenses_opening_balance');
+      else localStorage.setItem('expenses_opening_balance', val);
+    } catch {}
+  };
+  const fmtBal = (v) => (v < 0 ? `- ${inr(Math.abs(v))}` : inr(v));
   const [datePreset, setDatePreset] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -257,10 +269,11 @@ export default function ExpensesPage() {
     return dateAndSearchFiltered.filter((e) => (e.category || 'General').toLowerCase() === target);
   }, [dateAndSearchFiltered, catFilter]);
 
-  // KPIs & Period Opening / Closing Balance
+  // KPIs & Running Opening / Closing Balance (each expense deducts from balance)
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const openingAmount = useMemo(() => {
+  const baseOpening = round2(Number(baseOpeningInput) || 0);
+  const priorExpenses = useMemo(() => {
     if (!dateFrom) return 0;
     const s = q.trim().toLowerCase();
     const targetCat = catFilter.toLowerCase();
@@ -282,8 +295,27 @@ export default function ExpensesPage() {
         .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
     );
   }, [expenses, dateFrom, q, catFilter]);
+  const openingAmount = round2(baseOpening - priorExpenses);
   const totalFiltered = round2(filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0));
-  const closingAmount = round2(openingAmount + totalFiltered);
+  const closingAmount = round2(openingAmount - totalFiltered);
+  // Chronological (oldest → newest) so running balance deducts cleanly top-to-bottom;
+  // preserve incoming order for expenses on the same date.
+  const rowsWithBalance = useMemo(() => {
+    const ordered = filtered
+      .map((e, idx) => ({ e, idx }))
+      .sort((a, b) => {
+        const da = String(a.e.date || '');
+        const db = String(b.e.date || '');
+        if (da !== db) return da.localeCompare(db);
+        return a.idx - b.idx;
+      })
+      .map(({ e }) => e);
+    let bal = openingAmount;
+    return ordered.map((e) => {
+      bal = round2(bal - (Number(e.amount) || 0));
+      return { ...e, runningBalance: bal };
+    });
+  }, [filtered, openingAmount]);
   const totalMonth = round2(expenses.filter((e) => (e.date || '').startsWith(thisMonth)).reduce((s, e) => s + (Number(e.amount) || 0), 0));
   const catTotals = useMemo(() => {
     const m = {};
@@ -303,8 +335,8 @@ export default function ExpensesPage() {
   const exportGrid = useMemo(() => {
     const openingLabel = dateFrom ? `${t('openingBalance')} (before ${dateFrom})` : t('openingBalance');
     const closingLabel = dateTo ? `${t('closingBalance')} (up to ${dateTo})` : t('closingBalance');
-    const headers = [t('date'), t('voucherNo'), t('category'), t('desc'), t('vendor'), t('ref'), t('mode'), t('amount')];
-    const detailRows = filtered.map((e) => {
+    const headers = [t('date'), t('voucherNo'), t('category'), t('desc'), t('vendor'), t('ref'), t('mode'), t('amount'), t('balance')];
+    const detailRows = rowsWithBalance.map((e) => {
       const modeLabel = e.paymentMode === 'bank'
         ? (e.bankAccountId && bankNameMap[e.bankAccountId] ? `Bank (${bankNameMap[e.bankAccountId]})` : 'Bank')
         : 'Cash';
@@ -317,21 +349,22 @@ export default function ExpensesPage() {
         e.invoiceRef || '',
         modeLabel,
         round2(e.amount),
+        round2(e.runningBalance),
       ];
     });
     return {
       headers,
       rows: [
-        [dateFrom || '-', openingLabel, '', '', '', '', '', round2(openingAmount)],
+        [dateFrom || '-', openingLabel, '', '', '', '', '', '', round2(openingAmount)],
         ...detailRows,
-        ['', t('periodTotal'), '', '', '', '', '', round2(totalFiltered)],
-        [dateTo || '-', closingLabel, '', '', '', '', '', round2(closingAmount)],
+        ['', t('periodTotal'), '', '', '', '', '', round2(totalFiltered), round2(closingAmount)],
+        [dateTo || '-', closingLabel, '', '', '', '', '', '', round2(closingAmount)],
       ],
       pdfDocument: async () => {
         const { buildExpenseReportPdf } = await import('../../components/common/expenseReportPdf');
         return buildExpenseReportPdf({
           company,
-          rows: filtered,
+          rows: rowsWithBalance,
           bankNames: bankNameMap,
           from: dateFrom,
           to: dateTo,
@@ -343,7 +376,7 @@ export default function ExpensesPage() {
         });
       },
     };
-  }, [filtered, bankNameMap, company, dateFrom, dateTo, catFilter, q, openingAmount, totalFiltered, closingAmount]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rowsWithBalance, bankNameMap, company, dateFrom, dateTo, catFilter, q, openingAmount, totalFiltered, closingAmount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exportFileBase = `expenses-${dateFrom || 'all'}${dateTo ? `-to-${dateTo}` : ''}`;
 
@@ -451,9 +484,21 @@ export default function ExpensesPage() {
       >
         <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('openingBalance')}</div>
-          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            {inr(openingAmount)}
-          </div>
+          <input
+            type="number"
+            step="0.01"
+            className="input"
+            aria-label={t('openingBalance')}
+            placeholder="0.00"
+            value={baseOpeningInput}
+            onChange={(e) => handleOpeningChange(e.target.value)}
+            style={{ fontSize: 16, fontWeight: 700, padding: '4px 8px', height: 34, margin: 0, fontVariantNumeric: 'tabular-nums' }}
+          />
+          {dateFrom && priorExpenses > 0 && (
+            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              Period open: {fmtBal(openingAmount)}
+            </div>
+          )}
         </div>
         <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{dateFrom || dateTo ? t('periodTotal') : t('total')}</div>
@@ -463,8 +508,8 @@ export default function ExpensesPage() {
         </div>
         <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('closingBalance')}</div>
-          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--blue)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            {inr(closingAmount)}
+          <div style={{ fontSize: 19, fontWeight: 700, color: closingAmount < 0 ? 'var(--red)' : 'var(--blue)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {fmtBal(closingAmount)}
           </div>
         </div>
         <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
@@ -705,16 +750,17 @@ export default function ExpensesPage() {
         </div>
       ) : (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="crm-table" style={{ width: '100%', minWidth: 980, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+          <table className="crm-table" style={{ width: '100%', minWidth: 1090, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
             <colgroup>
               <col style={{ width: 96 }} />
-              <col style={{ width: 138 }} />
-              <col style={{ width: 126 }} />
+              <col style={{ width: 136 }} />
+              <col style={{ width: 122 }} />
               <col />
+              <col style={{ width: 106 }} />
               <col style={{ width: 112 }} />
-              <col style={{ width: 118 }} />
-              <col style={{ width: 162 }} />
+              <col style={{ width: 124 }} />
               <col style={{ width: 152 }} />
+              <col style={{ width: 146 }} />
             </colgroup>
             <thead>
               <tr>
@@ -724,6 +770,7 @@ export default function ExpensesPage() {
                 <th style={{ padding: '11px 12px', borderRight: '1px solid var(--border)' }}>{t('desc')}</th>
                 <th style={{ padding: '11px 12px', borderRight: '1px solid var(--border)' }}>{t('vendor')}</th>
                 <th style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('amount')}</th>
+                <th style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('balance')}</th>
                 <th style={{ padding: '11px 12px', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('mode')}</th>
                 <th style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
               </tr>
@@ -736,12 +783,15 @@ export default function ExpensesPage() {
                 <td colSpan={4} style={{ padding: '9px 12px', fontSize: 12.5, color: 'var(--text)', borderRight: '1px solid var(--border)' }}>
                   {dateFrom ? `${t('openingBalance')} (before ${dateFrom})` : t('openingBalance')}
                 </td>
-                <td style={{ padding: '9px 12px', textAlign: 'right', color: 'var(--text)', whiteSpace: 'nowrap', fontSize: 13, borderRight: '1px solid var(--border)' }}>
-                  {inr(openingAmount)}
+                <td style={{ padding: '9px 12px', textAlign: 'right', color: 'var(--text3)', whiteSpace: 'nowrap', fontSize: 12.5, borderRight: '1px solid var(--border)' }}>
+                  —
+                </td>
+                <td style={{ padding: '9px 12px', textAlign: 'right', color: openingAmount < 0 ? 'var(--red)' : 'var(--text)', whiteSpace: 'nowrap', fontSize: 13, fontWeight: 700, borderRight: '1px solid var(--border)' }}>
+                  {fmtBal(openingAmount)}
                 </td>
                 <td colSpan={2} style={{ padding: '9px 12px' }}></td>
               </tr>
-              {filtered.map((e) => (
+              {rowsWithBalance.map((e) => (
                 <tr key={e.id || e._id} style={{ verticalAlign: 'middle' }}>
                   <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
                     {e.date}
@@ -774,8 +824,11 @@ export default function ExpensesPage() {
                   <td style={{ padding: '10px 12px', fontSize: 12.5, color: e.vendor ? 'var(--text)' : 'var(--text3)', overflowWrap: 'anywhere', borderRight: '1px solid var(--border)' }}>
                     {e.vendor || '—'}
                   </td>
-                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13, color: 'var(--red)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, fontSize: 13, color: 'var(--red)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
                     {inr(e.amount)}
+                  </td>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13, color: e.runningBalance < 0 ? 'var(--red)' : 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
+                    {fmtBal(e.runningBalance)}
                   </td>
                   <td style={{ padding: '10px 12px', borderRight: '1px solid var(--border)' }}>
                     <span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 4, fontSize: 11, fontWeight: 600, background: e.paymentMode === 'bank' ? 'var(--green)' : 'var(--amber)', color: '#fff' }}>
@@ -807,6 +860,9 @@ export default function ExpensesPage() {
                 <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: 'var(--red)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
                   {inr(totalFiltered)}
                 </td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: closingAmount < 0 ? 'var(--red)' : 'var(--blue)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                  {fmtBal(closingAmount)}
+                </td>
                 <td colSpan={2} style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}></td>
               </tr>
               <tr style={{ fontWeight: 700, background: 'var(--surface2)' }}>
@@ -816,8 +872,11 @@ export default function ExpensesPage() {
                 <td colSpan={4} style={{ padding: '10px 12px', fontSize: 13, color: 'var(--text)', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
                   {dateTo ? `${t('closingBalance')} (up to ${dateTo})` : t('closingBalance')}
                 </td>
-                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: 'var(--blue)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
-                  {inr(closingAmount)}
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 12.5, color: 'var(--text3)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
+                  —
+                </td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: closingAmount < 0 ? 'var(--red)' : 'var(--blue)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
+                  {fmtBal(closingAmount)}
                 </td>
                 <td colSpan={2} style={{ padding: '10px 12px', borderBottom: 'none' }}></td>
               </tr>

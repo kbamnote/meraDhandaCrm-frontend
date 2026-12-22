@@ -52,9 +52,10 @@ export function buildExpenseReportPdf({
   if (search) filters.push(`Search: ${search}`);
 
   const openingRow = [
-    { text: from ? fmtDate(from) : '-', color: MUTED },
+    { text: from ? fmtDate(from) : '-', color: MUTED, fillColor: SOFT_BG },
     { text: from ? `Opening Balance (before ${fmtDate(from)})` : 'Opening Balance', colSpan: 6, bold: true, fillColor: SOFT_BG },
     {}, {}, {}, {}, {},
+    { text: '-', alignment: 'right', color: MUTED, fillColor: SOFT_BG },
     { text: fmtMoney(opening), alignment: 'right', bold: true, fillColor: SOFT_BG },
   ];
 
@@ -65,25 +66,28 @@ export function buildExpenseReportPdf({
     return [
       { text: fmtDate(e.date) || '-', fontSize: 7.5 },
       { text: e.voucherNo || 'Not numbered', fontSize: 7.5 },
-      { text: e.category || 'General', fontSize: 8 },
-      { text: e.description || '-', fontSize: 8 },
-      { text: e.vendor || '-', fontSize: 8 },
-      { text: e.invoiceRef || '-', fontSize: 7.5 },
-      { text: modeLabel, fontSize: 7.5 },
-      { text: fmtMoney(e.amount), alignment: 'right', fontSize: 8 },
+      { text: e.category || 'General', fontSize: 7.5 },
+      { text: e.description || '-', fontSize: 7.5 },
+      { text: e.vendor || '-', fontSize: 7.5 },
+      { text: e.invoiceRef || '-', fontSize: 7 },
+      { text: modeLabel, fontSize: 7 },
+      { text: fmtMoney(e.amount), alignment: 'right', fontSize: 7.5 },
+      { text: fmtMoney(e.runningBalance ?? 0), alignment: 'right', fontSize: 7.5, bold: true },
     ];
   });
 
   const periodTotalRow = [
-    { text: 'Period Total', colSpan: 7, bold: true, alignment: 'right' },
+    { text: 'Period Total (Expenses Deducted)', colSpan: 7, bold: true, alignment: 'right' },
     {}, {}, {}, {}, {}, {},
     { text: fmtMoney(periodTotal), alignment: 'right', bold: true },
+    { text: fmtMoney(closing), alignment: 'right', bold: true },
   ];
 
   const closingRow = [
     { text: to ? fmtDate(to) : '-', color: MUTED, fillColor: SOFT_BG },
     { text: to ? `Closing Balance (up to ${fmtDate(to)})` : 'Closing Balance', colSpan: 6, bold: true, fillColor: SOFT_BG },
     {}, {}, {}, {}, {},
+    { text: '-', alignment: 'right', color: MUTED, fillColor: SOFT_BG },
     { text: fmtMoney(closing), alignment: 'right', bold: true, fillColor: SOFT_BG },
   ];
 
@@ -128,14 +132,14 @@ export function buildExpenseReportPdf({
       {
         table: {
           headerRows: 1,
-          widths: [58, 80, 74, '*', 80, 68, 82, 70],
+          widths: [54, 74, 68, '*', 70, 58, 72, 62, 66],
           body: [
-            ['Date', 'Voucher No.', 'Category', 'Description', 'Vendor', 'Invoice Ref', 'Payment Mode', 'Amount'].map((text, idx) => ({
+            ['Date', 'Voucher No.', 'Category', 'Description', 'Vendor', 'Invoice Ref', 'Payment Mode', 'Amount', 'Balance'].map((text, idx) => ({
               text,
               bold: true,
-              fontSize: 8,
+              fontSize: 7.5,
               fillColor: SOFT_BG,
-              alignment: idx === 7 ? 'right' : 'left',
+              alignment: idx >= 7 ? 'right' : 'left',
             })),
             openingRow,
             ...detailRows,
