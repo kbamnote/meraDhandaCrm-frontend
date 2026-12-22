@@ -1,4 +1,5 @@
 import Icon from '../components/common/Icon';
+import Icon3D from '../components/common/Icon3D';
 /**
  * The command centre: one screen for the morning.
  *
@@ -35,11 +36,21 @@ function Tile({ label, value, sub, tone }) {
   );
 }
 
-function Section({ title, right, children }) {
+/**
+ * A section header may carry an icon. Pass a NAME for one of the rendered
+ * 3D objects, or a NODE when the icon has to answer to state — the 3D set
+ * is raster and cannot take a colour, so a warning that must go red stays
+ * a line icon. That is the right split anyway: a warning should look
+ * urgent, not charming.
+ */
+function Section({ title, icon, right, children }) {
   return (
     <div style={{ marginTop: 20 }}>
       <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 14 }}>{title}</h3>
+        <h3 style={{ margin: 0, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {typeof icon === 'string' ? <Icon3D name={icon} size={24} /> : icon}
+          {title}
+        </h3>
         {right}
       </div>
       {children}
@@ -98,7 +109,16 @@ export default function CommandCentrePage() {
       </div>
 
       {/* What is wrong, first. */}
-      <Section title={attention.length ? '⚠️ Needs you' : '✅ Needs you'}>
+      <Section
+        title="Needs you"
+        icon={attention.length
+          ? (
+            <span style={{ color: 'var(--red)', display: 'inline-flex' }}>
+              <Icon name="TriangleAlert" size={20} />
+            </span>
+          )
+          : 'done'}
+      >
         {attention.length === 0 ? (
           <div className="card" data-testid="cc-all-clear" style={{ padding: 14, fontSize: 13, color: 'var(--text2)' }}>
             Nothing outstanding — everybody in, no job past its date, nothing waiting to be signed off.
@@ -131,7 +151,7 @@ export default function CommandCentrePage() {
         )}
       </Section>
 
-      <Section title="👥 Who is in">
+      <Section title="Who is in" icon="attendance">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
           <Tile label="Present" value={`${att.present}/${att.staff}`} sub={`${att.staff} on the rolls`} />
           <Tile label="On leave" value={att.onLeave} sub={att.onLeaveNames.map((p) => p.name).join(', ') || '—'} />
@@ -145,7 +165,8 @@ export default function CommandCentrePage() {
       </Section>
 
       <Section
-        title="📌 Today's tasks"
+        title="Today's tasks"
+        icon="calendar"
         right={<Link to="/daily-tasks" style={{ fontSize: 12 }}>Open daily tasks →</Link>}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
@@ -159,7 +180,8 @@ export default function CommandCentrePage() {
       </Section>
 
       <Section
-        title="🏭 Jobs on the floor"
+        title="Jobs on the floor"
+        icon="production"
         right={<Link to="/job-cards" style={{ fontSize: 12 }}>Open job cards →</Link>}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
@@ -198,7 +220,8 @@ export default function CommandCentrePage() {
       </Section>
 
       <Section
-        title="💰 This month"
+        title="This month"
+        icon="money"
         right={<Link to="/analytics" style={{ fontSize: 12 }}>Open analytics →</Link>}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
