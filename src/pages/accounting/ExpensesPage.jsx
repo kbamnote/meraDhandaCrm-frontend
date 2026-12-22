@@ -9,6 +9,7 @@ import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 import BranchSelect from '../../components/common/BranchSelect';
 import BankAccountSelect, { loadFundingAccounts } from '../../components/common/BankAccountSelect';
 import ExpenseVoucher from '../../components/common/ExpenseVoucher';
+import ExportButtons from '../../components/common/reportExport';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const isoLocal = (d) => {
@@ -94,6 +95,9 @@ const S = {
   customRange:   { en: 'Custom Range', hi: 'कस्टम तारीख', hinglish: 'Custom Range' },
   clearFilters:  { en: 'Clear Filters', hi: 'फ़िल्टर हटाएँ', hinglish: 'Clear Filters' },
   noMatches:     { en: 'No expenses match these filters.', hi: 'इन फ़िल्टर से कोई खर्च नहीं मिला।', hinglish: 'No expenses match these filters.' },
+  openingBalance:{ en: 'Opening Balance', hi: 'ओपनिंग बैलेंस', hinglish: 'Opening Balance' },
+  closingBalance:{ en: 'Closing Balance', hi: 'क्लोज़िंग बैलेंस', hinglish: 'Closing Balance' },
+  periodTotal:   { en: 'Period Total', hi: 'अवधि का कुल', hinglish: 'Period Total' },
   unnumbered: { en: 'not numbered yet', hi: 'नंबर नहीं', hinglish: 'number nahi' },
 };
 
@@ -252,10 +256,33 @@ export default function ExpensesPage() {
     return dateAndSearchFiltered.filter((e) => (e.category || 'General').toLowerCase() === target);
   }, [dateAndSearchFiltered, catFilter]);
 
-  // KPIs
+  // KPIs & Period Opening / Closing Balance
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const openingAmount = useMemo(() => {
+    if (!dateFrom) return 0;
+    const s = q.trim().toLowerCase();
+    const targetCat = catFilter.toLowerCase();
+    return round2(
+      expenses
+        .filter((e) => {
+          const d = String(e.date || '').slice(0, 10);
+          if (!d || d >= dateFrom) return false;
+          if (targetCat && (e.category || 'General').toLowerCase() !== targetCat) return false;
+          if (!s) return true;
+          return (
+            (e.category || '').toLowerCase().includes(s) ||
+            (e.description || '').toLowerCase().includes(s) ||
+            (e.vendor || '').toLowerCase().includes(s) ||
+            (e.voucherNo || '').toLowerCase().includes(s) ||
+            (e.invoiceRef || '').toLowerCase().includes(s)
+          );
+        })
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
+    );
+  }, [expenses, dateFrom, q, catFilter]);
   const totalFiltered = round2(filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0));
+  const closingAmount = round2(openingAmount + totalFiltered);
   const totalMonth = round2(expenses.filter((e) => (e.date || '').startsWith(thisMonth)).reduce((s, e) => s + (Number(e.amount) || 0), 0));
   const catTotals = useMemo(() => {
     const m = {};
@@ -271,6 +298,53 @@ export default function ExpensesPage() {
     }
     return catTotals.length > 0 ? catTotals[0] : null;
   }, [catFilter, catTotals, totalFiltered]);
+
+  const exportGrid = useMemo(() => {
+    const openingLabel = dateFrom ? `${t('openingBalance')} (before ${dateFrom})` : t('openingBalance');
+    const closingLabel = dateTo ? `${t('closingBalance')} (up to ${dateTo})` : t('closingBalance');
+    const headers = [t('date'), t('voucherNo'), t('category'), t('desc'), t('vendor'), t('ref'), t('mode'), t('amount')];
+    const detailRows = filtered.map((e) => {
+      const modeLabel = e.paymentMode === 'bank'
+        ? (e.bankAccountId && bankNameMap[e.bankAccountId] ? `Bank (${bankNameMap[e.bankAccountId]})` : 'Bank')
+        : 'Cash';
+      return [
+        e.date || '',
+        e.voucherNo || '',
+        e.category || 'General',
+        e.description || '',
+        e.vendor || '',
+        e.invoiceRef || '',
+        modeLabel,
+        round2(e.amount),
+      ];
+    });
+    return {
+      headers,
+      rows: [
+        [dateFrom || '-', openingLabel, '', '', '', '', '', round2(openingAmount)],
+        ...detailRows,
+        ['', t('periodTotal'), '', '', '', '', '', round2(totalFiltered)],
+        [dateTo || '-', closingLabel, '', '', '', '', '', round2(closingAmount)],
+      ],
+      pdfDocument: async () => {
+        const { buildExpenseReportPdf } = await import('../../components/common/expenseReportPdf');
+        return buildExpenseReportPdf({
+          company,
+          rows: filtered,
+          bankNames: bankNameMap,
+          from: dateFrom,
+          to: dateTo,
+          category: catFilter,
+          search: q.trim(),
+          opening: openingAmount,
+          periodTotal: totalFiltered,
+          closing: closingAmount,
+        });
+      },
+    };
+  }, [filtered, bankNameMap, company, dateFrom, dateTo, catFilter, q, openingAmount, totalFiltered, closingAmount]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const exportFileBase = `expenses-${dateFrom || 'all'}${dateTo ? `-to-${dateTo}` : ''}`;
 
   const openNew = () => { setIsAddingCat(false); setNewCatName(''); setEditItem(null); setForm(emptyForm()); setShowForm(true); };
   const openEdit = (e) => {
@@ -353,12 +427,23 @@ export default function ExpensesPage() {
           printer — the list behind it is not part of the slip. */}
       <div className={voucher ? 'no-print' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
-        <button className="btn btn-primary" onClick={openNew}>+ {t('addNew')}</button>
+        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('title')}</h2>
+        <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <ExportButtons
+            title={`${t('title')} Report`}
+            grid={exportGrid}
+            fileBase={exportFileBase}
+            size="sm"
+            labels={{ excel: 'Download Excel', pdf: 'Download PDF', print: 'Print PDF' }}
+          />
+          <button className="btn btn-primary btn-sm" onClick={openNew}>+ {t('addNew')}</button>
+        </div>
       </div>
 
       <KpiGrid>
-        <Kpi label={t('total')} value={inr(totalFiltered)} icon="💸" color="var(--red)" />
+        <Kpi label={t('openingBalance')} value={inr(openingAmount)} icon="📥" color="var(--text2)" />
+        <Kpi label={dateFrom || dateTo ? t('periodTotal') : t('total')} value={inr(totalFiltered)} icon="💸" color="var(--red)" />
+        <Kpi label={t('closingBalance')} value={inr(closingAmount)} icon="📤" color="var(--blue)" />
         <Kpi label={t('thisMonth')} value={inr(totalMonth)} icon="📅" color="var(--blue)" />
         <Kpi label={t('count')} value={hasActiveFilter ? `${filtered.length} / ${expenses.length}` : expenses.length} icon="📄" color="var(--text)" />
         <Kpi label={t('topCat')} value={topCat ? `${topCat.cat} (${inr(topCat.amt)})` : '—'} icon="📊" color="var(--green)" />
@@ -543,6 +628,14 @@ export default function ExpensesPage() {
               </tr>
             </thead>
             <tbody>
+              <tr style={{ background: 'var(--surface2)', fontWeight: 600 }}>
+                <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)' }}>{dateFrom || '—'}</td>
+                <td colSpan={4} style={{ fontSize: 12.5, color: 'var(--text)' }}>
+                  {dateFrom ? `${t('openingBalance')} (before ${dateFrom})` : t('openingBalance')}
+                </td>
+                <td style={{ textAlign: 'right', color: 'var(--text)' }}>{inr(openingAmount)}</td>
+                <td colSpan={2}></td>
+              </tr>
               {filtered.map((e) => (
                 <tr key={e.id || e._id}>
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{e.date}</td>
@@ -593,8 +686,16 @@ export default function ExpensesPage() {
             </tbody>
             <tfoot>
               <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
-                <td colSpan={5}>{t('total')}</td>
+                <td colSpan={5}>{dateFrom || dateTo ? t('periodTotal') : t('total')}</td>
                 <td style={{ textAlign: 'right', color: 'var(--red)' }}>{inr(totalFiltered)}</td>
+                <td colSpan={2}></td>
+              </tr>
+              <tr style={{ fontWeight: 700, background: 'var(--surface2)' }}>
+                <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)' }}>{dateTo || '—'}</td>
+                <td colSpan={4} style={{ color: 'var(--text)' }}>
+                  {dateTo ? `${t('closingBalance')} (up to ${dateTo})` : t('closingBalance')}
+                </td>
+                <td style={{ textAlign: 'right', color: 'var(--blue)' }}>{inr(closingAmount)}</td>
                 <td colSpan={2}></td>
               </tr>
             </tfoot>
