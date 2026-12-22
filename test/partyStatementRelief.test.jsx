@@ -117,4 +117,27 @@ describe('Party statement credits the relief, not the cash', () => {
     expect(rowNo('R').credit).toBe('₹10,000');
     expect(closing()).toBe('₹0');
   });
+
+  it('shows TDS on the Sales Invoice row and never on the Payment In row (without double-counting balance)', () => {
+    mount([
+      { id: 'i1', docType: 'invoice', collectionName: 'invoices', label: 'Sales Invoice', number: 'MPWSL-25-26-0232', date: '2026-03-27', amount: 247800, tds: 4200, invoiceTds: 0, paymentTds: 4200, unpaid: 0 },
+      { id: 'p1', docType: 'payment_in', collectionName: 'payments', label: 'Payment In', number: 'INV/PI/26-27/585', againstInvoiceNo: 'MPWSL-25-26-0232', date: '2026-03-28', amount: 242844, relief: 247044, tds: 4200, unpaid: 0 },
+    ], -10);
+    expect(rowNo('MPWSL-25-26-0232').tds).toBe('₹4,200');
+    expect(rowNo('MPWSL-25-26-0232').balance).toBe('₹2,47,790');
+    expect(rowNo('INV/PI/26-27/585').tds).toBe('-');
+    expect(rowNo('INV/PI/26-27/585').credit).toBe('₹2,47,044');
+    expect(closing()).toBe('₹746');
+  });
+
+  it('falls back to rolling Payment In TDS onto the matching Sales Invoice for older backends without double-counting', () => {
+    mount([
+      { id: 'i1', docType: 'invoice', collectionName: 'invoices', label: 'Sales Invoice', number: 'MPWSL-25-26-0234', date: '2026-03-28', amount: 306800, tds: 0, unpaid: 0 },
+      { id: 'p1', docType: 'payment_in', collectionName: 'payments', label: 'Payment In', number: 'INV/PI/26-27/586', againstInvoiceNo: 'MPWSL-25-26-0234', date: '2026-04-20', amount: 301600, relief: 306800, tds: 5200, unpaid: 0 },
+    ], 746);
+    expect(rowNo('MPWSL-25-26-0234').tds).toBe('₹5,200');
+    expect(rowNo('MPWSL-25-26-0234').balance).toBe('₹3,07,546');
+    expect(rowNo('INV/PI/26-27/586').tds).toBe('-');
+    expect(closing()).toBe('₹746');
+  });
 });

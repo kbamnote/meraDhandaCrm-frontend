@@ -1838,19 +1838,42 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'expense'];
     const today = isoDate(new Date());
 
+    // Fallback for older backends that don't yet send `invoiceTds`/`paymentTds`
+    // on invoice rows: roll Payment In TDS onto the matching Sales Invoice row
+    // using the full feed (so date filters don't lose cross-period allocations).
+    const fallbackPaymentTdsByNo = new Map();
+    if (isClient) {
+      feed.forEach((r) => {
+        if (r.docType !== 'payment_in') return;
+        const pTds = round2(r.tds || 0);
+        if (pTds <= 0 || !r.againstInvoiceNo) return;
+        const key = String(r.againstInvoiceNo);
+        fallbackPaymentTdsByNo.set(key, round2((fallbackPaymentTdsByNo.get(key) || 0) + pTds));
+      });
+    }
+
     let balance = round2(openingBalance || 0);
     const out = list.map((r) => {
       const isDebit = debitTypes.includes(r.docType);
       const amt = round2(r.relief ?? r.amount);
       const isBill = ['invoice', 'cash', 'purchase_order', 'purchase', 'purchase_bill'].includes(r.docType);
-      const billTds = (isClient && ['invoice', 'cash'].includes(r.docType)) ? round2(r.tds || 0) : 0;
+      const isSaleBill = isClient && ['invoice', 'cash'].includes(r.docType);
+      // Only TDS entered directly on the invoice reduces the balance here;
+      // TDS withheld on a Payment In is already inside `payment.relief`.
+      const billTds = isSaleBill
+        ? round2(r.invoiceTds !== undefined ? r.invoiceTds : (r.tds || 0))
+        : 0;
       balance = round2(balance + (isDebit ? amt - billTds : -amt));
+      const fallbackTds = isSaleBill && r.invoiceTds === undefined
+        ? (fallbackPaymentTdsByNo.get(String(r.number || '')) || 0)
+        : 0;
+      const displayTds = isSaleBill ? round2((r.tds || 0) + fallbackTds) : 0;
       const overdueBy = r.dueDate && r.unpaid > 0 && r.dueDate < today
         ? Math.floor((new Date(today) - new Date(r.dueDate)) / 86400000)
         : 0;
       const isPaid = String(r.status || '').toLowerCase() === 'paid' || (isBill && r.countsToBalance !== false && Number(r.unpaid) === 0);
       const origNo = r.originalInvoiceNo || r.supplierInvoiceNo || (isBill ? (r.number || '-') : '-');
-      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, tds: billTds || round2(r.tds || 0), balance, overdueBy, isPaid, origNo };
+      return { ...r, debit: isDebit ? amt : 0, credit: isDebit ? 0 : amt, tds: displayTds, balance, overdueBy, isPaid, origNo };
     });
     return { list: out, closing: balance, from, to };
   }, [feed, range, customFrom, customTo, openingBalance, isClient]);
@@ -1885,7 +1908,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
       ...rows.list.map((r) => [
         fmtDate(r.date) || '-', r.label, r.number || '-', r.origNo || '-', r.mode || '-',
         r.credit ? inr(r.credit) : '-', r.debit ? inr(r.debit) : '-',
-        ['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : (r.tds > 0 ? inr(r.tds) : '-'),
+        isClient && ['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : '-',
         fmtBal(r.balance),
         dueText(r),
       ]),
@@ -2009,7 +2032,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
                     {r.debit ? inr(r.debit) : '-'}
                   </td>
                   <td style={{ ...cellLine(7, true), color: r.tds > 0 ? undefined : 'var(--text3)' }}>
-                    {['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : (r.tds > 0 ? inr(r.tds) : '-')}
+                    {isClient && ['invoice', 'cash'].includes(r.docType) ? inr(r.tds || 0) : '-'}
                   </td>
                   <td style={{ ...cellLine(8, true), fontWeight: 700 }}>{fmtBal(r.balance)}</td>
                   <td style={{ ...cellLine(9), fontSize: 11.5 }}>
