@@ -57,8 +57,29 @@ const EMPTY_FORM = {
   notes: '',
 };
 
+const ADD_NEW_CATEGORY = '__add_new_category__';
+
+function mergeCategories(...lists) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists) {
+    for (const raw of list || []) {
+      const name = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+  }
+  return out;
+}
+
 export default function SubscriptionsPage() {
   const [rows, setRows] = useState([]);
+  const [savedCategories, setSavedCategories] = useState([]);
+  const [serverCategories, setServerCategories] = useState([]);
+  const [showManageCats, setShowManageCats] = useState(false);
   const [summary, setSummary] = useState({
     totalCount: 0, monthlyTotal: 0, annualTotal: 0,
     upcoming30Count: 0, upcoming30Total: 0, unusedCount: 0, unusedMonthlySavings: 0,
@@ -76,6 +97,8 @@ export default function SubscriptionsPage() {
     try {
       const res = await opsApi.subscriptions();
       setRows(res?.rows || []);
+      setSavedCategories(Array.isArray(res?.customCategories) ? res.customCategories : []);
+      setServerCategories(Array.isArray(res?.categories) ? res.categories : []);
       setSummary(res?.summary || {});
     } catch (e) {
       setLoadError(e?.response?.data?.error || 'Could not load subscriptions.');
@@ -85,6 +108,33 @@ export default function SubscriptionsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const allCategories = useMemo(
+    () => mergeCategories(
+      CATEGORIES,
+      savedCategories.map((c) => c.name),
+      serverCategories,
+      rows.map((r) => r.category),
+    ),
+    [savedCategories, serverCategories, rows],
+  );
+
+  const handleCategoryAdded = useCallback((cat) => {
+    if (!cat?.name) return;
+    setServerCategories((prev) => mergeCategories(prev, [cat.name]));
+    if (cat.id) {
+      setSavedCategories((prev) => (
+        prev.some((c) => c.id === cat.id || String(c.name || '').toLowerCase() === cat.name.toLowerCase())
+          ? prev
+          : [...prev, { id: cat.id, name: cat.name }]
+      ));
+    }
+  }, []);
+
+  const handleCategoryDeleted = useCallback((id) => {
+    setSavedCategories((prev) => prev.filter((c) => c.id !== id));
+    load();
+  }, [load]);
 
   const addSubscription = () => setEditing({ ...EMPTY_FORM });
 
@@ -166,8 +216,11 @@ export default function SubscriptionsPage() {
         />
         <select className="input" style={{ width: 'auto' }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
           <option value="">All Categories</option>
-          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          {allCategories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+        <button type="button" className="btn btn-ghost btn-xs" onClick={() => setShowManageCats(true)}>
+          <Icon name="Plus" /> Category
+        </button>
         {[
           { k: 'all', label: `All (${rows.length})` },
           { k: 'upcoming30', label: `Due in 30 Days (${summary.upcoming30Count || 0})` },
@@ -267,11 +320,24 @@ export default function SubscriptionsPage() {
       {editing && (
         <SubscriptionModal
           initial={editing}
+          categories={allCategories}
+          onCategoryAdded={handleCategoryAdded}
           onClose={() => setEditing(null)}
           onSaved={(keepAdding) => {
             if (!keepAdding) setEditing(null);
             load();
           }}
+        />
+      )}
+
+      {showManageCats && (
+        <ManageCategoriesModal
+          savedCategories={savedCategories}
+          allCategories={allCategories}
+          rows={rows}
+          onAdded={handleCategoryAdded}
+          onDeleted={handleCategoryDeleted}
+          onClose={() => setShowManageCats(false)}
         />
       )}
     </div>
@@ -288,13 +354,56 @@ function Kpi({ title, value, sub, color }) {
   );
 }
 
-function SubscriptionModal({ initial, onClose, onSaved }) {
+function SubscriptionModal({ initial, categories, onCategoryAdded, onClose, onSaved }) {
   const isEdit = !!initial.id;
   const [f, setF] = useState({ ...EMPTY_FORM, ...initial, amount: initial.amount != null ? String(initial.amount) : '' });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [addingCat, setAddingCat] = useState(false);
+  const [newCat, setNewCat] = useState('');
+  const [catBusy, setCatBusy] = useState(false);
   const serviceInput = useRef(null);
+  const newCatInput = useRef(null);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+
+  const catOptions = useMemo(() => mergeCategories(categories, [f.category]), [categories, f.category]);
+
+  const handleCategoryChange = (e) => {
+    const val = e.target.value;
+    if (val === ADD_NEW_CATEGORY) {
+      setAddingCat(true);
+      setNewCat('');
+      setTimeout(() => newCatInput.current?.focus(), 0);
+      return;
+    }
+    set('category', val);
+  };
+
+  const addNewCategory = async () => {
+    const name = newCat.replace(/\s+/g, ' ').trim();
+    if (!name) return;
+    const existing = catOptions.find((c) => c.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      set('category', existing);
+      setAddingCat(false);
+      setNewCat('');
+      return;
+    }
+    setCatBusy(true);
+    try {
+      const created = await opsApi.addSubscriptionCategory(name);
+      const savedName = created?.name || name;
+      onCategoryAdded({ id: created?.id, name: savedName });
+      set('category', savedName);
+      setAddingCat(false);
+      setNewCat('');
+      showToast(`Category "${savedName}" added`, 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Could not add category', 'error');
+    } finally {
+      setCatBusy(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -342,10 +451,40 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
             <input id="subscription-service" ref={serviceInput} autoFocus className="input" value={f.serviceName} onChange={(e) => set('serviceName', e.target.value)} placeholder="e.g. AWS, Railway, OpenAI, GoDaddy" required />
           </div>
           <div className="form-group">
-            <label>Category</label>
-            <select className="input" value={f.category} onChange={(e) => set('category', e.target.value)}>
-              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            <label htmlFor="subscription-category">Category</label>
+            <select id="subscription-category" className="input" value={f.category} onChange={handleCategoryChange} disabled={catBusy}>
+              {catOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value={ADD_NEW_CATEGORY}>+ Add new category…</option>
             </select>
+            {addingCat && (
+              <div className="flex items-center" style={{ gap: 6, marginTop: 6 }}>
+                <input
+                  ref={newCatInput}
+                  className="input"
+                  maxLength={50}
+                  placeholder="e.g. Office Rent, Courier Plan"
+                  value={newCat}
+                  disabled={catBusy}
+                  onChange={(e) => setNewCat(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addNewCategory();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setAddingCat(false);
+                      setNewCat('');
+                    }
+                  }}
+                />
+                <button type="button" className="btn btn-primary btn-xs" onClick={addNewCategory} disabled={catBusy || !newCat.trim()}>
+                  {catBusy ? '…' : 'Add'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-xs" onClick={() => { setAddingCat(false); setNewCat(''); }} disabled={catBusy}>
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
           <div className="form-group">
             <label>Company / Brand / Project</label>
@@ -438,6 +577,132 @@ function SubscriptionModal({ initial, onClose, onSaved }) {
           {!isEdit && <button type="submit" value="add-another" className="btn btn-ghost" disabled={saving}>Save &amp; Add Another</button>}
         </div>
       </form>
+    </div>,
+    document.body,
+  );
+}
+
+function ManageCategoriesModal({ savedCategories, allCategories, rows, onAdded, onDeleted, onClose }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const countByCat = useMemo(() => {
+    const map = new Map();
+    for (const r of rows || []) {
+      const k = String(r.category || '').trim().toLowerCase();
+      if (k) map.set(k, (map.get(k) || 0) + 1);
+    }
+    return map;
+  }, [rows]);
+
+  const add = async (e) => {
+    e.preventDefault();
+    const cleaned = name.replace(/\s+/g, ' ').trim();
+    if (!cleaned || busy) return;
+    if (allCategories.some((c) => c.toLowerCase() === cleaned.toLowerCase())) {
+      showToast('Category already exists', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await opsApi.addSubscriptionCategory(cleaned);
+      onAdded({ id: created?.id, name: created?.name || cleaned });
+      setName('');
+      showToast(`Category "${created?.name || cleaned}" added`, 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Could not add category', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (cat) => {
+    const used = countByCat.get(String(cat.name || '').toLowerCase()) || 0;
+    const msg = used
+      ? `Remove "${cat.name}" from saved categories? (${used} existing subscription${used === 1 ? '' : 's'} will keep their label.)`
+      : `Delete custom category "${cat.name}"?`;
+    if (!window.confirm(msg)) return;
+    setBusy(true);
+    try {
+      await opsApi.deleteSubscriptionCategory(cat.id);
+      onDeleted(cat.id);
+      showToast('Category removed', 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Could not remove category', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
+      onClick={(e) => { if (!busy && e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manage-sub-cats-title"
+        style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}
+      >
+        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+          <h3 id="manage-sub-cats-title" style={{ margin: 0, fontSize: 16 }}>Custom Categories</h3>
+          <button type="button" className="btn btn-ghost btn-xs" aria-label="Close" onClick={onClose} disabled={busy}><Icon name="X" /></button>
+        </div>
+
+        <form className="flex gap-2 mb-3" onSubmit={add}>
+          <input
+            autoFocus
+            className="input"
+            maxLength={50}
+            placeholder="e.g. Office Rent, Courier Plan"
+            value={name}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>
+            {busy ? '…' : '+ Add'}
+          </button>
+        </form>
+
+        <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 8 }}>
+          Your added categories appear in the Add/Edit Subscription form and the filter dropdown.
+        </div>
+
+        {!savedCategories.length ? (
+          <div style={{ fontSize: 13, color: 'var(--text3)', padding: '10px 0', textAlign: 'center' }}>
+            No custom categories added yet.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+            {savedCategories.map((c, idx) => {
+              const used = countByCat.get(String(c.name || '').toLowerCase()) || 0;
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between"
+                  style={{ padding: '8px 10px', borderTop: idx > 0 ? '1px solid var(--border)' : 'none', gap: 8 }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <b style={{ fontSize: 13 }}>{c.name}</b>
+                    <span style={{ fontSize: 11.5, color: 'var(--text3)', marginLeft: 8 }}>
+                      {used} {used === 1 ? 'record' : 'records'}
+                    </span>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-xs" style={{ color: 'var(--red)' }} disabled={busy} onClick={() => remove(c)}>
+                    Remove
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex justify-end" style={{ marginTop: 14 }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} disabled={busy}>Close</button>
+        </div>
+      </div>
     </div>,
     document.body,
   );

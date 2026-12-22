@@ -260,6 +260,8 @@ export const opsApi = {
   createSubscription: (body)     => api.post('/ops/subscriptions', body).then(r => r.data),
   updateSubscription: (id, body) => api.put(`/ops/subscriptions/${id}`, body).then(r => r.data),
   deleteSubscription: (id)       => api.delete(`/ops/subscriptions/${id}`).then(r => r.data),
+  addSubscriptionCategory:    (name) => api.post('/ops/subscriptions/categories', { name }).then(r => r.data),
+  deleteSubscriptionCategory: (id)   => api.delete(`/ops/subscriptions/categories/${id}`).then(r => r.data),
   bugs:               (params)   => api.get('/ops/bugs', { params }).then(r => r.data),
   createBug:          (body)     => api.post('/ops/bugs', body).then(r => r.data),
   updateBug:          (id, body) => api.put(`/ops/bugs/${id}`, body).then(r => r.data),
