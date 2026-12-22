@@ -924,128 +924,480 @@ function TimingModal({ u, t, onClose }) {
 }
 
 const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Resume / CV', 'Offer Letter', 'Bank Passbook', 'Photo / ID', 'Other'];
+const STANDARD_DOC_FIELDS = [
+  { docType: 'Aadhaar Card', accept: 'image/*,.pdf', hint: 'Front/back scan or PDF' },
+  { docType: 'PAN Card', accept: 'image/*,.pdf', hint: 'Clear photo or PDF' },
+  { docType: 'Resume / CV', accept: '.pdf,.doc,.docx,image/*', hint: 'PDF or Word document' },
+  { docType: 'Offer Letter', accept: '.pdf,.doc,.docx,image/*', hint: 'Signed copy or PDF' },
+  { docType: 'Bank Passbook', accept: 'image/*,.pdf', hint: 'Passbook / cancelled cheque' },
+  { docType: 'Photo / ID', accept: 'image/*', hint: 'Passport size photo or ID' },
+];
+const MAX_EMPLOYEE_DOCS = 20;
+
+function formatDocSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isImageDoc(d) {
+  if (!d) return false;
+  if (String(d.type || '').startsWith('image/')) return true;
+  return /\.(png|jpe?g|gif|webp|bmp)(\?.*)?$/i.test(String(d.url || ''));
+}
 
 function DocumentsModal({ u, t, onClose }) {
-  const [docs, setDocs] = useState(Array.isArray(u.documents) ? u.documents : []);
-  const [docType, setDocType] = useState('Aadhaar Card');
-  const [label, setLabel] = useState('');
-  const [uploading, setUploading] = useState(false);
+  const [docs, setDocs] = useState(() => (Array.isArray(u.documents) ? u.documents.map((d) => ({ ...d })) : []));
+  const [dirty, setDirty] = useState(false);
+  const [uploadingKey, setUploadingKey] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [extraType, setExtraType] = useState('Other');
+  const [extraLabel, setExtraLabel] = useState('');
 
-  const persistDocs = async (nextDocs) => {
-    await authApi.updateUser(u.id, { documents: nextDocs });
-    setDocs(nextDocs);
-    showToast(t('docsSaved'), 'success');
-  };
+  // Map the first document for each standard slot so the form always shows one
+  // clean field row per standard document type; any extra/duplicate docs appear
+  // in the "Other / Additional Documents" section so nothing is ever hidden.
+  const { primaryByType, extraDocs } = useMemo(() => {
+    const standardSet = new Set(STANDARD_DOC_FIELDS.map((f) => f.docType));
+    const map = {};
+    const extras = [];
+    for (const d of docs) {
+      if (standardSet.has(d.docType) && !map[d.docType]) {
+        map[d.docType] = d;
+      } else {
+        extras.push(d);
+      }
+    }
+    return { primaryByType: map, extraDocs: extras };
+  }, [docs]);
 
-  const handleFile = async (e) => {
+  const completedCount = useMemo(
+    () => STANDARD_DOC_FIELDS.filter((f) => !!primaryByType[f.docType]).length,
+    [primaryByType]
+  );
+
+  const busy = saving || !!uploadingKey;
+
+  const uploadStandardDoc = async (docType, e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    setUploading(true);
+    const existing = primaryByType[docType];
+    if (!existing && docs.length >= MAX_EMPLOYEE_DOCS) {
+      showToast(`Maximum ${MAX_EMPLOYEE_DOCS} documents allowed`, 'error');
+      return;
+    }
+    setUploadingKey(docType);
     try {
       const res = await uploadApi.upload(file);
       if (!res?.url) throw new Error('Upload failed');
-      const nextDocs = [
-        ...docs,
-        {
-          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          docType,
-          name: label.trim() || file.name,
-          url: res.url,
-          type: file.type || '',
-          size: file.size || 0,
-          uploadedAt: Date.now(),
-        },
-      ];
-      await persistDocs(nextDocs);
-      setLabel('');
+      const nextEntry = {
+        id: existing?.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        docType,
+        name: (existing?.name && existing.name.trim()) || file.name,
+        url: res.url,
+        type: file.type || '',
+        size: file.size || 0,
+        uploadedAt: Date.now(),
+      };
+      setDocs((prev) => (existing
+        ? prev.map((d) => (d.id === existing.id ? nextEntry : d))
+        : [...prev, nextEntry]));
+      setDirty(true);
+      showToast(`${docType} uploaded — click Save to apply`, 'success');
     } catch (err) {
       showToast(err?.response?.data?.error || err?.message || t('failed'), 'error');
     } finally {
-      setUploading(false);
+      setUploadingKey('');
     }
   };
 
-  const removeDoc = async (docId) => {
-    if (!window.confirm('Delete this document?')) return;
-    setUploading(true);
+  const uploadExtraDoc = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (docs.length >= MAX_EMPLOYEE_DOCS) {
+      showToast(`Maximum ${MAX_EMPLOYEE_DOCS} documents allowed`, 'error');
+      return;
+    }
+    setUploadingKey('__extra__');
     try {
-      await persistDocs(docs.filter((d) => d.id !== docId));
+      const res = await uploadApi.upload(file);
+      if (!res?.url) throw new Error('Upload failed');
+      const nextEntry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        docType: extraType,
+        name: extraLabel.trim() || file.name,
+        url: res.url,
+        type: file.type || '',
+        size: file.size || 0,
+        uploadedAt: Date.now(),
+      };
+      setDocs((prev) => [...prev, nextEntry]);
+      setExtraLabel('');
+      setDirty(true);
+      showToast('Document added — click Save to apply', 'success');
+    } catch (err) {
+      showToast(err?.response?.data?.error || err?.message || t('failed'), 'error');
+    } finally {
+      setUploadingKey('');
+    }
+  };
+
+  const updateDocField = (docId, field, value) => {
+    setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, [field]: value } : d)));
+    setDirty(true);
+  };
+
+  const removeDoc = (docId) => {
+    setDocs((prev) => prev.filter((d) => d.id !== docId));
+    setDirty(true);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setSaving(true);
+    try {
+      const payload = docs.slice(0, MAX_EMPLOYEE_DOCS).map((d) => ({
+        ...d,
+        name: String(d.name || '').trim() || d.docType || 'Document',
+      }));
+      await authApi.updateUser(u.id, { documents: payload });
+      setDirty(false);
+      showToast(t('docsSaved'), 'success');
+      onClose();
     } catch (err) {
       showToast(err?.response?.data?.error || t('failed'), 'error');
     } finally {
-      setUploading(false);
+      setSaving(false);
     }
   };
 
+  const allStandardDone = completedCount === STANDARD_DOC_FIELDS.length;
+
   return createPortal(
     <div
-      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        background: 'rgba(0,0,0,.5)',
+        zIndex: 1000,
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'center',
+        padding: '32px 16px 24px',
+        overflowY: 'auto',
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}
     >
-      <div
+      <form
         className="card"
+        onSubmit={handleSave}
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 540, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}
+        style={{
+          maxWidth: 680,
+          width: '100%',
+          maxHeight: 'calc(100vh - 64px)',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: 0,
+          overflow: 'hidden',
+          boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3), 0 10px 10px -5px rgba(0,0,0,0.2)',
+        }}
       >
-        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>📄 Employee Documents — {u.name || u.email}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
-        </div>
-
-        {/* Upload New Document */}
-        <div style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface2, #f8fafc)', marginBottom: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label>Document Type</label>
-              <select className="input" value={docType} onChange={(e) => setDocType(e.target.value)} disabled={uploading}>
-                {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
-              </select>
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label>Document Name (optional)</label>
-              <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Defaults to filename" disabled={uploading} />
-            </div>
-          </div>
-          <label className="btn btn-primary btn-sm" style={{ display: 'inline-block', cursor: uploading ? 'wait' : 'pointer' }}>
-            {uploading ? 'Uploading…' : '📎 Choose & Upload Document'}
-            <input type="file" accept="image/*,.pdf,.doc,.docx" style={{ display: 'none' }} disabled={uploading} onChange={handleFile} />
-          </label>
-        </div>
-
-        {/* Uploaded Documents List */}
-        {!docs.length ? (
-          <div style={{ textAlign: 'center', padding: 20, color: 'var(--text3)', fontSize: 13 }}>
-            No documents uploaded yet.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {docs.map((d) => (
-              <div key={d.id} className="flex items-center justify-between" style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, gap: 8 }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>
-                    <span className="badge badge-blue" style={{ marginRight: 6 }}>{d.docType || 'Other'}</span>
-                    {d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString('en-IN') : ''}
-                  </div>
-                </div>
-                <div className="flex" style={{ gap: 6 }}>
-                  <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}>
-                    👁 View
-                  </a>
-                  <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} disabled={uploading} onClick={() => removeDoc(d.id)}>
-                    🗑
-                  </button>
-                </div>
+        {/* Form Header */}
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
+          <div className="flex items-center justify-between" style={{ gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>📄 Employee Documents Form</h3>
+              <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <b style={{ color: 'var(--text)' }}>{u.name || u.email}</b>
+                {u.employeeId && <span>· {u.employeeId}</span>}
+                {u.department && <span>· {u.department}</span>}
+                <span className={`badge ${ROLE_BADGE[u.role] || 'badge-blue'}`}>{u.role || 'pending'}</span>
               </div>
-            ))}
+            </div>
+            <div className="flex items-center" style={{ gap: 8, flexShrink: 0 }}>
+              <span className={`badge ${allStandardDone ? 'badge-green' : 'badge-amber'}`}>
+                {completedCount} / {STANDARD_DOC_FIELDS.length} uploaded
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={onClose}
+                disabled={busy}
+                style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
+              >
+                ✕
+              </button>
+            </div>
           </div>
-        )}
-
-        <div className="flex justify-end" style={{ marginTop: 14 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
         </div>
-      </div>
+
+        {/* Scrollable Form Body */}
+        <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text2)', marginBottom: 10 }}>
+            Standard Employee Documents
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {STANDARD_DOC_FIELDS.map((field) => {
+              const doc = primaryByType[field.docType];
+              const isUploading = uploadingKey === field.docType;
+              const sizeStr = doc ? formatDocSize(doc.size) : '';
+              const dateStr = doc?.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString('en-IN') : '';
+              return (
+                <div
+                  key={field.docType}
+                  style={{
+                    padding: '12px 14px',
+                    border: `1px solid ${doc ? 'var(--green)' : 'var(--border)'}`,
+                    borderRadius: 10,
+                    background: doc ? 'var(--surface)' : 'var(--surface2)',
+                  }}
+                >
+                  <div className="flex items-center justify-between" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                    <div className="flex items-center" style={{ gap: 8 }}>
+                      <label style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text)', margin: 0 }}>
+                        {field.docType}
+                      </label>
+                      <span className={`badge ${doc ? 'badge-green' : ''}`} style={!doc ? { background: 'var(--surface3)', color: 'var(--text3)' } : undefined}>
+                        {doc ? 'Uploaded' : 'Not uploaded'}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>{field.hint}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {doc && isImageDoc(doc) && (
+                      <a href={doc.url} target="_blank" rel="noopener noreferrer" title="Open full image" style={{ flexShrink: 0 }}>
+                        <img
+                          src={doc.url}
+                          alt={doc.name || field.docType}
+                          style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', background: '#fff', display: 'block' }}
+                        />
+                      </a>
+                    )}
+
+                    <div className="form-group" style={{ marginBottom: 0, flex: '1 1 200px', minWidth: 180 }}>
+                      <input
+                        className="input"
+                        value={doc ? (doc.name || '') : ''}
+                        disabled={!doc || busy}
+                        placeholder={doc ? 'Document name / label' : `Upload ${field.docType} to add label`}
+                        onChange={(e) => doc && updateDocField(doc.id, 'name', e.target.value)}
+                      />
+                    </div>
+
+                    <div className="flex items-center" style={{ gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                      <label
+                        className={`btn btn-sm ${doc ? 'btn-ghost' : 'btn-primary'}`}
+                        style={{
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                          opacity: busy && !isUploading ? 0.6 : 1,
+                          border: doc ? '1px solid var(--border)' : undefined,
+                        }}
+                      >
+                        {isUploading ? 'Uploading…' : (doc ? 'Replace' : 'Upload file')}
+                        <input
+                          type="file"
+                          accept={field.accept}
+                          style={{ display: 'none' }}
+                          disabled={busy}
+                          onChange={(e) => uploadStandardDoc(field.docType, e)}
+                        />
+                      </label>
+                      {doc && (
+                        <>
+                          <a
+                            href={doc.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-sm btn-ghost"
+                            style={{ border: '1px solid var(--border)' }}
+                          >
+                            View
+                          </a>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            style={{ color: 'var(--red)', border: '1px solid var(--border)' }}
+                            disabled={busy}
+                            onClick={() => removeDoc(doc.id)}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {doc && (dateStr || sizeStr) && (
+                    <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 6 }}>
+                      {[sizeStr, dateStr ? `Uploaded ${dateStr}` : ''].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Other / Additional Documents Section */}
+          <div style={{ borderTop: '1px solid var(--border)', margin: '18px 0 14px' }} />
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text2)' }}>
+              Other / Additional Documents ({extraDocs.length})
+            </div>
+            <span style={{ fontSize: 11.5, color: 'var(--text3)' }}>
+              Total: {docs.length} / {MAX_EMPLOYEE_DOCS}
+            </span>
+          </div>
+
+          {extraDocs.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+              {extraDocs.map((d) => {
+                const meta = [formatDocSize(d.size), d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString('en-IN') : ''].filter(Boolean).join(' · ');
+                return (
+                  <div
+                    key={d.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                      background: 'var(--surface)',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    {isImageDoc(d) && (
+                      <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ flexShrink: 0 }}>
+                        <img
+                          src={d.url}
+                          alt={d.name || d.docType}
+                          style={{ width: 38, height: 38, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', background: '#fff', display: 'block' }}
+                        />
+                      </a>
+                    )}
+                    <select
+                      className="input"
+                      style={{ width: 150, flexShrink: 0 }}
+                      value={d.docType || 'Other'}
+                      disabled={busy}
+                      onChange={(e) => updateDocField(d.id, 'docType', e.target.value)}
+                    >
+                      {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
+                    </select>
+                    <div style={{ flex: '1 1 180px', minWidth: 160 }}>
+                      <input
+                        className="input"
+                        value={d.name || ''}
+                        disabled={busy}
+                        placeholder="Document name"
+                        onChange={(e) => updateDocField(d.id, 'name', e.target.value)}
+                      />
+                      {meta && <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>{meta}</div>}
+                    </div>
+                    <div className="flex items-center" style={{ gap: 6, flexShrink: 0 }}>
+                      <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-xs btn-ghost" style={{ border: '1px solid var(--border)' }}>
+                        View
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-ghost"
+                        style={{ color: 'var(--red)', border: '1px solid var(--border)' }}
+                        disabled={busy}
+                        onClick={() => removeDoc(d.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Add Additional Document Form Row */}
+          <div style={{ padding: '12px 14px', border: '1px dashed var(--border)', borderRadius: 10, background: 'var(--surface2)' }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>
+              + Add Another Document
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label>Document Type</label>
+                <select className="input" value={extraType} onChange={(e) => setExtraType(e.target.value)} disabled={busy}>
+                  {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
+                </select>
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label>Document Name (optional)</label>
+                <input
+                  className="input"
+                  value={extraLabel}
+                  onChange={(e) => setExtraLabel(e.target.value)}
+                  placeholder="e.g. Experience Certificate"
+                  disabled={busy}
+                />
+              </div>
+              <div>
+                <label
+                  className="btn btn-primary btn-sm"
+                  style={{
+                    width: '100%',
+                    textAlign: 'center',
+                    cursor: busy || docs.length >= MAX_EMPLOYEE_DOCS ? 'not-allowed' : 'pointer',
+                    opacity: busy || docs.length >= MAX_EMPLOYEE_DOCS ? 0.65 : 1,
+                  }}
+                >
+                  {uploadingKey === '__extra__' ? 'Uploading…' : '📎 Choose File'}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf,.doc,.docx"
+                    style={{ display: 'none' }}
+                    disabled={busy || docs.length >= MAX_EMPLOYEE_DOCS}
+                    onChange={uploadExtraDoc}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Form Footer */}
+        <div
+          className="flex items-center justify-between"
+          style={{
+            padding: '12px 20px',
+            borderTop: '1px solid var(--border)',
+            background: 'var(--surface)',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: 12, color: dirty ? 'var(--amber)' : 'var(--text3)' }}>
+            {uploadingKey
+              ? 'Uploading file, please wait…'
+              : dirty
+                ? '• Unsaved changes — click Save to apply'
+                : `${docs.length} document${docs.length === 1 ? '' : 's'} attached`}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+              {dirty ? t('cancel') : t('close')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>
+              {saving ? t('saving') : 'Save Documents'}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>,
     document.body
   );
