@@ -11,7 +11,41 @@ import BankAccountSelect, { loadFundingAccounts } from '../../components/common/
 import ExpenseVoucher from '../../components/common/ExpenseVoucher';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const isoLocal = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+const today = () => isoLocal(new Date());
+
+function getPresetRange(preset) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (preset === 'today') {
+    const t = isoLocal(now);
+    return { from: t, to: t };
+  }
+  if (preset === 'thisWeek') {
+    const start = new Date(now);
+    const day = start.getDay();
+    const diff = day === 0 ? 6 : day - 1; // Monday start
+    start.setDate(start.getDate() - diff);
+    return { from: isoLocal(start), to: isoLocal(now) };
+  }
+  if (preset === 'thisMonth') {
+    return { from: isoLocal(new Date(y, m, 1)), to: isoLocal(new Date(y, m + 1, 0)) };
+  }
+  if (preset === 'lastMonth') {
+    return { from: isoLocal(new Date(y, m - 1, 1)), to: isoLocal(new Date(y, m, 0)) };
+  }
+  if (preset === 'thisFy') {
+    const fyStartYear = m >= 3 ? y : y - 1;
+    return { from: `${fyStartYear}-04-01`, to: `${fyStartYear + 1}-03-31` };
+  }
+  return { from: '', to: '' };
+}
 
 const S = {
   title:    { en: 'Expenses', hi: 'खर्च', hinglish: 'Expenses' },
@@ -51,6 +85,15 @@ const S = {
   download:   { en: '⬇ Download PDF', hi: '⬇ पीडीएफ डाउनलोड', hinglish: '⬇ Download PDF' },
   preparing:  { en: '⏳ Preparing…', hi: '⏳ तैयार हो रहा है…', hinglish: '⏳ Ban raha hai…' },
   pdfFailed:  { en: 'Could not build the PDF. Use Print and save as PDF instead.', hi: 'पीडीएफ नहीं बन सकी। प्रिंट से PDF सेव करें।', hinglish: 'PDF nahi ban saki. Print se PDF save karein.' },
+  allCategories: { en: 'All Categories', hi: 'सभी श्रेणियां', hinglish: 'All Categories' },
+  allDates:      { en: 'All Dates', hi: 'सभी तारीखें', hinglish: 'All Dates' },
+  today:         { en: 'Today', hi: 'आज', hinglish: 'Today' },
+  thisWeek:      { en: 'This Week', hi: 'इस सप्ताह', hinglish: 'This Week' },
+  lastMonth:     { en: 'Last Month', hi: 'पिछले महीने', hinglish: 'Last Month' },
+  thisFy:        { en: 'This FY', hi: 'इस वित्त वर्ष', hinglish: 'This FY' },
+  customRange:   { en: 'Custom Range', hi: 'कस्टम तारीख', hinglish: 'Custom Range' },
+  clearFilters:  { en: 'Clear Filters', hi: 'फ़िल्टर हटाएँ', hinglish: 'Clear Filters' },
+  noMatches:     { en: 'No expenses match these filters.', hi: 'इन फ़िल्टर से कोई खर्च नहीं मिला।', hinglish: 'No expenses match these filters.' },
   unnumbered: { en: 'not numbered yet', hi: 'नंबर नहीं', hinglish: 'number nahi' },
 };
 
@@ -63,6 +106,13 @@ export default function ExpensesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [q, setQ] = useState('');
+  const [catFilter, setCatFilter] = useState('');
+  const [datePreset, setDatePreset] = useState('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [showAddCatBar, setShowAddCatBar] = useState(false);
+  const [barCatName, setBarCatName] = useState('');
+  const [addingBarCat, setAddingBarCat] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState(null); // live rule-based category preview
@@ -97,28 +147,48 @@ export default function ExpensesPage() {
     return { date: today(), category: 'General', description: '', amount: '', paymentMode: 'cash', bankAccountId: '', vendor: '', invoiceRef: '', branchId: '' };
   }
 
-  const handleAddNewCategory = async () => {
-    const name = newCatName.trim();
-    if (!name) return;
+  const saveNewCategory = async (rawName, { selectInForm = false } = {}) => {
+    const name = String(rawName || '').replace(/\s+/g, ' ').trim();
+    if (!name) return false;
     const existing = allCats.find((c) => c.toLowerCase() === name.toLowerCase());
     if (existing) {
-      setForm((f) => ({ ...f, category: existing }));
-      setIsAddingCat(false);
-      setNewCatName('');
-      return;
+      if (selectInForm) setForm((f) => ({ ...f, category: existing }));
+      else setCatFilter(existing);
+      return true;
     }
+    const res = await accountingApi.createExpenseCategory({ name });
+    const savedName = res?.name || name;
+    setCategories((prev) => Array.from(new Set([...prev, savedName])).sort((a, b) => a.localeCompare(b)));
+    if (selectInForm) setForm((f) => ({ ...f, category: savedName }));
+    return true;
+  };
+
+  const handleAddNewCategory = async () => {
+    if (!newCatName.trim()) return;
     setAddingCat(true);
     try {
-      const res = await accountingApi.createExpenseCategory({ name });
-      const savedName = res?.name || name;
-      setCategories((prev) => Array.from(new Set([...prev, savedName])).sort());
-      setForm((f) => ({ ...f, category: savedName }));
+      await saveNewCategory(newCatName, { selectInForm: true });
       setIsAddingCat(false);
       setNewCatName('');
     } catch (err) {
       alert(err?.response?.data?.error || 'Failed to save category');
     } finally {
       setAddingCat(false);
+    }
+  };
+
+  const handleAddBarCategory = async (e) => {
+    if (e) e.preventDefault();
+    if (!barCatName.trim() || addingBarCat) return;
+    setAddingBarCat(true);
+    try {
+      await saveNewCategory(barCatName, { selectInForm: false });
+      setShowAddCatBar(false);
+      setBarCatName('');
+    } catch (err) {
+      alert(err?.response?.data?.error || 'Failed to save category');
+    } finally {
+      setAddingBarCat(false);
     }
   };
 
@@ -139,27 +209,68 @@ export default function ExpensesPage() {
   };
   useEffect(() => { load(); }, []);
 
+  const hasActiveFilter = !!(q.trim() || catFilter || dateFrom || dateTo);
+
+  const changeDatePreset = (preset) => {
+    setDatePreset(preset);
+    if (preset === 'custom') return;
+    const { from, to } = getPresetRange(preset);
+    setDateFrom(from);
+    setDateTo(to);
+  };
+
+  const clearAllFilters = () => {
+    setQ('');
+    setCatFilter('');
+    setDatePreset('all');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const dateAndSearchFiltered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return expenses
+      .filter((e) => {
+        const d = String(e.date || '').slice(0, 10);
+        if (dateFrom && (!d || d < dateFrom)) return false;
+        if (dateTo && (!d || d > dateTo)) return false;
+        if (!s) return true;
+        return (
+          (e.category || '').toLowerCase().includes(s) ||
+          (e.description || '').toLowerCase().includes(s) ||
+          (e.vendor || '').toLowerCase().includes(s) ||
+          (e.voucherNo || '').toLowerCase().includes(s) ||
+          (e.invoiceRef || '').toLowerCase().includes(s)
+        );
+      })
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }, [expenses, q, dateFrom, dateTo]);
+
   const filtered = useMemo(() => {
-    if (!q) return expenses;
-    const s = q.toLowerCase();
-    return expenses.filter((e) =>
-      (e.category || '').toLowerCase().includes(s) ||
-      (e.description || '').toLowerCase().includes(s) ||
-      (e.vendor || '').toLowerCase().includes(s)
-    );
-  }, [expenses, q]);
+    if (!catFilter) return dateAndSearchFiltered;
+    const target = catFilter.toLowerCase();
+    return dateAndSearchFiltered.filter((e) => (e.category || 'General').toLowerCase() === target);
+  }, [dateAndSearchFiltered, catFilter]);
 
   // KPIs
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const totalAll = round2(expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0));
+  const totalFiltered = round2(filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0));
   const totalMonth = round2(expenses.filter((e) => (e.date || '').startsWith(thisMonth)).reduce((s, e) => s + (Number(e.amount) || 0), 0));
   const catTotals = useMemo(() => {
     const m = {};
-    expenses.forEach((e) => { m[e.category || 'General'] = (m[e.category || 'General'] || 0) + (Number(e.amount) || 0); });
+    dateAndSearchFiltered.forEach((e) => {
+      const cat = e.category || 'General';
+      m[cat] = (m[cat] || 0) + (Number(e.amount) || 0);
+    });
     return Object.entries(m).map(([cat, amt]) => ({ cat, amt: round2(amt) })).sort((a, b) => b.amt - a.amt);
-  }, [expenses]);
-  const topCat = catTotals.length > 0 ? catTotals[0] : null;
+  }, [dateAndSearchFiltered]);
+  const topCat = useMemo(() => {
+    if (catFilter) {
+      return totalFiltered > 0 ? { cat: catFilter, amt: totalFiltered } : null;
+    }
+    return catTotals.length > 0 ? catTotals[0] : null;
+  }, [catFilter, catTotals, totalFiltered]);
 
   const openNew = () => { setIsAddingCat(false); setNewCatName(''); setEditItem(null); setForm(emptyForm()); setShowForm(true); };
   const openEdit = (e) => {
@@ -206,9 +317,15 @@ export default function ExpensesPage() {
   };
 
   const allCats = useMemo(() => {
-    const set = new Set([...CATEGORIES, ...categories]);
-    return [...set].sort();
-  }, [categories]);
+    const byKey = new Map();
+    for (const raw of [...CATEGORIES, ...categories, ...expenses.map((e) => e.category)]) {
+      const name = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, name);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }, [categories, expenses]);
 
   const openVoucher = (e) => { setPdfError(null); setVoucher(e); };
 
@@ -241,33 +358,175 @@ export default function ExpensesPage() {
       </div>
 
       <KpiGrid>
-        <Kpi label={t('total')} value={inr(totalAll)} icon="💸" color="var(--red)" />
+        <Kpi label={t('total')} value={inr(totalFiltered)} icon="💸" color="var(--red)" />
         <Kpi label={t('thisMonth')} value={inr(totalMonth)} icon="📅" color="var(--blue)" />
-        <Kpi label={t('count')} value={expenses.length} icon="📄" color="var(--text)" />
+        <Kpi label={t('count')} value={hasActiveFilter ? `${filtered.length} / ${expenses.length}` : expenses.length} icon="📄" color="var(--text)" />
         <Kpi label={t('topCat')} value={topCat ? `${topCat.cat} (${inr(topCat.amt)})` : '—'} icon="📊" color="var(--green)" />
       </KpiGrid>
 
-      {/* Category Breakdown */}
+      {/* Category Breakdown (clickable to filter by category) */}
       {catTotals.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>{t('catBreakdown')}</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{t('catBreakdown')}</h3>
+            {catFilter && (
+              <button type="button" className="btn btn-xs btn-ghost" onClick={() => setCatFilter('')}>
+                {t('allCategories')} ✕
+              </button>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {catTotals.map((c) => (
-              <span key={c.cat} style={{ padding: '4px 10px', borderRadius: 12, fontSize: 12, background: 'var(--surface2)', color: 'var(--text)' }}>
-                {c.cat}: {inr(c.amt)}
-              </span>
-            ))}
+            {catTotals.map((c) => {
+              const active = catFilter.toLowerCase() === c.cat.toLowerCase();
+              return (
+                <button
+                  key={c.cat}
+                  type="button"
+                  onClick={() => setCatFilter(active ? '' : c.cat)}
+                  title={active ? 'Click to clear category filter' : `Filter by ${c.cat}`}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 12,
+                    fontSize: 12,
+                    border: active ? '1px solid var(--blue)' : '1px solid transparent',
+                    background: active ? 'var(--blue)' : 'var(--surface2)',
+                    color: active ? '#fff' : 'var(--text)',
+                    cursor: 'pointer',
+                    fontWeight: active ? 600 : 400,
+                  }}
+                >
+                  {c.cat}: {inr(c.amt)}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Search */}
-      <input type="text" placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)}
-        style={{ width: '100%', maxWidth: 320, padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, marginBottom: 12, boxSizing: 'border-box' }} />
+      {/* Search, Category Filter, Add Category & Date Filter Bar */}
+      <div
+        className="card"
+        style={{
+          padding: 10,
+          marginBottom: 12,
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <input
+          type="text"
+          className="input"
+          placeholder={t('search')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          style={{ flex: '1 1 200px', maxWidth: 260, minWidth: 160, margin: 0 }}
+        />
+
+        <select
+          className="input"
+          aria-label={t('category')}
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          style={{ width: 'auto', minWidth: 150, margin: 0 }}
+        >
+          <option value="">{t('allCategories')}</option>
+          {allCats.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+
+        {!showAddCatBar ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => { setShowAddCatBar(true); setBarCatName(''); }}
+          >
+            {t('addCat')}
+          </button>
+        ) : (
+          <form onSubmit={handleAddBarCategory} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input
+              type="text"
+              className="input"
+              autoFocus
+              maxLength={60}
+              placeholder={t('newCatPlaceholder')}
+              value={barCatName}
+              onChange={(e) => setBarCatName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setShowAddCatBar(false); setBarCatName(''); } }}
+              style={{ width: 170, margin: 0 }}
+            />
+            <button type="submit" className="btn btn-primary btn-xs" disabled={addingBarCat || !barCatName.trim()}>
+              {addingBarCat ? '…' : t('save')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => { setShowAddCatBar(false); setBarCatName(''); }}
+            >
+              ✕
+            </button>
+          </form>
+        )}
+
+        <select
+          className="input"
+          aria-label="Date range"
+          value={datePreset}
+          onChange={(e) => changeDatePreset(e.target.value)}
+          style={{ width: 'auto', minWidth: 130, margin: 0 }}
+        >
+          <option value="all">{t('allDates')}</option>
+          <option value="today">{t('today')}</option>
+          <option value="thisWeek">{t('thisWeek')}</option>
+          <option value="thisMonth">{t('thisMonth')}</option>
+          <option value="lastMonth">{t('lastMonth')}</option>
+          <option value="thisFy">{t('thisFy')}</option>
+          <option value="custom">{t('customRange')}</option>
+        </select>
+
+        <input
+          type="date"
+          className="input"
+          aria-label="From date"
+          title="From date"
+          value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setDatePreset('custom'); }}
+          style={{ width: 'auto', margin: 0 }}
+        />
+        <span style={{ fontSize: 12, color: 'var(--text3)' }}>to</span>
+        <input
+          type="date"
+          className="input"
+          aria-label="To date"
+          title="To date"
+          value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setDatePreset('custom'); }}
+          style={{ width: 'auto', margin: 0 }}
+        />
+
+        {hasActiveFilter && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            style={{ marginLeft: 'auto', color: 'var(--red)' }}
+            onClick={clearAllFilters}
+          >
+            {t('clearFilters')}
+          </button>
+        )}
+      </div>
 
       {/* Table */}
       {filtered.length === 0 ? (
-        <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('noExpenses')}</div>
+        <div className="card" style={{ color: 'var(--text3)', fontSize: 13, padding: '28px 16px', textAlign: 'center' }}>
+          <div>{hasActiveFilter ? t('noMatches') : t('noExpenses')}</div>
+          {hasActiveFilter && (
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={clearAllFilters}>
+              {t('clearFilters')}
+            </button>
+          )}
+        </div>
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
           <table className="table table-sm" style={{ minWidth: 700, margin: 0 }}>
@@ -299,11 +558,13 @@ export default function ExpensesPage() {
                       </span>
                     )}
                   </td>
-                  {/* The full narration on hover: these are bank references,
-                      and the useful half is usually past the ellipsis. */}
-                  <td title={e.description || ''}
-                    style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.description || '—'}
+                  <td style={{ minWidth: 180, maxWidth: 280, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.35 }}>
+                    <div>{e.description || '—'}</div>
+                    {e.invoiceRef && (
+                      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                        Ref: {e.invoiceRef}
+                      </div>
+                    )}
                   </td>
                   <td>{e.vendor || '—'}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--red)' }}>{inr(e.amount)}</td>
@@ -333,7 +594,7 @@ export default function ExpensesPage() {
             <tfoot>
               <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
                 <td colSpan={5}>{t('total')}</td>
-                <td style={{ textAlign: 'right', color: 'var(--red)' }}>{inr(totalAll)}</td>
+                <td style={{ textAlign: 'right', color: 'var(--red)' }}>{inr(totalFiltered)}</td>
                 <td colSpan={2}></td>
               </tr>
             </tfoot>
@@ -453,7 +714,13 @@ export default function ExpensesPage() {
               </div>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label>{t('desc')}</label>
-                <input className="input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Office rent for July" />
+                <textarea
+                  className="input"
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="e.g. Office rent for July / full narration or reason"
+                />
               </div>
               <div className="form-group">
                 <label>{t('vendor')}</label>
