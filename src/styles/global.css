@@ -60,7 +60,33 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .crm-icon-selected{fill:currentColor;color:var(--amber);}
 .crm-panel-heading{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--surface2);font-size:var(--type-control);font-weight:650;}
 .crm-stat-label{font-size:var(--type-label);font-weight:550;line-height:1.4;color:var(--text2);}
-.crm-stat-value{font-family:var(--font-display);font-size:var(--type-display);font-weight:750;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere;}
+/*
+ * A figure on a dashboard stays on ONE line.
+ *
+ * This rule used to carry overflow-wrap:anywhere, which lets the browser
+ * break a line at any character — including between two digits. The
+ * tiles sit in a repeat(auto-fit,minmax(130px,1fr)) grid, so on a laptop
+ * with the sidebar open a tile really is about 130px wide, leaving
+ * roughly 100px inside the card. A figure like ₹17,78,532 at 28px
+ * Manrope 750 needs far more than that, so it wrapped and the screen
+ * read "₹17,78,53" with a lonely "2" underneath. A split number is not
+ * a number; it is a misread waiting to happen.
+ *
+ * So: never wrap, and shrink to fit instead. The clamp floors at 16px —
+ * still comfortably readable — and grows back to the full display size
+ * on a wide tile, measured against the CARD's width (cqw) rather than
+ * the window's, because the window being wide says nothing about how
+ * much room one tile in a five-tile row actually has.
+ *
+ * Ellipsis is the last resort and should not be reached: at 16px even
+ * a crore-sized figure fits 100px. It is there so that an unexpectedly
+ * long string degrades to "₹1,23,45…" rather than silently overflowing
+ * into the tile beside it.
+ */
+.crm-stat-value{font-family:var(--font-display);font-size:clamp(16px, 6cqw + 5px, var(--type-display));font-weight:750;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Only cards that actually hold a figure become query containers, so no
+   other card's layout is touched by the containment this introduces. */
+.card:has(.crm-stat-value){container-type:inline-size;}
 :is(.btn,.sidebar nav a):not(:disabled):hover .crm-icon{transform:translateY(-1px);}
 :is(.btn,.sidebar nav a):not(:disabled):active .crm-icon{transform:scale(.94);}
 .sidebar-search-icon{position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sidebar-text);}
