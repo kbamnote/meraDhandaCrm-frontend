@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
-import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
+import { inr } from '../../components/common/DashboardCharts';
 import BranchSelect from '../../components/common/BranchSelect';
 import BankAccountSelect, { loadFundingAccounts } from '../../components/common/BankAccountSelect';
 import ExpenseVoucher from '../../components/common/ExpenseVoucher';
@@ -111,6 +111,7 @@ export default function ExpensesPage() {
   const [editItem, setEditItem] = useState(null);
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const [datePreset, setDatePreset] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -440,51 +441,141 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      <KpiGrid>
-        <Kpi label={t('openingBalance')} value={inr(openingAmount)} icon="📥" color="var(--text2)" />
-        <Kpi label={dateFrom || dateTo ? t('periodTotal') : t('total')} value={inr(totalFiltered)} icon="💸" color="var(--red)" />
-        <Kpi label={t('closingBalance')} value={inr(closingAmount)} icon="📤" color="var(--blue)" />
-        <Kpi label={t('thisMonth')} value={inr(totalMonth)} icon="📅" color="var(--blue)" />
-        <Kpi label={t('count')} value={hasActiveFilter ? `${filtered.length} / ${expenses.length}` : expenses.length} icon="📄" color="var(--text)" />
-        <Kpi label={t('topCat')} value={topCat ? `${topCat.cat} (${inr(topCat.amt)})` : '—'} icon="📊" color="var(--green)" />
-      </KpiGrid>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('openingBalance')}</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {inr(openingAmount)}
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{dateFrom || dateTo ? t('periodTotal') : t('total')}</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--red)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {inr(totalFiltered)}
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('closingBalance')}</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--blue)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {inr(closingAmount)}
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('thisMonth')}</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--blue)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {inr(totalMonth)}
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('count')}</div>
+          <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            {hasActiveFilter ? `${filtered.length} / ${expenses.length}` : expenses.length}
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 4 }}>{t('topCat')}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--green)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}
+            title={topCat ? `${topCat.cat} (${inr(topCat.amt)})` : ''}>
+            {topCat ? topCat.cat : '—'}
+          </div>
+          {topCat && (
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              {inr(topCat.amt)}
+            </div>
+          )}
+        </div>
+      </div>
 
-      {/* Category Breakdown (clickable to filter by category) */}
+      {/* Category Breakdown (collapsible dropdown, clickable pills to filter) */}
       {catTotals.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-            <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{t('catBreakdown')}</h3>
-            {catFilter && (
-              <button type="button" className="btn btn-xs btn-ghost" onClick={() => setCatFilter('')}>
-                {t('allCategories')} ✕
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {catTotals.map((c) => {
-              const active = catFilter.toLowerCase() === c.cat.toLowerCase();
-              return (
-                <button
-                  key={c.cat}
-                  type="button"
-                  onClick={() => setCatFilter(active ? '' : c.cat)}
-                  title={active ? 'Click to clear category filter' : `Filter by ${c.cat}`}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-expanded={showBreakdown}
+            onClick={() => setShowBreakdown((open) => !open)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setShowBreakdown((open) => !open);
+              }
+            }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              cursor: 'pointer',
+              userSelect: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>
+                {t('catBreakdown')} ({catTotals.length})
+              </h3>
+              {catFilter && (
+                <span
                   style={{
-                    padding: '4px 10px',
-                    borderRadius: 12,
-                    fontSize: 12,
-                    border: active ? '1px solid var(--blue)' : '1px solid transparent',
-                    background: active ? 'var(--blue)' : 'var(--surface2)',
-                    color: active ? '#fff' : 'var(--text)',
-                    cursor: 'pointer',
-                    fontWeight: active ? 600 : 400,
+                    padding: '2px 8px',
+                    borderRadius: 10,
+                    fontSize: 11.5,
+                    background: 'var(--blue)',
+                    color: '#fff',
+                    fontWeight: 600,
                   }}
                 >
-                  {c.cat}: {inr(c.amt)}
+                  {catFilter}
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {catFilter && (
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost"
+                  onClick={(e) => { e.stopPropagation(); setCatFilter(''); }}
+                >
+                  {t('allCategories')} ✕
                 </button>
-              );
-            })}
+              )}
+              <span style={{ fontSize: 12, color: 'var(--text3)' }}>{showBreakdown ? '▲' : '▼'}</span>
+            </div>
           </div>
+          {showBreakdown && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+              {catTotals.map((c) => {
+                const active = catFilter.toLowerCase() === c.cat.toLowerCase();
+                return (
+                  <button
+                    key={c.cat}
+                    type="button"
+                    onClick={() => setCatFilter(active ? '' : c.cat)}
+                    title={active ? 'Click to clear category filter' : `Filter by ${c.cat}`}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 12,
+                      fontSize: 12,
+                      border: active ? '1px solid var(--blue)' : '1px solid transparent',
+                      background: active ? 'var(--blue)' : 'var(--surface2)',
+                      color: active ? '#fff' : 'var(--text)',
+                      cursor: 'pointer',
+                      fontWeight: active ? 600 : 400,
+                    }}
+                  >
+                    {c.cat}: {inr(c.amt)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -613,90 +704,122 @@ export default function ExpensesPage() {
           )}
         </div>
       ) : (
-        <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table table-sm" style={{ minWidth: 700, margin: 0 }}>
+        <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+          <table className="crm-table" style={{ width: '100%', minWidth: 980, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+            <colgroup>
+              <col style={{ width: 96 }} />
+              <col style={{ width: 138 }} />
+              <col style={{ width: 126 }} />
+              <col />
+              <col style={{ width: 112 }} />
+              <col style={{ width: 118 }} />
+              <col style={{ width: 162 }} />
+              <col style={{ width: 152 }} />
+            </colgroup>
             <thead>
               <tr>
-                <th>{t('date')}</th>
-                <th>{t('voucherNo')}</th>
-                <th>{t('category')}</th>
-                <th>{t('desc')}</th>
-                <th>{t('vendor')}</th>
-                <th style={{ textAlign: 'right' }}>{t('amount')}</th>
-                <th>{t('mode')}</th>
-                <th style={{ width: 150 }}></th>
+                <th style={{ padding: '11px 12px', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('date')}</th>
+                <th style={{ padding: '11px 12px', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('voucherNo')}</th>
+                <th style={{ padding: '11px 12px', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('category')}</th>
+                <th style={{ padding: '11px 12px', borderRight: '1px solid var(--border)' }}>{t('desc')}</th>
+                <th style={{ padding: '11px 12px', borderRight: '1px solid var(--border)' }}>{t('vendor')}</th>
+                <th style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('amount')}</th>
+                <th style={{ padding: '11px 12px', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>{t('mode')}</th>
+                <th style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr style={{ background: 'var(--surface2)', fontWeight: 600 }}>
-                <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)' }}>{dateFrom || '—'}</td>
-                <td colSpan={4} style={{ fontSize: 12.5, color: 'var(--text)' }}>
+                <td style={{ padding: '9px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
+                  {dateFrom || '—'}
+                </td>
+                <td colSpan={4} style={{ padding: '9px 12px', fontSize: 12.5, color: 'var(--text)', borderRight: '1px solid var(--border)' }}>
                   {dateFrom ? `${t('openingBalance')} (before ${dateFrom})` : t('openingBalance')}
                 </td>
-                <td style={{ textAlign: 'right', color: 'var(--text)' }}>{inr(openingAmount)}</td>
-                <td colSpan={2}></td>
+                <td style={{ padding: '9px 12px', textAlign: 'right', color: 'var(--text)', whiteSpace: 'nowrap', fontSize: 13, borderRight: '1px solid var(--border)' }}>
+                  {inr(openingAmount)}
+                </td>
+                <td colSpan={2} style={{ padding: '9px 12px' }}></td>
               </tr>
               {filtered.map((e) => (
-                <tr key={e.id || e._id}>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{e.date}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                <tr key={e.id || e._id} style={{ verticalAlign: 'middle' }}>
+                  <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
+                    {e.date}
+                  </td>
+                  <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: 11.5, color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', borderRight: '1px solid var(--border)' }}
+                    title={e.voucherNo || ''}>
                     {e.voucherNo || <span style={{ color: 'var(--text3)', fontStyle: 'italic' }}>{t('unnumbered')}</span>}
                   </td>
-                  <td>
-                    <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, background: 'var(--blue)', color: '#fff' }}>{e.category || 'General'}</span>
-                    {e.anomaly && (e.anomaly.amountOutlier || e.anomaly.possibleDuplicate) && (
-                      <span title={e.anomaly.amountOutlier ? t('outlier').replace('X', e.anomaly.amountOutlier.ratio) : t('dup')}
-                        style={{ marginLeft: 4, padding: '1px 5px', borderRadius: 4, fontSize: 10, fontWeight: 700, background: 'var(--red)', color: '#fff', cursor: 'help' }}>
-                        ⚠
+                  <td style={{ padding: '10px 12px', borderRight: '1px solid var(--border)' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', maxWidth: '100%' }}>
+                      <span style={{ padding: '3px 9px', borderRadius: 10, fontSize: 11, fontWeight: 600, background: 'var(--blue)', color: '#fff', lineHeight: 1.3 }}>
+                        {e.category || 'General'}
                       </span>
-                    )}
+                      {e.anomaly && (e.anomaly.amountOutlier || e.anomaly.possibleDuplicate) && (
+                        <span title={e.anomaly.amountOutlier ? t('outlier').replace('X', e.anomaly.amountOutlier.ratio) : t('dup')}
+                          style={{ padding: '1px 5px', borderRadius: 4, fontSize: 10, fontWeight: 700, background: 'var(--red)', color: '#fff', cursor: 'help' }}>
+                          ⚠
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  <td style={{ minWidth: 180, maxWidth: 280, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.35 }}>
-                    <div>{e.description || '—'}</div>
+                  <td style={{ padding: '10px 12px', fontSize: 12.5, lineHeight: 1.4, color: 'var(--text)', overflowWrap: 'anywhere', borderRight: '1px solid var(--border)' }}>
+                    <div>{e.description || <span style={{ color: 'var(--text3)' }}>—</span>}</div>
                     {e.invoiceRef && (
                       <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
                         Ref: {e.invoiceRef}
                       </div>
                     )}
                   </td>
-                  <td>{e.vendor || '—'}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--red)' }}>{inr(e.amount)}</td>
-                  {/* The MODE is the badge; the account it left is a note under
-                      it. Putting the account name in the badge turned a column
-                      of one-word tags into a column of banners. */}
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <span style={{ padding: '2px 6px', borderRadius: 4, fontSize: 11, background: e.paymentMode === 'bank' ? 'var(--green)' : 'var(--amber)', color: '#fff' }}>
+                  <td style={{ padding: '10px 12px', fontSize: 12.5, color: e.vendor ? 'var(--text)' : 'var(--text3)', overflowWrap: 'anywhere', borderRight: '1px solid var(--border)' }}>
+                    {e.vendor || '—'}
+                  </td>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13, color: 'var(--red)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
+                    {inr(e.amount)}
+                  </td>
+                  <td style={{ padding: '10px 12px', borderRight: '1px solid var(--border)' }}>
+                    <span style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 4, fontSize: 11, fontWeight: 600, background: e.paymentMode === 'bank' ? 'var(--green)' : 'var(--amber)', color: '#fff' }}>
                       {e.paymentMode === 'bank' ? t('bank') : t('cash')}
                     </span>
                     {e.paymentMode === 'bank' && e.bankAccountId && bankNameMap[e.bankAccountId] && (
-                      <div style={{ fontSize: 10.5, color: 'var(--text3)', marginTop: 2, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                         title={bankNameMap[e.bankAccountId]}>
                         {bankNameMap[e.bankAccountId]}
                       </div>
                     )}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <button className="btn btn-xs btn-ghost" data-testid="exp-voucher"
-                      onClick={() => openVoucher(e)}>{t('voucher')}</button>
-                    <button className="btn btn-xs btn-ghost" onClick={() => openEdit(e)}>{t('edit')}</button>
-                    <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => remove(e.id || e._id)}>{t('delete')}</button>
+                  <td style={{ padding: '10px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <button className="btn btn-xs btn-ghost" data-testid="exp-voucher" style={{ padding: '4px 6px' }}
+                        onClick={() => openVoucher(e)}>{t('voucher')}</button>
+                      <button className="btn btn-xs btn-ghost" style={{ padding: '4px 6px' }} onClick={() => openEdit(e)}>{t('edit')}</button>
+                      <button className="btn btn-xs btn-ghost" style={{ padding: '4px 6px', color: 'var(--red)' }} onClick={() => remove(e.id || e._id)}>{t('delete')}</button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)' }}>
-                <td colSpan={5}>{dateFrom || dateTo ? t('periodTotal') : t('total')}</td>
-                <td style={{ textAlign: 'right', color: 'var(--red)' }}>{inr(totalFiltered)}</td>
-                <td colSpan={2}></td>
+              <tr style={{ fontWeight: 700, borderTop: '2px solid var(--border)', background: 'var(--surface)' }}>
+                <td colSpan={5} style={{ padding: '10px 12px', fontSize: 13, borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                  {dateFrom || dateTo ? t('periodTotal') : t('total')}
+                </td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: 'var(--red)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                  {inr(totalFiltered)}
+                </td>
+                <td colSpan={2} style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}></td>
               </tr>
               <tr style={{ fontWeight: 700, background: 'var(--surface2)' }}>
-                <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)' }}>{dateTo || '—'}</td>
-                <td colSpan={4} style={{ color: 'var(--text)' }}>
+                <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
+                  {dateTo || '—'}
+                </td>
+                <td colSpan={4} style={{ padding: '10px 12px', fontSize: 13, color: 'var(--text)', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
                   {dateTo ? `${t('closingBalance')} (up to ${dateTo})` : t('closingBalance')}
                 </td>
-                <td style={{ textAlign: 'right', color: 'var(--blue)' }}>{inr(closingAmount)}</td>
-                <td colSpan={2}></td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontSize: 13.5, color: 'var(--blue)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', borderBottom: 'none' }}>
+                  {inr(closingAmount)}
+                </td>
+                <td colSpan={2} style={{ padding: '10px 12px', borderBottom: 'none' }}></td>
               </tr>
             </tfoot>
           </table>
