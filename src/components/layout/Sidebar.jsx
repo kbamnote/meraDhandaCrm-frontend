@@ -277,9 +277,7 @@ const SECTIONS = [
     title: 'Customer',
     items: [
       { to: '/cust-dashboard', label: '🙂 Customer',          legacy: 'page-cust-dashboard' },
-      { to: '/customer-outbox', label: '📲 WhatsApp Outbox',   legacy: 'page-customer-outbox' },
       { to: '/official-whatsapp', label: '📲 Official WhatsApp', legacy: 'page-official-whatsapp' },
-      { to: '/review',         label: '⭐ Review',            legacy: 'page-review' },
       { to: '/job-detail',     label: '📄 Job Detail',        legacy: 'page-job-detail' },
     ],
   },
