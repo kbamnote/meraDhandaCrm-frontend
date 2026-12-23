@@ -10,7 +10,7 @@
  *
  * Mirrors sizeOf()/priceLines() in the server's accounting routes.
  */
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 
 /**
  * The area a line covers, in whatever unit the line names.
@@ -22,9 +22,9 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  * Both sides must be known — one of them alone is a measurement, not an area.
  */
 export const lineArea = (it) => {
-  const l = Number(it && it.length) || 0;
-  const w = Number(it && it.width) || 0;
-  const q = Number(it && it.qty) || 0;
+  const l = Math.max(0, Number(it && it.length) || 0);
+  const w = Math.max(0, Number(it && it.width) || 0);
+  const q = Math.max(0, Number(it && it.qty) || 0);
   return l > 0 && w > 0 ? round2(l * w * q) : 0;
 };
 
@@ -38,6 +38,8 @@ export const lineArea = (it) => {
  */
 export const lineGross = (it) => {
   const area = lineArea(it);
-  const basis = it && it.rateOn === 'area' && area > 0 ? area : (Number(it && it.qty) || 0);
-  return round2(basis * (Number(it && it.rate) || 0));
+  const qty = Math.max(0, Number(it && it.qty) || 0);
+  const rate = Math.max(0, Number(it && it.rate) || 0);
+  const basis = it && it.rateOn === 'area' && area > 0 ? area : qty;
+  return round2(basis * rate);
 };

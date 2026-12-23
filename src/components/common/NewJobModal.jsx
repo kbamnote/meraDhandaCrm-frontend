@@ -47,7 +47,7 @@ function JobSection({ icon, title, children }) {
 }
 
 const lbl = { fontSize: 12, color: 'var(--text2)', marginBottom: 3, display: 'block' };
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 
 /**
  * Fields sit in columns of a sensible width rather than stretching to the
@@ -250,7 +250,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
     setItems((arr) => [...arr, {
       ...blankLine(),
       name,
-      qty: String(Number(prodQty) || 1),
+      qty: String(Math.max(0, Number(prodQty) || 1)),
       // Both names: the job's own screens read productId, an invoice reads
       // itemId, and it is the SAME catalog item. Carrying both is what lets
       // a bill raised from this job move stock.
@@ -263,42 +263,57 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
     setPicked(null); setProdSearch(''); setProdQty('');
   };
 
-  // Every line on the job, totalled the way the invoice totals them.
-  const linesTotal = round2(items.reduce((a, it) => a + lineGross(it), 0));
-  const linesTax = round2(items.reduce(
-    (a, it) => a + round2((lineGross(it) * (Number(it.taxRate) || 0)) / 100), 0,
+  // Named lines are what actually get saved; unnamed rows with numbers shouldn't
+  // silently alter orderAmount or wipe a legacy card's saved amount.
+  const namedItems = items.filter((it) => String(it.name || '').trim());
+  const allLinesTotal = round2(items.reduce((a, it) => a + lineGross(it), 0));
+  const allLinesTaxRaw = items.reduce(
+    (a, it) => a + (lineGross(it) * Math.max(0, Number(it.taxRate) || 0)) / 100, 0,
+  );
+  // Round tax ONCE across lines to match CreateInvoiceFlow & accounting.js.
+  const allLinesTax = round2(allLinesTaxRaw);
+  const allLinesGross = round2(allLinesTotal + allLinesTax);
+
+  const linesTotal = round2(namedItems.reduce((a, it) => a + lineGross(it), 0));
+  const linesTax = round2(namedItems.reduce(
+    (a, it) => a + (lineGross(it) * Math.max(0, Number(it.taxRate) || 0)) / 100, 0,
   ));
   // What the customer is told the job comes to — the lines WITH their tax,
-  // which is the G Total the table shows. Offering the pre-tax figure for
-  // the order amount was the mismatch: the table said ₹528.64 and the box
-  // beside it offered ₹448.
+  // which is the G Total the table shows.
   const linesGross = round2(linesTotal + linesTax);
-  // What the job is worth. The lines decide it once there are any; a card
-  // with none keeps whatever it was saved with, so reopening an old one —
-  // or a job raised from a shop visit before the table existed — does not
-  // quietly reset its value to zero.
-  const orderAmount = items.length ? linesGross : round2(Number(form.amount) || 0);
+  const hasAnyLineRate = namedItems.some((it) => Number(it.rate) > 0);
+  // Preserve legacy job.amount if no named line has a rate entered yet;
+  // otherwise the named lines decide the job's value.
+  const orderAmount = (namedItems.length && hasAnyLineRate)
+    ? linesGross
+    : round2(Math.max(0, Number(form.amount) || 0));
+  const advanceVal = form.advance === '' ? 0 : round2(Number(form.advance) || 0);
+  const balanceDue = round2(Math.max(0, orderAmount - Math.max(0, advanceVal)));
 
   /**
    * One line of plain words saying what the job is.
    *
-   * There is no Work box any more — the lines ARE the work, and keeping a
-   * second free-text copy of them beside the table meant the two disagreed
-   * the moment anybody edited one. But the job list, the alert popup and
-   * the WhatsApp summary all read `work`, so it is derived rather than
-   * dropped. A card with no lines keeps whatever it was saved with.
+   * Filter the line objects BEFORE reading qty so a blank row ahead of a named
+   * row can never shift the index and borrow the wrong quantity.
    */
   const workFromLines = () => {
-    const named = items
-      .map((it) => String(it.name || '').trim())
-      .filter(Boolean)
-      .map((name, i) => {
-        const q = Number(items[i].qty) || 0;
-        return q > 1 ? `${name} x${q}` : name;
-      });
+    const named = namedItems.map((it) => {
+      const name = String(it.name || '').trim();
+      const q = Math.max(0, Number(it.qty) || 0);
+      return q > 1 ? `${name} x${round2(q)}` : name;
+    });
     return named.length ? named.join(', ').slice(0, 300) : String(form.work || '').trim();
   };
-  const setLine = (i, k, v) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)));
+  const setLine = (i, k, v) => setItems((arr) => arr.map((it, idx) => {
+    if (idx !== i) return it;
+    const next = { ...it, [k]: v };
+    // Clear hidden rateOn='area' when dimensions are cleared so re-entering a
+    // width later doesn't silently flip pricing back to × Area.
+    if ((k === 'length' || k === 'width' || k === 'qty') && next.rateOn === 'area' && lineArea(next) <= 0) {
+      next.rateOn = 'qty';
+    }
+    return next;
+  }));
 
   const suggestDate = () => {
     // Most urgent = same day; urgent = next day; otherwise size-based.
@@ -328,6 +343,12 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
     e.preventDefault();
     if (!form.clientName.trim()) return showToast(t('nameReq'), 'error');
     if (form.clientMobile && !/^\d{10}$/.test(form.clientMobile.trim())) return showToast('Enter a valid 10-digit mobile', 'error');
+    const unnamedPriced = items.some((it) => !String(it.name || '').trim() && Number(it.rate) > 0);
+    if (unnamedPriced) return showToast('Enter a Particular name for every priced line', 'error');
+    if (advanceVal < 0) return showToast('Advance cannot be negative', 'error');
+    if (orderAmount > 0 && advanceVal > orderAmount) {
+      return showToast('Advance cannot be greater than Order Amount', 'error');
+    }
     setBusy(true);
     try {
       const hasDesigner = !!form.designerId;
@@ -343,15 +364,17 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
         designerName: chosenDesigner ? chosenDesigner.name : null,
         creditLimit: form.creditLimit ? Number(form.creditLimit) : null,
         amount: orderAmount,
-        advance: form.advance === '' ? null : Number(form.advance),
+        subtotal: (namedItems.length && hasAnyLineRate) ? linesTotal : undefined,
+        taxTotal: (namedItems.length && hasAnyLineRate) ? linesTax : undefined,
+        advance: form.advance === '' ? null : round2(advanceVal),
         // Saved as numbers, because an input hands back strings and the next
         // screen to read these — the bill, the materials picker — does
         // arithmetic on them. Blank stays blank rather than becoming 0: a
         // line with no width is a line with no width, not one 0 wide.
-        items: items
-          .filter((it) => String(it.name || '').trim())
+        items: namedItems
           .map((it) => {
             const n = (v) => (String(v ?? '').trim() === '' || !(Number(v) > 0) ? null : Number(v));
+            const area = lineArea(it);
             return {
               ...it,
               name: String(it.name).trim(),
@@ -359,14 +382,15 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
               jobCategory: String(it.jobCategory || '').trim() || null,
               unit: String(it.unit || '').trim() || null,
               hsn: String(it.hsn || '').trim() || null,
-              qty: Number(it.qty) || 0,
+              qty: Math.max(0, Number(it.qty) || 0),
               rate: n(it.rate),
               length: n(it.length),
               width: n(it.width),
               weight: n(it.weight),
-              rateOn: it.rateOn === 'area' ? 'area' : 'qty',
+              area: area > 0 ? area : null,
+              rateOn: it.rateOn === 'area' && area > 0 ? 'area' : 'qty',
               // Blank stays blank — "no rate agreed yet" is not 0%.
-              taxRate: String(it.taxRate ?? '').trim() === '' ? null : Number(it.taxRate),
+              taxRate: String(it.taxRate ?? '').trim() === '' ? null : Math.max(0, Number(it.taxRate) || 0),
               // What the line comes to, stamped so the job's own screens and
               // the WhatsApp summary need not re-derive it.
               amount: lineGross(it),
@@ -763,16 +787,16 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
                     </td>
                     <td colSpan={3} className="lt-r">Items subtotal</td>
                     <td className="lt-r" data-testid="job-lines-qty">
-                      {items.reduce((a, it) => a + (Number(it.qty) || 0), 0)}
+                      {round2(items.reduce((a, it) => a + Math.max(0, Number(it.qty) || 0), 0))}
                     </td>
                     <td />
                     <td />
                     <td />
-                    <td className="lt-amt" data-testid="job-lines-total">{inrPlain(linesTotal)}</td>
+                    <td className="lt-amt" data-testid="job-lines-total">{inrPlain(allLinesTotal)}</td>
                     <td />
                     <td />
-                    <td className="lt-r" data-testid="job-lines-tax">{inrPlain(linesTax)}</td>
-                    <td className="lt-amt" data-testid="job-lines-gtotal">{inrPlain(round2(linesTotal + linesTax))}</td>
+                    <td className="lt-r" data-testid="job-lines-tax">{inrPlain(allLinesTax)}</td>
+                    <td className="lt-amt" data-testid="job-lines-gtotal">{inrPlain(allLinesGross)}</td>
                     <td />
                   </tr>
                 </tfoot>
@@ -797,13 +821,28 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
                 ₹{inrPlain(orderAmount)}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
-                {items.length ? 'From the lines above, with tax.' : 'Add a line and this fills in.'}
+                {namedItems.length && hasAnyLineRate ? 'From the lines above, with tax.' : 'Add a priced line and this fills in.'}
               </div>
             </div>
             <div className="form-group">
               <label style={lbl}>Advance ₹</label>
               <input className="input" type="number" min="0" step="0.01" placeholder="0" data-testid="job-advance"
                 value={form.advance} onChange={(e) => set('advance', e.target.value)} />
+              {orderAmount > 0 && advanceVal > orderAmount && (
+                <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 2 }}>
+                  Advance exceeds Order Amount (₹{inrPlain(orderAmount)}).
+                </div>
+              )}
+            </div>
+            <div className="form-group">
+              <label style={lbl}>Balance Due ₹</label>
+              <div data-testid="job-balance" className="input"
+                style={{ display: 'flex', alignItems: 'center', fontWeight: 700, background: 'var(--surface2)', color: balanceDue > 0 ? 'var(--text)' : 'var(--green)' }}>
+                ₹{inrPlain(balanceDue)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                Order Amount minus Advance
+              </div>
             </div>
           </div>
 
