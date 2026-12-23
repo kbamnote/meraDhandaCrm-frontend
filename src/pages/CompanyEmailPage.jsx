@@ -33,7 +33,7 @@ function EmailMessage({ message, canReply, uidValidity, accountId }) {
 
   return (
     <>
-      <h3>{message.subject}</h3>
+      <div className="company-email-message-heading"><span className="company-email-icon"><Icon name="Mail" size={20} /></span><h3>{message.subject || '(No subject)'}</h3></div>
       <dl className="company-email-envelope">
         <dt>From</dt><dd>{addressLabel(message.from)}</dd>
         <dt>To</dt><dd>{addressLabel(message.to)}</dd>
@@ -45,9 +45,9 @@ function EmailMessage({ message, canReply, uidValidity, accountId }) {
       )}
       {canReply && message.replyTo?.email && (
         <form className="company-email-reply" onSubmit={reply}>
-          <label htmlFor="company-email-reply">Reply to {addressLabel(message.replyTo)}</label>
+          <label htmlFor="company-email-reply"><Icon name="CornerUpLeft" size={16} /> Reply to {addressLabel(message.replyTo)}</label>
           <textarea id="company-email-reply" className="input" rows={4} maxLength={50000}
-            value={replyText} onChange={(event) => setReplyText(event.target.value)} disabled={sending} required />
+            placeholder="Write your reply…" value={replyText} onChange={(event) => setReplyText(event.target.value)} disabled={sending} required />
           {error && <p className="company-email-error" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary" disabled={sending || !replyText.trim()}>
             <Icon name="Send" /> {sending ? 'Sending…' : 'Send reply'}
@@ -93,11 +93,15 @@ function MailboxSetup({ personal, canConnect, onChanged }) {
 
   return (
     <section className="card company-email-setup" aria-label="Your work mailbox">
-      <h3>Your work mailbox</h3>
+      <div className="company-email-setup-heading">
+        <span className="company-email-icon"><Icon name="Mail" size={26} /></span>
+        <h3>Your work mailbox</h3>
+        <p>Connect your work email to read and reply from Mera Dhanda.</p>
+      </div>
       {canConnect ? (
         <form onSubmit={save}>
           <label>Work email
-            <input type="email" className="input" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required disabled={busy} />
+            <input type="email" className="input" placeholder="you@company.com" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required disabled={busy} />
           </label>
           <label>Email provider
             <select className="input" value={provider} onChange={(event) => setProvider(event.target.value)} disabled={busy}>
@@ -105,12 +109,12 @@ function MailboxSetup({ personal, canConnect, onChanged }) {
             </select>
           </label>
           <label>Mailbox password
-            <input type="password" className="input" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" maxLength={1024} required disabled={busy} />
+            <input type="password" className="input" placeholder="Enter your mailbox password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" maxLength={1024} required disabled={busy} />
           </label>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? 'Working…' : personal ? 'Reconnect mailbox' : 'Connect my email'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}><Icon name="ArrowUpRight" size={17} />{busy ? 'Working…' : personal ? 'Reconnect mailbox' : 'Connect my email'}</button>
         </form>
       ) : <p>Your company administrator needs to enable mailbox connections on the email server before you can add your work email.</p>}
-      {personal && <button type="button" className="btn btn-ghost btn-sm" onClick={disconnect} disabled={busy}>Disconnect my email</button>}
+      {personal && <button type="button" className="btn btn-ghost btn-sm company-email-disconnect" onClick={disconnect} disabled={busy}>Disconnect my email</button>}
       {error && <p className="company-email-error" role="alert">{error}</p>}
     </section>
   );
@@ -209,7 +213,7 @@ export default function CompanyEmailPage() {
       <header className="company-email-header">
         <div>
           <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
-          {account?.address && <p className="company-email-muted">{account.address}</p>}
+          <p className="company-email-muted">{account?.address || 'Your work conversations, in one place.'}</p>
         </div>
         {connected && <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
           <Icon name="RefreshCw" /> Refresh
@@ -218,8 +222,8 @@ export default function CompanyEmailPage() {
       {statusError && <p className="company-email-error" role="alert">{statusError} <button className="btn btn-ghost btn-sm" onClick={() => setStatusRetry(value => value + 1)}>Retry</button></p>}
       {!status && !statusError && <p role="status">Loading company email…</p>}
       {connected && (status.canConnect || personal) && (
-        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showSetup} onClick={() => setShowSetup(!showSetup)}>
-          {personal ? 'Manage my mailbox' : 'Add my work email'}
+        <button type="button" className="btn btn-ghost btn-sm company-email-manage" aria-expanded={showSetup} onClick={() => setShowSetup(!showSetup)}>
+          <Icon name="Settings" size={16} />{personal ? 'Manage my mailbox' : 'Add my work email'}
         </button>
       )}
       {status && (showSetup || !connected) && (
@@ -255,17 +259,17 @@ export default function CompanyEmailPage() {
           </nav>
           <div className="company-email-workspace">
             <section className="card company-email-list" aria-label="Messages">
+              <div className="company-email-list-heading"><h3>{folder === 'inbox' ? 'Inbox' : 'Sent'}</h3>{page && <span>{page.messages.length} on this page</span>}</div>
               {listError && <p className="company-email-error" role="alert">{listError}</p>}
               {!page && !listError && <p role="status">Loading messages…</p>}
-              {page?.messages.length === 0 && <p className="company-email-muted">No messages on this page.</p>}
+              {page?.messages.length === 0 && <div className="company-email-empty"><Icon name="Inbox" size={30} /><p>No messages on this page.</p></div>}
               {page?.messages.map((item) => {
                 const contact = folder === 'sent' ? item.to : item.from;
                 return (
                   <button type="button" key={item.uid} className="company-email-row"
                     aria-pressed={item.uid === selected?.uid} onClick={() => openMessage(item.uid)}>
-                    <span>{contact?.name || contact?.email || '—'}</span>
-                    <strong>{item.subject}</strong>
-                    {item.date && <time dateTime={item.date}>{new Date(item.date).toLocaleDateString()}</time>}
+                    <span className="company-email-avatar" aria-hidden="true">{(contact?.name || contact?.email || '?').trim().slice(0, 1).toUpperCase()}</span>
+                    <span className="company-email-row-content"><span className="company-email-row-meta"><span>{contact?.name || contact?.email || '—'}</span>{item.date && <time dateTime={item.date}>{new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>}</span><strong>{item.subject || '(No subject)'}</strong></span>
                   </button>
                 );
               })}
@@ -279,7 +283,7 @@ export default function CompanyEmailPage() {
               )}
             </section>
             <section className="card company-email-detail" aria-label="Open message">
-              {!selected && <p className="company-email-muted">Select an email to read it.</p>}
+              {!selected && <div className="company-email-empty company-email-empty-reader"><span className="company-email-icon"><Icon name="Mail" size={30} /></span><h3>Select a conversation</h3><p>Select an email to read it.</p></div>}
               {selected && !message && !messageError && <p role="status">Opening message…</p>}
               {messageError && <p className="company-email-error" role="alert">{messageError}</p>}
               {message && <EmailMessage key={message.uid} message={message} canReply={folder === 'inbox' && account.canSend}
