@@ -202,6 +202,7 @@ const moduleIcons = {
   '/communications': Inbox,
   '/projects': FolderOpen,
   '/sop': BookOpen,
+  '/kpi-scores': ChartNoAxesCombined,
   '/job-cards': ClipboardList,
   '/accounting/parties': UsersRound,
   '/leads-crm': ContactRound,

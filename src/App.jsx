@@ -36,6 +36,7 @@ const ChatPage               = lazy(() => import('./pages/ChatPage'));
 const CommunicationsPage     = lazy(() => import('./pages/CommunicationsPage'));
 const ProjectsPage           = lazy(() => import('./pages/ProjectsPage'));
 const SopPage                = lazy(() => import('./pages/SopPage'));
+const KpiScoresPage          = lazy(() => import('./pages/KpiScoresPage'));
 const CompanyEmailPage       = lazy(() => import('./pages/CompanyEmailPage'));
 const OfficialWhatsAppPage   = lazy(() => import('./pages/OfficialWhatsAppPage'));
 const WhatsAppWebPage        = lazy(() => import('./pages/WhatsAppWebPage'));
@@ -457,6 +458,7 @@ export default function App() {
                 <Route path="/whatsapp-web" element={<WhatsAppWebPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/sop" element={<SectionGuard path="/sop"><SopPage /></SectionGuard>} />
+                <Route path="/kpi-scores" element={<SectionGuard path="/kpi-scores"><KpiScoresPage /></SectionGuard>} />
                 <Route path="/company-email" element={<SectionGuard path="/company-email"><CompanyEmailPage /></SectionGuard>} />
                 <Route path="/official-whatsapp" element={<SectionGuard path="/official-whatsapp"><OfficialWhatsAppPage /></SectionGuard>} />
                 <Route path="/billing" element={<BillingPage />} />

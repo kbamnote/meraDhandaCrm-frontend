@@ -1,0 +1,224 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { describeError, kpiApi } from '../services/api';
+import { isoDay } from '../utils/jobDateFilter';
+import Icon from '../components/common/Icon';
+
+const policyRoles = ['owner', 'admin', 'superadmin', 'hr'];
+const scoreFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+const format = (value) => value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : scoreFormat.format(Number(value));
+const hasScore = (row) => typeof row.total === 'number' && Number.isFinite(row.total);
+const reviewStatus = (row) => {
+  if (!hasScore(row)) return row.reason ? 'Scorecard required' : 'Awaiting evidence';
+  if (row.skipped?.length || row.awaitingManualRating || row.redistributed) return 'Provisional';
+  return 'Calculated';
+};
+
+function monthRange() {
+  const today = isoDay(new Date());
+  return { from: `${today.slice(0, 7)}-01`, to: today };
+}
+
+function StatusBadge({ row }) {
+  const status = reviewStatus(row);
+  return <span className={`badge ${status === 'Calculated' ? 'badge-green' : 'badge-amber'}`}>{status}</span>;
+}
+
+function ScoreDetails({ employee, onClose }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`KPI details for ${employee.name}`} style={overlay} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="card" style={{ ...modal, maxWidth: 850 }}>
+        <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+          <div><h3 style={{ margin: 0 }}>{employee.name}</h3><div style={{ color: 'var(--text2)', marginTop: 4 }}>{[employee.designation, employee.department].filter(Boolean).join(' · ') || 'No designation'}</div></div>
+          <button className="btn btn-ghost" aria-label="Close KPI details" onClick={onClose}><Icon name="X" size={20} /></button>
+        </div>
+        <div className="flex items-center" style={{ gap: 12, margin: '18px 0' }}>
+          <strong style={{ fontSize: 30 }}>{hasScore(employee) ? `${format(employee.total)} / ${employee.outOf || 100}` : '—'}</strong><StatusBadge row={employee} />
+        </div>
+        {employee.reason && <p style={{ color: 'var(--text2)' }}>{employee.reason}</p>}
+        {employee.skipped?.length > 0 && <p style={{ color: 'var(--text2)', marginBottom: 12 }}>Some parameters have no verified measurement. The current score uses the measured parameters and is provisional.</p>}
+        {employee.rows?.length > 0 && <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
+          <table className="crm-table">
+            <thead><tr>{['Parameter', 'Weight', 'Target', 'Actual', 'Effective weight', 'Marks', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <tbody>{employee.rows.map(row => <tr key={row.id}>
+              <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}</div></td>
+              <td>{format(row.weight)}</td><td>{format(row.target)}</td><td>{format(row.value)}</td>
+              <td>{row.applied ? format(row.effectiveWeight) : '—'}</td><td>{row.applied ? format(row.marks) : '—'}</td>
+              <td><span className={`badge ${row.applied ? 'badge-green' : 'badge-amber'}`}>{row.applied ? 'Measured' : 'Pending'}</span></td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      </section>
+    </div>
+  );
+}
+
+const overlay = { position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: '#0008' };
+const modal = { width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 20 };
+
+const blankParameter = () => ({ id: globalThis.crypto.randomUUID(), label: '', weight: '', source: 'auto', metric: '', direction: 'higher', target: '', zeroAt: '', ratingMax: 5 });
+
+function ScorecardEditor({ designations, initialDesignation, onClose, onSaved }) {
+  const [catalogue, setCatalogue] = useState(null);
+  const [designation, setDesignation] = useState(initialDesignation || designations[0] || '');
+  const [parameters, setParameters] = useState([]);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([kpiApi.metrics(), kpiApi.scorecards()]).then(([metrics, cards]) => {
+      if (active) setCatalogue({ metrics: metrics.metrics || [], cards: cards.scorecards || [] });
+    }).catch(err => { if (active) setError(describeError(err, 'Could not load scorecards.')); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!catalogue) return;
+    const card = catalogue.cards.find(item => item.designation.toLowerCase() === designation.toLowerCase());
+    setParameters(card?.parameters?.map(param => ({ ...param, target: param.target ?? '', zeroAt: param.zeroAt ?? '', ratingMax: param.ratingMax ?? 5 })) || [blankParameter()]);
+    setNotes(card?.notes || '');
+    setDirty(false);
+  }, [catalogue, designation]);
+
+  const choices = [...new Set([...designations, ...(catalogue?.cards || []).map(card => card.designation)])].sort((a, b) => a.localeCompare(b));
+  const total = parameters.reduce((sum, param) => sum + (Number(param.weight) || 0), 0);
+  const weightValid = Math.abs(total - 100) < 0.01;
+  function update(index, fields) {
+    setParameters(previous => previous.map((param, i) => i === index ? { ...param, ...fields } : param));
+    setDirty(true);
+  }
+  const canDiscard = () => !dirty || window.confirm('Discard unsaved scorecard changes?');
+  const close = () => { if (!saving && canDiscard()) onClose(); };
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving || !weightValid || !designation || !parameters.length) return;
+    setError('');
+    setSaving(true);
+    try {
+      await kpiApi.saveScorecard(designation, { parameters, notes });
+      onSaved();
+    } catch (err) { setError(describeError(err, 'Could not save scorecard.')); }
+    finally { setSaving(false); }
+  }
+
+  return <div role="dialog" aria-modal="true" aria-label="Configure KPI scorecard" style={overlay}>
+    <form className="card" style={{ ...modal, maxWidth: 850 }} onSubmit={save}>
+      <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+        <div><h3 style={{ margin: 0 }}>Configure designation scorecard</h3><p style={{ marginTop: 5, color: 'var(--text2)' }}>Enter the weights and targets approved by management. Scores are calculated from the saved card.</p></div>
+        <button type="button" className="btn btn-ghost" aria-label="Close scorecard editor" onClick={close} disabled={saving}><Icon name="X" size={20} /></button>
+      </div>
+      {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}
+      {!catalogue && !error && <p role="status">Loading scorecards…</p>}
+      {catalogue && <>
+        <label className="form-group" style={{ display: 'block', margin: '14px 0' }}>Designation
+          <select className="input" value={designation} disabled={saving} onChange={event => { if (canDiscard()) setDesignation(event.target.value); }} required>
+            <option value="">Choose designation</option>{choices.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        {designation && <>
+          <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 8 }}><b>Performance parameters</b><span className={`badge ${weightValid ? 'badge-green' : 'badge-amber'}`}>{format(total)} / 100 marks</span></div>
+          {parameters.map((param, index) => <div key={param.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14, marginBottom: 10, background: 'var(--surface2)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, alignItems: 'end' }}>
+              <label style={{ display: 'block' }}>Parameter name<input className="input" value={param.label} onChange={event => update(index, { label: event.target.value })} required disabled={saving} /></label>
+              <label style={{ display: 'block' }}>Weight<input className="input" type="number" min="0.01" max="100" step="0.01" value={param.weight} onChange={event => update(index, { weight: event.target.value })} required disabled={saving} /></label>
+              <label style={{ display: 'block' }}>Source<select className="input" value={param.source} onChange={event => update(index, { source: event.target.value })} disabled={saving}><option value="auto">CRM measurement</option><option value="manual">Manual assessment</option></select></label>
+              <button type="button" className="btn btn-ghost" aria-label={`Remove parameter ${index + 1}`} disabled={saving || parameters.length === 1} onClick={() => { setParameters(previous => previous.filter((_, i) => i !== index)); setDirty(true); }}><Icon name="Trash2" size={16} /> Remove</button>
+              {param.source === 'auto' ? <>
+                <label>CRM metric<select className="input" value={param.metric || ''} required disabled={saving} onChange={event => { const metric = catalogue.metrics.find(m => m.key === event.target.value); update(index, { metric: event.target.value, direction: metric?.better || 'higher' }); }}><option value="">Choose metric</option>{catalogue.metrics.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}</select></label>
+                <label>Direction<select className="input" value={param.direction || 'higher'} disabled={saving} onChange={event => update(index, { direction: event.target.value })}><option value="higher">Higher is better</option><option value="lower">Lower is better</option></select></label>
+                <label>Target<input className="input" type="number" min={param.direction === 'lower' ? 0 : 0.01} step="any" value={param.target} onChange={event => update(index, { target: event.target.value })} required disabled={saving} /></label>
+                {param.direction === 'lower' && <label>Zero marks at<input className="input" type="number" step="any" min={Number(param.target || 0)} value={param.zeroAt} onChange={event => update(index, { zeroAt: event.target.value })} placeholder="Optional" disabled={saving} /></label>}
+              </> : <label>Maximum rating<input className="input" type="number" step="any" min="0.01" value={param.ratingMax} onChange={event => update(index, { ratingMax: event.target.value })} required disabled={saving} /></label>}
+            </div>
+          </div>)}
+          <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => { setParameters(previous => [...previous, blankParameter()]); setDirty(true); }}><Icon name="Plus" size={16} /> Add parameter</button>
+          <label style={{ display: 'block', marginTop: 14 }}>Approval and measurement notes<textarea className="input" value={notes} onChange={event => { setNotes(event.target.value); setDirty(true); }} rows={3} disabled={saving} placeholder="Record the approved targets and evidence rules" /></label>
+        </>}
+        <div className="flex gap-2" style={{ marginTop: 16 }}><button type="submit" className="btn btn-primary" disabled={saving || !designation || !weightValid || !dirty}>{saving ? 'Saving…' : 'Save scorecard'}</button><button type="button" className="btn btn-ghost" disabled={saving} onClick={close}>Cancel</button></div>
+      </>}
+    </form>
+  </div>;
+}
+
+export default function KpiScoresPage() {
+  const { profile } = useAuth();
+  const [range, setRange] = useState(monthRange);
+  const [scores, setScores] = useState(null);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [department, setDepartment] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const canConfigure = policyRoles.includes(profile?.role) || profile?.permissions?.['kpi.write'] === true;
+  const validRange = !!range.from && !!range.to && range.from <= range.to;
+
+  useEffect(() => {
+    let active = true;
+    setScores(null);
+    setError('');
+    setSelectedId(null);
+    if (!validRange) return undefined;
+    kpiApi.scores(range).then(result => { if (active) setScores(result.scores || []); })
+      .catch(err => { if (active) setError(describeError(err, 'Could not load employee KPI scores.')); });
+    return () => { active = false; };
+  }, [range.from, range.to, validRange, revision, profile?.id, profile?.tenantId, profile?.role]);
+
+  const employees = scores || [];
+  const designations = [...new Set(employees.map(row => row.designation).filter(Boolean))];
+  const departments = [...new Set(employees.map(row => row.department).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const filtered = useMemo(() => (scores || []).filter(row =>
+    (!department || row.department === department) && (!status || reviewStatus(row) === status) &&
+    [row.name, row.designation, row.department].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()))
+  ), [scores, department, status, search]);
+  const calculated = filtered.filter(row => reviewStatus(row) === 'Calculated');
+  const provisional = filtered.filter(row => reviewStatus(row) === 'Provisional');
+  const average = calculated.length ? calculated.reduce((sum, row) => sum + row.total, 0) / calculated.length : null;
+  const selected = employees.find(row => row.userId === selectedId);
+
+  return <div>
+    <header className="flex items-center justify-between" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 18 }}>
+      <div><h2 className="crm-page-title"><Icon name="ChartNoAxesCombined" size={24} /> Employee KPI Scores</h2><p style={{ color: 'var(--text2)', marginTop: 5 }}>Performance for the employees you are authorized to review.</p></div>
+      <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+        <button className="btn btn-ghost" disabled={!validRange || (!scores && !error)} onClick={() => setRevision(value => value + 1)}><Icon name="RefreshCw" size={16} /> Refresh</button>
+        {canConfigure && <button className="btn btn-primary" disabled={!scores} onClick={() => setEditor({ designation: '' })}><Icon name="Settings" size={16} /> Configure scorecards</button>}
+      </div>
+    </header>
+    <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 12, marginBottom: 16 }}>
+      <label style={{ minWidth: 140 }}>From<input aria-label="KPI start date" type="date" className="input" value={range.from} onChange={event => setRange(current => ({ ...current, from: event.target.value }))} /></label>
+      <label style={{ minWidth: 140 }}>To<input aria-label="KPI end date" type="date" className="input" value={range.to} onChange={event => setRange(current => ({ ...current, to: event.target.value }))} /></label>
+      <button className="btn btn-ghost" onClick={() => setRange(monthRange())}>This month</button>
+      <button className="btn btn-ghost" onClick={() => { const start = new Date(); start.setDate(start.getDate() - 6); setRange({ from: isoDay(start), to: isoDay(new Date()) }); }}>Last 7 days</button>
+      <label style={{ minWidth: 150 }}>Department<select aria-label="Filter by department" className="input" value={department} onChange={event => setDepartment(event.target.value)}><option value="">All departments</option>{departments.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+      <label style={{ minWidth: 155 }}>Score status<select aria-label="Filter by KPI status" className="input" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{['Calculated', 'Provisional', 'Scorecard required', 'Awaiting evidence'].map(label => <option key={label}>{label}</option>)}</select></label>
+      <input className="input" aria-label="Search employees" placeholder="Search employee or designation…" value={search} onChange={event => setSearch(event.target.value)} style={{ flex: '1 1 210px', maxWidth: 320 }} />
+    </div>
+    {!validRange && <div className="card" role="alert">Select a valid date range.</div>}
+    {error && <div className="card" role="alert" style={{ color: 'var(--red)' }}>{error} <button className="btn btn-ghost" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
+    {validRange && !scores && !error && <div className="card" role="status">Loading employee KPI scores…</div>}
+    {scores && <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {[['Employees', filtered.length, 'UsersRound'], ['Calculated', calculated.length, 'CircleCheck'], ['Provisional', provisional.length, 'Clock'], ['Awaiting score', filtered.length - calculated.length - provisional.length, 'FileText'], ['Average calculated score', format(average), 'ChartNoAxesCombined']].map(([label, value, icon]) => <div key={label} className="card"><div className="flex items-center" style={{ gap: 8, color: 'var(--text2)' }}><Icon name={icon} size={17} />{label}</div><strong style={{ display: 'block', fontSize: 27, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{value}</strong></div>)}
+      </div>
+      <p style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 14 }}>Calculated scores use saved scorecards and available CRM evidence. Provisional scores are pending verification. Formal appraisal requires management review.</p>
+      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table className="crm-table"><thead><tr>{['Employee', 'Designation', 'Department', 'Score / 100', 'Evidence', 'Status', 'Details'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{filtered.map(employee => <tr key={employee.userId}>
+            <td><b>{employee.name}</b></td><td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td>
+            <td style={{ minWidth: 140 }}>{hasScore(employee) ? <><b>{format(employee.total)}</b><progress aria-label={`Score for ${employee.name}`} value={employee.total} max={employee.outOf || 100} style={{ display: 'block', width: 100, height: 7, marginTop: 5, accentColor: reviewStatus(employee) === 'Provisional' ? 'var(--amber)' : 'var(--green)' }} /></> : '—'}</td>
+            <td>{employee.rows?.length ? `${employee.rows.filter(row => row.applied).length} / ${employee.rows.length}` : '—'}</td><td><StatusBadge row={employee} /></td>
+            <td><div className="flex gap-2" style={{ flexWrap: 'wrap' }}><button className="btn btn-ghost btn-sm" aria-label={`View KPI details for ${employee.name}`} onClick={() => setSelectedId(employee.userId)}>Details</button>{canConfigure && employee.reason && employee.designation && <button className="btn btn-ghost btn-sm" aria-label={`Configure scorecard for ${employee.designation}`} onClick={() => setEditor({ designation: employee.designation })}>Configure</button>}</div></td>
+          </tr>)}</tbody>
+        </table>
+        {!filtered.length && <p style={{ padding: 18, color: 'var(--text2)' }}>No employees match the selected filters.</p>}
+      </div>
+    </>}
+    {selected && <ScoreDetails employee={selected} onClose={() => setSelectedId(null)} />}
+    {editor && <ScorecardEditor designations={designations} initialDesignation={editor.designation} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setRevision(value => value + 1); }} />}
+  </div>;
+}

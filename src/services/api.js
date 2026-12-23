@@ -413,6 +413,13 @@ export const sopApi = {
   },
 };
 
+export const kpiApi = {
+  scores: (params) => api.get('/kpi/scores', { params }).then(r => r.data),
+  metrics: () => api.get('/kpi/metrics').then(r => r.data),
+  scorecards: () => api.get('/kpi/scorecards').then(r => r.data),
+  saveScorecard: (designation, body) => api.put(`/kpi/scorecards/${encodeURIComponent(designation)}`, body).then(r => r.data),
+};
+
 // Order workflow engine — job cards + 7-stage pipeline (FY job numbering server-side).
 export const ordersApi = {
   jobCategories:  ()     => api.get('/orders/job-categories').then(r => r.data),

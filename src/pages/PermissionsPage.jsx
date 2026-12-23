@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT, useLang } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import SalaryHikeModal from '../components/common/SalaryHikeModal';
+import Icon from '../components/common/Icon';
 import { canViewModule, PERMISSION_CATALOG } from '../config/access';
 
 const S = {
@@ -980,6 +981,12 @@ function DocumentsModal({ u, t, onClose }) {
 
   const busy = saving || !!uploadingKey;
 
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !window.confirm('Discard unsaved document changes?')) return;
+    onClose();
+  };
+
   const uploadStandardDoc = async (docType, e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -1093,10 +1100,13 @@ function DocumentsModal({ u, t, onClose }) {
         padding: '32px 16px 24px',
         overflowY: 'auto',
       }}
-      onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}
     >
       <form
         className="card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="employee-documents-title"
         onSubmit={handleSave}
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -1114,7 +1124,7 @@ function DocumentsModal({ u, t, onClose }) {
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
           <div className="flex items-center justify-between" style={{ gap: 12 }}>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontSize: 17 }}>📄 Employee Documents Form</h3>
+              <h3 id="employee-documents-title" style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="FileText" size={20} /> Employee Documents Form</h3>
               <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                 <b style={{ color: 'var(--text)' }}>{u.name || u.email}</b>
                 {u.employeeId && <span>· {u.employeeId}</span>}
@@ -1129,14 +1139,16 @@ function DocumentsModal({ u, t, onClose }) {
               <button
                 type="button"
                 className="btn btn-ghost btn-xs"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={busy}
+                aria-label="Close employee documents"
                 style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
               >
-                ✕
+                <Icon name="X" size={18} />
               </button>
             </div>
           </div>
+          <progress aria-label="Standard documents uploaded" value={completedCount} max={STANDARD_DOC_FIELDS.length} style={{ width: '100%', height: 6, display: 'block', marginTop: 12, accentColor: 'var(--green)' }} />
         </div>
 
         {/* Scrollable Form Body */}
@@ -1187,6 +1199,7 @@ function DocumentsModal({ u, t, onClose }) {
                     <div className="form-group" style={{ marginBottom: 0, flex: '1 1 200px', minWidth: 180 }}>
                       <input
                         className="input"
+                        aria-label={`${field.docType} label`}
                         value={doc ? (doc.name || '') : ''}
                         disabled={!doc || busy}
                         placeholder={doc ? 'Document name / label' : `Upload ${field.docType} to add label`}
@@ -1206,6 +1219,7 @@ function DocumentsModal({ u, t, onClose }) {
                         {isUploading ? 'Uploading…' : (doc ? 'Replace' : 'Upload file')}
                         <input
                           type="file"
+                          aria-label={`Upload ${field.docType}`}
                           accept={field.accept}
                           style={{ display: 'none' }}
                           disabled={busy}
@@ -1221,7 +1235,7 @@ function DocumentsModal({ u, t, onClose }) {
                             className="btn btn-sm btn-ghost"
                             style={{ border: '1px solid var(--border)' }}
                           >
-                            View
+                            <Icon name="FileText" size={14} /> View
                           </a>
                           <button
                             type="button"
@@ -1331,14 +1345,15 @@ function DocumentsModal({ u, t, onClose }) {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, alignItems: 'end' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Document Type</label>
-                <select className="input" value={extraType} onChange={(e) => setExtraType(e.target.value)} disabled={busy}>
+                <label htmlFor="additional-document-type">Document Type</label>
+                <select id="additional-document-type" className="input" value={extraType} onChange={(e) => setExtraType(e.target.value)} disabled={busy}>
                   {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Document Name (optional)</label>
+                <label htmlFor="additional-document-name">Document Name (optional)</label>
                 <input
+                  id="additional-document-name"
                   className="input"
                   value={extraLabel}
                   onChange={(e) => setExtraLabel(e.target.value)}
@@ -1356,9 +1371,10 @@ function DocumentsModal({ u, t, onClose }) {
                     opacity: busy || docs.length >= MAX_EMPLOYEE_DOCS ? 0.65 : 1,
                   }}
                 >
-                  {uploadingKey === '__extra__' ? 'Uploading…' : '📎 Choose File'}
+                  {uploadingKey === '__extra__' ? 'Uploading…' : <><Icon name="Paperclip" size={15} /> Choose File</>}
                   <input
                     type="file"
+                    aria-label="Upload additional document"
                     accept="image/*,.pdf,.doc,.docx"
                     style={{ display: 'none' }}
                     disabled={busy || docs.length >= MAX_EMPLOYEE_DOCS}
@@ -1389,7 +1405,7 @@ function DocumentsModal({ u, t, onClose }) {
                 : `${docs.length} document${docs.length === 1 ? '' : 's'} attached`}
           </div>
           <div className="flex gap-2">
-            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            <button type="button" className="btn btn-ghost" onClick={requestClose} disabled={busy}>
               {dirty ? t('cancel') : t('close')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>

@@ -51,3 +51,22 @@ it('imports the matching PDFs from the supplied folder and skips unrelated files
   expect(upload).toHaveBeenCalledWith('MPW-SOP-005', 'mr', expect.any(File));
   expect(list).toHaveBeenCalledTimes(2);
 });
+
+it('shows upload status and downloads an available document directly from its card', async () => {
+  const pending = { ...documents[1], variants: documents[1].variants.map(variant => ({ ...variant, available: false })) };
+  vi.spyOn(sopApi, 'list').mockResolvedValue({ documents: [documents[0], pending] });
+  const pdf = vi.spyOn(sopApi, 'pdf').mockResolvedValue(new Blob(['PDF'], { type: 'application/pdf' }));
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:private-sop'), revokeObjectURL: vi.fn() }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+    expect(this.download).toBe('common-hi.pdf');
+  });
+  renderScreen(SopPage, { auth: STAFF });
+  await screen.findByText('Graphic Designers');
+  fireEvent.change(screen.getByRole('combobox', { name: 'SOP language' }), { target: { value: 'hinglish' } });
+  expect(screen.getByLabelText('Documents available').value).toBe(1);
+  expect(screen.getByRole('button', { name: 'Awaiting upload' }).disabled).toBe(true);
+  fireEvent.click(within(screen.getByText('Common Employee SOP v1.1').closest('article')).getByRole('button', { name: 'Download' }));
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+  expect(pdf).toHaveBeenCalledWith('MPW-SOP-016', 'hinglish');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

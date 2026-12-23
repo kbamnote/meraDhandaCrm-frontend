@@ -26,6 +26,7 @@ vi.mock('../src/services/api.js', async () => {
   const actual = await vi.importActual('../src/services/api.js');
   return {
     ...actual,
+    uploadApi: { ...actual.uploadApi, upload: vi.fn(async () => ({ url: 'https://example.test/document.pdf' })) },
     authApi: {
       ...actual.authApi,
       designations: vi.fn(async () => LIST.map((d) => ({ ...d }))),
@@ -34,8 +35,29 @@ vi.mock('../src/services/api.js', async () => {
       deleteDesignation: vi.fn(async (name) => { calls.push(['delete', name]); LIST = LIST.filter((d) => d.name !== name); return {}; }),
       setRole: vi.fn(async (uid, b) => { calls.push(['setRole', uid, b]); return {}; }),
       createUser: vi.fn(async (b) => { calls.push(['createUser', b]); return {}; }),
+      updateUser: vi.fn(async (uid, b) => { calls.push(['updateUser', uid, b]); return {}; }),
     },
   };
+});
+
+it('keeps uploaded form changes until saved or explicitly discarded', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  try {
+    renderScreen(PermissionsPage);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Docs/ }))[0]);
+    const dialog = screen.getByRole('dialog', { name: 'Employee Documents Form' });
+    const input = within(dialog).getByLabelText('Upload PAN Card');
+    fireEvent.change(input, { target: { files: [new File(['pdf'], 'pan.pdf', { type: 'application/pdf' })] } });
+    await waitFor(() => expect(within(dialog).getByLabelText('Standard documents uploaded').value).toBe(1));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close employee documents' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(dialog).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Documents' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find(c => c[0] === 'updateUser')).toEqual(['updateUser', 'u1', { documents: [expect.objectContaining({ docType: 'PAN Card', name: 'pan.pdf' })] }]);
+  } finally {
+    confirm.mockRestore();
+  }
 });
 
 const { default: PermissionsPage, matchDesignation } = await import('../src/pages/PermissionsPage.jsx');

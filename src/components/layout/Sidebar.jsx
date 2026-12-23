@@ -261,6 +261,7 @@ const SECTIONS = [
       { to: '/hr-attendance', label: '🕒 Team Attendance',   legacy: 'page-hr-attendance', roles: ['admin','superadmin','owner','hr'] },
       { to: '/attendance',    label: '🕒 Attendance',        legacy: 'page-attendance' },
       { to: '/productivity',  label: '⚡ Productivity',      legacy: 'page-productivity', roles: ['admin','superadmin','owner','hr','manager'] },
+      { to: '/kpi-scores',    label: 'KPI Scores',           legacy: 'page-kpi-scores' },
       { to: '/daily-reports', label: '📝 Daily Reports',      legacy: 'page-daily-reports' },
       { to: '/my-leaves',     label: '🌴 My Leaves',         legacy: 'page-my-leaves' },
       { to: '/my-attendance', label: '⏱  My Attendance',     legacy: 'page-my-attendance' },
@@ -349,7 +350,7 @@ const MODULE_OF = {
   '/machines': 'machines', '/machine-history': 'machines', '/machine-qr': 'machines',
   '/qc': 'qcDispatch', '/dispatch': 'qcDispatch',
   '/hr-dashboard': 'hr', '/hr-staff': 'hr', '/hr-leaves': 'hr', '/hr-payroll': 'hr',
-  '/hr-attendance': 'hr', '/attendance': 'hr', '/productivity': 'hr', '/my-leaves': 'hr', '/my-attendance': 'hr',
+  '/hr-attendance': 'hr', '/attendance': 'hr', '/productivity': 'hr', '/kpi-scores': 'hr', '/my-leaves': 'hr', '/my-attendance': 'hr',
   '/my-salary': 'hr', '/dept-mgmt': 'hr', '/manage-depts': 'hr',
   '/bulk-orders': 'bulk', '/enquiry': 'bulk', '/sample-dm': 'bulk',
 };
@@ -372,7 +373,7 @@ function Sidebar({ open, onClose }) {
 
   const canSee = useCallback((item) => {
     if (item.platform) return isPlatformAdmin;
-    if (['/company-email', '/sop'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
+    if (['/company-email', '/sop', '/kpi-scores'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.
     const mod = MODULE_OF[item.to];
     if (mod && modules && modules[mod] === false) return false;

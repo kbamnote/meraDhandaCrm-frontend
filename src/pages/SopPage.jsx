@@ -20,6 +20,7 @@ export default function SopPage() {
   const [previewError, setPreviewError] = useState('');
   const [importProgress, setImportProgress] = useState(null);
   const [importResult, setImportResult] = useState('');
+  const [downloading, setDownloading] = useState(null);
   const folderInput = useRef(null);
   const importRun = useRef(0);
 
@@ -58,6 +59,28 @@ export default function SopPage() {
   const documents = library?.documents || [];
   const canImport = documents.some((doc) => doc.canUpload);
   const filtered = documents.filter((doc) => [doc.title, doc.id].some((value) => value.toLowerCase().includes(search.toLowerCase().trim())));
+  const availableCount = documents.filter((doc) => doc.variants.some((variant) => variant.languageCode === language && variant.available)).length;
+
+  async function downloadDocument(doc, variant) {
+    if (downloading) return;
+    setDownloading(doc.id);
+    setError('');
+    try {
+      const file = await sopApi.pdf(doc.id, variant.languageCode);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = variant.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setError(describeError(err, 'Could not download this PDF.'));
+    } finally {
+      setDownloading(null);
+    }
+  }
 
   async function importFolder(event) {
     const files = Array.from(event.target.files || []);
@@ -99,12 +122,19 @@ export default function SopPage() {
             <h3 style={{ margin: '3px 0 0', fontSize: 15 }}>{doc.title}</h3>
           </div>
         </div>
-        <div style={{ color: 'var(--text2)', fontSize: 13 }}>{doc.kind === 'common' ? 'Common employee document' : doc.kind === 'restricted' ? 'Founder only' : 'Designation SOP, KRA and KPI'} · {variant?.language} · {variant?.pages || 0} pages</div>
+        <div className="flex items-center justify-between" style={{ color: 'var(--text2)', fontSize: 13, flexWrap: 'wrap', gap: 8 }}>
+          <span>{doc.kind === 'common' ? 'Common employee document' : doc.kind === 'restricted' ? 'Founder only' : 'Designation SOP, KRA and KPI'} · {variant?.language} · {variant?.pages || 0} pages</span>
+          <span className={`badge ${variant?.available ? 'badge-green' : 'badge-amber'}`}>{variant?.available ? 'Available' : 'Pending upload'}</span>
+        </div>
         {doc.canUpload && <div style={{ color: 'var(--text3)', fontSize: 12 }}>{doc.variants.filter((item) => item.available).length} of {doc.variants.length} languages uploaded</div>}
-        <button className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} disabled={!variant?.available}
-          onClick={() => setSelected({ id: doc.id, title: doc.title, ...variant })}>
-          <Icon name="BookOpen" /> {variant?.available ? 'Open SOP' : 'Awaiting upload'}
-        </button>
+        <div className="flex gap-2" style={{ flexWrap: 'wrap', marginTop: 'auto' }}>
+          <button className="btn btn-primary" disabled={!variant?.available} onClick={() => setSelected({ id: doc.id, title: doc.title, ...variant })}>
+            <Icon name="BookOpen" /> {variant?.available ? 'Open SOP' : 'Awaiting upload'}
+          </button>
+          {variant?.available && <button className="btn btn-ghost" disabled={!!downloading} onClick={() => downloadDocument(doc, variant)}>
+            <Icon name="Download" /> {downloading === doc.id ? 'Downloading…' : 'Download'}
+          </button>}
+        </div>
       </article>
     );
   }
@@ -124,6 +154,15 @@ export default function SopPage() {
       {error && <div className="card" role="alert" style={{ color: 'var(--red)' }}>{error} <button className="btn btn-ghost" onClick={() => setRevision((value) => value + 1)}>Retry</button></div>}
       {!library && !error && <div className="card">Loading your SOPs…</div>}
       {library && <>
+        {documents.length > 0 && <div className="card" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <b>{availableCount} of {documents.length} documents available in {languageOptions.find(([code]) => code === language)?.[1]}</b>
+            {availableCount < documents.length && <div style={{ color: 'var(--text2)', fontSize: 13, marginTop: 4 }}>
+              {canImport ? 'Import the approved SOP folder to make missing documents available.' : 'Your company administrator needs to upload the remaining PDFs.'}
+            </div>}
+          </div>
+          <progress aria-label="Documents available" value={availableCount} max={documents.length} style={{ width: 'min(100%, 220px)', height: 8, accentColor: 'var(--green)' }} />
+        </div>}
         <div className="flex items-center" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
           <select className="input" aria-label="SOP language" value={language} style={{ width: 'auto' }} onChange={(event) => { setLanguage(event.target.value); setSelected(null); }}>
             {languageOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}

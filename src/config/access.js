@@ -222,6 +222,7 @@ export function canViewModule(role, module, permissions) {
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
   if (!profile) return false;
+  if (path === '/kpi-scores') return profile.active === false || !profile.role || ['pending', 'customer'].includes(profile.role);
   if (['/company-email', '/sop'].includes(path)) return profile.active === false || ['pending', 'customer'].includes(profile.role);
   if (ADMIN_ROLES.includes(profile.role)) return false; // admins/owners see everything
   const mod = PERM_OF[path];
