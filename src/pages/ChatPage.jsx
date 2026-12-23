@@ -1034,16 +1034,29 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
         </div>
       )}
 
-      <div style={{ fontSize: 9, color: 'var(--text3)', textAlign: mine ? 'right' : 'left', margin: '2px 6px 0' }}>
-        {hhmm(m.timestamp)}
-        {m.editedAt && !m.deleted ? ` · ${t('edited')}` : ''}
-        {/* One tick sent, two when somebody has read it. */}
-        {mine && !m.deleted ? (
-          <span data-testid="tick" title={tickTitle}
-            style={{ marginLeft: 4, color: seen ? 'var(--blue, #2563EB)' : 'var(--text3)' }}>
-            {seen ? '✓✓' : '✓'}
-          </span>
-        ) : null}
+      <div style={{ fontSize: 9.5, color: 'var(--text3)', display: 'flex', alignItems: 'center', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6, margin: '2px 6px 0' }}>
+        <span>
+          {hhmm(m.timestamp)}
+          {m.editedAt && !m.deleted ? ` · ${t('edited')}` : ''}
+          {/* One tick sent, two when somebody has read it. */}
+          {mine && !m.deleted ? (
+            <span data-testid="tick" title={tickTitle}
+              style={{ marginLeft: 4, color: seen ? 'var(--blue, #2563EB)' : 'var(--text3)' }}>
+              {seen ? '✓✓' : '✓'}
+            </span>
+          ) : null}
+        </span>
+        {m.from === me && !m.deleted && m.text && (
+          <button
+            type="button"
+            data-testid="edit-btn"
+            onClick={onEdit}
+            title={t('edit')}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--blue, #2563EB)', fontSize: 10, fontWeight: 600, padding: 0 }}
+          >
+            ✏️ {t('edit')}
+          </button>
+        )}
       </div>
 
       {menu && !m.deleted && (
@@ -1075,9 +1088,6 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
           {!m.deleted && onMakeTask && (
             <button className="btn btn-ghost btn-xs" data-testid="make-task-btn" onClick={onMakeTask}
               title="Make a task out of this">📌</button>
-          )}
-          {m.from === me && m.text && (
-            <button className="btn btn-ghost btn-xs" data-testid="edit-btn" onClick={onEdit} title={t('edit')}>✏️</button>
           )}
           {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="delete-btn" onClick={onDelete} title={t('del')}>🗑</button>}
         </div>
