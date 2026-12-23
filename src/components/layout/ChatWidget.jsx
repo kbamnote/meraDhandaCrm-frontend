@@ -1,0 +1,554 @@
+/**
+ * Docked bottom-right floating Chat widget — available on every page except
+ * /chat itself. Matches a sleek compact "Messages" drawer with:
+ * - Unread count badge on the collapsed bar & Chats tab
+ * - Search + Chats / People pill tabs
+ * - Real profile pictures (click any avatar to open UserProfileModal)
+ * - Active thread view with send, inline message edit, and delete
+ * - One-click expand to full-screen /chat (preserving the open thread)
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ref, onValue, db, socket } from '../../services/realtime';
+import { chatApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { isSectionHidden } from '../../config/access';
+import { showToast } from '../common/toast';
+import Icon from '../common/Icon';
+import { ChatAvatar, UserProfileModal } from '../../pages/ChatPage';
+
+const dmId = (a, b) => [a, b].sort().join('_');
+const userLabel = (u) => (u?.name || u?.phone || u?.email || u?.id || 'User');
+const hhmm = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+const shortDate = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (d.toDateString() === new Date().toDateString()) return hhmm(ts);
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
+function previewOf(conv, me, usersMap) {
+  const m = conv.lastMessage;
+  if (!m) return '';
+  const who = m.from === me ? 'You: ' : (conv.isGroup ? `${userLabel(usersMap[m.from])}: ` : '');
+  if (m.deleted) return `${who}This message was deleted`;
+  if (m.text) return `${who}${m.text}`;
+  return `${who}📎 Attachment`;
+}
+
+export default function ChatWidget() {
+  const { profile } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const me = profile?.id;
+
+  const hidden = !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
+
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState('chats'); // 'chats' | 'people'
+  const [search, setSearch] = useState('');
+  const [usersMap, setUsersMap] = useState({});
+  const [convs, setConvs] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [active, setActive] = useState(null); // { type, id, convId, name }
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [profileUser, setProfileUser] = useState(null);
+  const endRef = useRef(null);
+  const inputRef = useRef(null);
+  const openThreadRef = useRef(null);
+
+  useEffect(() => {
+    if (hidden) return undefined;
+    const unsub = onValue(ref(db, 'mpw/users'), (snap) => setUsersMap(snap.val() || {}));
+    return () => unsub();
+  }, [hidden]);
+
+  const mergedUsers = useMemo(() => {
+    if (!me || !profile) return usersMap;
+    return { ...usersMap, [me]: { ...(usersMap[me] || {}), ...profile, id: me } };
+  }, [usersMap, me, profile]);
+
+  const loadConvs = () => chatApi.conversations().then((c) => setConvs(Array.isArray(c) ? c : [])).catch(() => {});
+  const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
+
+  useEffect(() => {
+    if (hidden) return undefined;
+    const refresh = () => { loadConvs(); loadGroups(); };
+    refresh();
+    const onChange = (msg) => {
+      const p = String(msg?.path || '');
+      if (p.includes('chat/conversations') || p.includes('chat/messages')) loadConvs();
+      if (p.includes('chat/groups')) { loadGroups(); loadConvs(); }
+    };
+    socket.on('data:change', onChange);
+    socket.on('connect', refresh);
+    return () => {
+      socket.off('data:change', onChange);
+      socket.off('connect', refresh);
+    };
+  }, [hidden]);
+
+  const loadMessages = async (convId) => {
+    const token = openThreadRef.current;
+    if (token?.convId !== convId) return;
+    try {
+      const rows = await chatApi.messages(convId);
+      if (openThreadRef.current !== token) return;
+      setMessages(Array.isArray(rows) ? rows : []);
+      chatApi.markRead(convId).then(loadConvs).catch(() => {});
+    } catch {
+      if (openThreadRef.current === token) setMessages([]);
+    }
+  };
+
+  useEffect(() => {
+    if (hidden || !open || !active) {
+      openThreadRef.current = null;
+      return undefined;
+    }
+    const { convId } = active;
+    openThreadRef.current = { convId };
+    setMessages([]);
+    setEditing(null);
+    setText('');
+    loadMessages(convId);
+    const onChange = (msg) => {
+      if (msg?.path === `mpw/chat/messages/${convId}`) loadMessages(convId);
+    };
+    socket.on('data:change', onChange);
+    return () => {
+      openThreadRef.current = null;
+      socket.off('data:change', onChange);
+    };
+  }, [hidden, open, active?.convId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const el = endRef.current;
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const unreadTotal = useMemo(() => convs.reduce((s, c) => s + (c.unread || 0), 0), [convs]);
+
+  const people = useMemo(
+    () => Object.entries(mergedUsers)
+      .map(([id, u]) => ({ ...u, id }))
+      .filter((u) => u.id !== me && u.role !== 'pending'),
+    [mergedUsers, me],
+  );
+
+  const q = search.trim().toLowerCase();
+  const nameOf = (c) => (c.isGroup ? (c.name || 'Group') : userLabel(mergedUsers[c.otherId]));
+  const shownConvs = convs
+    .filter((c) => c.lastMessage || c.isGroup)
+    .filter((c) => !q || nameOf(c).toLowerCase().includes(q) || previewOf(c, me, mergedUsers).toLowerCase().includes(q));
+  const shownPeople = people.filter((u) => !q || userLabel(u).toLowerCase().includes(q));
+
+  const openConv = (c) => setActive(
+    c.isGroup
+      ? { type: 'group', id: c.groupId, convId: c.convId, name: c.name }
+      : { type: 'dm', id: c.otherId, convId: c.convId, name: userLabel(mergedUsers[c.otherId]) },
+  );
+  const openDm = (u) => setActive({ type: 'dm', id: u.id, convId: dmId(me, u.id), name: userLabel(u) });
+
+  const openProfile = (userOrId) => {
+    if (!userOrId) return;
+    if (typeof userOrId === 'string') {
+      const u = mergedUsers[userOrId];
+      if (u) setProfileUser({ ...u, id: userOrId });
+    } else {
+      setProfileUser(userOrId);
+    }
+  };
+
+  const expandFullScreen = () => {
+    const convParam = active?.convId ? `?conv=${encodeURIComponent(active.convId)}` : '';
+    setOpen(false);
+    navigate(`/chat${convParam}`);
+  };
+
+  const startEdit = (m) => {
+    setEditing(m);
+    setText(m.text || '');
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const cancelEdit = () => {
+    setEditing(null);
+    setText('');
+  };
+
+  const submit = async () => {
+    const v = text.trim();
+    if (!v || !active || sending) return;
+    setSending(true);
+    try {
+      if (editing) {
+        const saved = await chatApi.editMessage(editing.id, v);
+        setMessages((prev) => prev.map((m) => (m.id === editing.id ? { ...m, text: saved?.text ?? v, editedAt: saved?.editedAt || Date.now() } : m)));
+        cancelEdit();
+        loadConvs();
+      } else {
+        const saved = await chatApi.send({ to: active.id, isGroup: active.type === 'group', text: v });
+        if (saved?.id) setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+        setText('');
+        loadConvs();
+      }
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not send message', 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (hidden) return null;
+
+  const activeGroup = active?.type === 'group' ? groups.find((g) => g.id === active.id) : null;
+
+  return (
+    <>
+      <div
+        className="no-print"
+        data-testid="chat-widget"
+        style={{
+          position: 'fixed',
+          right: 20,
+          bottom: 0,
+          zIndex: 900,
+          width: open ? 340 : 270,
+          maxWidth: 'calc(100vw - 24px)',
+          borderRadius: '10px 10px 0 0',
+          overflow: 'hidden',
+          boxShadow: '0 8px 30px rgba(0,0,0,0.22)',
+          border: '1px solid rgba(17,24,39,0.2)',
+          borderBottom: 'none',
+          background: 'var(--surface)',
+          display: 'flex',
+          flexDirection: 'column',
+          height: open ? 480 : 'auto',
+          maxHeight: 'calc(100vh - 80px)',
+        }}
+      >
+        {/* Dark header bar matching Freelancer-style side drawer */}
+        <div
+          onClick={() => { if (!open) setOpen(true); }}
+          style={{
+            background: '#111827',
+            color: '#fff',
+            padding: '10px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            cursor: open ? 'default' : 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          {open && active ? (
+            <>
+              <button
+                type="button"
+                onClick={() => { setActive(null); cancelEdit(); }}
+                aria-label="Back to chats"
+                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px 4px', fontSize: 15, lineHeight: 1 }}
+              >
+                ←
+              </button>
+              <ChatAvatar
+                src={active.type === 'group' ? activeGroup?.photo : mergedUsers[active.id]?.avatar}
+                name={active.name}
+                isGroup={active.type === 'group'}
+                size={24}
+                onClick={() => { if (active.type === 'dm') openProfile(active.id); }}
+              />
+              <span
+                style={{
+                  flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600,
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  cursor: active.type === 'dm' ? 'pointer' : 'default',
+                }}
+                onClick={() => { if (active.type === 'dm') openProfile(active.id); }}
+              >
+                {active.name}
+              </span>
+            </>
+          ) : (
+            <div
+              onClick={() => setOpen((v) => !v)}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, cursor: 'pointer' }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 600 }}>Messages</span>
+              {unreadTotal > 0 && (
+                <span style={{
+                  background: '#ec4899', color: '#fff', fontSize: 10.5, fontWeight: 700,
+                  borderRadius: 10, padding: '1px 7px', lineHeight: 1.4,
+                }}>
+                  {unreadTotal > 99 ? '99+' : unreadTotal}
+                </span>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); expandFullScreen(); }}
+            title="Open full screen chat"
+            aria-label="Open full screen chat"
+            data-testid="chat-widget-fullscreen"
+            style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
+          >
+            <Icon name="Maximize2" size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+            title={open ? 'Minimize chat' : 'Open chat'}
+            aria-label={open ? 'Minimize chat' : 'Open chat'}
+            style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
+          >
+            <Icon name={open ? 'ChevronDown' : 'ChevronUp'} size={16} />
+          </button>
+        </div>
+
+        {/* Drawer Body */}
+        {open && !active && (
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border)' }}>
+              <input
+                className="input"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ borderRadius: 20, padding: '6px 12px', fontSize: 13, margin: 0 }}
+              />
+              <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setTab('chats')}
+                  style={{
+                    borderRadius: 16,
+                    padding: '4px 12px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: '1px solid var(--border)',
+                    background: tab === 'chats' ? 'var(--surface2)' : 'transparent',
+                    color: 'var(--text)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <span>Chats</span>
+                  {unreadTotal > 0 && (
+                    <span style={{ background: '#ec4899', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '0 5px' }}>
+                      {unreadTotal > 99 ? '99+' : unreadTotal}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('people')}
+                  style={{
+                    borderRadius: 16,
+                    padding: '4px 12px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: '1px solid var(--border)',
+                    background: tab === 'people' ? 'var(--surface2)' : 'transparent',
+                    color: 'var(--text)',
+                  }}
+                >
+                  People
+                </button>
+              </div>
+            </div>
+
+            <div style={{ overflowY: 'auto', flex: 1 }}>
+              {tab === 'chats' ? (
+                shownConvs.length ? shownConvs.map((c) => {
+                  const other = !c.isGroup ? mergedUsers[c.otherId] : null;
+                  const grp = c.isGroup ? groups.find((g) => g.id === c.groupId) : null;
+                  const nm = nameOf(c);
+                  return (
+                    <div
+                      key={c.convId}
+                      onClick={() => openConv(c)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '9px 12px',
+                        borderBottom: '1px solid var(--border)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <ChatAvatar
+                        src={c.isGroup ? grp?.photo : other?.avatar}
+                        name={nm}
+                        isGroup={c.isGroup}
+                        size={38}
+                        onClick={!c.isGroup && c.otherId ? () => openProfile(c.otherId) : undefined}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
+                          <span style={{ fontSize: 13, fontWeight: c.unread > 0 ? 700 : 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {nm}
+                          </span>
+                          <span style={{ fontSize: 10.5, color: 'var(--text3)', flexShrink: 0 }}>{shortDate(c.lastAt)}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center', marginTop: 1 }}>
+                          <span style={{ fontSize: 12, color: c.unread > 0 ? 'var(--text2)' : 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {previewOf(c, me, mergedUsers)}
+                          </span>
+                          {c.unread > 0 && (
+                            <span style={{
+                              background: '#ec4899', color: '#fff', fontSize: 10, fontWeight: 700,
+                              minWidth: 18, textAlign: 'center', borderRadius: 9, padding: '1px 5px', flexShrink: 0,
+                            }}>
+                              {c.unread > 99 ? '99+' : c.unread}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }) : (
+                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)', fontSize: 12.5 }}>
+                    No conversations yet.
+                  </div>
+                )
+              ) : (
+                shownPeople.map((u) => (
+                  <div
+                    key={u.id}
+                    onClick={() => openDm(u)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '9px 12px',
+                      borderBottom: '1px solid var(--border)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ChatAvatar src={u.avatar} name={userLabel(u)} size={36} onClick={() => openProfile(u.id)} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {userLabel(u)}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text3)', textTransform: 'capitalize' }}>{u.customRole || u.role || ''}</div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Active thread view inside widget */}
+        {open && active && (
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {!messages.length && (
+                <div style={{ margin: 'auto', color: 'var(--text3)', fontSize: 12.5 }}>No messages yet. Say hello!</div>
+              )}
+              {messages.map((m) => {
+                const mine = m.from === me;
+                const sender = mergedUsers[m.from];
+                return (
+                  <div
+                    key={m.id}
+                    style={{
+                      alignSelf: mine ? 'flex-end' : 'flex-start',
+                      maxWidth: '86%',
+                      display: 'flex',
+                      flexDirection: mine ? 'row-reverse' : 'row',
+                      alignItems: 'flex-end',
+                      gap: 6,
+                    }}
+                  >
+                    <ChatAvatar src={sender?.avatar} name={userLabel(sender)} size={22} onClick={() => openProfile(m.from)} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{
+                        background: m.deleted ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
+                        border: m.deleted ? '1px dashed var(--border)' : 'none',
+                        color: m.deleted ? 'var(--text3)' : (mine ? '#fff' : 'var(--text)'),
+                        padding: '6px 10px',
+                        borderRadius: 12,
+                        fontSize: 12.5,
+                        lineHeight: 1.35,
+                        wordBreak: 'break-word',
+                        whiteSpace: 'pre-wrap',
+                        fontStyle: m.deleted ? 'italic' : 'normal',
+                      }}>
+                        {m.deleted ? 'This message was deleted' : (m.text || (m.media ? `📎 ${m.media.name || 'Attachment'}` : (m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : '')))}
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2, display: 'flex', gap: 6, justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'center' }}>
+                        <span>{hhmm(m.timestamp)}{m.editedAt && !m.deleted ? ' · edited' : ''}</span>
+                        {mine && !m.deleted && m.text && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(m)}
+                            title="Edit message"
+                            style={{ background: 'none', border: 'none', color: 'var(--blue)', fontSize: 10, cursor: 'pointer', padding: 0 }}
+                          >
+                            Edit
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div ref={endRef} />
+            </div>
+
+            {editing && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', background: 'var(--surface2)', borderTop: '1px solid var(--border)', fontSize: 11.5, color: 'var(--text2)' }}>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  ✏️ Editing: {String(editing.text || '').slice(0, 45)}
+                </span>
+                <button type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', padding: 0 }}>✕</button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 6, padding: 8, borderTop: '1px solid var(--border)', alignItems: 'center' }}>
+              <textarea
+                ref={inputRef}
+                className="input"
+                rows={1}
+                placeholder="Type a message…"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+                  if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
+                }}
+                style={{ flex: 1, resize: 'none', padding: '7px 10px', fontSize: 12.5, margin: 0 }}
+              />
+              <button type="button" className="btn btn-primary btn-xs" onClick={submit} disabled={sending || !text.trim()}>
+                {editing ? 'Save' : 'Send'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {profileUser && (
+        <UserProfileModal
+          user={profileUser}
+          isSelf={profileUser.id === me}
+          onClose={() => setProfileUser(null)}
+          onMessage={(u) => {
+            setProfileUser(null);
+            setOpen(true);
+            openDm(u);
+          }}
+        />
+      )}
+    </>
+  );
+}

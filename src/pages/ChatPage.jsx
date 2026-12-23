@@ -12,7 +12,7 @@ import Icon from '../components/common/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ref, onValue, db, socket } from '../services/realtime';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { inr } from '../components/common/DashboardCharts';
 import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
@@ -90,6 +90,9 @@ const S = {
   failed:       { en: 'Failed', hi: 'नहीं हुआ', hinglish: 'Fail hua', gu: 'નિષ્ફળ', mr: 'अयशस्वी', mwr: 'कोनी हुयो' },
   reply:        { en: 'Reply', hi: 'जवाब', hinglish: 'Reply', gu: 'જવાબ', mr: 'उत्तर', mwr: 'जवाब' },
   edit:         { en: 'Edit', hi: 'बदलें', hinglish: 'Edit', gu: 'સંપાદિત', mr: 'बदला', mwr: 'बदलो' },
+  save:         { en: 'Save', hi: 'सेव', hinglish: 'Save', gu: 'સાચવો', mr: 'जतन करा', mwr: 'सेव करो' },
+  fullScreen:   { en: 'Full screen', hi: 'फुल स्क्रीन', hinglish: 'Full screen' },
+  exitFullScreen: { en: 'Exit full screen', hi: 'फुल स्क्रीन बंद', hinglish: 'Exit full screen' },
   del:          { en: 'Delete', hi: 'हटाएँ', hinglish: 'Delete', gu: 'કાઢી નાખો', mr: 'हटवा', mwr: 'हटावो' },
   deleted:      { en: 'This message was deleted', hi: 'यह मैसेज हटा दिया गया', hinglish: 'Yeh message delete ho gaya', gu: 'આ સંદેશ કાઢી નાખ્યો', mr: 'हा संदेश हटवला', mwr: 'यो मैसेज हटा दियो' },
   edited:       { en: 'edited', hi: 'बदला गया', hinglish: 'edited', gu: 'સંપાદિત', mr: 'संपादित', mwr: 'बदल्यो' },
@@ -122,8 +125,152 @@ function previewOf(conv, me, usersMap, t) {
   return `${who}📎`;
 }
 
+/**
+ * Reusable circular avatar for chat users and groups.
+ * Shows the uploaded profile picture (`user.avatar` / `group.photo`) and falls
+ * back to an initial letter or group icon if missing or broken.
+ */
+export function ChatAvatar({ src, name, isGroup = false, size = 38, onClick, title }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
+  const showImg = !!src && !failed;
+  const label = String(name || '?').trim();
+  const initial = isGroup ? '👥' : (label[0] || '?').toUpperCase();
+  const clickable = typeof onClick === 'function';
+  const style = {
+    width: size,
+    height: size,
+    borderRadius: '50%',
+    background: 'var(--blue, #C05621)',
+    color: '#fff',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: isGroup ? Math.round(size * 0.44) : Math.round(size * 0.42),
+    fontWeight: 600,
+    flexShrink: 0,
+    overflow: 'hidden',
+    padding: 0,
+    border: '1px solid rgba(0,0,0,0.06)',
+    cursor: clickable ? 'pointer' : 'inherit',
+  };
+  const content = showImg ? (
+    <img
+      src={src}
+      alt={label}
+      onError={() => setFailed(true)}
+      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+    />
+  ) : initial;
+
+  if (clickable) {
+    return (
+      <span
+        role="button"
+        tabIndex={0}
+        data-testid="chat-avatar-btn"
+        title={title || `View ${label}'s profile`}
+        style={style}
+        onClick={(e) => { e.stopPropagation(); onClick(e); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick(e);
+          }
+        }}
+      >
+        {content}
+      </span>
+    );
+  }
+  return <span style={style}>{content}</span>;
+}
+
+export function UserProfileModal({ user, isSelf, onClose, onMessage }) {
+  if (!user) return null;
+  const name = userLabel(user);
+  const rows = [
+    ['Role', user.role],
+    ['Designation', user.customRole],
+    ['Department', user.department],
+    ['Employee ID', user.employeeId],
+    ['Email', user.email],
+    ['Phone', user.phone],
+  ].filter(([, v]) => v != null && String(v).trim() !== '');
+
+  return createPortal(
+    <div
+      data-testid="chat-profile-modal"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        background: 'rgba(0,0,0,.5)',
+        zIndex: 1200,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="card"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: 360,
+          padding: 20,
+          boxShadow: '0 20px 35px rgba(0,0,0,0.3)',
+        }}
+      >
+        <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
+          <b style={{ fontSize: 15 }}>User Profile</b>
+          <button type="button" className="btn btn-ghost btn-xs" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: 16 }}>
+          <ChatAvatar src={user.avatar} name={name} size={84} />
+          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10, color: 'var(--text)' }}>{name}</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {user.role && <span className="badge badge-blue" style={{ textTransform: 'capitalize' }}>{user.role}</span>}
+            {user.active === false && <span className="badge badge-red">Inactive</span>}
+          </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--border)' }}>
+          {rows.map(([label, val]) => (
+            <div
+              key={label}
+              style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}
+            >
+              <span style={{ color: 'var(--text3)' }}>{label}</span>
+              <span style={{ color: 'var(--text)', fontWeight: 500, textAlign: 'right', wordBreak: 'break-word' }}>{val}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex gap-2" style={{ marginTop: 16 }}>
+          {!isSelf && onMessage && (
+            <button type="button" className="btn btn-primary flex-1" onClick={() => onMessage(user)}>
+              Message
+            </button>
+          )}
+          <button type="button" className={`btn btn-ghost ${!isSelf && onMessage ? '' : 'flex-1'}`} onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export default function ChatPage() {
   const { profile } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const t = useT(S);
   const me = profile?.id;
   const isMgr = !!(profile && (['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager'].includes(profile.role)
@@ -140,6 +287,8 @@ export default function ChatPage() {
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [forwarding, setForwarding] = useState(null);
+  const [profileUser, setProfileUser] = useState(null);
+  const [fullScreen, setFullScreen] = useState(false);
   // What is pinned in the conversation on screen, and whether the strip
   // is expanded. Collapsed by default: a pinned list that takes half the
   // window is a list people close and stop using.
@@ -155,6 +304,23 @@ export default function ChatPage() {
     const u = onValue(ref(db, 'mpw/users'), (snap) => setUsersMap(snap.val() || {}));
     return () => u();
   }, []);
+
+  // Ensure the signed-in user's own updated avatar reflects immediately even
+  // before the realtime users list refreshes.
+  const mergedUsers = useMemo(() => {
+    if (!me || !profile) return usersMap;
+    return { ...usersMap, [me]: { ...(usersMap[me] || {}), ...profile, id: me } };
+  }, [usersMap, me, profile]);
+
+  const openProfile = (userOrId) => {
+    if (!userOrId) return;
+    if (typeof userOrId === 'string') {
+      const u = mergedUsers[userOrId];
+      if (u) setProfileUser({ ...u, id: userOrId });
+    } else {
+      setProfileUser(userOrId);
+    }
+  };
 
   const loadConvs = () => chatApi.conversations().then((c) => setConvs(Array.isArray(c) ? c : [])).catch(() => {});
   const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
@@ -279,6 +445,20 @@ export default function ChatPage() {
   const openDm = (u) => setActive({ type: 'dm', id: u.id, convId: dmId(me, u.id), name: userLabel(u) });
   const openGroup = (g) => setActive({ type: 'group', id: g.id, convId: g.id, name: g.name });
 
+  // Auto-open a conversation passed via ?conv=<convId> (e.g. expanding from the
+  // docked side chat widget into full-screen /chat).
+  const initialConv = searchParams.get('conv');
+  useEffect(() => {
+    if (!initialConv || !convs.length) return;
+    const hit = convs.find((c) => c.convId === initialConv);
+    if (hit) {
+      openConv(hit);
+      const next = new URLSearchParams(searchParams);
+      next.delete('conv');
+      setSearchParams(next, { replace: true });
+    }
+  }, [initialConv, convs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const openHit = (m) => {
     const c = convs.find((x) => x.convId === m.convId);
     if (c) { openConv(c); setSearch(''); }
@@ -288,9 +468,13 @@ export default function ChatPage() {
     if (!active) return;
     try {
       if (editing) {
-        await chatApi.editMessage(editing.id, text);
+        const saved = await chatApi.editMessage(editing.id, text);
         setEditing(null);
+        if (saved && saved.id) {
+          setMessages((prev) => prev.map((m) => (m.id === saved.id ? { ...m, text: saved.text ?? text, editedAt: saved.editedAt || Date.now() } : m)));
+        }
         loadMessages(active.convId);
+        loadConvs();
         return;
       }
       const saved = await chatApi.send({
@@ -362,7 +546,15 @@ export default function ChatPage() {
   }, [active, activeGroup, usersMap, me]);
 
   return (
-    <div>
+    <div style={fullScreen ? {
+      position: 'fixed',
+      inset: 0,
+      zIndex: 950,
+      background: 'var(--bg)',
+      padding: 16,
+      display: 'flex',
+      flexDirection: 'column',
+    } : undefined}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
           {t('title')}
@@ -370,13 +562,25 @@ export default function ChatPage() {
             <span className="badge badge-red" data-testid="chat-unread-total" style={{ marginLeft: 8 }}>{unreadTotal}</span>
           )}
         </h2>
-        <a className="btn btn-ghost btn-sm" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">
-          {t('whatsappWeb')}
-          <Icon name="ArrowUpRight" size={14} />
-        </a>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            data-testid="chat-fullscreen-toggle"
+            onClick={() => setFullScreen((v) => !v)}
+            title={fullScreen ? t('exitFullScreen') : t('fullScreen')}
+          >
+            <Icon name={fullScreen ? 'Minimize2' : 'Maximize2'} size={14} />
+            {fullScreen ? t('exitFullScreen') : t('fullScreen')}
+          </button>
+          <a className="btn btn-ghost btn-sm" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">
+            {t('whatsappWeb')}
+            <Icon name="ArrowUpRight" size={14} />
+          </a>
+        </div>
       </div>
 
-      <div className="chat-wrap" style={{ display: 'flex', gap: 12, height: 'calc(100vh - 160px)', minHeight: 420 }}>
+      <div className="chat-wrap" style={{ display: 'flex', gap: 12, height: fullScreen ? 'calc(100vh - 76px)' : 'calc(100vh - 160px)', minHeight: 420, flex: fullScreen ? 1 : undefined }}>
         {/* ── Conversations ── */}
         <div className="card" style={{ width: 320, flexShrink: 0, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} data-chat-list>
           <div style={{ padding: 12, borderBottom: '1px solid var(--border)' }}>
@@ -387,18 +591,24 @@ export default function ChatPage() {
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{t('chats')}</span>
               <button className="btn btn-ghost btn-xs" onClick={() => setShowNewGroup(true)}>{t('newGroup')}</button>
             </div>
-            {shownConvs.map((c) => (
-              <ConvRow
-                key={c.convId}
-                avatar={c.isGroup ? '👥' : (nameOf(c)[0] || '?').toUpperCase()}
-                name={nameOf(c)}
-                sub={previewOf(c, me, usersMap, t)}
-                time={c.lastAt ? hhmm(c.lastAt) : ''}
-                unread={c.unread}
-                active={active?.convId === c.convId}
-                onClick={() => openConv(c)}
-              />
-            ))}
+            {shownConvs.map((c) => {
+              const other = !c.isGroup ? mergedUsers[c.otherId] : null;
+              const grp = c.isGroup ? groups.find((g) => g.id === c.groupId) : null;
+              return (
+                <ConvRow
+                  key={c.convId}
+                  avatarSrc={c.isGroup ? grp?.photo : other?.avatar}
+                  isGroup={c.isGroup}
+                  name={nameOf(c)}
+                  sub={previewOf(c, me, mergedUsers, t)}
+                  time={c.lastAt ? hhmm(c.lastAt) : ''}
+                  unread={c.unread}
+                  active={active?.convId === c.convId}
+                  onAvatarClick={!c.isGroup && c.otherId ? () => openProfile(c.otherId) : undefined}
+                  onClick={() => openConv(c)}
+                />
+              );
+            })}
 
             {hits.length > 0 && (
               <>
@@ -406,7 +616,7 @@ export default function ChatPage() {
                 {hits.map((m) => (
                   <button key={m.id} data-testid="chat-hit" onClick={() => openHit(m)}
                     style={{ width: '100%', textAlign: 'left', padding: '8px 12px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: 12, color: 'var(--text2)' }}>{userLabel(usersMap[m.from])} · {hhmm(m.timestamp)}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text2)' }}>{userLabel(mergedUsers[m.from])} · {hhmm(m.timestamp)}</div>
                     <div style={{ fontSize: 13, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.text}</div>
                   </button>
                 ))}
@@ -417,7 +627,14 @@ export default function ChatPage() {
               <div style={{ padding: '10px 12px 4px', fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{t('people')}</div>
             )}
             {freshPeople.map((u) => (
-              <ConvRow key={u.id} avatar={(userLabel(u)[0] || '?').toUpperCase()} name={userLabel(u)} sub={u.role || ''} onClick={() => openDm(u)} />
+              <ConvRow
+                key={u.id}
+                avatarSrc={mergedUsers[u.id]?.avatar || u.avatar}
+                name={userLabel(u)}
+                sub={u.role || ''}
+                onAvatarClick={() => openProfile(u.id)}
+                onClick={() => openDm(u)}
+              />
             ))}
           </div>
         </div>
@@ -430,8 +647,21 @@ export default function ChatPage() {
             <>
               <div style={{ padding: 12, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button className="btn btn-ghost btn-xs chat-back" onClick={() => setActive(null)} style={{ display: 'none' }}>←</button>
-                <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
-                  {active.type === 'group' ? '👥 ' : ''}{active.name}
+                <ChatAvatar
+                  src={active.type === 'group' ? activeGroup?.photo : mergedUsers[active.id]?.avatar}
+                  name={active.name}
+                  isGroup={active.type === 'group'}
+                  size={34}
+                  onClick={() => {
+                    if (active.type === 'group') setShowGroupSettings(true);
+                    else openProfile(active.id);
+                  }}
+                />
+                <div
+                  style={{ fontWeight: 600, flex: 1, minWidth: 0, cursor: active.type === 'dm' ? 'pointer' : 'default' }}
+                  onClick={() => { if (active.type === 'dm') openProfile(active.id); }}
+                >
+                  {active.name}
                 </div>
                 <button type="button" className="btn btn-ghost btn-xs" data-testid="media-toggle"
                   onClick={() => setMediaOpen((p) => !p)} title="Files in this chat"
@@ -494,7 +724,7 @@ export default function ChatPage() {
                       m={m}
                       mine={m.from === me}
                       isGroup={active.type === 'group'}
-                      usersMap={usersMap}
+                      usersMap={mergedUsers}
                       me={me}
                       t={t}
                       onReply={() => setReplyTo(m)}
@@ -504,6 +734,7 @@ export default function ChatPage() {
                       onForward={() => setForwarding(m)}
                       onPin={() => pin(m)}
                       onMakeTask={() => setMakingTask(m)}
+                      onAvatarClick={() => openProfile(m.from)}
                       // So the second tick can mean "everyone", not "somebody".
                       members={activeGroup ? activeGroup.members : null}
                       canPin={canPin}
@@ -573,26 +804,35 @@ export default function ChatPage() {
           message={forwarding}
           convs={convs}
           groups={groups}
-          usersMap={usersMap}
+          usersMap={mergedUsers}
           me={me}
           onClose={() => setForwarding(null)}
           onDone={() => { setForwarding(null); loadConvs(); }}
+        />
+      )}
+
+      {profileUser && (
+        <UserProfileModal
+          user={profileUser}
+          isSelf={profileUser.id === me}
+          onClose={() => setProfileUser(null)}
+          onMessage={(u) => {
+            setProfileUser(null);
+            openDm(u);
+          }}
         />
       )}
     </div>
   );
 }
 
-function ConvRow({ avatar, name, sub, time, unread, active, onClick }) {
+function ConvRow({ avatarSrc, isGroup, name, sub, time, unread, active, onClick, onAvatarClick }) {
   return (
     <button onClick={onClick} className="chat-conv-row" data-testid="conv-row" style={{
       width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10,
       padding: '10px 12px', background: active ? 'var(--surface2)' : 'none', border: 'none', cursor: 'pointer',
     }}>
-      <span style={{
-        width: 38, height: 38, borderRadius: '50%', background: 'var(--blue, #C05621)', color: '#fff',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0,
-      }}>{avatar}</span>
+      <ChatAvatar src={avatarSrc} name={name} isGroup={isGroup} size={38} onClick={onAvatarClick} />
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
           <span style={{ fontSize: 14, fontWeight: unread > 0 ? 700 : 500, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
@@ -664,13 +904,14 @@ export function DocCard({ doc, mine }) {
   );
 }
 
-function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, onEdit, onDelete, onForward, onPin, onMakeTask, canPin }) {
+function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, onEdit, onDelete, onForward, onPin, onMakeTask, onAvatarClick, canPin }) {
   const [menu, setMenu] = useState(false);
   const isImg = m.media && typeof m.media === 'object' && String(m.media.type || '').startsWith('image');
   // A voice note is a kind of attachment, flagged rather than guessed
   // at from the mime type, which varies by browser.
   const isVoice = !!(m.media && typeof m.media === 'object' && m.media.voice);
-  const senderName = userLabel(usersMap[m.from]);
+  const sender = usersMap[m.from];
+  const senderName = userLabel(sender);
   /*
    * In a DM, one other person can read it, so "somebody has read this"
    * is the whole answer. In a group of nine it is not: turning both
@@ -696,14 +937,29 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
 
   return (
     <div
-      style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '78%', position: 'relative' }}
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '82%',
+        display: 'flex',
+        flexDirection: mine ? 'row-reverse' : 'row',
+        alignItems: 'flex-end',
+        gap: 6,
+        position: 'relative',
+      }}
       onMouseEnter={() => setMenu(true)}
       onMouseLeave={() => setMenu(false)}
       data-testid="chat-bubble"
     >
-      {isGroup && !mine && !m.deleted && (
-        <div style={{ fontSize: 10, color: 'var(--text3)', margin: '0 0 2px 8px' }}>{senderName}</div>
-      )}
+      <ChatAvatar
+        src={sender?.avatar}
+        name={senderName}
+        size={26}
+        onClick={onAvatarClick}
+      />
+      <div style={{ minWidth: 0, maxWidth: '100%', position: 'relative' }}>
+        {isGroup && !mine && !m.deleted && (
+          <div style={{ fontSize: 10, color: 'var(--text3)', margin: '0 0 2px 8px' }}>{senderName}</div>
+        )}
 
       {/* Said out loud, so a forwarded line is never mistaken for the
           forwarder's own words. */}
@@ -820,10 +1076,13 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
             <button className="btn btn-ghost btn-xs" data-testid="make-task-btn" onClick={onMakeTask}
               title="Make a task out of this">📌</button>
           )}
-          {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="edit-btn" onClick={onEdit}>✏️</button>}
-          {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="delete-btn" onClick={onDelete}>🗑</button>}
+          {m.from === me && m.text && (
+            <button className="btn btn-ghost btn-xs" data-testid="edit-btn" onClick={onEdit} title={t('edit')}>✏️</button>
+          )}
+          {m.from === me && <button className="btn btn-ghost btn-xs" data-testid="delete-btn" onClick={onDelete} title={t('del')}>🗑</button>}
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -831,14 +1090,18 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
 function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, usersMap, mentionables }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
   // Who has been named, by id. Held separately from the text because
   // the ids are what the server stores — see the send route for why it
   // refuses to parse "@ravi" itself when two people share a name.
   const [named, setNamed] = useState([]);
   const [picker, setPicker] = useState(false);
 
-  // Editing loads the message into the box; cancelling puts it back as it was.
-  useEffect(() => { setText(editing ? (editing.text || '') : ''); }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Editing loads the message into the box and focuses it; cancelling restores blank.
+  useEffect(() => {
+    setText(editing ? (editing.text || '') : '');
+    if (editing) setTimeout(() => inputRef.current?.focus(), 0);
+  }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     const v = text.trim();
@@ -903,8 +1166,9 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
         <div data-testid="mention-picker" style={{ maxHeight: 160, overflowY: 'auto', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
           {mentionables.map((p) => (
             <button key={p.id} type="button" data-testid="mention-option" onClick={() => mention(p)}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>
-              @{userLabel(p)}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: '7px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>
+              <ChatAvatar src={p.avatar} name={userLabel(p)} size={22} />
+              <span>@{userLabel(p)}</span>
             </button>
           ))}
         </div>
@@ -912,9 +1176,9 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
 
       {(replyTo || editing) && (
         <div data-testid="composer-banner" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: 'var(--surface2)' }}>
-          <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--text2)' }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {editing ? (
-              <>✏️ {t('edit')}</>
+              <>✏️ {t('edit')}: <span>{String(editing.text || '').slice(0, 60)}</span></>
             ) : (
               <>↩ {t('reply')} · <b>{userLabel(usersMap[replyTo.from])}</b>: {String(replyTo.text || '📎').slice(0, 60)}</>
             )}
@@ -941,6 +1205,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           onDone={sendVoice}
         />
         <textarea
+          ref={inputRef}
           className="input"
           data-testid="chat-input"
           rows={Math.min(5, Math.max(1, text.split('\n').length))}
@@ -948,11 +1213,14 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           placeholder={`${t('typeMessage')} (Shift+Enter for new line)`}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+            if (e.key === 'Escape' && editing) { e.preventDefault(); onCancelEdit(); }
+          }}
           disabled={busy}
         />
         <button className="btn btn-primary btn-sm" data-testid="chat-send" onClick={submit} disabled={busy || !text.trim()}>
-          {t('send')}
+          {editing ? t('save') : t('send')}
         </button>
       </div>
     </div>

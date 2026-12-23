@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import ChatWidget from './ChatWidget';
 import JobAlertPopup from '../common/JobAlertPopup';
 import PaymentReminderPopup from '../common/PaymentReminderPopup';
 import { useAuth } from '../../context/AuthContext';
@@ -49,6 +50,7 @@ export default function AppLayout() {
       {/* The accountant's chase list. Silent unless a manager has switched
           it on, there is something to chase, and they have not seen it today. */}
       <PaymentReminderPopup />
+      <ChatWidget />
     </div>
   );
 }
