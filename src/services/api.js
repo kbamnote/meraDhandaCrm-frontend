@@ -403,6 +403,16 @@ export const uploadApi = {
   },
 };
 
+export const sopApi = {
+  list: () => api.get('/sop').then(r => r.data),
+  pdf: (id, lang) => api.get(`/sop/documents/${encodeURIComponent(id)}/${encodeURIComponent(lang)}`, { responseType: 'blob' }).then(r => r.data),
+  upload: (id, lang, file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.put(`/sop/documents/${encodeURIComponent(id)}/${encodeURIComponent(lang)}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data);
+  },
+};
+
 // Order workflow engine — job cards + 7-stage pipeline (FY job numbering server-side).
 export const ordersApi = {
   jobCategories:  ()     => api.get('/orders/job-categories').then(r => r.data),

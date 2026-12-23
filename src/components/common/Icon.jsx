@@ -201,6 +201,7 @@ const moduleIcons = {
   '/daily-tasks': ListChecks,
   '/communications': Inbox,
   '/projects': FolderOpen,
+  '/sop': BookOpen,
   '/job-cards': ClipboardList,
   '/accounting/parties': UsersRound,
   '/leads-crm': ContactRound,

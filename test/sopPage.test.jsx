@@ -1,0 +1,53 @@
+import { it, expect, vi, afterEach } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderScreen, STAFF } from './renderScreen';
+import SopPage from '../src/pages/SopPage';
+import { sopApi } from '../src/services/api';
+
+const documents = [
+  { id: 'MPW-SOP-016', title: 'Common Employee SOP v1.1', kind: 'common', variants: [
+    { languageCode: 'hinglish', language: 'Hinglish', pages: 5, fileName: 'common-hi.pdf', available: true },
+    { languageCode: 'mr', language: 'Marathi', pages: 5, fileName: 'common-mr.pdf', available: true },
+  ] },
+  { id: 'MPW-SOP-005', title: 'Graphic Designers', kind: 'role', variants: [
+    { languageCode: 'hinglish', language: 'Hinglish', pages: 7, fileName: 'design-hi.pdf', available: true },
+    { languageCode: 'mr', language: 'Marathi', pages: 7, fileName: 'design-mr.pdf', available: true },
+  ] },
+];
+
+afterEach(() => vi.restoreAllMocks());
+
+it('shows the assigned document and opens the selected language inside the CRM', async () => {
+  vi.spyOn(sopApi, 'list').mockResolvedValue({ documents, designation: 'Designer', department: 'Design' });
+  const pdf = vi.spyOn(sopApi, 'pdf').mockResolvedValue(new Blob(['PDF'], { type: 'application/pdf' }));
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:private-sop'), revokeObjectURL: vi.fn() }));
+  renderScreen(SopPage, { auth: STAFF });
+  await screen.findByText('Graphic Designers');
+  expect(screen.getByText('Common Employee SOP v1.1')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Import SOP folder' })).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'SOP language' }), { target: { value: 'mr' } });
+  fireEvent.click(within(screen.getByText('Graphic Designers').closest('article')).getByRole('button', { name: 'Open SOP' }));
+  await waitFor(() => expect(pdf).toHaveBeenCalledWith('MPW-SOP-005', 'mr'));
+  const viewer = await screen.findByTitle('Graphic Designers PDF');
+  expect(viewer.getAttribute('src')).toBe('blob:private-sop');
+  expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('download')).toBe('design-mr.pdf');
+  fireEvent.click(screen.getByRole('button', { name: 'Close SOP' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('imports the matching PDFs from the supplied folder and skips unrelated files', async () => {
+  const list = vi.spyOn(sopApi, 'list').mockResolvedValue({ documents: documents.map((doc) => ({ ...doc, canUpload: true })) });
+  const upload = vi.spyOn(sopApi, 'upload').mockResolvedValue({ available: true });
+  renderScreen(SopPage);
+  await screen.findByRole('button', { name: 'Import SOP folder' });
+  fireEvent.change(screen.getByLabelText('SOP folder'), { target: { files: [
+    new File(['pdf'], 'common-hi.pdf', { type: 'application/pdf' }),
+    new File(['pdf'], 'design-mr.pdf', { type: 'application/pdf' }),
+    new File(['index'], '00_IT_Upload_Index.csv', { type: 'text/csv' }),
+  ] } });
+  await screen.findByText('2 of 2 matched PDFs uploaded.');
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload).toHaveBeenCalledWith('MPW-SOP-016', 'hinglish', expect.any(File));
+  expect(upload).toHaveBeenCalledWith('MPW-SOP-005', 'mr', expect.any(File));
+  expect(list).toHaveBeenCalledTimes(2);
+});

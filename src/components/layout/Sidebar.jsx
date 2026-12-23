@@ -148,6 +148,7 @@ const SECTIONS = [
       { to: '/hold',          label: '⏸ Hold Jobs',          legacy: 'page-hold' },
       { to: '/daily-tasks',   label: '📌 Daily Tasks',        legacy: 'page-daily-tasks' },
       { to: '/projects',      label: 'Brands & Projects',     legacy: 'page-projects' },
+      { to: '/sop',           label: 'SOP / KRA / KPI',       legacy: 'page-sop' },
       // { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },
       { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
       { to: '/chat',          label: '💬 Chat',               legacy: 'page-chat' },
@@ -371,7 +372,7 @@ function Sidebar({ open, onClose }) {
 
   const canSee = useCallback((item) => {
     if (item.platform) return isPlatformAdmin;
-    if (item.to === '/company-email' && isSectionHidden(item.to, profile)) return false;
+    if (['/company-email', '/sop'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.
     const mod = MODULE_OF[item.to];
     if (mod && modules && modules[mod] === false) return false;
