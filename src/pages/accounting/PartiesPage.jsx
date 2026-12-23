@@ -777,7 +777,7 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
       const openBal = p && p.openingBalanceType === 'to_pay'
         ? -round2(p.openingBalance || 0)
         : round2((p && p.openingBalance) || 0);
-      const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'expense'];
+      const debitTypes = isClient ? ['invoice', 'cash', 'debit_note', 'payment_out'] : ['payment_out', 'expense'];
       const closing = data.transactions
         .filter((r) => r.docType !== 'quotation' && r.docType !== 'challan')
         .reduce((bal, r) => {
@@ -1835,7 +1835,7 @@ export function LedgerTab({ party, partyDetails, t, feed, openingBalance, partyL
     // is theirs and still ours to account for, so it RAISES what we owe. Sat
     // among the debits it cancelled against the bills instead, and this party
     // read lakhs "overpaid" against a real payable.
-    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note'] : ['payment_out', 'expense'];
+    const debitTypes = isClient ? ['invoice', 'cash', 'debit_note', 'payment_out'] : ['payment_out', 'expense'];
     const today = isoDate(new Date());
 
     // Fallback for older backends that don't yet send `invoiceTds`/`paymentTds`

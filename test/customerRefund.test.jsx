@@ -10,7 +10,7 @@
  * Summed rather than signed, the money counted twice.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
 
 const CLIENTS = { c1: { name: 'AVINASH', phone: '9000000001' } };
@@ -66,6 +66,18 @@ const open = async () => {
 };
 
 describe('a customer who was refunded in full', () => {
+  it('debits the refund and closes the financial ledger at zero', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Ledger \(Statement\)/ }));
+    const refund = await screen.findByRole('link', { name: 'Open Payment Out INV/PO/26-27/11' });
+    const cells = within(refund.closest('tr')).getAllByRole('cell');
+    expect(cells[5].textContent).toBe('-');
+    expect(cells[6].textContent).toContain('37,760');
+    expect(cells[8].textContent).toContain('₹0');
+    const closing = screen.getByText('Closing Balance').closest('tr');
+    expect(within(closing).getAllByRole('cell')[8].textContent).toContain('₹0');
+  });
+
   it('counts the receipt once, not once per direction', async () => {
     await open();
     // ₹37,760 came in. ₹75,520 never did.
