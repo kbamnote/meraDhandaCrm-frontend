@@ -10,15 +10,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
-import { chatApi } from '../../services/api';
+import { chatApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
 import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
-import { ChatAvatar, UserProfileModal } from '../../pages/ChatPage';
+import { CameraCaptureModal, ChatAvatar, UserProfileModal } from '../../pages/ChatPage';
 
+const MAX_CHAT_BATCH = 10;
 const dmId = (a, b) => [a, b].sort().join('_');
 const userLabel = (u) => (u?.name || u?.phone || u?.email || u?.id || 'User');
+const isImageMedia = (media) => (
+  String(media?.type || '').startsWith('image/')
+  || /\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(String(media?.url || media?.name || ''))
+);
 const hhmm = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
 const shortDate = (ts) => {
   if (!ts) return '';
@@ -55,10 +60,35 @@ export default function ChatWidget() {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(null);
   const [sending, setSending] = useState(false);
+  const [sendProgress, setSendProgress] = useState('');
+  const [pendingFiles, setPendingFiles] = useState([]); // [{ id, file, url, isImg }]
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [profileUser, setProfileUser] = useState(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const openThreadRef = useRef(null);
+  const pendingRef = useRef(pendingFiles);
+  pendingRef.current = pendingFiles;
+
+  useEffect(() => () => {
+    pendingRef.current.forEach((item) => { if (item.url) URL.revokeObjectURL(item.url); });
+  }, []);
+
+  const clearPending = () => {
+    setPendingFiles((prev) => {
+      prev.forEach((item) => { if (item.url) URL.revokeObjectURL(item.url); });
+      return [];
+    });
+  };
+
+  const removePending = (id) => {
+    setPendingFiles((prev) => {
+      const hit = prev.find((x) => x.id === id);
+      if (hit?.url) URL.revokeObjectURL(hit.url);
+      return prev.filter((x) => x.id !== id);
+    });
+  };
 
   useEffect(() => {
     if (hidden) return undefined;
@@ -114,6 +144,8 @@ export default function ChatWidget() {
     setMessages([]);
     setEditing(null);
     setText('');
+    clearPending();
+    setCameraOpen(false);
     loadMessages(convId);
     const onChange = (msg) => {
       if (msg?.path === `mpw/chat/messages/${convId}`) loadMessages(convId);
@@ -180,16 +212,90 @@ export default function ChatWidget() {
     setText('');
   };
 
+  const attach = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setPendingFiles((prev) => {
+      const room = MAX_CHAT_BATCH - prev.length;
+      if (room <= 0) {
+        showToast(`Maximum ${MAX_CHAT_BATCH} files at a time`, 'error');
+        return prev;
+      }
+      const added = files.slice(0, room).map((file) => {
+        const isImg = String(file.type || '').startsWith('image/');
+        return {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          file,
+          isImg,
+          url: isImg ? URL.createObjectURL(file) : '',
+        };
+      });
+      if (files.length > room) {
+        showToast(`Added first ${room} files (max ${MAX_CHAT_BATCH} at once)`, 'info');
+      }
+      return [...prev, ...added];
+    });
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const sendCameraFile = async (file) => {
+    if (!active) return;
+    const r = await uploadApi.upload(file);
+    const caption = text.trim();
+    const saved = await chatApi.send({
+      to: active.id,
+      isGroup: active.type === 'group',
+      text: caption || null,
+      media: { url: r.url, type: r.type || file.type, name: file.name, size: file.size },
+    });
+    if (saved?.id) setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+    if (caption) setText('');
+    loadConvs();
+  };
+
   const submit = async () => {
     const v = text.trim();
-    if (!v || !active || sending) return;
+    if ((!v && !pendingFiles.length) || !active || sending) return;
     setSending(true);
     try {
       if (editing) {
+        if (!v) return;
         const saved = await chatApi.editMessage(editing.id, v);
         setMessages((prev) => prev.map((m) => (m.id === editing.id ? { ...m, text: saved?.text ?? v, editedAt: saved?.editedAt || Date.now() } : m)));
         cancelEdit();
         loadConvs();
+      } else if (pendingFiles.length > 0) {
+        const batch = [...pendingFiles];
+        const total = batch.length;
+        const sentIds = new Set();
+        try {
+          for (let i = 0; i < total; i++) {
+            const item = batch[i];
+            setSendProgress(total > 1 ? `Sending ${i + 1}/${total}…` : 'Sending…');
+            const r = await uploadApi.upload(item.file);
+            const saved = await chatApi.send({
+              to: active.id,
+              isGroup: active.type === 'group',
+              text: i === 0 && v ? v : null,
+              media: { url: r.url, type: r.type || item.file.type, name: item.file.name, size: item.file.size },
+            });
+            if (saved?.id) setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+            sentIds.add(item.id);
+          }
+          clearPending();
+          setText('');
+          loadConvs();
+        } catch (err) {
+          if (sentIds.size > 0) {
+            setPendingFiles((prev) => {
+              prev.forEach((item) => { if (sentIds.has(item.id) && item.url) URL.revokeObjectURL(item.url); });
+              return prev.filter((item) => !sentIds.has(item.id));
+            });
+            loadConvs();
+          }
+          throw err;
+        }
       } else {
         const saved = await chatApi.send({ to: active.id, isGroup: active.type === 'group', text: v });
         if (saved?.id) setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
@@ -199,6 +305,7 @@ export default function ChatWidget() {
     } catch (e) {
       showToast(e?.response?.data?.error || 'Could not send message', 'error');
     } finally {
+      setSendProgress('');
       setSending(false);
     }
   };
@@ -472,20 +579,59 @@ export default function ChatWidget() {
                   >
                     <ChatAvatar src={sender?.avatar} name={userLabel(sender)} size={22} onClick={() => openProfile(m.from)} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{
-                        background: m.deleted ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
-                        border: m.deleted ? '1px dashed var(--border)' : 'none',
-                        color: m.deleted ? 'var(--text3)' : (mine ? '#fff' : 'var(--text)'),
-                        padding: '6px 10px',
-                        borderRadius: 12,
-                        fontSize: 12.5,
-                        lineHeight: 1.35,
-                        wordBreak: 'break-word',
-                        whiteSpace: 'pre-wrap',
-                        fontStyle: m.deleted ? 'italic' : 'normal',
-                      }}>
-                        {m.deleted ? 'This message was deleted' : (m.text || (m.media ? `📎 ${m.media.name || 'Attachment'}` : (m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : '')))}
-                      </div>
+                      {!m.deleted && m.media && isImageMedia(m.media) ? (
+                        <div>
+                          <a href={m.media.url} target="_blank" rel="noreferrer">
+                            <img
+                              src={m.media.url}
+                              alt={m.media.name || 'image'}
+                              style={{
+                                maxWidth: 200,
+                                maxHeight: 200,
+                                width: 'auto',
+                                height: 'auto',
+                                objectFit: 'contain',
+                                borderRadius: 10,
+                                display: 'block',
+                              }}
+                            />
+                          </a>
+                          {m.text && (
+                            <div style={{
+                              marginTop: 4,
+                              background: mine ? 'var(--blue, #C05621)' : 'var(--surface2)',
+                              color: mine ? '#fff' : 'var(--text)',
+                              padding: '5px 9px',
+                              borderRadius: 10,
+                              fontSize: 12.5,
+                              lineHeight: 1.35,
+                              wordBreak: 'break-word',
+                              whiteSpace: 'pre-wrap',
+                            }}>
+                              {m.text}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{
+                          background: m.deleted ? 'transparent' : (mine ? 'var(--blue, #C05621)' : 'var(--surface2)'),
+                          border: m.deleted ? '1px dashed var(--border)' : 'none',
+                          color: m.deleted ? 'var(--text3)' : (mine ? '#fff' : 'var(--text)'),
+                          padding: '6px 10px',
+                          borderRadius: 12,
+                          fontSize: 12.5,
+                          lineHeight: 1.35,
+                          wordBreak: 'break-word',
+                          whiteSpace: 'pre-wrap',
+                          fontStyle: m.deleted ? 'italic' : 'normal',
+                        }}>
+                          {m.deleted ? 'This message was deleted' : (m.text || (m.media ? (
+                            <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
+                              📎 {m.media.name || 'Attachment'}
+                            </a>
+                          ) : (m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : '')))}
+                        </div>
+                      )}
                       <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2, display: 'flex', gap: 6, justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'center' }}>
                         <span>{hhmm(m.timestamp)}{m.editedAt && !m.deleted ? ' · edited' : ''}</span>
                         {mine && !m.deleted && m.text && (
@@ -515,27 +661,156 @@ export default function ChatWidget() {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: 6, padding: 8, borderTop: '1px solid var(--border)', alignItems: 'center' }}>
+            {pendingFiles.length > 0 && !editing && (
+              <div
+                data-testid="chat-widget-attachment-preview"
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  padding: '6px 8px',
+                  borderTop: '1px solid var(--border)',
+                  background: 'var(--surface2)',
+                  overflowX: 'auto',
+                  alignItems: 'center',
+                }}
+              >
+                {pendingFiles.map((item) => (
+                  <div
+                    key={item.id}
+                    title={item.file.name}
+                    style={{
+                      position: 'relative',
+                      flexShrink: 0,
+                      width: item.isImg ? 48 : 'auto',
+                      height: 48,
+                      maxWidth: item.isImg ? 48 : 120,
+                      borderRadius: 6,
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: item.isImg ? 0 : '0 8px',
+                    }}
+                  >
+                    {item.isImg ? (
+                      <img src={item.url} alt={item.file.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    ) : (
+                      <span style={{ fontSize: 10.5, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        📄 {item.file.name}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.file.name}`}
+                      onClick={() => removePending(item.id)}
+                      disabled={sending}
+                      style={{
+                        position: 'absolute',
+                        top: 1,
+                        right: 1,
+                        width: 15,
+                        height: 15,
+                        borderRadius: '50%',
+                        border: 'none',
+                        background: 'rgba(0,0,0,0.65)',
+                        color: '#fff',
+                        fontSize: 9,
+                        cursor: 'pointer',
+                        lineHeight: 1,
+                        padding: 0,
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                {pendingFiles.length < MAX_CHAT_BATCH && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    style={{ height: 48, flexShrink: 0, border: '1px dashed var(--border)', padding: '0 8px', fontSize: 11 }}
+                    disabled={sending}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    + Add
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 4, padding: 8, borderTop: '1px solid var(--border)', alignItems: 'center' }}>
+              {!editing && (
+                <>
+                  <label
+                    className="btn btn-ghost btn-xs"
+                    style={{ margin: 0, cursor: 'pointer', padding: '5px 6px' }}
+                    title="Attach images or files (multiple allowed)"
+                  >
+                    📎
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      data-testid="chat-widget-file-input"
+                      style={{ display: 'none' }}
+                      onChange={attach}
+                      disabled={sending}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    data-testid="chat-widget-camera-btn"
+                    style={{ margin: 0, padding: '5px 6px' }}
+                    title="Take photo with camera"
+                    disabled={sending}
+                    onClick={() => setCameraOpen(true)}
+                  >
+                    📷
+                  </button>
+                </>
+              )}
               <textarea
                 ref={inputRef}
                 className="input"
                 rows={1}
-                placeholder="Type a message…"
+                placeholder={pendingFiles.length ? 'Add a caption…' : 'Type a message…'}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
                   if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); }
                 }}
+                disabled={sending}
                 style={{ flex: 1, resize: 'none', padding: '7px 10px', fontSize: 12.5, margin: 0 }}
               />
-              <button type="button" className="btn btn-primary btn-xs" onClick={submit} disabled={sending || !text.trim()}>
-                {editing ? 'Save' : 'Send'}
+              <button
+                type="button"
+                className="btn btn-primary btn-xs"
+                onClick={submit}
+                disabled={sending || (!text.trim() && !pendingFiles.length)}
+              >
+                {sendProgress
+                  ? sendProgress
+                  : editing
+                    ? 'Save'
+                    : pendingFiles.length > 1
+                      ? `Send (${pendingFiles.length})`
+                      : 'Send'}
               </button>
             </div>
           </div>
         )}
       </div>
+
+      {cameraOpen && (
+        <CameraCaptureModal
+          onCapture={sendCameraFile}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
 
       {profileUser && (
         <UserProfileModal

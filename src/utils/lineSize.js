@@ -19,13 +19,17 @@ export const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
  * each multiply out in their own unit, which is the one shown beside the
  * figure. Converting would quietly restate a size the customer agreed to.
  *
- * Both sides must be known — one of them alone is a measurement, not an area.
+ * Both sides must be known to derive the area — one of them alone is a
+ * measurement, not an area. When neither side pair is complete, a manually
+ * entered `area` (total area for the line) is respected as-is.
  */
 export const lineArea = (it) => {
   const l = Math.max(0, Number(it && it.length) || 0);
   const w = Math.max(0, Number(it && it.width) || 0);
   const q = Math.max(0, Number(it && it.qty) || 0);
-  return l > 0 && w > 0 ? round2(l * w * q) : 0;
+  if (l > 0 && w > 0) return round2(l * w * q);
+  const manual = Math.max(0, Number(it && it.area) || 0);
+  return manual > 0 ? round2(manual) : 0;
 };
 
 /**

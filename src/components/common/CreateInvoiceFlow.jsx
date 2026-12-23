@@ -103,7 +103,7 @@ const blankItem = () => ({
   // `rateOn` decides whether the price is per piece or per unit of area;
   // 'qty' is the default, so a line that carries no size prices as it always
   // did and nothing on an older bill moves.
-  jobCategory: '', length: '', width: '', weight: '', rateOn: 'qty',
+  jobCategory: '', length: '', width: '', area: '', weight: '', rateOn: 'qty',
 });
 
 // The size rule lives in one place — the job card and the purchase bill
@@ -142,6 +142,7 @@ export function jobItemToLine(it) {
     jobCategory: str(it && it.jobCategory),
     length: str(it && it.length),
     width: str(it && it.width),
+    area: !(Number(it && it.length) > 0 && Number(it && it.width) > 0) && Number(it && it.area) > 0 ? String(it.area) : '',
     weight: str(it && it.weight),
     rateOn: it && it.rateOn === 'area' ? 'area' : 'qty',
     // A rate agreed at the counter is the rate billed. Blank means none was
@@ -575,10 +576,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         })) : [],
         qty: it.qty != null ? String(it.qty) : '',
         rate: it.rate != null ? String(it.rate) : '',
-        // Area is derived, so it is not carried back — only what was typed.
+        // Area is derived when both Length and Width are present; only a
+        // manually entered area (without L × W) is carried back directly.
         jobCategory: it.jobCategory || '',
         length: it.length != null ? String(it.length) : '',
         width: it.width != null ? String(it.width) : '',
+        area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0 ? String(it.area) : '',
         weight: it.weight != null ? String(it.weight) : '',
         rateOn: it.rateOn === 'area' ? 'area' : 'qty',
         // Only a line that was saved with its OWN rate keeps one; on an invoice
@@ -695,6 +698,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
             jobCategory: it.jobCategory || '',
             length: it.length || '',
             width: it.width || '',
+            area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0 ? String(it.area) : '',
             weight: it.weight || '',
             rateOn: it.rateOn || 'qty',
             condition: 'good',
@@ -807,7 +811,25 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
 
   // Manually re-typing the name detaches the line from the catalog (free-text),
   // so stock won't be deducted for a name the user changed after picking.
-  const setItem = (i, k, v) => setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, [k]: v, ...(k === 'name' ? { itemId: null } : {}) } : it)));
+  const setItem = (i, k, v) => setItems((arr) => arr.map((it, idx) => {
+    if (idx !== i) return it;
+    const next = { ...it, [k]: v, ...(k === 'name' ? { itemId: null } : {}) };
+    if (k === 'area') {
+      // Typing Area directly overrides L × W so derived math won't overwrite it,
+      // and switches the rate basis to Area automatically when positive.
+      const areaVal = Number(v) || 0;
+      if (Number(it.length) > 0 && Number(it.width) > 0) {
+        next.length = '';
+        next.width = '';
+      }
+      if (v !== '' && areaVal > 0) next.rateOn = 'area';
+      else if (areaVal <= 0) next.rateOn = 'qty';
+    } else if ((k === 'length' || k === 'width') && Number(next.length) > 0 && Number(next.width) > 0) {
+      // Once both L and W are filled, Area is derived from L × W × Qty again.
+      next.area = '';
+    }
+    return next;
+  }));
 
   // Extra fields on ONE line — Transport, Installation, a site or a
   // reference. They print under the item name, before the HSN column.
@@ -1120,13 +1142,14 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           ...(Number(it.discountValue) > 0
             ? { discountType: it.discountType === 'amount' ? 'amount' : 'percent', discountValue: Number(it.discountValue) }
             : {}),
-          // The job itself. The server derives the area from these and prices
-          // the line on whichever basis rateOn names.
+          // The job itself. The server derives the area from L × W × Qty when
+          // both sides are present, or trusts the manually entered `area`.
           jobCategory: (it.jobCategory || '').trim() || null,
           length: Number(it.length) > 0 ? Number(it.length) : null,
           width: Number(it.width) > 0 ? Number(it.width) : null,
+          area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0 ? Number(it.area) : null,
           weight: Number(it.weight) > 0 ? Number(it.weight) : null,
-          rateOn: it.rateOn === 'area' ? 'area' : 'qty',
+          rateOn: it.rateOn === 'area' && lineArea(it) > 0 ? 'area' : 'qty',
         })),
       };
       if (isReturnOrCredit) {
@@ -1533,7 +1556,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 <col style={{ width: 52 }} />
                 <col style={{ width: 52 }} />
                 <col style={{ width: 55 }} />
-                <col style={{ width: 58 }} />
+                <col style={{ width: 72 }} />
                 <col style={{ width: 70 }} />
                 <col style={{ width: 83 }} />
                 <col style={{ width: 75 }} />
@@ -1694,10 +1717,29 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                   <td>
                     <input className="input input-num" placeholder="Qty" type="number" value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                   </td>
-                  {/* DERIVED, never typed — so the figure on the bill cannot
-                      disagree with the three numbers it came from. */}
-                  <td className="lt-r" data-testid="line-area" style={{ paddingTop: 10, fontSize: 12.5 }}>
-                    {lineArea(it) > 0 ? lineArea(it) : <span className="lt-muted">—</span>}
+                  {/* Derived from Length × Width × Qty when both sides are
+                      known; directly editable when you know the total area
+                      without Length and Width. */}
+                  <td>
+                    <input
+                      className="input input-num"
+                      data-testid="line-area"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="Area"
+                      title={
+                        Number(it.length) > 0 && Number(it.width) > 0
+                          ? 'Auto-calculated from Length × Width × Qty — edit to override manually'
+                          : 'Enter total area directly if Length and Width are not known'
+                      }
+                      value={
+                        Number(it.length) > 0 && Number(it.width) > 0
+                          ? String(lineArea(it))
+                          : (it.area ?? '')
+                      }
+                      onChange={(e) => setItem(i, 'area', e.target.value)}
+                    />
                   </td>
                   <td>
                     <UnitSelect testId="line-unit" value={it.unit} onChange={(v) => setItem(i, 'unit', v)} />

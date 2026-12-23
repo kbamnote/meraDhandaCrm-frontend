@@ -1007,13 +1007,29 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
         ) : isVoice ? (
           <VoiceBubble media={m.media} mine={mine} />
         ) : isImg ? (
-          <a href={m.media.url} target="_blank" rel="noreferrer">
-            <img src={m.media.url} alt={m.media.name || 'image'}
-              style={{
-                maxWidth: 240, maxHeight: 280, width: 'auto', height: 'auto',
-                objectFit: 'contain', borderRadius: 12, display: 'block',
-              }} />
-          </a>
+          <div>
+            <a href={m.media.url} target="_blank" rel="noreferrer">
+              <img src={m.media.url} alt={m.media.name || 'image'}
+                style={{
+                  maxWidth: 240, maxHeight: 280, width: 'auto', height: 'auto',
+                  objectFit: 'contain', borderRadius: 12, display: 'block',
+                }} />
+            </a>
+            {m.text && (
+              <div style={{
+                marginTop: 4,
+                padding: '6px 10px',
+                borderRadius: 10,
+                background: mine ? 'var(--blue, #C05621)' : 'var(--surface2)',
+                color: mine ? '#fff' : 'var(--text)',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                fontSize: 13,
+              }}>
+                {m.text}
+              </div>
+            )}
+          </div>
         ) : m.media ? (
           <a
             href={m.media.url} rel="noreferrer" data-testid="media-link"
@@ -1098,10 +1114,214 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
   );
 }
 
+const MAX_CHAT_BATCH = 10;
+
+/**
+ * Live camera capture modal for Chat (works on desktop webcams & mobile).
+ * Falls back cleanly to the native camera file picker (`capture="environment"`)
+ * when `getUserMedia` is unavailable or permission is denied.
+ */
+export function CameraCaptureModal({ onCapture, onClose }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fallbackRef = useRef(null);
+  const [facing, setFacing] = useState('environment');
+  const [error, setError] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [capturedFile, setCapturedFile] = useState(null);
+  const [sending, setSending] = useState(false);
+
+  const stopStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const startCamera = async () => {
+      stopStream();
+      setError('');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setError('Live camera is not available in this browser.');
+        return;
+      }
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing } },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        if (!active) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (err) {
+        if (!active) return;
+        setError(err?.name === 'NotAllowedError'
+          ? 'Camera permission was denied. Allow camera access or use the button below.'
+          : 'Could not open the camera. You can still pick or capture a photo below.');
+      }
+    };
+    if (!capturedFile) startCamera();
+    return () => {
+      active = false;
+      stopStream();
+    };
+  }, [facing, capturedFile]);
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const snapPhoto = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      stopStream();
+      const file = new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      const url = URL.createObjectURL(blob);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(url);
+      setCapturedFile(file);
+    }, 'image/jpeg', 0.9);
+  };
+
+  const retake = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl('');
+    setCapturedFile(null);
+  };
+
+  const handleFallbackFile = (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    stopStream();
+    const url = URL.createObjectURL(file);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(url);
+    setCapturedFile(file);
+  };
+
+  const sendPhoto = async () => {
+    if (!capturedFile || sending) return;
+    setSending(true);
+    try {
+      await onCapture(capturedFile);
+      onClose();
+    } catch (err) {
+      showToast(err?.response?.data?.error || 'Could not send photo', 'error');
+      setSending(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      data-testid="chat-camera-modal"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        background: 'rgba(0,0,0,.7)',
+        zIndex: 1250,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={(e) => { if (!sending && e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, padding: 16 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+          <b style={{ fontSize: 15 }}>📷 Take Photo</b>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} disabled={sending}>✕</button>
+        </div>
+
+        <input
+          ref={fallbackRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          style={{ display: 'none' }}
+          onChange={handleFallbackFile}
+        />
+
+        {capturedFile ? (
+          <div>
+            <div style={{ background: '#000', borderRadius: 10, overflow: 'hidden', textAlign: 'center' }}>
+              <img src={previewUrl} alt="Captured preview" style={{ maxWidth: '100%', maxHeight: 360, objectFit: 'contain', display: 'block', margin: '0 auto' }} />
+            </div>
+            <div className="flex gap-2" style={{ marginTop: 12 }}>
+              <button type="button" className="btn btn-ghost flex-1" onClick={retake} disabled={sending}>Retake</button>
+              <button type="button" className="btn btn-primary flex-1" onClick={sendPhoto} disabled={sending}>
+                {sending ? 'Sending…' : 'Send Photo'}
+              </button>
+            </div>
+          </div>
+        ) : error ? (
+          <div style={{ textAlign: 'center', padding: '18px 8px' }}>
+            <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 12 }}>{error}</div>
+            <div className="flex gap-2 justify-center">
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => fallbackRef.current?.click()}>
+                📷 Open Camera / Pick Photo
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div style={{ background: '#000', borderRadius: 10, overflow: 'hidden', position: 'relative' }}>
+              <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 360, objectFit: 'cover', display: 'block' }} />
+            </div>
+            <div className="flex gap-2" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
+                title="Switch camera"
+              >
+                🔄 Flip
+              </button>
+              <button type="button" className="btn btn-primary flex-1" onClick={snapPhoto} data-testid="camera-capture-btn">
+                📸 Capture
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => fallbackRef.current?.click()}>
+                Upload
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, usersMap, mentionables }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]); // [{ id, file, url, isImg }]
+  const [sendProgress, setSendProgress] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   // Who has been named, by id. Held separately from the text because
   // the ids are what the server stores — see the send route for why it
   // refuses to parse "@ravi" itself when two people share a name.
@@ -1111,24 +1331,70 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
   // Editing loads the message into the box and focuses it; cancelling restores blank.
   useEffect(() => {
     setText(editing ? (editing.text || '') : '');
-    if (editing) setTimeout(() => inputRef.current?.focus(), 0);
+    if (editing) {
+      setTimeout(() => inputRef.current?.focus(), 0);
+    }
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clean up object URLs on unmount.
+  const pendingRef = useRef(pendingFiles);
+  pendingRef.current = pendingFiles;
+  useEffect(() => () => {
+    pendingRef.current.forEach((item) => { if (item.url) URL.revokeObjectURL(item.url); });
+  }, []);
+
+  const clearPending = () => {
+    setPendingFiles((prev) => {
+      prev.forEach((item) => { if (item.url) URL.revokeObjectURL(item.url); });
+      return [];
+    });
+  };
+
+  const removePending = (id) => {
+    setPendingFiles((prev) => {
+      const hit = prev.find((x) => x.id === id);
+      if (hit?.url) URL.revokeObjectURL(hit.url);
+      return prev.filter((x) => x.id !== id);
+    });
+  };
 
   const submit = async () => {
     const v = text.trim();
-    if (!v) return;
+    if (!v && !pendingFiles.length) return;
     setBusy(true);
-    // Only people still written into the line count. Naming somebody and
-    // then deleting their name should not ping them.
-    const stillThere = named.filter((u) => {
-      const who = mentionables.find((p) => p.id === u);
-      return who && v.includes(`@${userLabel(who)}`);
-    });
-    await onSend(v, null, stillThere);
-    setText('');
-    setNamed([]);
-    setPicker(false);
-    setBusy(false);
+    try {
+      // Only people still written into the line count. Naming somebody and
+      // then deleting their name should not ping them.
+      const stillThere = named.filter((u) => {
+        const who = mentionables.find((p) => p.id === u);
+        return who && v.includes(`@${userLabel(who)}`);
+      });
+
+      if (pendingFiles.length > 0 && !editing) {
+        const total = pendingFiles.length;
+        for (let i = 0; i < total; i++) {
+          const item = pendingFiles[i];
+          setSendProgress(total > 1 ? `Sending ${i + 1}/${total}…` : 'Sending…');
+          const r = await uploadApi.upload(item.file);
+          await onSend(
+            i === 0 && v ? v : null,
+            { url: r.url, type: r.type || item.file.type, name: item.file.name, size: item.file.size },
+            i === 0 ? stillThere : undefined,
+          );
+        }
+        clearPending();
+      } else {
+        await onSend(v, null, stillThere);
+      }
+      setText('');
+      setNamed([]);
+      setPicker(false);
+    } catch (err) {
+      showToast(err?.response?.data?.error || t('failed'), 'error');
+    } finally {
+      setSendProgress('');
+      setBusy(false);
+    }
   };
 
   const mention = (p) => {
@@ -1156,17 +1422,36 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
     } finally { setBusy(false); }
   };
 
-  const attach = async (e) => {
-    const f = e.target.files && e.target.files[0];
+  const sendCameraFile = async (file) => {
+    const r = await uploadApi.upload(file);
+    await onSend(text.trim() || null, {
+      url: r.url, type: r.type || file.type, name: file.name, size: file.size,
+    });
+    if (text.trim()) setText('');
+  };
+
+  const attach = (e) => {
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!f) return;
-    setBusy(true);
-    try {
-      const r = await uploadApi.upload(f);
-      await onSend(null, { url: r.url, type: f.type, name: f.name, size: f.size });
-    } catch (err) {
-      showToast(err.response?.data?.error || t('failed'), 'error');
-    } finally { setBusy(false); }
+    if (!files.length) return;
+    setPendingFiles((prev) => {
+      const room = MAX_CHAT_BATCH - prev.length;
+      if (room <= 0) {
+        showToast(`Maximum ${MAX_CHAT_BATCH} files at a time`, 'error');
+        return prev;
+      }
+      const added = files.slice(0, room).map((file) => ({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        isImg: String(file.type || '').startsWith('image/'),
+        url: String(file.type || '').startsWith('image/') ? URL.createObjectURL(file) : '',
+      }));
+      if (files.length > room) {
+        showToast(`Added first ${room} files (max ${MAX_CHAT_BATCH} at once)`, 'info');
+      }
+      return [...prev, ...added];
+    });
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   return (
@@ -1197,11 +1482,113 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           <button className="btn btn-ghost btn-xs" onClick={editing ? onCancelEdit : onCancelReply}>✕</button>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, padding: 10, alignItems: 'center' }}>
-        <label className="btn btn-ghost btn-sm" style={{ margin: 0, cursor: 'pointer' }} title="Attach">
+
+      {/* Staged multiple images / files preview strip */}
+      {pendingFiles.length > 0 && (
+        <div
+          data-testid="chat-attachment-preview"
+          style={{
+            display: 'flex',
+            gap: 8,
+            padding: '8px 10px',
+            borderBottom: '1px solid var(--border)',
+            background: 'var(--surface2)',
+            overflowX: 'auto',
+            alignItems: 'center',
+          }}
+        >
+          {pendingFiles.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                position: 'relative',
+                flexShrink: 0,
+                width: item.isImg ? 64 : 'auto',
+                height: 64,
+                maxWidth: item.isImg ? 64 : 150,
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: item.isImg ? 0 : '0 10px',
+              }}
+              title={item.file.name}
+            >
+              {item.isImg ? (
+                <img src={item.url} alt={item.file.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ) : (
+                <span style={{ fontSize: 11.5, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  📄 {item.file.name}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label={`Remove ${item.file.name}`}
+                onClick={() => removePending(item.id)}
+                disabled={busy}
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  right: 2,
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'rgba(0,0,0,0.65)',
+                  color: '#fff',
+                  fontSize: 10,
+                  cursor: 'pointer',
+                  lineHeight: 1,
+                  padding: 0,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          {pendingFiles.length < MAX_CHAT_BATCH && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              style={{ height: 64, flexShrink: 0, border: '1px dashed var(--border)', padding: '0 12px' }}
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              + Add
+            </button>
+          )}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 6, padding: 10, alignItems: 'center' }}>
+        <label className="btn btn-ghost btn-sm" style={{ margin: 0, cursor: 'pointer' }} title="Attach images or files (multiple allowed)">
           📎
-          <input type="file" style={{ display: 'none' }} onChange={attach} disabled={busy} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            data-testid="chat-file-input"
+            style={{ display: 'none' }}
+            onChange={attach}
+            disabled={busy || !!editing}
+          />
         </label>
+        {!editing && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            data-testid="chat-camera-btn"
+            style={{ margin: 0 }}
+            title="Take photo with camera"
+            disabled={busy}
+            onClick={() => setCameraOpen(true)}
+          >
+            📷
+          </button>
+        )}
         {mentionables.length > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" data-testid="mention-btn"
             onClick={() => setPicker((p) => !p)} title="Mention someone" disabled={busy}>@</button>
@@ -1221,7 +1608,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           data-testid="chat-input"
           rows={Math.min(5, Math.max(1, text.split('\n').length))}
           style={{ flex: 1, resize: 'none', lineHeight: 1.4, paddingTop: 8, paddingBottom: 8, overflowY: 'auto' }}
-          placeholder={`${t('typeMessage')} (Shift+Enter for new line)`}
+          placeholder={pendingFiles.length ? 'Add a caption (optional)…' : `${t('typeMessage')} (Shift+Enter for new line)`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -1230,10 +1617,28 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           }}
           disabled={busy}
         />
-        <button className="btn btn-primary btn-sm" data-testid="chat-send" onClick={submit} disabled={busy || !text.trim()}>
-          {editing ? t('save') : t('send')}
+        <button
+          className="btn btn-primary btn-sm"
+          data-testid="chat-send"
+          onClick={submit}
+          disabled={busy || (!text.trim() && !pendingFiles.length)}
+        >
+          {sendProgress
+            ? sendProgress
+            : editing
+              ? t('save')
+              : pendingFiles.length > 1
+                ? `${t('send')} (${pendingFiles.length})`
+                : t('send')}
         </button>
       </div>
+
+      {cameraOpen && (
+        <CameraCaptureModal
+          onCapture={sendCameraFile}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -60,6 +60,14 @@ describe('what the rate multiplies', () => {
     expect(lineGross({ qty: 1, rate: 350, length: 4, width: 4, rateOn: 'area' })).toBe(5600);
   });
 
+  it('uses a manually entered area when Length and Width are not given', () => {
+    expect(lineArea({ area: 120, qty: 1 })).toBe(120);
+    expect(lineArea({ length: 8, area: 120, qty: 1 })).toBe(120);
+    // Once both sides are known, L × W × Qty takes precedence.
+    expect(lineArea({ length: 4, width: 8, qty: 2, area: 120 })).toBe(64);
+    expect(lineGross({ area: 120, qty: 1, rate: 10, rateOn: 'area' })).toBe(1200);
+  });
+
   it('falls back to Qty when there is no area to charge against', () => {
     // Otherwise "Rate × Area" with no area would price the line at zero.
     expect(lineGross({ qty: 5, rate: 20, rateOn: 'area' })).toBe(100);

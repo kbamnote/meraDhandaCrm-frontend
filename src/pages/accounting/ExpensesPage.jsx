@@ -104,6 +104,335 @@ const S = {
 
 const CATEGORIES = ['Rent', 'Utilities', 'Salaries', 'Transport', 'Raw Materials', 'Office Supplies', 'Marketing', 'Maintenance', 'Miscellaneous', 'Travel', 'Internet', 'Repairs', 'Bank Charges', 'Insurance', 'Legal', 'Packaging', 'Software', 'Food', 'General'];
 
+const CHART_COLORS = [
+  '#C05621', // brand terracotta
+  '#2563EB', // blue
+  '#059669', // emerald
+  '#D97706', // amber
+  '#7C3AED', // violet
+  '#DC2626', // red
+  '#0891B2', // cyan
+  '#DB2777', // pink
+  '#4F46E5', // indigo
+  '#65A30D', // lime
+  '#0D9488', // teal
+  '#64748B', // slate (also good for "Others")
+];
+
+const MAX_PIE_SLICES = 8;
+
+function ExpenseCategoryStats({ catTotals, catFilter, onSelectCategory, chartMode, totalLabel }) {
+  const [hovered, setHovered] = useState(null);
+
+  const totalAmt = useMemo(
+    () => round2(catTotals.reduce((s, c) => s + (Number(c.amt) || 0), 0)),
+    [catTotals],
+  );
+
+  // Assign stable palette colors to each category row in descending amount order.
+  const enriched = useMemo(
+    () => catTotals.map((c, idx) => ({
+      ...c,
+      color: CHART_COLORS[idx % CHART_COLORS.length],
+      pct: totalAmt > 0 ? (c.amt / totalAmt) * 100 : 0,
+    })),
+    [catTotals, totalAmt],
+  );
+
+  // Group tiny tail categories into "Others" on the pie chart when there are many.
+  const pieSlices = useMemo(() => {
+    if (enriched.length <= MAX_PIE_SLICES + 1) return enriched;
+    const head = enriched.slice(0, MAX_PIE_SLICES);
+    const tail = enriched.slice(MAX_PIE_SLICES);
+    const othersAmt = round2(tail.reduce((s, c) => s + c.amt, 0));
+    const othersCount = tail.reduce((s, c) => s + (c.count || 0), 0);
+    return [
+      ...head,
+      {
+        cat: `Others (${tail.length})`,
+        amt: othersAmt,
+        count: othersCount,
+        color: '#94A3B8',
+        pct: totalAmt > 0 ? (othersAmt / totalAmt) * 100 : 0,
+        isOthers: true,
+      },
+    ];
+  }, [enriched, totalAmt]);
+
+  const maxAmt = useMemo(
+    () => Math.max(1, ...enriched.map((c) => c.amt)),
+    [enriched],
+  );
+
+  // Decide what appears in the donut center cutout.
+  const activeItem = useMemo(() => {
+    if (hovered) {
+      return pieSlices.find((s) => s.cat === hovered)
+        || enriched.find((c) => c.cat === hovered)
+        || null;
+    }
+    if (catFilter) {
+      return enriched.find((c) => c.cat.toLowerCase() === catFilter.toLowerCase()) || null;
+    }
+    return null;
+  }, [hovered, catFilter, pieSlices, enriched]);
+
+  const showPie = chartMode === 'both' || chartMode === 'pie';
+  const showBars = chartMode === 'both' || chartMode === 'bar';
+
+  const SIZE = 216;
+  const CX = SIZE / 2;
+  const CY = SIZE / 2;
+  const R = 76;
+  const STROKE = 32;
+  const CIRC = 2 * Math.PI * R;
+  let offset = 0;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 24,
+        alignItems: 'center',
+        marginTop: 12,
+        paddingTop: 14,
+        borderTop: '1px solid var(--border)',
+      }}
+    >
+      {showPie && (
+        <div
+          data-testid="expense-category-pie"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            flex: showBars ? '0 0 auto' : '1 1 260px',
+            margin: showBars ? '0 auto' : '0 auto',
+          }}
+        >
+          <div style={{ position: 'relative', width: SIZE, height: SIZE }}>
+            <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Expense category pie chart">
+              <circle
+                cx={CX}
+                cy={CY}
+                r={R}
+                fill="none"
+                stroke="var(--surface2)"
+                strokeWidth={STROKE}
+              />
+              <g transform={`rotate(-90 ${CX} ${CY})`}>
+                {pieSlices.map((s) => {
+                  const share = totalAmt > 0 ? s.amt / totalAmt : 0;
+                  const dashLen = Math.max(0, share * CIRC);
+                  const currentOffset = offset;
+                  offset += dashLen;
+                  const isActive = hovered
+                    ? hovered === s.cat
+                    : (catFilter && !s.isOthers ? catFilter.toLowerCase() === s.cat.toLowerCase() : false);
+                  const dimmed = hovered
+                    ? hovered !== s.cat
+                    : (catFilter && (s.isOthers || catFilter.toLowerCase() !== s.cat.toLowerCase()));
+                  return (
+                    <circle
+                      key={s.cat}
+                      cx={CX}
+                      cy={CY}
+                      r={R}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={isActive ? STROKE + 5 : STROKE}
+                      strokeDasharray={`${dashLen} ${CIRC}`}
+                      strokeDashoffset={-currentOffset}
+                      style={{
+                        cursor: s.isOthers ? 'default' : 'pointer',
+                        opacity: dimmed ? 0.35 : 1,
+                        transition: 'stroke-width 0.15s ease, opacity 0.15s ease',
+                      }}
+                      onMouseEnter={() => setHovered(s.cat)}
+                      onMouseLeave={() => setHovered(null)}
+                      onClick={() => {
+                        if (!s.isOthers) onSelectCategory(s.cat);
+                      }}
+                    >
+                      <title>{`${s.cat}: ${inr(s.amt)} (${s.pct.toFixed(1)}%)`}</title>
+                    </circle>
+                  );
+                })}
+              </g>
+            </svg>
+
+            {/* Center readout */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+                textAlign: 'center',
+                padding: '0 46px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  color: 'var(--text3)',
+                  fontWeight: 500,
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {activeItem ? activeItem.cat : totalLabel}
+              </div>
+              <div
+                style={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: 'var(--text)',
+                  marginTop: 2,
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1.2,
+                }}
+              >
+                {inr(activeItem ? activeItem.amt : totalAmt)}
+              </div>
+              {activeItem && (
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: activeItem.color,
+                    marginTop: 2,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {activeItem.pct.toFixed(1)}%
+                </div>
+              )}
+            </div>
+          </div>
+
+          {!showBars && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px 14px', marginTop: 12, maxWidth: 680 }}>
+              {pieSlices.map((s) => {
+                const isSelected = !s.isOthers && catFilter && catFilter.toLowerCase() === s.cat.toLowerCase();
+                return (
+                  <button
+                    key={s.cat}
+                    type="button"
+                    onMouseEnter={() => setHovered(s.cat)}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={() => { if (!s.isOthers) onSelectCategory(s.cat); }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: isSelected ? 'var(--surface2)' : 'transparent',
+                      border: isSelected ? `1px solid ${s.color}` : '1px solid transparent',
+                      borderRadius: 12,
+                      padding: '3px 8px',
+                      fontSize: 12,
+                      color: 'var(--text)',
+                      cursor: s.isOthers ? 'default' : 'pointer',
+                    }}
+                  >
+                    <span style={{ width: 9, height: 9, borderRadius: '50%', background: s.color, flexShrink: 0 }} />
+                    <span>{s.cat}</span>
+                    <span style={{ color: 'var(--text3)', fontVariantNumeric: 'tabular-nums' }}>
+                      {s.pct.toFixed(1)}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showBars && (
+        <div
+          data-testid="expense-category-bars"
+          style={{
+            flex: '1 1 320px',
+            minWidth: 0,
+            maxHeight: 280,
+            overflowY: 'auto',
+            paddingRight: 4,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          {enriched.map((c) => {
+            const isSelected = catFilter && catFilter.toLowerCase() === c.cat.toLowerCase();
+            const isHover = hovered === c.cat;
+            const barWidth = Math.max(c.amt > 0 ? 2 : 0, (c.amt / maxAmt) * 100);
+            return (
+              <div
+                key={c.cat}
+                role="button"
+                tabIndex={0}
+                title={isSelected ? 'Click to clear category filter' : `Filter by ${c.cat}`}
+                onMouseEnter={() => setHovered(c.cat)}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => onSelectCategory(c.cat)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectCategory(c.cat);
+                  }
+                }}
+                style={{
+                  cursor: 'pointer',
+                  padding: '6px 8px',
+                  borderRadius: 8,
+                  background: isSelected || isHover ? 'var(--surface2)' : 'transparent',
+                  border: isSelected ? `1px solid ${c.color}` : '1px solid transparent',
+                  transition: 'background 0.12s ease, border-color 0.12s ease',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 4 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    <span style={{ width: 9, height: 9, borderRadius: '50%', background: c.color, flexShrink: 0 }} />
+                    <span style={{ fontWeight: isSelected ? 700 : 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {c.cat}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--text3)', flexShrink: 0 }}>
+                      ({c.count} {c.count === 1 ? 'entry' : 'entries'})
+                    </span>
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text)' }}>{inr(c.amt)}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--text3)', minWidth: 42, textAlign: 'right' }}>
+                      {c.pct.toFixed(1)}%
+                    </span>
+                  </span>
+                </div>
+                <div style={{ height: 8, borderRadius: 4, background: 'var(--surface2)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${barWidth}%`,
+                      height: '100%',
+                      borderRadius: 4,
+                      background: c.color,
+                      transition: 'width 0.25s ease',
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ExpensesPage() {
   const t = useT(S);
   const [expenses, setExpenses] = useState([]);
@@ -112,7 +441,8 @@ export default function ExpensesPage() {
   const [editItem, setEditItem] = useState(null);
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(true);
+  const [chartMode, setChartMode] = useState('both'); // 'both' | 'pie' | 'bar'
   const [baseOpeningInput, setBaseOpeningInput] = useState(() => {
     try { return localStorage.getItem('expenses_opening_balance') || ''; } catch { return ''; }
   });
@@ -321,9 +651,13 @@ export default function ExpensesPage() {
     const m = {};
     dateAndSearchFiltered.forEach((e) => {
       const cat = e.category || 'General';
-      m[cat] = (m[cat] || 0) + (Number(e.amount) || 0);
+      if (!m[cat]) m[cat] = { amt: 0, count: 0 };
+      m[cat].amt += (Number(e.amount) || 0);
+      m[cat].count += 1;
     });
-    return Object.entries(m).map(([cat, amt]) => ({ cat, amt: round2(amt) })).sort((a, b) => b.amt - a.amt);
+    return Object.entries(m)
+      .map(([cat, v]) => ({ cat, amt: round2(v.amt), count: v.count }))
+      .sort((a, b) => b.amt - a.amt);
   }, [dateAndSearchFiltered]);
   const topCat = useMemo(() => {
     if (catFilter) {
@@ -538,7 +872,7 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      {/* Category Breakdown (collapsible dropdown, clickable pills to filter) */}
+      {/* Category Breakdown & Statistics Chart (collapsible, clickable to filter) */}
       {catTotals.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div
@@ -581,7 +915,49 @@ export default function ExpensesPage() {
                 </span>
               )}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {showBreakdown && (
+                <div
+                  role="group"
+                  aria-label="Chart view mode"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    display: 'inline-flex',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    overflow: 'hidden',
+                    background: 'var(--surface2)',
+                  }}
+                >
+                  {[
+                    { id: 'both', label: 'Pie & Bars' },
+                    { id: 'pie', label: 'Pie Chart' },
+                    { id: 'bar', label: 'Bar Graph' },
+                  ].map((opt) => {
+                    const active = chartMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`expense-chart-mode-${opt.id}`}
+                        aria-pressed={active}
+                        onClick={() => setChartMode(opt.id)}
+                        style={{
+                          border: 'none',
+                          padding: '3px 9px',
+                          fontSize: 11.5,
+                          fontWeight: active ? 600 : 400,
+                          background: active ? 'var(--blue)' : 'transparent',
+                          color: active ? '#fff' : 'var(--text2)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {catFilter && (
                 <button
                   type="button"
@@ -595,31 +971,13 @@ export default function ExpensesPage() {
             </div>
           </div>
           {showBreakdown && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              {catTotals.map((c) => {
-                const active = catFilter.toLowerCase() === c.cat.toLowerCase();
-                return (
-                  <button
-                    key={c.cat}
-                    type="button"
-                    onClick={() => setCatFilter(active ? '' : c.cat)}
-                    title={active ? 'Click to clear category filter' : `Filter by ${c.cat}`}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 12,
-                      fontSize: 12,
-                      border: active ? '1px solid var(--blue)' : '1px solid transparent',
-                      background: active ? 'var(--blue)' : 'var(--surface2)',
-                      color: active ? '#fff' : 'var(--text)',
-                      cursor: 'pointer',
-                      fontWeight: active ? 600 : 400,
-                    }}
-                  >
-                    {c.cat}: {inr(c.amt)}
-                  </button>
-                );
-              })}
-            </div>
+            <ExpenseCategoryStats
+              catTotals={catTotals}
+              catFilter={catFilter}
+              onSelectCategory={(cat) => setCatFilter((prev) => (prev.toLowerCase() === cat.toLowerCase() ? '' : cat))}
+              chartMode={chartMode}
+              totalLabel={dateFrom || dateTo ? t('periodTotal') : t('total')}
+            />
           )}
         </div>
       )}
