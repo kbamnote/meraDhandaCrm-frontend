@@ -709,7 +709,7 @@ export default function ChatPage() {
                 </div>
               )}
 
-              <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '14px 14px 42px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {!messages.length && <div style={{ margin: 'auto', color: 'var(--text3)' }}>{t('noMessages')}</div>}
                 {messages.map((m, i) => (
                   <div key={m.id}>
@@ -1061,8 +1061,9 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
 
       {menu && !m.deleted && (
         <div style={{
-          position: 'absolute', top: -14, [mine ? 'left' : 'right']: -4, display: 'flex', gap: 2,
-          background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: '2px 4px', zIndex: 3,
+          position: 'absolute', top: 'calc(100% - 2px)', [mine ? 'right' : 'left']: 0, display: 'flex', gap: 2,
+          background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: '2px 6px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.12)', zIndex: 10,
         }}>
           {QUICK_REACTIONS.map((e) => (
             <button key={e} data-testid="react-btn" onClick={() => onReact(e)} title={e}
