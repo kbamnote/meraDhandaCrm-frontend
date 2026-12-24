@@ -84,7 +84,7 @@ beforeEach(() => { statusCalls.length = 0; mineCalls.length = 0; });
 describe('answering a task', () => {
   it('offers exactly the four answers', async () => {
     renderScreen(DailyTasksPage);
-    await goTo('todo');
+    await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     const opts = [...within(form).getByTestId('task-status').options].map((o) => o.value);
@@ -96,7 +96,7 @@ describe('answering a task', () => {
 
   it('will not take Pending without a reason', async () => {
     renderScreen(DailyTasksPage);
-    await goTo('todo');
+    await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
@@ -106,7 +106,7 @@ describe('answering a task', () => {
 
   it('takes Pending once the reason is there, and does not demand a date', async () => {
     renderScreen(DailyTasksPage);
-    await goTo('todo');
+    await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
@@ -122,7 +122,7 @@ describe('answering a task', () => {
 
   it('asks the same of Not Completed', async () => {
     renderScreen(DailyTasksPage);
-    await goTo('todo');
+    await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'not_completed' } });
@@ -135,7 +135,7 @@ describe('answering a task', () => {
 
   it('lets Completed through with nothing to explain', async () => {
     renderScreen(DailyTasksPage);
-    await goTo('todo');
+    await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'completed' } });
@@ -163,7 +163,7 @@ describe('work that came from somewhere else', () => {
      * has this been going", which is the question — and they only differ
      * like this because the carry-forward did not run every day.
      */
-    expect(badge.textContent).toMatch(/7 days old/);
+    expect(badge.textContent).toMatch(/7 (days|din)/);
     // And why it stalled, so nobody has to re-type it every morning.
     expect(within(cardFor('Mount acrylic letters')).getByText(/Waiting on the vinyl/)).toBeTruthy();
   });
@@ -171,7 +171,7 @@ describe('work that came from somewhere else', () => {
   it('marks what the employee added themselves', async () => {
     renderScreen(DailyTasksPage);
     // Self-added and finished, so it is in the done pile.
-    await goTo('done');
+    await goTo('completed');
     await waitFor(() => expect(screen.getByText('Fixed the plotter feed roller')).toBeTruthy());
     expect(within(cardFor('Fixed the plotter feed roller')).getByTestId('task-self')).toBeTruthy();
   });

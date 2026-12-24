@@ -235,6 +235,9 @@ export const dailyTasksApi = {
   addMine:      (body)     => api.post('/daily-tasks/mine', body).then(r => r.data),
   submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
   dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),
+  // How each day of a month stands, and one person's month.
+  calendar:     (params)   => api.get('/daily-tasks/calendar', { params }).then(r => r.data),
+  scoreboard:   (params)   => api.get('/daily-tasks/scoreboard', { params }).then(r => r.data),
   // Editing a task that has already gone out. Management only; every
   // change lands in the task's own history.
   edit:         (id, body) => api.patch(`/daily-tasks/${id}`, body).then(r => r.data),

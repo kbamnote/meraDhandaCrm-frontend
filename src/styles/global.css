@@ -84,6 +84,22 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
  * into the tile beside it.
  */
 .crm-stat-value{font-family:var(--font-display);font-size:clamp(16px, 6cqw + 5px, var(--type-display));font-weight:750;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* A row of figure boxes: equal widths, one gap, wrapping on small screens. */
+.crm-box-grid{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--box-min,160px)),1fr));}
+/* Daily Tasks: the month beside the day's list, above it on a small screen. */
+.task-day{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--space-4);align-items:start;}
+@media(max-width:1000px){.task-day{grid-template-columns:minmax(0,1fr);}}
+.task-cal{padding:var(--space-3);}
+.task-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.task-cal-head{text-align:center;font-size:var(--type-caption);font-weight:650;color:var(--text3);padding:2px 0;}
+.task-cal-day{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);cursor:pointer;font-size:var(--type-control);line-height:1.25;}
+.task-cal-day small{font-size:10px;min-height:12px;color:var(--text2);}
+.task-cal-day:hover{border-color:var(--border2);background:var(--surface2);}
+.is-done.task-cal-day,.is-done.task-cal-dot{background:var(--green-light);}
+.is-left.task-cal-day,.is-left.task-cal-dot{background:var(--amber-light);}
+.task-cal-day.is-today{font-weight:750;border-color:var(--border2);}
+.task-cal-day.is-on{outline:2px solid var(--blue);outline-offset:-1px;font-weight:750;}
+.task-cal-dot{width:11px;height:11px;border-radius:3px;border:1px solid var(--border2);display:inline-block;}
 /* Only cards that actually hold a figure become query containers, so no
    other card's layout is touched by the containment this introduces. */
 .card:has(.crm-stat-value){container-type:inline-size;}

@@ -33,6 +33,9 @@ import { copyReport, shareReport, printReport, downloadReport } from '../compone
 // so a downloaded dashboard looks like every other download in the app.
 import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
+import TaskCalendar from '../components/tasks/TaskCalendar';
+import TaskScoreboard from '../components/tasks/TaskScoreboard';
+import { VIEWS, inView, isCarried, isClosed, isRealTask } from '../utils/taskViews';
 
 /*
  * Screen text, in one place, so the page can speak the language the user
@@ -49,21 +52,9 @@ const BASE_STRINGS = {
   addOwnTask:      { en: '✋ Add my own task', hi: '✋ अपना काम जोड़ें', hinglish: '✋ Add my own task' },
   addOwnPlain:     { en: 'Add my own task', hi: 'अपना काम जोड़ें', hinglish: 'Add my own task' },
   deleteSel:       { en: '🗑 Delete selected', hi: '🗑 चुने हुए मिटाएँ', hinglish: '🗑 Delete selected' },
-  bCarried:        { en: '⚠️ Carried forward', hi: '⚠️ पिछले बचे काम', hinglish: '⚠️ Carried forward' },
-  bTodo:           { en: '📋 To do', hi: '📋 करना है', hinglish: '📋 To do' },
-  bPending:        { en: '⏸ Pending', hi: '⏸ रुके हुए', hinglish: '⏸ Pending' },
-  bDone:           { en: '✓ Done', hi: '✓ हो गया', hinglish: '✓ Done' },
-  bMine:           { en: '✋ Added by me', hi: '✋ मेरा जोड़ा हुआ', hinglish: '✋ Added by me' },
-  emptyMine:       { en: 'You have not added anything of your own today.', hi: 'आपने आज अपना कोई काम नहीं जोड़ा।', hinglish: 'You have not added anything of your own today.' },
   bCarriedHelp:    { en: 'Work from earlier days, oldest first.', hi: 'पिछले दिनों का काम, सबसे पुराना पहले।', hinglish: 'Work from earlier days, oldest first.' },
-  dayOne:          { en: 'since yesterday', hi: 'कल से', hinglish: 'since yesterday' },
-  daysWord:        { en: 'days old', hi: 'दिन पुराना', hinglish: 'days old' },
   carriedWord:     { en: 'Carried', hi: 'पिछला', hinglish: 'Carried' },
   bPendingHelp:    { en: 'Started, then blocked — each one has a reason.', hi: 'शुरू हुआ, फिर अटक गया — हर एक की वजह दर्ज है।', hinglish: 'Started, then blocked — each one has a reason.' },
-  emptyCarried:    { en: 'Nothing carried over. Yesterday finished clean.', hi: 'कुछ नहीं बचा। कल का काम पूरा हुआ।', hinglish: 'Nothing carried over. Yesterday finished clean.' },
-  emptyTodo:       { en: 'Nothing left to start.', hi: 'शुरू करने को कुछ नहीं बचा।', hinglish: 'Nothing left to start.' },
-  emptyPending:    { en: 'Nothing is stuck.', hi: 'कुछ भी अटका नहीं है।', hinglish: 'Nothing is stuck.' },
-  emptyDone:       { en: 'Nothing finished yet today.', hi: 'आज अभी कुछ पूरा नहीं हुआ।', hinglish: 'Nothing finished yet today.' },
   carryAllToday:   { en: '↪ Carry all forward to today', hi: '↪ सब आज में ले आएँ', hinglish: '↪ Carry all forward to today' },
   allDepts:        { en: 'All Departments', hi: 'सभी विभाग', hinglish: 'All Departments' },
   allEmps:         { en: 'All Employees', hi: 'सभी कर्मचारी', hinglish: 'All Employees' },
@@ -154,14 +145,23 @@ const STATUS_META = {
   cancelled:     { label: 'Cancelled',     badge: '' },
 };
 
-/**
- * The four piles the day is split into, in the order they are shown.
- *
- * Carried work comes first because it has already been late once; done
- * comes last because it is the one you rarely need to open.
- */
-const BUCKETS = ['carried', 'todo', 'pending', 'mine', 'done'];
 const TASK_LABELS = {
+  scoreboard: { en: 'My Scoreboard', hi: 'मेरा स्कोरबोर्ड', hinglish: 'My Scoreboard', gu: 'મારું સ્કોરબોર્ડ', mr: 'माझा स्कोअरबोर्ड', mwr: 'म्हारो स्कोरबोर्ड' },
+  v_all: { en: 'All Tasks', hi: 'सभी काम', hinglish: 'All Tasks', gu: 'બધાં કામ', mr: 'सर्व कामे', mwr: 'सगळा काम' },
+  v_carried: { en: 'Carry Forward', hi: 'आगे बढ़े काम', hinglish: 'Carry Forward', gu: 'આગળ ગયેલાં', mr: 'पुढे गेलेली', mwr: 'आगै गयोड़ा' },
+  v_completed: { en: 'Completed', hi: 'पूरे हुए', hinglish: 'Completed', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरा' },
+  v_balance: { en: 'Balance', hi: 'बाकी काम', hinglish: 'Balance', gu: 'બાકી', mr: 'बाकी', mwr: 'बाकी' },
+  v_cancelled: { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled', gu: 'રદ', mr: 'रद्द', mwr: 'रद्द' },
+  v_pending: { en: 'Pending', hi: 'रुके हुए', hinglish: 'Pending', gu: 'અટકેલાં', mr: 'अडलेली', mwr: 'अटक्योड़ा' },
+  e_all: { en: 'No tasks for this day.', hi: 'इस दिन कोई काम नहीं।', hinglish: 'Is din koi task nahi.', gu: 'આ દિવસે કોઈ કામ નથી.', mr: 'या दिवशी काम नाही.', mwr: 'इण दिन कोई काम कोनी।' },
+  e_carried: { en: 'Nothing carried over from earlier days.', hi: 'पिछले दिनों का कुछ बाकी नहीं।', hinglish: 'Pichhle dino ka kuch carry forward nahi hai.', gu: 'આગલા દિવસોનું કંઈ બાકી નથી.', mr: 'मागील दिवसांचे काही बाकी नाही.', mwr: 'पाछला दिनां रो कीं बाकी कोनी।' },
+  e_completed: { en: 'Nothing finished on this day yet.', hi: 'इस दिन अभी कुछ पूरा नहीं हुआ।', hinglish: 'Is din abhi kuch complete nahi hua.', gu: 'આ દિવસે હજી કંઈ પૂર્ણ થયું નથી.', mr: 'या दिवशी अजून काही पूर्ण नाही.', mwr: 'इण दिन अबार तांई कीं पूरो कोनी हुयो।' },
+  e_balance: { en: 'Nothing left to do.', hi: 'कोई काम बाकी नहीं।', hinglish: 'Koi kaam baaki nahi.', gu: 'કોઈ કામ બાકી નથી.', mr: 'काहीही बाकी नाही.', mwr: 'कोई काम बाकी कोनी।' },
+  e_cancelled: { en: 'Nothing was cancelled.', hi: 'कुछ रद्द नहीं हुआ।', hinglish: 'Kuch cancel nahi hua.', gu: 'કંઈ રદ થયું નથી.', mr: 'काही रद्द नाही.', mwr: 'कीं रद्द कोनी हुयो।' },
+  e_pending: { en: 'Nothing is stuck.', hi: 'कुछ भी अटका नहीं है।', hinglish: 'Kuch bhi ruka nahi hai.', gu: 'કંઈ અટક્યું નથી.', mr: 'काही अडलेले नाही.', mwr: 'कीं अटक्यो कोनी।' },
+  h_balance: { en: 'Everything still left to finish, including carried and stuck work.', hi: 'जो भी काम बाकी है, आगे बढ़े और रुके काम समेत।', hinglish: 'Jo bhi kaam baaki hai, carry forward aur ruke kaam ke saath.', gu: 'જે કામ બાકી છે તે બધું, આગળ ગયેલાં અને અટકેલાં સહિત.', mr: 'बाकी असलेले सर्व काम, पुढे गेलेले आणि अडलेले धरून.', mwr: 'जको काम बाकी है सगळो, आगै गयो अर अटक्यो भी।' },
+  oneDay: { en: 'Carried forward for 1 day', hi: '1 दिन से आगे बढ़ रहा है', hinglish: '1 din se carry forward', gu: '1 દિવસથી આગળ જાય છે', mr: '1 दिवसापासून पुढे', mwr: '1 दिन सूं आगै जावै' },
+  manyDays: { en: 'Carried forward for {n} days', hi: '{n} दिन से आगे बढ़ रहा है', hinglish: '{n} din se carry forward', gu: '{n} દિવસથી આગળ જાય છે', mr: '{n} दिवसांपासून पुढे', mwr: '{n} दिन सूं आगै जावै' },
   teamTasks: { en: 'Team Tasks', hi: 'टीम के काम', gu: 'ટીમનાં કામ', mr: 'संघाची कामे', mwr: 'टीम रा काम' },
   teamMember: { en: 'Team member', hi: 'टीम का सदस्य', gu: 'ટીમના સભ્ય', mr: 'संघाचा सदस्य', mwr: 'टीम रो सदस्य' },
   allTeamMembers: { en: 'All reporting team members', hi: 'रिपोर्ट करने वाले सभी सदस्य', gu: 'રિપોર્ટ કરતા બધા સભ્યો', mr: 'अहवाल देणारे सर्व सदस्य', mwr: 'रिपोर्ट करण वाला सगळा सदस्य' },
@@ -194,22 +194,6 @@ const TASK_LABELS = {
   expected: { en: 'Expected', hi: 'अपेक्षित', gu: 'અપેક્ષિત', mr: 'अपेक्षित', mwr: 'उम्मीद' },
   proofNeeded: { en: 'Proof needed', hi: 'सबूत चाहिए', gu: 'પુરાવો જરૂરી', mr: 'पुरावा आवश्यक', mwr: 'सबूत जरूरी' },
 };
-const BUCKET_LABEL = { carried: 'bCarried', todo: 'bTodo', pending: 'bPending', mine: 'bMine', done: 'bDone' };
-const BUCKET_EMPTY = { carried: 'emptyCarried', todo: 'emptyTodo', pending: 'emptyPending', mine: 'emptyMine', done: 'emptyDone' };
-
-/** Finished or called off: either way nobody is waiting on it. */
-const isClosed = (x) => x.status === 'completed' || x.status === 'cancelled';
-
-/**
- * Did this task start life on an earlier day?
- *
- * carryCount is the count the carry-forward writes, and originalDate is the
- * day it was first asked for. Either one on its own is enough: a task moved
- * by hand may carry the date without the count.
- */
-const isCarried = (x) => Number(x.carryCount) > 0
-  || (!!x.originalDate && !!x.date && x.originalDate < x.date);
-
 /**
  * How many days a task has been going, counted from the day it was first
  * asked for rather than from the carry count.
@@ -226,23 +210,6 @@ function daysRolling(x, today) {
     ? completed.toISOString().slice(0, 10) : today;
   const d = Math.round((new Date(end) - new Date(from)) / 86400000);
   return Number.isFinite(d) && d > 0 ? d : 0;
-}
-
-/**
- * The one pile a task belongs in.
- *
- * Order matters, because a task is often several of these at once — the
- * four on a manager's screen were carried AND blocked AND somebody's own.
- * Finished wins first, since nobody is waiting on it whatever its history.
- * Carried comes next: work that has already rolled over is the thing worth
- * isolating, and leaving it in To do is what hid it in the first place.
- */
-function bucketOf(x) {
-  if (isClosed(x)) return 'done';
-  if (isCarried(x)) return 'carried';
-  if (x.selfAdded) return 'mine';
-  if (x.status === 'pending' || x.status === 'not_completed') return 'pending';
-  return 'todo';
 }
 
 /** The four the employee answers with, in the order they are offered. */
@@ -323,7 +290,7 @@ export default function DailyTasksPage() {
    * first asking for them. Everything for the day is fetched once now
    * and split here, which makes the counts on the tabs possible.
    */
-  const [bucket, setBucket] = useState('todo');
+  const [bucket, setBucket] = useState('all');
   /*
    * My completed work from earlier days.
    *
@@ -376,7 +343,6 @@ export default function DailyTasksPage() {
   const [teamMembers, setTeamMembers] = useState([]);
   const isTeamView = tab === 'team';
   const isTaskList = tab === 'my' || isTeamView;
-  const listViewKey = isTeamView ? `team:${date}:${teamFilter}` : date;
 
   // Clear the per-heading overrides whenever the day on screen changes.
   // Yesterday's "I opened that one" should not decide what today's lists
@@ -390,7 +356,6 @@ export default function DailyTasksPage() {
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadedView, setLoadedView] = useState(null);
   const [usersMap, setUsersMap] = useState({});
 
   // Modals
@@ -453,7 +418,6 @@ export default function DailyTasksPage() {
       setTasks(res?.tasks || []);
       setPreviousPending(res?.previousPending || []);
       setTeamMembers(res?.teamMembers || []);
-      setLoadedView(listViewKey);
     } catch (e) {
       if (request !== taskRequest.current) return;
       if (isTeamView && e?.response?.status === 403) {
@@ -468,7 +432,7 @@ export default function DailyTasksPage() {
     } finally {
       if (request === taskRequest.current) setLoading(false);
     }
-  }, [date, isMgr, empFilter, deptFilter, isTeamView, teamFilter, listViewKey]);
+  }, [date, isMgr, empFilter, deptFilter, isTeamView, teamFilter]);
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (!isMgr) return;
@@ -615,32 +579,19 @@ export default function DailyTasksPage() {
     : myTasksForToday, [isTeamView, tasks, teamIds, myTasksForToday]);
 
   /*
-   * The day split four ways.
-   *
-   * 'pending' here is not 'not started' — it means somebody began the
-   * work and hit something, and the app made them say what. It sits
-   * with not_completed because both are work that did not happen for a
-   * stated reason, and both are what a manager needs to look at.
+   * Everything the day holds, each piece of work once: the day's own tasks,
+   * and work still sitting on an old date that nobody has moved yet. The
+   * oldest carried work comes first, because it has been late the longest.
    */
-  const buckets = useMemo(() => {
-    const out = { carried: [], todo: [], pending: [], mine: [], done: [] };
-    visibleTasks.forEach((x) => { out[bucketOf(x)].push(x); });
-    /*
-     * Work still sitting on an old date, which nobody has moved yet.
-     *
-     * It belongs with the rest of the carried work: from where the day is
-     * read it is the same thing — asked for before today, still not done.
-     * Whether somebody has pressed carry-forward on it is an accident of
-     * housekeeping, not a difference the person reading the list cares for.
-     */
-    previousPending.forEach((x) => {
-      if (!isClosed(x) && (!isTeamView || teamIds.has(x.assignedTo))) out.carried.push(x);
-    });
-    // Oldest first: the one on its fifth morning is the one to look at.
-    out.carried.sort((a, b) => String(a.originalDate || a.date || '')
-      .localeCompare(String(b.originalDate || b.date || '')));
-    return out;
-  }, [visibleTasks, previousPending, isTeamView, teamIds]);
+  const dayTasks = useMemo(() => {
+    const seen = new Set();
+    const rows = visibleTasks
+      .concat(previousPending.filter((x) => !isClosed(x) && (!isTeamView || teamIds.has(x.assignedTo))))
+      .filter((x) => isRealTask(x) && !seen.has(x.id) && seen.add(x.id));
+    const age = (x) => (isCarried(x, date) ? String(x.originalDate || x.date || '') : '9999');
+    return rows.sort((a, b) => age(a).localeCompare(age(b)));
+  }, [visibleTasks, previousPending, isTeamView, teamIds, date]);
+  const buckets = useMemo(() => Object.fromEntries(VIEWS.map((v) => [v, dayTasks.filter((x) => inView(x, v, date))])), [dayTasks, date]);
 
   const bucketTasks = buckets[bucket] || [];
   const taskLabel = useT(TASK_LABELS);
@@ -668,53 +619,22 @@ export default function DailyTasksPage() {
    */
   const listProgress = useMemo(() => {
     const by = {};
-    [...visibleTasks, ...previousPending].forEach((x) => {
-      if (isTeamView && !teamIds.has(x.assignedTo)) return;
+    dayTasks.forEach((x) => {
       const k = x.listId || '_ungrouped';
       if (!by[k]) by[k] = { done: 0, total: 0 };
       by[k].total += 1;
       if (x.status === 'completed') by[k].done += 1;
     });
     return by;
-  }, [visibleTasks, previousPending, isTeamView, teamIds]);
+  }, [dayTasks]);
 
-  /*
-   * Open on the first pile that has something in it.
-   *
-   * BUCKETS is in the order that matters — work carried over has already
-   * been late once, done is the one you rarely need — so the first
-   * non-empty one is the right place to land.
-   *
-   * Landing on a fixed tab instead would mean a day whose work is all
-   * finished opens on an empty "To do" reading "Nothing left to start",
-   * which is indistinguishable from the page failing to load. Falling
-   * through to the last pile means the screen always opens on something
-   * real, and the counts say what is in the others.
-   *
-   * Runs once per date, not on every render, so it never drags somebody
-   * back out of a tab they chose themselves.
-   */
-  const landedOn = useRef(null);
-  useEffect(() => {
-    if (loading || loadedView !== listViewKey || landedOn.current === listViewKey) return;
-    landedOn.current = listViewKey;
-    const firstWithWork = BUCKETS.find((b) => buckets[b].length);
-    setBucket(firstWithWork || 'todo');
-  }, [listViewKey, loadedView, loading, buckets]);
-
-  /*
-   * A tab the person picked themselves, which the landing rule must not
-   * undo.
-   *
-   * The tabs are on screen while the day is still loading, so a click can
-   * land before the data does. Marking the date as already-landed is what
-   * stops the rule above from firing afterwards and throwing them back to
-   * a tab they did not ask for.
-   */
-  const chooseBucket = (b) => {
-    landedOn.current = listViewKey;
-    setBucket(b);
-  };
+  // Exactly what the list asks for, so the calendar counts the same work.
+  const calendarParams = isTeamView
+    ? { scope: 'team', ...(teamFilter ? { assignedTo: teamFilter } : {}) }
+    : { ...(isMgr && empFilter ? { assignedTo: empFilter } : {}), ...(isMgr && deptFilter ? { department: deptFilter } : {}) };
+  const scorePeople = isMgr
+    ? staffList.filter((u) => u.uid !== user?.uid).map((u) => ({ id: u.uid, name: u.name || u.email || u.uid }))
+    : teamMembers;
 
   const now = shopNow();
 
@@ -810,17 +730,13 @@ export default function DailyTasksPage() {
               came from a manager can still reach the day's list. */}
           <button className="btn btn-sm" data-testid="add-my-task" onClick={() => setAddingMine(true)}
             style={{ border: '1px solid var(--border)' }}><IconLabel label={t('addOwnTask')} /></button>
-          {isMgr && (
-            <button className="btn btn-primary btn-sm" onClick={() => setTab('assign')}>
-              + Assign Bulk Daily Tasks
-            </button>
-          )}
         </div>}
       </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
-        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')}{!isTeamView && ` (${myTasksForToday.length})`}</TabBtn>
+        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')}</TabBtn>
+        <TabBtn active={tab === 'score'} onClick={() => setTab('score')}><IconLabel label={`🏆 ${taskLabel('scoreboard')}`} /></TabBtn>
         {teamMembers.length > 0 && <TabBtn active={isTeamView} onClick={() => setTab('team')}>{taskLabel('teamTasks')}</TabBtn>}
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>{t('weeklyReport')}</TabBtn>
@@ -828,7 +744,7 @@ export default function DailyTasksPage() {
       </div>
 
       {/* Filters bar for My Tasks & Dashboard */}
-      {tab !== 'assign' && (
+      {tab !== 'assign' && tab !== 'score' && (
         <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
           {isTeamView && (
@@ -897,15 +813,16 @@ export default function DailyTasksPage() {
 
       {/* TAB 1: DAILY TASKS LIST */}
       {isTaskList && (
-        <div>
-          {/* The day, split four ways.
-
-              The count on each tab is the point of the change: "4 stuck"
-              and "5 carried over" are what somebody needs to see on the way
-              in, and the status dropdown this replaces could not show them
-              without being opened one value at a time. */}
+        <div className="task-day">
+          <TaskCalendar
+            date={date} today={todayStr()} view={bucket} viewLabel={taskLabel(`v_${bucket}`)}
+            params={calendarParams} refresh={tasks} onPick={setDate}
+          />
+          <div style={{ minWidth: 0 }}>
+          {/* The counts are the point: how much is stuck or carried over is
+              readable on the way in, without opening anything. */}
           <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 14 }} data-testid="bucket-tabs">
-            {BUCKETS.map((b) => {
+            {VIEWS.map((b) => {
               const on = bucket === b;
               const n = buckets[b].length;
               return (
@@ -914,7 +831,7 @@ export default function DailyTasksPage() {
                   type="button"
                   data-testid={`bucket-${b}`}
                   aria-pressed={on}
-                  onClick={() => chooseBucket(b)}
+                  onClick={() => setBucket(b)}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 7,
                     padding: '7px 13px', borderRadius: 999, cursor: 'pointer',
@@ -924,7 +841,7 @@ export default function DailyTasksPage() {
                     border: `1px solid ${on ? 'var(--primary, #2563eb)' : 'var(--border)'}`,
                   }}
                 >
-                  <span>{t(BUCKET_LABEL[b])}</span>
+                  <span>{taskLabel(`v_${b}`)}</span>
                   {/* Shown even at zero: "nothing is stuck" is information,
                       and a count that vanishes makes you wonder instead. */}
                   <span
@@ -961,6 +878,10 @@ export default function DailyTasksPage() {
             </div>
           )}
 
+          {bucket === 'balance' && bucketTasks.length > 0 && (
+            <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 10 }}>{taskLabel('h_balance')}</div>
+          )}
+
           {/* Said once, above the list, rather than on every row: 'pending'
               is a word people read as 'not started', and here it is not. */}
           {bucket === 'pending' && bucketTasks.length > 0 && (
@@ -973,7 +894,7 @@ export default function DailyTasksPage() {
             <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('loadingTasks')}</div>
           ) : !bucketTasks.length ? (
             <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }} data-testid="bucket-empty">
-              {t(BUCKET_EMPTY[bucket])}
+              {taskLabel(`e_${bucket}`)}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -996,7 +917,7 @@ export default function DailyTasksPage() {
                   ? openOverride[key]
                   : listsStartOpen({
                     total: bucketTasks.length,
-                    filtered: bucket !== 'todo' || !!empFilter || !!deptFilter,
+                    filtered: bucket !== 'all' || !!empFilter || !!deptFilter,
                   });
                 return (
                   <div key={key} data-testid="task-list-group">
@@ -1072,10 +993,10 @@ export default function DailyTasksPage() {
             </div>
           )}
 
-          {/* Finished work, from before the day on screen. Only under Done:
+          {/* Finished work, from before the day on screen. Only under Completed:
               it answers "what have I got through?", which is not a question
               anybody is asking while looking at what is still to do. */}
-          {bucket === 'done' && (
+          {bucket === 'completed' && (
             <div style={{ marginTop: 16 }} data-testid="earlier-done">
               {earlier === null ? (
                 <button
@@ -1113,8 +1034,11 @@ export default function DailyTasksPage() {
               )}
             </div>
           )}
+          </div>
         </div>
       )}
+
+      {tab === 'score' && <TaskScoreboard today={todayStr()} people={scorePeople} />}
 
       {/* TAB 2: BULK ASSIGN */}
       {tab === 'assign' && isMgr && (
@@ -1392,7 +1316,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
                 title={tk.originalDate ? `First asked for on ${tk.originalDate}` : undefined}
               >
                 ↪ {rollingDays > 0
-                  ? (rollingDays === 1 ? t('dayOne') : `${rollingDays} ${t('daysWord')}`)
+                  ? (rollingDays === 1 ? label('oneDay') : label('manyDays').replace('{n}', rollingDays))
                   : t('carriedWord')}
               </span>
             )}

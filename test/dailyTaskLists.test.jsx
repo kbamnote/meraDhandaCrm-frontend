@@ -102,8 +102,8 @@ describe('what the employee sees', () => {
   it('keeps what the employee added themselves under its own heading', async () => {
     renderScreen(DailyTasksPage);
     // It is finished, so it is one tab over.
-    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('bucket-done'));
+    await waitFor(() => expect(screen.getByTestId('bucket-completed')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('bucket-completed'));
     await waitFor(() => expect(screen.getByText('Fixed the plotter feed roller')).toBeTruthy());
     const groups = screen.getAllByTestId('task-list-group');
     expect(groups.some((g) => /Added by me/.test(within(g).getByTestId('task-list-title').textContent))).toBe(true);

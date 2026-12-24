@@ -65,16 +65,16 @@ beforeEach(() => { listCalls.length = 0; });
 describe('my completed work from earlier days', () => {
   it('is not fetched until it is asked for', async () => {
     renderScreen(DailyTasksPage);
-    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('bucket-completed')).toBeTruthy());
     // The day loads; the history does not come with it.
     expect(historyCall()).toBeUndefined();
   });
 
   it('asks for my completed work over the 30 days ending on the day shown', async () => {
     renderScreen(DailyTasksPage);
-    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('bucket-completed')).toBeTruthy());
 
-    fireEvent.click(screen.getByTestId('bucket-done'));
+    fireEvent.click(screen.getByTestId('bucket-completed'));
     fireEvent.click(screen.getByTestId('earlier-done-load'));
 
     await waitFor(() => expect(historyCall()).toBeTruthy());
@@ -90,9 +90,9 @@ describe('my completed work from earlier days', () => {
 
   it('lists the earlier days and leaves today to the list above it', async () => {
     renderScreen(DailyTasksPage);
-    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('bucket-completed')).toBeTruthy());
 
-    fireEvent.click(screen.getByTestId('bucket-done'));
+    fireEvent.click(screen.getByTestId('bucket-completed'));
     fireEvent.click(screen.getByTestId('earlier-done-load'));
 
     await waitFor(() => expect(screen.getByTestId('earlier-done-list')).toBeTruthy());
@@ -110,10 +110,10 @@ describe('my completed work from earlier days', () => {
 
   it('says so plainly when there is nothing behind you', async () => {
     renderScreen(DailyTasksPage);
-    await waitFor(() => expect(screen.getByTestId('bucket-done')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('bucket-completed')).toBeTruthy());
 
     EARLIER.length = 0;
-    fireEvent.click(screen.getByTestId('bucket-done'));
+    fireEvent.click(screen.getByTestId('bucket-completed'));
     fireEvent.click(screen.getByTestId('earlier-done-load'));
 
     await waitFor(() => expect(screen.getByTestId('earlier-done-empty')).toBeTruthy());
