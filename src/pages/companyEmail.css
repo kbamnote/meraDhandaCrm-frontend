@@ -1,6 +1,7 @@
 .company-email { max-width: 1440px; margin: 0 auto; }
 .company-email-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
 .company-email-header h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 25px; letter-spacing: -.6px; }
+.company-email-header-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .company-email-header p { margin: 7px 0 0; font-size: 13px; }
 .company-email-muted { color: var(--text2); }
 .company-email-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; color: var(--green); background: var(--green-light); }
@@ -45,6 +46,14 @@
 .company-email-reply label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text2); }
 .company-email-reply textarea { min-height: 130px; resize: vertical; border-radius: 10px; padding: 14px; line-height: 1.7; }
 .company-email-reply .btn { justify-self: end; padding: 10px 18px; }
+.company-email .company-email-compose { display: grid; gap: 14px; padding: 22px; margin: 0 0 18px; border-radius: 14px; }
+.company-email-compose h3, .company-email-compose p { margin: 0; }
+.company-email-compose h3 { font-size: 17px; }
+.company-email-compose > p { font-size: 12px; margin-top: -8px; }
+.company-email-compose label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
+.company-email-compose .input { width: 100%; min-height: 42px; font-size: 14px; font-weight: 400; color: var(--text); border-radius: 9px; }
+.company-email-compose textarea.input { min-height: 170px; resize: vertical; padding: 14px; line-height: 1.7; }
+.company-email-compose-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .company-email-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--text3); padding: 40px 20px; }
 .company-email-empty p { margin: 0; font-size: 13px; line-height: 1.6; }
 .company-email-empty h3 { margin: 4px 0 0; font-size: 17px; color: var(--text2); }

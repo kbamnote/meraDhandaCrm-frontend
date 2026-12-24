@@ -515,6 +515,7 @@ export const companyEmailApi = {
   messages: (folder, offset, accountId) => api.get('/company-email/messages', { params: { folder, offset, accountId } }).then((r) => r.data),
   message: (uid, folder, uidValidity, accountId) => api.get(`/company-email/messages/${uid}`, { params: { folder, uidValidity, accountId } }).then((r) => r.data),
   reply: (uid, body) => api.post(`/company-email/messages/${uid}/reply`, body, { timeout: 65000 }).then((r) => r.data),
+  send: (body) => api.post('/company-email/messages', body, { timeout: 65000 }).then((r) => r.data),
   document: (id) => api.get(`/company-email/documents/${encodeURIComponent(id)}`).then((r) => r.data),
   sendDocument: (id, body) => api.post(`/company-email/documents/${encodeURIComponent(id)}`, body, { timeout: 65000 }).then((r) => r.data),
 };

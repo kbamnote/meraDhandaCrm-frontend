@@ -63,4 +63,29 @@ it('keeps reading available when SMTP is blocked', async () => {
   await screen.findByText(mail.text);
   expect(screen.queryByRole('button', { name: 'Send reply' })).toBeNull();
   expect(screen.getByText(/Sending is unavailable/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'New email' })).toBeNull();
+});
+
+it('writes a new email from the selected mailbox, and keeps the text when sending fails', async () => {
+  vi.spyOn(companyEmailApi, 'status').mockResolvedValue({ accounts: [account], canConnect: true });
+  vi.spyOn(companyEmailApi, 'messages').mockResolvedValue({ messages: [mail], uidValidity: '10' });
+  const send = vi.spyOn(companyEmailApi, 'send').mockRejectedValueOnce(new Error('Try again in a minute.')).mockResolvedValue({ sentCopySaved: true });
+  renderScreen(CompanyEmailPage);
+  fireEvent.click(await screen.findByRole('button', { name: 'New email' }));
+  const button = screen.getByRole('button', { name: 'Send email' });
+  expect(screen.getByText('From employee@example.com')).toBeTruthy();
+  expect(button.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: 'customer@example.org' } });
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Rates' } });
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello' } });
+  fireEvent.click(button);
+  expect((await screen.findByRole('alert')).textContent).toContain('Try again in a minute.');
+  expect(screen.getByLabelText('Message').value).toBe('Hello');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(confirm).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+  await waitFor(() => expect(screen.queryByLabelText('Message')).toBeNull());
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith({ to: 'customer@example.org', subject: 'Rates', text: 'Hello', accountId: account.id });
 });

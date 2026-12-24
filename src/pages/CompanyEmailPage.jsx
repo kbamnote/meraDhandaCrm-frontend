@@ -58,6 +58,56 @@ function EmailMessage({ message, canReply, uidValidity, accountId }) {
   );
 }
 
+function NewEmail({ account, onClose, onSent }) {
+  const [draft, setDraft] = useState({ to: '', subject: '', text: '' });
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const change = (field) => (event) => setDraft({ ...draft, [field]: event.target.value });
+
+  async function send(event) {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError('');
+    try {
+      const result = await companyEmailApi.send({ ...draft, accountId: account.id });
+      showToast(result.sentCopySaved ? 'Email sent' : 'Email sent. The provider could not save a copy in Sent.', result.sentCopySaved ? 'success' : 'info');
+      onSent();
+    } catch (err) {
+      setError(describeError(err, 'Could not send the email'));
+      setSending(false);
+    }
+  }
+
+  function cancel() {
+    const written = Object.values(draft).some((value) => value.trim());
+    if (!written || window.confirm('Discard this email?')) onClose();
+  }
+
+  return (
+    <form className="card company-email-compose" aria-label="New email" onSubmit={send}>
+      <h3>New email</h3>
+      <p className="company-email-muted">From {account.address}</p>
+      <label>To
+        <input type="email" className="input" placeholder="name@example.com" value={draft.to} maxLength={254} disabled={sending} required autoFocus onChange={change('to')} />
+      </label>
+      <label>Subject
+        <input className="input" value={draft.subject} maxLength={300} disabled={sending} required onChange={change('subject')} />
+      </label>
+      <label>Message
+        <textarea className="input" rows={5} value={draft.text} maxLength={50000} disabled={sending} required onChange={change('text')} />
+      </label>
+      {error && <p className="company-email-error" role="alert">{error}</p>}
+      <div className="company-email-compose-actions">
+        <button type="button" className="btn btn-ghost" onClick={cancel} disabled={sending}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={sending || !Object.values(draft).every((value) => value.trim())}>
+          <Icon name="Send" /> {sending ? 'Sending…' : 'Send email'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function MailboxSetup({ personal, canConnect, onChanged }) {
   const [email, setEmail] = useState(personal?.address || '');
   const [password, setPassword] = useState('');
@@ -134,6 +184,7 @@ export default function CompanyEmailPage() {
   const [messageError, setMessageError] = useState('');
   const [mailer, setMailer] = useState('');
   const [showSetup, setShowSetup] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [statusRetry, setStatusRetry] = useState(0);
   const accounts = status?.accounts || (status?.connected ? [{ address: status.address, canSend: status.canSend }] : []);
   const personal = accounts.find((account) => account.kind === 'personal');
@@ -147,6 +198,7 @@ export default function CompanyEmailPage() {
     setStatusError('');
     setMailer('');
     setShowSetup(false);
+    setComposing(false);
     companyEmailApi.status().then((data) => {
       if (active) setStatus(data);
     }).catch((error) => {
@@ -215,9 +267,14 @@ export default function CompanyEmailPage() {
           <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
           <p className="company-email-muted">{account?.address || 'Your work conversations, in one place.'}</p>
         </div>
-        {connected && <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
-          <Icon name="RefreshCw" /> Refresh
-        </button>}
+        {connected && <div className="company-email-header-actions">
+          {account.canSend && !composing && <button type="button" className="btn btn-primary btn-sm" onClick={() => setComposing(true)}>
+            <Icon name="Pencil" /> New email
+          </button>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
+            <Icon name="RefreshCw" /> Refresh
+          </button>
+        </div>}
       </header>
       {statusError && <p className="company-email-error" role="alert">{statusError} <button className="btn btn-ghost btn-sm" onClick={() => setStatusRetry(value => value + 1)}>Retry</button></p>}
       {!status && !statusError && <p role="status">Loading company email…</p>}
@@ -246,6 +303,10 @@ export default function CompanyEmailPage() {
         <p className="company-email-readonly" role="status">
           Your inbox is connected. Sending is unavailable because the CRM server cannot reach {account.address.split('@').pop()}&rsquo;s outgoing mail service. Ask your administrator to check SMTP connectivity.
         </p>
+      )}
+      {connected && account.canSend && composing && (
+        <NewEmail account={account} onClose={() => setComposing(false)}
+          onSent={() => { setComposing(false); if (folder === 'sent') loadPage('sent', 0); }} />
       )}
       {connected && (
         <>
