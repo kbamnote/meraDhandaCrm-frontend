@@ -5,6 +5,11 @@ import { describeError, sopApi } from '../services/api';
 import Icon from '../components/common/Icon';
 
 const languageOptions = [['en', 'English'], ['hinglish', 'Hinglish'], ['mr', 'मराठी']];
+// The Rule Book may exist in one language only; better to open that than nothing.
+const variantFor = (doc, language) => {
+  const exact = doc.variants.find((item) => item.languageCode === language);
+  return doc.ownFile && !exact?.available ? doc.variants.find((item) => item.available) || exact : exact;
+};
 const documentLanguage = (lang) => lang === 'mr' ? 'mr' : ['hi', 'hinglish'].includes(lang) ? 'hinglish' : 'en';
 
 export default function SopPage() {
@@ -21,6 +26,7 @@ export default function SopPage() {
   const [importProgress, setImportProgress] = useState(null);
   const [importResult, setImportResult] = useState('');
   const [downloading, setDownloading] = useState(null);
+  const [uploading, setUploading] = useState(null);
   const folderInput = useRef(null);
   const importRun = useRef(0);
 
@@ -59,7 +65,7 @@ export default function SopPage() {
   const documents = library?.documents || [];
   const canImport = documents.some((doc) => doc.canUpload);
   const filtered = documents.filter((doc) => [doc.title, doc.id].some((value) => value.toLowerCase().includes(search.toLowerCase().trim())));
-  const availableCount = documents.filter((doc) => doc.variants.some((variant) => variant.languageCode === language && variant.available)).length;
+  const availableCount = documents.filter((doc) => variantFor(doc, language)?.available).length;
 
   async function downloadDocument(doc, variant) {
     if (downloading) return;
@@ -79,6 +85,23 @@ export default function SopPage() {
       setError(describeError(err, 'Could not download this PDF.'));
     } finally {
       setDownloading(null);
+    }
+  }
+
+  async function uploadOwnFile(doc, event) {
+    const [file] = event.target.files || [];
+    event.target.value = '';
+    if (!file || uploading) return;
+    setUploading(doc.id);
+    setError('');
+    try {
+      await sopApi.upload(doc.id, language, file);
+      setImportResult(`${doc.title} uploaded.`);
+      setRevision((value) => value + 1);
+    } catch (err) {
+      setImportResult(describeError(err, 'Could not upload this PDF.'));
+    } finally {
+      setUploading(null);
     }
   }
 
@@ -112,7 +135,8 @@ export default function SopPage() {
   }
 
   function documentCard(doc) {
-    const variant = doc.variants.find((item) => item.languageCode === language);
+    const variant = variantFor(doc, language);
+    const languageName = languageOptions.find(([code]) => code === language)?.[1];
     return (
       <article key={doc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="flex items-center" style={{ gap: 10 }}>
@@ -123,17 +147,21 @@ export default function SopPage() {
           </div>
         </div>
         <div className="flex items-center justify-between" style={{ color: 'var(--text2)', fontSize: 13, flexWrap: 'wrap', gap: 8 }}>
-          <span>{doc.kind === 'common' ? 'Common employee document' : doc.kind === 'restricted' ? 'Founder only' : 'Designation SOP, KRA and KPI'} · {variant?.language} · {variant?.pages || 0} pages</span>
+          <span>{doc.kind === 'common' ? 'Common employee document' : doc.kind === 'restricted' ? 'Founder only' : 'Designation SOP, KRA and KPI'} · {variant?.language}{variant?.pages ? ` · ${variant.pages} pages` : ''}</span>
           <span className={`badge ${variant?.available ? 'badge-green' : 'badge-amber'}`}>{variant?.available ? 'Available' : 'Pending upload'}</span>
         </div>
         {doc.canUpload && <div style={{ color: 'var(--text3)', fontSize: 12 }}>{doc.variants.filter((item) => item.available).length} of {doc.variants.length} languages uploaded</div>}
         <div className="flex gap-2" style={{ flexWrap: 'wrap', marginTop: 'auto' }}>
           <button className="btn btn-primary" disabled={!variant?.available} onClick={() => setSelected({ id: doc.id, title: doc.title, ...variant })}>
-            <Icon name="BookOpen" /> {variant?.available ? 'Open SOP' : 'Awaiting upload'}
+            <Icon name="BookOpen" /> {!variant?.available ? 'Awaiting upload' : doc.ownFile ? 'Open' : 'Open SOP'}
           </button>
           {variant?.available && <button className="btn btn-ghost" disabled={!!downloading} onClick={() => downloadDocument(doc, variant)}>
             <Icon name="Download" /> {downloading === doc.id ? 'Downloading…' : 'Download'}
           </button>}
+          {doc.ownFile && doc.canUpload && <label className="btn btn-outline" style={{ cursor: 'pointer' }}>
+            <Icon name="Upload" /> {uploading === doc.id ? 'Uploading…' : `Upload ${languageName} PDF`}
+            <input type="file" accept="application/pdf,.pdf" aria-label={`${doc.title} PDF`} disabled={!!uploading} style={{ display: 'none' }} onChange={(event) => uploadOwnFile(doc, event)} />
+          </label>}
         </div>
       </article>
     );
