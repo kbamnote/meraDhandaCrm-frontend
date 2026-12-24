@@ -19,6 +19,7 @@ import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
 
 /**
  * Save a chat attachment under the name it was sent with.
@@ -1116,6 +1117,15 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
 
 const MAX_CHAT_BATCH = 10;
 
+const GPS_TEXT = {
+  add: { en: 'Add GPS location, date and time to the photo', hi: 'फोटो पर GPS लोकेशन, तारीख और समय जोड़ें', hinglish: 'Photo par GPS location, date aur time jodein', gu: 'ફોટા પર GPS લોકેશન, તારીખ અને સમય ઉમેરો', mr: 'फोटोवर GPS लोकेशन, तारीख आणि वेळ जोडा', mwr: 'फोटो माथे GPS लोकेशन, तारीख अर टेम जोड़ो' },
+  finding: { en: 'Finding your location…', hi: 'लोकेशन ढूंढ रहे हैं…', hinglish: 'Location dhoondh rahe hain…', gu: 'લોકેશન શોધી રહ્યા છીએ…', mr: 'लोकेशन शोधत आहे…', mwr: 'लोकेशन ढूंढ रह्या हां…' },
+  denied: { en: 'Location is blocked. Allow location for this website, then try again, or untick GPS to send without it.', hi: 'लोकेशन बंद है। इस वेबसाइट को लोकेशन की अनुमति दें और फिर कोशिश करें, या बिना लोकेशन भेजने के लिए GPS हटाएं।', hinglish: 'Location band hai. Is website ko location ki permission dein aur phir try karein, ya bina location bhejne ke liye GPS untick karein.', gu: 'લોકેશન બંધ છે. આ વેબસાઇટને લોકેશનની પરવાનગી આપી ફરી પ્રયાસ કરો, અથવા લોકેશન વગર મોકલવા GPS કાઢી નાખો.', mr: 'लोकेशन बंद आहे. या वेबसाइटला लोकेशनची परवानगी द्या आणि पुन्हा प्रयत्न करा, किंवा लोकेशनशिवाय पाठवण्यासाठी GPS काढा.', mwr: 'लोकेशन बंद है। इण वेबसाइट ने लोकेशन री इजाजत देवो अर फेर कोशिश करो, या बिना लोकेशन भेजण खातर GPS हटाओ।' },
+  unavailable: { en: 'Could not find your location. Try again, or untick GPS to send without it.', hi: 'लोकेशन नहीं मिली। फिर कोशिश करें, या बिना लोकेशन भेजने के लिए GPS हटाएं।', hinglish: 'Location nahi mili. Phir try karein, ya bina location bhejne ke liye GPS untick karein.', gu: 'લોકેશન મળ્યું નહીં. ફરી પ્રયાસ કરો, અથવા લોકેશન વગર મોકલવા GPS કાઢી નાખો.', mr: 'लोकेशन मिळाले नाही. पुन्हा प्रयत्न करा, किंवा लोकेशनशिवाय पाठवण्यासाठी GPS काढा.', mwr: 'लोकेशन कोनी मिली। फेर कोशिश करो, या बिना लोकेशन भेजण खातर GPS हटाओ।' },
+  oldPhoto: { en: 'This is an older photo, so your current location is not added to it.', hi: 'यह पुरानी फोटो है, इसलिए इस पर अभी की लोकेशन नहीं जोड़ी गई।', hinglish: 'Yeh purani photo hai, isliye is par abhi ki location nahi jodi gayi.', gu: 'આ જૂનો ફોટો છે, તેથી તેના પર હાલનું લોકેશન ઉમેર્યું નથી.', mr: 'हा जुना फोटो आहे, म्हणून यावर सध्याचे लोकेशन जोडलेले नाही.', mwr: 'आ पुराणी फोटो है, इण वास्ते इण माथे अबार री लोकेशन कोनी जोड़ी।' },
+  retry: { en: 'Try again', hi: 'फिर कोशिश करें', hinglish: 'Phir try karein', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
+};
+
 /**
  * Live camera capture modal for Chat (works on desktop webcams & mobile).
  * Falls back cleanly to the native camera file picker (`capture="environment"`)
@@ -1130,6 +1140,43 @@ export function CameraCaptureModal({ onCapture, onClose }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [capturedFile, setCapturedFile] = useState(null);
   const [sending, setSending] = useState(false);
+  const gt = useT(GPS_TEXT);
+  const [gps, setGps] = useState(true);
+  const [gpsState, setGpsState] = useState('');   // '' | finding | denied | unavailable | oldPhoto
+  const [stamped, setStamped] = useState(null);    // { file, url }
+  const [attempt, setAttempt] = useState(0);
+
+  // Decided once, when the photo arrives: a retry minutes later is still the same photo.
+  const justTaken = useMemo(() => !!capturedFile && takenJustNow(capturedFile), [capturedFile]);
+
+  /*
+   * Stamp the photo as soon as there is one, so what is previewed is exactly
+   * what will be sent. Send stays off until then: a photo the person believes
+   * carries its location must not go out without it.
+   */
+  useEffect(() => {
+    setStamped(null);
+    setGpsState('');
+    if (!capturedFile || !gps) return undefined;
+    if (!justTaken) { setGpsState('oldPhoto'); return undefined; }
+    let live = true;
+    let url = '';
+    setGpsState('finding');
+    (async () => {
+      try {
+        const fix = await currentFix();
+        const file = await stampPhoto(capturedFile, stampLines(capturedFile.lastModified, fix));
+        if (!live) return;
+        url = URL.createObjectURL(file);
+        setStamped({ file, url });
+        setGpsState('');
+      } catch (e) {
+        if (live) setGpsState(e?.message === 'denied' ? 'denied' : 'unavailable');
+      }
+    })();
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [capturedFile, justTaken, gps, attempt]);
+  const waitingForGps = !!capturedFile && gps && !stamped && gpsState !== 'oldPhoto';
 
   const stopStream = () => {
     if (streamRef.current) {
@@ -1220,10 +1267,10 @@ export function CameraCaptureModal({ onCapture, onClose }) {
   };
 
   const sendPhoto = async () => {
-    if (!capturedFile || sending) return;
+    if (!capturedFile || sending || waitingForGps) return;
     setSending(true);
     try {
-      await onCapture(capturedFile);
+      await onCapture(stamped?.file || capturedFile);
       onClose();
     } catch (err) {
       showToast(err?.response?.data?.error || 'Could not send photo', 'error');
@@ -1263,14 +1310,27 @@ export function CameraCaptureModal({ onCapture, onClose }) {
           onChange={handleFallbackFile}
         />
 
+        <label className="flex items-center gap-2" style={{ fontSize: 13, marginBottom: 10, cursor: 'pointer' }}>
+          <input type="checkbox" checked={gps} disabled={sending} onChange={(e) => setGps(e.target.checked)} data-testid="camera-gps" />
+          <Icon name="MapPin" className="crm-icon-inline" /> {gt('add')}
+        </label>
+        {gpsState && (
+          <div role="status" className="flex items-center gap-2" style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
+            <span className="flex-1">{gt(gpsState)}</span>
+            {(gpsState === 'denied' || gpsState === 'unavailable') && (
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setAttempt((n) => n + 1)}>{gt('retry')}</button>
+            )}
+          </div>
+        )}
+
         {capturedFile ? (
           <div>
             <div style={{ background: '#000', borderRadius: 10, overflow: 'hidden', textAlign: 'center' }}>
-              <img src={previewUrl} alt="Captured preview" style={{ maxWidth: '100%', maxHeight: 360, objectFit: 'contain', display: 'block', margin: '0 auto' }} />
+              <img src={stamped?.url || previewUrl} alt="Captured preview" style={{ maxWidth: '100%', maxHeight: 360, objectFit: 'contain', display: 'block', margin: '0 auto' }} />
             </div>
             <div className="flex gap-2" style={{ marginTop: 12 }}>
               <button type="button" className="btn btn-ghost flex-1" onClick={retake} disabled={sending}>Retake</button>
-              <button type="button" className="btn btn-primary flex-1" onClick={sendPhoto} disabled={sending}>
+              <button type="button" className="btn btn-primary flex-1" onClick={sendPhoto} disabled={sending || waitingForGps}>
                 {sending ? 'Sending…' : 'Send Photo'}
               </button>
             </div>
