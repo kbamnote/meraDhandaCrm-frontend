@@ -5,6 +5,7 @@
  * steps to reproduce, screenshot/video uploads, severity, status, expected
  * resolution date, and resolution notes.
  */
+import Icon from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { opsApi, uploadApi } from '../services/api';
@@ -247,7 +248,7 @@ function BugModal({ initial, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 560, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>{isEdit ? 'Edit Bug Report' : 'Report New Bug'}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -308,8 +309,8 @@ function BugModal({ initial, onClose, onSaved }) {
               {f.attachments.map((a, i) => (
                 <div key={i} className="flex items-center justify-between" style={{ fontSize: 12, padding: '3px 6px', background: 'var(--surface2)', borderRadius: 4 }}>
                   <a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a>
-                  <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
-                    onClick={() => set('attachments', f.attachments.filter((_, idx) => idx !== i))}>✕</button>
+                  <button aria-label="Remove" type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
+                    onClick={() => set('attachments', f.attachments.filter((_, idx) => idx !== i))}><Icon name="X" size={14} /></button>
                 </div>
               ))}
             </div>

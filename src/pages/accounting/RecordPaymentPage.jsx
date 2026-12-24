@@ -8,6 +8,7 @@
  * written off, not money received, so ₹9,800 with ₹200 discount clears a
  * ₹10,000 bill. Anything the bills do not absorb stays on account.
  */
+import Icon from '../../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { accountingApi, describeError } from '../../services/api';
@@ -555,10 +556,10 @@ export function PaymentForm({
                   <span data-testid="picked-chip"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--surface2)' }}>
                     {picked.size} Invoice{picked.size > 1 ? 's' : ''} Selected
-                    <button type="button" className="btn btn-ghost btn-xs" title="Clear the selection"
+                    <button aria-label="Clear selection" type="button" className="btn btn-ghost btn-xs" title="Clear the selection"
                       data-testid="picked-clear"
                       onClick={() => { setPicked(new Set()); setAlloc({}); setRowTds({}); setRowDisc({}); setTouched(false); setKeepOnAccount(false); }}
-                      style={{ padding: 0, lineHeight: 1 }}>✕</button>
+                      style={{ padding: 0, lineHeight: 1 }}><Icon name="X" size={14} /></button>
                   </span>
                 )}
                 <input className="input" style={{ width: 160 }} placeholder="🔍  Invoice #"
@@ -856,7 +857,7 @@ function ApplyToBillModal({ bill, kind, sections, onSectionsChanged, current, on
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>
             {isTds ? 'Apply TDS' : 'Apply Discount'}
           </h3>
-          <button className="btn btn-xs btn-ghost" onClick={onClose}>✕</button>
+          <button aria-label="Close" className="btn btn-xs btn-ghost" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 12 }}>

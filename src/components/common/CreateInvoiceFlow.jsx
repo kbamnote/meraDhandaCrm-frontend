@@ -357,8 +357,8 @@ function QuotationGstPicker({ onPick, onCancel, t }) {
       <div className="card" style={{ maxWidth: 520, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }} data-testid="quote-gst-picker">
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>{t('chooseGst')}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onCancel}
-            style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
+          <button aria-label="Cancel" type="button" className="btn btn-ghost btn-xs" onClick={onCancel}
+            style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {cards.map((c) => (
@@ -392,13 +392,13 @@ function InvoiceTypePicker({ onPick, onCancel, t }) {
       <div className="card" style={{ maxWidth: 520, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>{t('chooseType')}</h3>
-          <button
+          <button aria-label="Cancel"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onCancel}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

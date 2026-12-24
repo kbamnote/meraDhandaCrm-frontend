@@ -84,7 +84,9 @@ describe('the Job Cards page', () => {
     fireEvent.change(screen.getByTestId('date-from'), { target: { value: '2025-01-01' } });
     fireEvent.change(screen.getByTestId('date-to'), { target: { value: '2025-01-31' } });
     await waitFor(() => expect(shown()).toEqual(['JC-003']));
-    fireEvent.click(screen.getByText('✕'));
+    // Found by what the control DOES, not by the character it used to be
+    // drawn with. The cross is an icon now, and an icon has no text.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
     await waitFor(() => expect(shown()).toEqual(['JC-001', 'JC-002', 'JC-003']));
   });
 });

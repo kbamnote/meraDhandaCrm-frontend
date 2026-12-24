@@ -8,6 +8,7 @@
  * - Drag the header to move it; double-click the header to dock it again
  * - One-click expand to full-screen /chat (preserving the open thread)
  */
+import Icon from '../common/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
@@ -18,7 +19,6 @@ import { useT } from '../../i18n/LanguageContext';
 import useDragPosition from '../../hooks/useDragPosition';
 import { TASK_EXTRA_TEXT } from '../tasks/extraText';
 import { showToast } from '../common/toast';
-import Icon from '../common/Icon';
 import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
 import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
@@ -700,7 +700,7 @@ export default function ChatWidget() {
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   ✏️ Editing: {String(editing.text || '').slice(0, 45)}
                 </span>
-                <button type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', padding: 0 }}>✕</button>
+                <button aria-label="Cancel edit" type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', padding: 0 }}><Icon name="X" size={14} /></button>
               </div>
             )}
 
@@ -765,7 +765,7 @@ export default function ChatWidget() {
                         padding: 0,
                       }}
                     >
-                      ✕
+                      <Icon name="X" size={14} />
                     </button>
                   </div>
                 ))}

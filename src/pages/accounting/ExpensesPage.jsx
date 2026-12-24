@@ -2,6 +2,7 @@
  * Expenses — /expenses. CRUD for business expenses with category breakdown,
  * payment mode tracking, and automatic ledger posting (Dr Expense, Cr Cash/Bank).
  */
+import Icon from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -1038,12 +1039,12 @@ export default function ExpensesPage() {
             <button type="submit" className="btn btn-primary btn-xs" disabled={addingBarCat || !barCatName.trim()}>
               {addingBarCat ? '…' : t('save')}
             </button>
-            <button
+            <button aria-label="Close"
               type="button"
               className="btn btn-ghost btn-xs"
               onClick={() => { setShowAddCatBar(false); setBarCatName(''); }}
             >
-              ✕
+              <Icon name="X" size={14} />
             </button>
           </form>
         )}
@@ -1250,13 +1251,13 @@ export default function ExpensesPage() {
           <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
             <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
               <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{editItem ? t('edit') : t('addNew')}</h3>
-              <button
+              <button aria-label="Close"
                 type="button"
                 className="btn btn-ghost btn-xs"
                 onClick={() => setShowForm(false)}
                 style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -1304,12 +1305,12 @@ export default function ExpensesPage() {
                     >
                       {addingCat ? '…' : t('save')}
                     </button>
-                    <button
+                    <button aria-label="Cancel"
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => { setIsAddingCat(false); setNewCatName(''); }}
                     >
-                      ✕
+                      <Icon name="X" size={14} />
                     </button>
                   </div>
                 ) : (
@@ -1394,8 +1395,8 @@ export default function ExpensesPage() {
               <button className="btn btn-primary btn-sm" data-testid="ev-print" onClick={() => window.print()}>
                 {t('print')}
               </button>
-              <button className="btn btn-ghost btn-sm" data-testid="ev-close"
-                style={{ color: '#fff' }} onClick={() => setVoucher(null)}>✕</button>
+              <button aria-label="Clear" className="btn btn-ghost btn-sm" data-testid="ev-close"
+                style={{ color: '#fff' }} onClick={() => setVoucher(null)}><Icon name="X" size={14} /></button>
             </div>
             {pdfError && (
               <div className="no-print" data-testid="ev-pdf-error"

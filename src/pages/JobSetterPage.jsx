@@ -141,7 +141,7 @@ export default function JobSetterPage() {
               <div style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
                 {detailJob.jobNo}
               </div>
-              <button className="btn btn-sm" onClick={() => setDetailJob(null)} aria-label="Close">✕</button>
+              <button aria-label="Clear" className="btn btn-sm" onClick={() => setDetailJob(null)} aria-label="Close"><Icon name="X" size={14} /></button>
             </div>
             <JobFullDetail job={detailJob} />
             {detailJob.stage === 'jobsetter' && (

@@ -7,6 +7,7 @@
  * 400 "Not enough stock: …" if any item is short, logs to productionLog, and
  * advances the job to the next department (or QC if this was the last).
  */
+import Icon from './Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ordersApi } from '../../services/api';
@@ -220,13 +221,13 @@ export default function CompleteAndSendModal({ job, currentDept, onClose, onDone
         {/* Header */}
         <div className="flex items-center justify-between" style={{ marginBottom: 2 }}>
           <h3 style={{ margin: 0 }}>{t('header')} {nextName}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text3)', fontFamily: 'monospace', marginBottom: 4 }}>

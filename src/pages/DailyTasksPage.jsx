@@ -1220,7 +1220,7 @@ function DelegateModal({ task, onClose, onDone }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>{t('passOn')}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{task.title}</div>
@@ -1720,13 +1720,13 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
                   >
                     ☑ Sub-tasks{activeSubCount ? ` (${activeSubCount})` : ''}
                   </button>
-                  <button
+                  <button aria-label="Remove"
                     type="button"
                     className="btn btn-xs btn-ghost"
                     style={{ color: 'var(--red)' }}
                     onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
                   >
-                    ✕
+                    <Icon name="X" size={14} />
                   </button>
                 </div>
 
@@ -1747,7 +1747,7 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
                             ? { ...x, subtasks: x.subtasks.map((s, j) => (j === sIdx ? e.target.value : s)) }
                             : x)))}
                         />
-                        <button
+                        <button aria-label="Remove"
                           type="button"
                           className="btn btn-xs btn-ghost"
                           style={{ color: 'var(--red)' }}
@@ -1755,7 +1755,7 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
                             ? { ...x, subtasks: x.subtasks.filter((_, j) => j !== sIdx) }
                             : x)))}
                         >
-                          ✕
+                          <Icon name="X" size={14} />
                         </button>
                       </div>
                     ))}
@@ -2456,7 +2456,7 @@ function AddMyTaskModal({ date, onClose, onAdded }) {
         style={{ width: '100%', maxWidth: 460, boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>{loggedWork ? control('logWork') : t('addOwnPlain')}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 0 }}>
           {control('ownTaskHint').replace('{date}', date)}
@@ -2590,7 +2590,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 500, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>{control('progressTitle')}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 13.5 }}>{task.title}</div>
 
@@ -2659,8 +2659,8 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
               {attachments.map((a, idx) => (
                 <div key={idx} className="flex items-center justify-between" style={{ fontSize: 12, padding: '3px 6px', background: 'var(--surface2)', borderRadius: 4 }}>
                   <a href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a>
-                  <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
-                    onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}>✕</button>
+                  <button aria-label="Remove" type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
+                    onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}><Icon name="X" size={14} /></button>
                 </div>
               ))}
             </div>
@@ -2746,7 +2746,7 @@ function AddToListModal({ list, date, staffList, onClose, onAdded }) {
         style={{ width: '100%', maxWidth: 480, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>＋ Add to this list</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>
           {list.listTitle || 'This list'} · {date}
@@ -2860,7 +2860,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>✎ Edit task</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div className="form-group">
@@ -2995,7 +2995,7 @@ function ReviewModal({ task, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>✓ Verify work</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
           {task.title} — {task.assignedToName}
@@ -3081,7 +3081,7 @@ function FeedbackModal({ task, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Star" className="crm-icon-inline" /> Work Quality &amp; Feedback</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{task.title} — {task.assignedToName}</div>
         <div className="form-group">
@@ -3143,7 +3143,7 @@ function SubmitDailyReportModal({ date, tasks, onClose, onSubmitted }) {
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="FilePenLine" className="crm-icon-inline" /> {control('submitDailyTitle')} ({date})</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div className="form-group">
           <label>{control('completedToday')}</label>

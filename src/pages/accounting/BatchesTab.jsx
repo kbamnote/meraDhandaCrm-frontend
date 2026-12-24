@@ -8,6 +8,7 @@
  *
  * The parent InventoryPage mounts this inside its "Batches & Variants" tab.
  */
+import Icon from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { stockApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -261,13 +262,13 @@ export default function BatchesTab() {
                 {modal.kind === 'issue' && t('issueTitle')}
                 {modal.kind === 'variant' && t('varTitle')}
               </h3>
-              <button
+              <button aria-label="Clear"
                 type="button"
                 className="btn btn-ghost btn-xs"
                 onClick={() => setModal(null)}
                 style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 14 }}>{modal.item.name}</div>

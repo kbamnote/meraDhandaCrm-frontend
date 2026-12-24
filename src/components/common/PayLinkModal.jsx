@@ -6,6 +6,7 @@
  * The token already exists on invoices created after 4B-1; older invoices get
  * one minted the first time this modal opens (POST /invoice/:id/pay-link).
  */
+import Icon from './Icon';
 import { useEffect, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -99,7 +100,7 @@ export default function PayLinkModal({ invoice, onClose }) {
       <div style={{ ...modalStyle, maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
           <h3 style={{ fontSize: 16, fontWeight: 600 }}>{t('title')}</h3>
-          <button style={btnGhost} onClick={onClose}>✕</button>
+          <button aria-label="Close" style={btnGhost} onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>

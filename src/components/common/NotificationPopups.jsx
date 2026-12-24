@@ -7,6 +7,7 @@
  * read) and onClose(id) to dismiss. Each popup auto-dismisses after
  * AUTO_DISMISS_MS.
  */
+import Icon from './Icon';
 import { useEffect } from 'react';
 
 const AUTO_DISMISS_MS = 8000;
@@ -77,7 +78,7 @@ function NotificationPopup({ n, onOpen, onClose }) {
           onClose(n.id);
         }}
       >
-        ✕
+        <Icon name="X" size={14} />
       </button>
     </div>
   );

@@ -3,6 +3,7 @@
  * sequence (single or multi-department, e.g. Offset → Lamination → UV) and start
  * production. The job's steps are snapshotted server-side from the chosen depts.
  */
+import Icon from './Icon';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ordersApi } from '../../services/api';
@@ -62,13 +63,13 @@ export default function AssignProductionModal({ jobId, jobNo, onClose, onDone })
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0 }}>{t('assign')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text3)', fontFamily: 'monospace', marginBottom: 12 }}>{jobNo}</div>

@@ -311,7 +311,7 @@ export default function SalesInvoicesPage() {
         <div className="card" style={{ padding: 14, marginBottom: 12 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
             <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>Import historical invoices</h3>
-            <button className="btn btn-xs btn-ghost" onClick={() => setShowImport(false)}>✕</button>
+            <button aria-label="Close" className="btn btn-xs btn-ghost" onClick={() => setShowImport(false)}><Icon name="X" size={14} /></button>
           </div>
           <TransactionBulkUpload onImported={() => setShowImport(false)} />
         </div>
@@ -721,13 +721,13 @@ function PaymentsModal({ invoice, t, onClose }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 18, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('payments')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 12 }}>

@@ -664,13 +664,13 @@ function PermissionsModal({ u, t, onClose }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0 }}>{t('accessFor')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>
@@ -794,13 +794,13 @@ function EditUserModal({ u, t, onClose, meId }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>{t('editUser')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
 
@@ -880,7 +880,7 @@ function TimingModal({ u, t, onClose }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>⏰ Employee Timing — {u.name || u.email}</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose} style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -1477,13 +1477,13 @@ function AddTeammateModal({ onClose, t, designations = [] }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>{t('addTeammate')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
 

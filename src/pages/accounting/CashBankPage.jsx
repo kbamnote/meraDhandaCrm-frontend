@@ -14,6 +14,7 @@
  *                           rather than hidden, because that money did move;
  *                           attributing it now would be inventing bank records.
  */
+import Icon from '../../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { accountingApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -615,7 +616,7 @@ function Modal({ title, children, onClose, footer, width = 460 }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: width, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 18, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h3>
-          <button type="button" className="btn btn-xs btn-ghost" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-xs btn-ghost" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         {children}
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>{footer}</div>

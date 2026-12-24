@@ -16,6 +16,7 @@
  *    LAN, where the API is simply absent — so the control is hidden
  *    rather than shown and then failing on tap.
  */
+import Icon from './Icon';
 import { useEffect, useRef, useState, useCallback } from 'react';
 
 export const canRecord = () => !!(
@@ -132,8 +133,8 @@ export default function VoiceRecorder({ onDone, onError, disabled }) {
         width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0,
       }} />
       <span style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{mmss(secs)}</span>
-      <button type="button" className="btn btn-ghost btn-xs" data-testid="voice-cancel"
-        onClick={() => stop(false)} title="Throw it away">✕</button>
+      <button aria-label="Cancel" type="button" className="btn btn-ghost btn-xs" data-testid="voice-cancel"
+        onClick={() => stop(false)} title="Throw it away"><Icon name="X" size={14} /></button>
       <button type="button" className="btn btn-primary btn-xs" data-testid="voice-send"
         onClick={() => stop(true)} title="Send">Send</button>
     </span>

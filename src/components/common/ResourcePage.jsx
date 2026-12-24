@@ -270,13 +270,13 @@ function RecordModal({ config, record, known, onClose }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>{isEdit ? `${t('editPrefix')} ${singular || 'Record'}` : `${t('newPrefix')} ${singular || 'Record'}`}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
 

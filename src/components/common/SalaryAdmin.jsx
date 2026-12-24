@@ -269,14 +269,14 @@ export default function SalaryAdmin() {
           >
             <div className="flex items-center justify-between" style={{ marginBottom: 12, borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('adminGiveAdvanceTitle')}</h3>
-              <button
+              <button aria-label="Close"
                 type="button"
                 className="btn btn-sm btn-ghost"
                 data-testid="advance-record-toggle"
                 onClick={() => setRecOpen(false)}
                 style={{ fontSize: 16, padding: '2px 8px' }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             </div>
 

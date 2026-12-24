@@ -4,6 +4,7 @@
  * documents tag themselves with a branchId and the Reports page can filter the
  * whole ledger by branch. The main branch shows first everywhere.
  */
+import Icon from '../../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -111,13 +112,13 @@ export default function BranchesPage() {
           <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
             <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
               <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{editItem ? t('edit') : t('addNew')}</h3>
-              <button
+              <button aria-label="Close"
                 type="button"
                 className="btn btn-ghost btn-xs"
                 onClick={() => setShowForm(false)}
                 style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

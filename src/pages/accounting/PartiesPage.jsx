@@ -540,7 +540,7 @@ export default function PartiesPage() {
         <div className="card" style={{ padding: 14, marginBottom: 12 }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
             <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>{t('importExcel')}</h3>
-            <button className="btn btn-xs btn-ghost" onClick={() => setShowImport(false)}>✕</button>
+            <button aria-label="Close" className="btn btn-xs btn-ghost" onClick={() => setShowImport(false)}><Icon name="X" size={14} /></button>
           </div>
           <PartyBulkUpload onImported={() => setShowImport(false)} />
         </div>
@@ -2911,7 +2911,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
             </div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{partyName}</div>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ padding: 18, overflowY: 'auto', display: 'grid', gap: 12 }}>

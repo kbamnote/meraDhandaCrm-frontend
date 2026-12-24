@@ -6,6 +6,7 @@
  * Props: { invoice, onClose }
  * invoice: the full invoice object from realtime.
  */
+import Icon from './Icon';
 import { useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { showToast } from './toast';
@@ -76,7 +77,7 @@ export default function CreditNoteModal({ invoice, onClose }) {
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{t('title')}</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text3)' }}>✕</button>
+          <button aria-label="Close" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text3)' }}><Icon name="X" size={14} /></button>
         </div>
 
         {/* Invoice summary */}

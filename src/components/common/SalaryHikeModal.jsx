@@ -132,13 +132,13 @@ export default function SalaryHikeModal({ user, onClose, onSaved }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0 }}><Icon name="TrendingUp" className="crm-icon-inline" /> {t('title')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>

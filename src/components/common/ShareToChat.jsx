@@ -88,7 +88,7 @@ export function ShareToChatModal({ kind, id, title, onClose, onDone }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="MessageSquare" className="crm-icon-inline" /> Send to chat</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         {title && (
           <div data-testid="share-what" style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10, padding: '6px 9px', background: 'var(--surface2)', borderRadius: 7 }}>

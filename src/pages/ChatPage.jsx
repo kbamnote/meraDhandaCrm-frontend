@@ -230,7 +230,7 @@ export function UserProfileModal({ user, isSelf, onClose, onMessage }) {
       >
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <b style={{ fontSize: 15 }}>User Profile</b>
-          <button type="button" className="btn btn-ghost btn-xs" aria-label="Close" onClick={onClose}>✕</button>
+          <button type="button" className="btn btn-ghost btn-xs" aria-label="Close" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: 16 }}>
@@ -1306,7 +1306,7 @@ export function CameraCaptureModal({ onCapture, onClose }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, padding: 16 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <b style={{ fontSize: 15 }}>📷 Take Photo</b>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} disabled={sending}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose} disabled={sending}><Icon name="X" size={14} /></button>
         </div>
 
         <input
@@ -1547,7 +1547,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
               <>↩ {t('reply')} · <b>{userLabel(usersMap[replyTo.from])}</b>: {String(replyTo.text || '📎').slice(0, 60)}</>
             )}
           </div>
-          <button className="btn btn-ghost btn-xs" onClick={editing ? onCancelEdit : onCancelReply}>✕</button>
+          <button aria-label="Cancel edit" className="btn btn-ghost btn-xs" onClick={editing ? onCancelEdit : onCancelReply}><Icon name="X" size={14} /></button>
         </div>
       )}
 
@@ -1613,7 +1613,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
                   padding: 0,
                 }}
               >
-                ✕
+                <Icon name="X" size={14} />
               </button>
             </div>
           ))}
@@ -1764,7 +1764,7 @@ function ForwardModal({ message, convs, groups, usersMap, me, onClose, onDone })
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="CornerUpRight" className="crm-icon-inline" /> Forward to…</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>
           {message.text || '📎 attachment'}
@@ -1851,7 +1851,7 @@ function MakeTaskModal({ message, people, usersMap, me, isMgr, onClose, onDone }
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Pin" className="crm-icon-inline" /> Make this a task</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div style={{ padding: '8px 10px', background: 'var(--surface2)', borderRadius: 8, marginBottom: 12, fontSize: 12 }}>
@@ -1945,7 +1945,7 @@ function MediaPanel({ convId, onClose, usersMap }) {
           className="input" data-testid="media-search" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Search files in this chat…" style={{ flex: 1, height: 30, fontSize: 12 }}
         />
-        <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+        <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
       </div>
       {rows === null ? (
         <div style={{ fontSize: 12, color: 'var(--text3)' }}>Loading…</div>
@@ -2079,7 +2079,7 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
         style={{ width: '100%', maxWidth: 460, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><Icon name="Users" className="crm-icon-inline" /> Group settings</h3>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={onClose}>✕</button>
+          <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
         <div className="flex items-center" style={{ gap: 12, marginBottom: 12 }}>
@@ -2233,13 +2233,13 @@ function NewGroupModal({ people, onClose, onCreated, t }) {
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 18, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('newGroupTitle')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <div className="form-group">

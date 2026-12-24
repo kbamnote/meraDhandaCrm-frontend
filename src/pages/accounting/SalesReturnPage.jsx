@@ -9,6 +9,7 @@
  *    (records stock movement history without inflating saleable stock).
  *  - Refund via Cash / Bank / UPI, Excel/CSV register export, A4 Print & PDF.
  */
+import Icon from '../../components/common/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { returnFromDocument } from '../../utils/documentNavigation';
@@ -681,7 +682,7 @@ export default function SalesReturnPage() {
           <form className="card" style={{ width: '100%', maxWidth: 440, padding: 20 }} onClick={(e) => e.stopPropagation()} onSubmit={submitRefund}>
             <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: 16 }}>💸 Refund Customer — {refundTarget.creditNo}</h3>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setRefundTarget(null)}>✕</button>
+              <button aria-label="Clear" type="button" className="btn btn-ghost btn-xs" onClick={() => setRefundTarget(null)}><Icon name="X" size={14} /></button>
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 12 }}>
               Customer: <b>{refundTarget.clientName}</b> · Credit Total: <b>{inr(refundTarget.total)}</b>

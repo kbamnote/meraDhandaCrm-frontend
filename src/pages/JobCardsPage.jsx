@@ -255,7 +255,7 @@ export default function JobCardsPage() {
           </>
         )}
         {dateActive && (
-          <button className="btn btn-ghost btn-xs" onClick={() => { setDatePreset('all'); setCustom({ from: '', to: '' }); }}>✕</button>
+          <button aria-label="Clear dates" className="btn btn-ghost btn-xs" onClick={() => { setDatePreset('all'); setCustom({ from: '', to: '' }); }}><Icon name="X" size={14} /></button>
         )}
       </div>
 

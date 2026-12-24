@@ -497,13 +497,13 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
             >
              <Icon name="Inbox" />  {t('downloadPdf')}
             </button>
-            <button
+            <button aria-label="Close"
               type="button"
               className="btn btn-sm btn-ghost"
               onClick={onClose}
               style={{ fontSize: 16, padding: '2px 8px' }}
             >
-              ✕
+              <Icon name="X" size={14} />
             </button>
           </div>
         </div>

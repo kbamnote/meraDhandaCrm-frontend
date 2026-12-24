@@ -437,13 +437,13 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
           <h3 style={{ margin: 0 }}><Icon name="ClipboardList" className="crm-icon-inline" /> {isEdit ? t('editJob') : t('newJob')}</h3>
           <div className="flex items-center gap-2">
             {preview ? <span className="badge badge-green" style={{ fontFamily: 'monospace' }}>{preview}</span> : null}
-            <button
+            <button aria-label="Close"
               type="button"
               className="btn btn-ghost btn-xs"
               onClick={onClose}
               style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
             >
-              ✕
+              <Icon name="X" size={14} />
             </button>
           </div>
         </div>
@@ -931,8 +931,8 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
                 {attachments.map((u, i) => (
                   <div key={i} style={{ position: 'relative' }}>
                     <img src={u} alt="ref" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }} />
-                    <button type="button" onClick={() => setAttachments((a) => a.filter((_, idx) => idx !== i))}
-                      style={{ position: 'absolute', top: -6, right: -6, background: 'var(--red)', color: '#fff', border: 'none', borderRadius: '50%', width: 18, height: 18, fontSize: 11, cursor: 'pointer' }}>✕</button>
+                    <button aria-label="Remove" type="button" onClick={() => setAttachments((a) => a.filter((_, idx) => idx !== i))}
+                      style={{ position: 'absolute', top: -6, right: -6, background: 'var(--red)', color: '#fff', border: 'none', borderRadius: '50%', width: 18, height: 18, fontSize: 11, cursor: 'pointer' }}><Icon name="X" size={14} /></button>
                   </div>
                 ))}
               </div>

@@ -24,6 +24,7 @@
  *   onCreated(product) — the created product, for linking itemId
  *   onClose()
  */
+import Icon from './Icon';
 import { useMemo, useState } from 'react';
 import { dbApi, describeError } from '../../services/api';
 import { showToast } from './toast';
@@ -106,13 +107,13 @@ export default function NewItemDialog({
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 18, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Add a new item</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--text3)', margin: '0 0 14px' }}>

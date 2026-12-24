@@ -11,6 +11,7 @@
  * Admin-only screen; the backend also enforces this. SSRF-unsafe URLs are
  * rejected server-side (localhost / private ranges).
  */
+import Icon from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { webhooksApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -269,13 +270,13 @@ function AddWebhookModal({ t, onClose, onCreated }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>{t('add')}</h3>
-          <button
+          <button aria-label="Close"
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onClose}
             style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
           >
-            ✕
+            <Icon name="X" size={14} />
           </button>
         </div>
 
