@@ -416,15 +416,4 @@ export const RESOURCES = {
   },
 
   // Identity collection — managed via /api/auth, so list-only here.
-  'hr-staff': {
-    collection: 'users', title: '🧑‍💼 Staff', plural: 'Staff', singular: 'Staff',
-    legacyId: 'page-hr-staff', readOnly: true,
-    fields: [
-      { key: 'name', label: 'Name', type: 'text', table: true },
-      { key: 'email', label: 'Email', type: 'email', table: true },
-      { key: 'role', label: 'Role', type: 'text', table: true },
-      { key: 'customRole', label: 'Custom Role', type: 'text', table: true },
-      { key: 'department', label: 'Department', type: 'text', table: true },
-    ],
-  },
 };

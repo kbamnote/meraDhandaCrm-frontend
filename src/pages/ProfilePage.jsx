@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { meApi, uploadApi } from '../services/api';
 import { showToast } from '../components/common/toast';
 import { useT } from '../i18n/LanguageContext';
+import EmployeeProfile from '../components/employee/EmployeeProfile';
+import { EMPLOYEE_TEXT } from '../components/employee/text';
 
 const S = {
   employeeId: { en: 'Employee ID', hi: 'कर्मचारी ID', hinglish: 'Employee ID', gu: 'કર્મચારી ID', mr: 'कर्मचारी ID', mwr: 'कर्मचारी ID' },
@@ -37,11 +39,15 @@ function Row({ label, value }) {
   );
 }
 
+/** People who work here; a customer's or a platform login has no HR record. */
+const tenantStaff = (p) => !!p.id && !!p.tenantId && !['customer', 'pending'].includes(p.role);
+
 export default function ProfilePage() {
   const { profile, signOut, setProfile } = useAuth();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const t = useT(S);
+  const te = useT(EMPLOYEE_TEXT);
   const p = profile || {};
   const permissionKeys = Object.keys(p.permissions || {});
 
@@ -151,6 +157,12 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+      {tenantStaff(p) ? (
+        <div style={{ marginTop: 24 }}>
+          <h2 style={{ marginBottom: 12 }}>{te('myFull')}</h2>
+          <EmployeeProfile id="me" />
+        </div>
+      ) : null}
     </div>
   );
 }

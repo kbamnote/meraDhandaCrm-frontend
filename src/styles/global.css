@@ -115,6 +115,20 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .machine-photo{width:64px;height:64px;object-fit:cover;border-radius:var(--radius);border:1px solid var(--border);}
 .machine-qr{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;}
 .machine-qr-code svg{display:block;width:150px;height:150px;}
+/* Employee profile: a bordered box per section, its heading on a tinted strip. */
+.card.emp-panel{padding:0;overflow:hidden;}
+.emp-panel-head{justify-content:space-between;border-bottom:1px solid var(--border);}
+.emp-panel-head h3{font-size:var(--type-body);}
+.emp-panel-body{padding:var(--space-4);}
+.emp-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));margin:0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.emp-facts>div{padding:var(--space-3);min-width:0;box-shadow:1px 1px 0 var(--border);}
+.emp-facts dt{font-size:var(--type-caption);color:var(--text2);margin-bottom:2px;}
+.emp-facts dd{margin:0;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap;}
+.emp-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:0 var(--space-4);}
+.emp-wide{grid-column:1/-1;}
+.emp-top{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;}
+.emp-photo{width:72px;height:72px;flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--blue-light);color:var(--blue-dark);font-size:28px;font-weight:700;}
+.emp-small{width:44px;height:44px;font-size:18px;}
 /* Only cards that actually hold a figure become query containers, so no
    other card's layout is touched by the containment this introduces. */
 .card:has(.crm-stat-value){container-type:inline-size;}

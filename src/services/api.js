@@ -392,6 +392,16 @@ export const hrApi = {
   reviewDailyReport: (id, body)   => api.post(`/hr/daily-reports/${id}/review`, body).then(r => r.data),
 };
 
+// One person's profile. `id` is a user id, or 'me'.
+export const employeesApi = {
+  list:      ()          => api.get('/employees').then(r => r.data),
+  get:       (id)        => api.get(`/employees/${id}`).then(r => r.data),
+  month:     (id, month) => api.get(`/employees/${id}/month`, { params: { month } }).then(r => r.data),
+  update:    (id, body)  => api.patch(`/employees/${id}`, body).then(r => r.data),
+  addDocument:    (id, body)  => api.post(`/employees/${id}/documents`, body).then(r => r.data),
+  removeDocument: (id, docId) => api.delete(`/employees/${id}/documents/${docId}`).then(r => r.data),
+};
+
 export const paymentApi = {
   order:  (body) => api.post('/payments/order', body).then(r => r.data),
   verify: (body) => api.post('/payments/verify', body).then(r => r.data),
