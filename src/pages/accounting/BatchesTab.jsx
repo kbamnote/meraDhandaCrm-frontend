@@ -141,7 +141,7 @@ export default function BatchesTab() {
         <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('none')}</div>
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table table-sm" style={{ minWidth: 640, margin: 0 }}>
+          <table className="crm-table" style={{ minWidth: 640, margin: 0 }}>
             <thead>
               <tr>
                 <th>{t('itemH')}</th><th>{t('sourceH')}</th><th>{t('qtyH')}</th>
@@ -199,7 +199,7 @@ export default function BatchesTab() {
                 {batches.length === 0 ? (
                   <div style={{ color: 'var(--text3)', fontSize: 12 }}>{t('noBatches')}</div>
                 ) : (
-                  <table className="table table-sm" style={{ margin: 0 }}>
+                  <table className="crm-table" style={{ margin: 0 }}>
                     <thead>
                       <tr><th>{t('batchNo')}</th><th>{t('expiry')}</th><th>{t('bqty')}</th><th>{t('cost')}</th></tr>
                     </thead>
@@ -225,7 +225,7 @@ export default function BatchesTab() {
                 {variants.length === 0 ? (
                   <div style={{ color: 'var(--text3)', fontSize: 12 }}>{t('noVariants')}</div>
                 ) : (
-                  <table className="table table-sm" style={{ margin: 0 }}>
+                  <table className="crm-table" style={{ margin: 0 }}>
                     <thead>
                       <tr><th>{t('name')}</th><th>{t('sku')}</th><th>{t('bqty')}</th><th>{t('cost')}</th><th></th></tr>
                     </thead>

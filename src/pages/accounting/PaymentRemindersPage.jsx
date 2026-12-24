@@ -168,7 +168,7 @@ export default function PaymentRemindersPage() {
         </div>
 
         <div style={{ overflowX: 'auto' }}>
-          <table className="table" style={{ width: '100%', fontSize: 13 }}>
+          <table className="crm-table" style={{ width: '100%', fontSize: 13 }}>
             <thead>
               <tr>
                 <th style={{ textAlign: 'left' }}>Customer</th>

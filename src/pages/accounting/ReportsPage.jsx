@@ -95,7 +95,7 @@ function ReportView({ title, grid, t, rightCols, onExport }) {
       </div>
       {onExport ? onExport() : null}
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-        <table className="table table-sm" style={{ minWidth: 560, margin: 0 }}>
+        <table className="crm-table" style={{ minWidth: 560, margin: 0 }}>
           <thead>
             <tr>{grid.headers.map((h, i) => <th key={i} style={{ textAlign: rightCols && rightCols[i] ? 'right' : 'left' }}>{h}</th>)}</tr>
           </thead>

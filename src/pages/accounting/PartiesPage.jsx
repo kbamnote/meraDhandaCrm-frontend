@@ -2940,7 +2940,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
                   <div style={{ padding: 16, color: 'var(--text3)', fontSize: 13 }}>Loading invoice items…</div>
                 ) : (
                   <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
-                    <table className="table" style={{ width: '100%', fontSize: 12.5 }}>
+                    <table className="crm-table" style={{ width: '100%', fontSize: 12.5 }}>
                       <thead>
                         <tr>
                           <th>Item</th>

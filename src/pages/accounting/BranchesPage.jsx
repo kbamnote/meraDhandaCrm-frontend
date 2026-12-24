@@ -79,7 +79,7 @@ export default function BranchesPage() {
         <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('none')}</div>
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table table-sm" style={{ minWidth: 640, margin: 0 }}>
+          <table className="crm-table" style={{ minWidth: 640, margin: 0 }}>
             <thead>
               <tr>
                 <th>{t('name')}</th><th>{t('address')}</th><th>{t('phone')}</th><th>{t('gst')}</th><th style={{ width: 110 }}></th>

@@ -157,7 +157,7 @@ export default function ClientLedgerPage() {
           {tab === 'invoices' && (
             <div className="card" style={{ padding: 0, overflow: 'auto' }}>
               {ledger.invoices.length === 0 ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('noData')}</div> : (
-                <table className="table table-sm" style={{ minWidth: 600, margin: 0 }}>
+                <table className="crm-table" style={{ minWidth: 600, margin: 0 }}>
                   <thead>
                     <tr>
                       <th>{t('invoiceNo')}</th><th>{t('date')}</th><th>{t('dueDate')}</th>
@@ -192,7 +192,7 @@ export default function ClientLedgerPage() {
           {tab === 'payments' && (
             <div className="card" style={{ padding: 0, overflow: 'auto' }}>
               {ledger.payments.length === 0 ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('noData')}</div> : (
-                <table className="table table-sm" style={{ minWidth: 400, margin: 0 }}>
+                <table className="crm-table" style={{ minWidth: 400, margin: 0 }}>
                   <thead><tr><th>{t('date')}</th><th>{t('invoiceNo')}</th><th>{t('mode')}</th><th style={{ textAlign: 'right' }}>{t('amount')}</th></tr></thead>
                   <tbody>
                     {ledger.payments.map((p) => (
@@ -213,7 +213,7 @@ export default function ClientLedgerPage() {
           {tab === 'creditNotes' && (
             <div className="card" style={{ padding: 0, overflow: 'auto' }}>
               {ledger.creditNotes.length === 0 ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('noData')}</div> : (
-                <table className="table table-sm" style={{ minWidth: 400, margin: 0 }}>
+                <table className="crm-table" style={{ minWidth: 400, margin: 0 }}>
                   <thead><tr><th>{t('creditNo')}</th><th>{t('date')}</th><th style={{ textAlign: 'right' }}>{t('amount')}</th><th>{t('reason')}</th></tr></thead>
                   <tbody>
                     {ledger.creditNotes.map((cn) => (
@@ -234,7 +234,7 @@ export default function ClientLedgerPage() {
           {tab === 'debitNotes' && (
             <div className="card" style={{ padding: 0, overflow: 'auto' }}>
               {!ledger.debitNotes || ledger.debitNotes.length === 0 ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('noData')}</div> : (
-                <table className="table table-sm" style={{ minWidth: 400, margin: 0 }}>
+                <table className="crm-table" style={{ minWidth: 400, margin: 0 }}>
                   <thead><tr><th>{t('debitNo')}</th><th>{t('date')}</th><th style={{ textAlign: 'right' }}>{t('amount')}</th><th>{t('reason')}</th></tr></thead>
                   <tbody>
                     {ledger.debitNotes.map((dn) => (

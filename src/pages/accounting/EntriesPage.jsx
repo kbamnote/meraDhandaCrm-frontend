@@ -228,7 +228,7 @@ export default function EntriesPage() {
                 </div>
               </div>
               <div style={{ overflow: 'auto' }}>
-                <table className="table table-sm" style={{ margin: 0, minWidth: 420 }}>
+                <table className="crm-table" style={{ margin: 0, minWidth: 420 }}>
                   <thead>
                     <tr>
                       <th>{t('account')}</th>

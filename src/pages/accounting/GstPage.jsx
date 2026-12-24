@@ -318,7 +318,7 @@ export default function GstPage() {
             </div>
 
             <div style={{ overflowX: 'auto' }}>
-              <table className="table table-sm" style={{ minWidth: 820, margin: 0 }}>
+              <table className="crm-table" style={{ minWidth: 820, margin: 0 }}>
                 <thead>
                   <tr>
                     <TH col="invoiceNo">{t('invoice')}</TH>

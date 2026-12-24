@@ -198,7 +198,7 @@ export default function CommandCentrePage() {
 
         {jobs.list.length > 0 && (
           <div className="card" style={{ marginTop: 8, padding: 0, overflow: 'hidden' }}>
-            <table className="table" style={{ margin: 0, fontSize: 12 }}>
+            <table className="crm-table" style={{ margin: 0, fontSize: 12 }}>
               <thead>
                 <tr><th>Due</th><th>Job</th><th>Customer</th><th>Stage</th></tr>
               </thead>

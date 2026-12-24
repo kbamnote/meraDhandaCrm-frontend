@@ -313,7 +313,7 @@ export default function CreditNotesPage() {
         <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('noCN')}</div>
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table table-sm" style={{ minWidth: 600, margin: 0 }}>
+          <table className="crm-table" style={{ minWidth: 600, margin: 0 }}>
             <thead>
               <tr>
                 <th>{t('creditNo')}</th>

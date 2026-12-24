@@ -249,7 +249,7 @@ export default function SubscriptionsPage() {
             {!rows.length && <div style={{ marginTop: 12 }}><button type="button" className="btn btn-ghost btn-sm" onClick={addSubscription}>Add First Subscription</button></div>}
           </div>
         ) : (
-          <table className="table table-sm" style={{ minWidth: 980, margin: 0 }}>
+          <table className="crm-table" style={{ minWidth: 980, margin: 0 }}>
             <thead>
               <tr>
                 <th>Platform / Service</th>
