@@ -1,4 +1,4 @@
-import Icon, { IconLabel } from '../components/common/Icon';
+import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 /**
  * Daily Tasks — /daily-tasks
  *
@@ -720,35 +720,35 @@ export default function DailyTasksPage() {
             onClick={() => setPickedIds([])}>{t('clear')}</button>
           <button type="button" className="btn btn-xs" data-testid="bulk-delete"
             style={{ background: 'var(--red)', color: '#fff', border: 'none', marginLeft: 'auto' }}
-            onClick={deletePicked}>{t('deleteSel')}</button>
+            onClick={deletePicked}><IconLabel label={t('deleteSel')} /></button>
         </div>
       )}
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+          <h2 className="crm-page-title"><IconLabel label={plainIconLabel(t('title'))} /></h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             {taskLabel('subtitle')}
           </div>
         </div>
         {!isTeamView && <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm" onClick={() => setShowReportModal(true)}
-            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}><IconLabel label={t('submitReport')} /></button>
+            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}><IconLabel label={plainIconLabel(t('submitReport'))} /></button>
           {/* Not gated on isMgr: the whole point is that work which never
               came from a manager can still reach the day's list. */}
           <button className="btn btn-sm" data-testid="add-my-task" onClick={() => setAddingMine(true)}
-            style={{ border: '1px solid var(--border)' }}><IconLabel label={t('addOwnTask')} /></button>
+            style={{ border: '1px solid var(--border)' }}><IconLabel label={plainIconLabel(t('addOwnTask'))} /></button>
         </div>}
       </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
-        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')}</TabBtn>
+        <TabBtn active={tab === 'my'} onClick={() => setTab('my')}><IconLabel label={t('title')} /></TabBtn>
         {isAdmin && <TabBtn active={tab === 'todo'} onClick={() => setTab('todo')}>{extra('todoTab')}</TabBtn>}
         <TabBtn active={tab === 'score'} onClick={() => setTab('score')}><IconLabel label={`🏆 ${taskLabel('scoreboard')}`} /></TabBtn>
         {teamMembers.length > 0 && <TabBtn active={isTeamView} onClick={() => setTab('team')}>{taskLabel('teamTasks')}</TabBtn>}
-        {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
-        <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}>{t('weeklyReport')}</TabBtn>
-        {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}><IconLabel label={t('mgmtDash')} /></TabBtn>}
+        {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}><IconLabel label={t('assignBulk')} /></TabBtn>}
+        <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}><IconLabel label={t('weeklyReport')} /></TabBtn>
+        {isMgr && <TabBtn active={tab === 'dashboard'} onClick={() => setTab('dashboard')}><IconLabel label={plainIconLabel(t('mgmtDash'))} /></TabBtn>}
       </div>
 
       {/* Filters bar for My Tasks & Dashboard */}
@@ -875,7 +875,7 @@ export default function DailyTasksPage() {
                   className="btn btn-xs btn-primary"
                   data-testid="carry-all"
                   onClick={() => carryForwardAll(stranded.map((p) => p.id))}
-                >{t('carryAllToday')}</button>
+                ><IconLabel label={t('carryAllToday')} /></button>
               </div>
             </div>
           )}
@@ -1219,7 +1219,7 @@ function DelegateModal({ task, onClose, onDone }) {
     >
       <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{t('passOn')}</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><IconLabel label={t('passOn')} /></h3>
           <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
@@ -1312,7 +1312,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
             )}
             {/* Work the person did that nobody asked for still counts, and
                 the day's record is wrong without it. */}
-            {tk.selfAdded && <span className="badge" style={{ background: 'var(--surface2)' }} data-testid="task-self">{t('addedByMe')}</span>}
+            {tk.selfAdded && <span className="badge" style={{ background: 'var(--surface2)' }} data-testid="task-self"><IconLabel label={t('addedByMe')} /></span>}
             {tk.workType === 'technical_support' && <span className="badge badge-blue">Technical support</span>}
             {tk.workType === 'unplanned_work' && <span className="badge badge-blue">Unplanned work</span>}
 {/* A task on its fifth morning is a different conversation from
@@ -1330,7 +1330,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
                   : t('carriedWord')}
               </span>
             )}
-            {tk.priority === 'urgent' && <span className="badge badge-red">{t('urgent')}</span>}
+            {tk.priority === 'urgent' && <span className="badge badge-red"><IconLabel label={t('urgent')} /></span>}
             {od && <span className="badge badge-red">{t('overdueTag')}</span>}
             {tk.department && <span className="badge" style={{ background: 'var(--surface2)' }}>{tk.department}</span>}
             {tk.carriedFromDate && <span className="badge" style={{ background: 'var(--surface2)' }}>↪ {label('from')} {tk.carriedFromDate}</span>}
@@ -1408,7 +1408,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
             about since it was assigned — both readable without opening
             anything. */}
         {tk.reviewState === 'approved' && (
-          <span className="badge badge-green" data-testid="task-approved">{t('approved')}</span>
+          <span className="badge badge-green" data-testid="task-approved"><IconLabel label={t('approved')} /></span>
         )}
         {Number(tk.reopenCount) > 0 && (
           <span className="badge badge-red" data-testid="task-reopened" title={tk.reviewNote || ''}>
@@ -1696,7 +1696,7 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
                     onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, priority: e.target.value } : x)))}
                   >
                     <option value="normal">{t('normal')}</option>
-                    <option value="urgent">{t('urgent')}</option>
+                    <option value="urgent">{plainIconLabel(t('urgent'))}</option>
                   </select>
                   <input
                     type="time"
@@ -2859,7 +2859,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>✎ Edit task</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><IconLabel label="✎ Edit task" /></h3>
           <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
@@ -2994,7 +2994,7 @@ function ReviewModal({ task, onClose, onSaved }) {
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 440 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>✓ Verify work</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}><IconLabel label="✓ Verify work" /></h3>
           <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>

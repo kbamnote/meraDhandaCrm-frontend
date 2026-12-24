@@ -9,6 +9,7 @@
  * permission, and the server enforces that — this page only decides what to
  * offer in the dropdown.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { trackingApi } from '../services/api';
@@ -85,7 +86,7 @@ export default function RouteHistoryPage() {
 
   return (
     <div>
-      <h2 style={{ marginTop: 0 }}>{t('title')}</h2>
+      <h2 style={{ marginTop: 0 }}><IconLabel label={t('title')} /></h2>
 
       <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 12 }}>
         <div className="form-group" style={{ margin: 0, minWidth: 180 }}>

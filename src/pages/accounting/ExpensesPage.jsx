@@ -2,7 +2,7 @@
  * Expenses — /expenses. CRUD for business expenses with category breakdown,
  * payment mode tracking, and automatic ledger posting (Dr Expense, Cr Cash/Bank).
  */
-import Icon from '../../components/common/Icon';
+import Icon, { IconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -1393,7 +1393,7 @@ export default function ExpensesPage() {
                 {pdfBusy ? t('preparing') : t('download')}
               </button>
               <button className="btn btn-primary btn-sm" data-testid="ev-print" onClick={() => window.print()}>
-                {t('print')}
+                <IconLabel label={t('print')} />
               </button>
               <button aria-label="Clear" className="btn btn-ghost btn-sm" data-testid="ev-close"
                 style={{ color: '#fff' }} onClick={() => setVoucher(null)}><Icon name="X" size={14} /></button>

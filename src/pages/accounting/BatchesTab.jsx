@@ -8,7 +8,7 @@
  *
  * The parent InventoryPage mounts this inside its "Batches & Variants" tab.
  */
-import Icon from '../../components/common/Icon';
+import Icon, { IconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { stockApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -238,7 +238,7 @@ export default function BatchesTab() {
                           <td style={{ fontSize: 12 }}>{inr(v.cost)}</td>
                           <td>
                             <button className="btn btn-xs btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => openVariant(item, v)}>{t('expand')}</button>
-                            <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeVariant(item, v)}>{t('removeVar')}</button>
+                            <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeVariant(item, v)}><IconLabel label={t('removeVar')} /></button>
                           </td>
                         </tr>
                       ))}

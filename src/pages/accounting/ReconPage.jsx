@@ -9,6 +9,7 @@
  * Match state lives on the statement line (matchedEntryId), NOT on journalEntries,
  * so it survives the ledger's delete-and-repost on edits.
  */
+import { IconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -173,7 +174,7 @@ export default function ReconPage() {
     <div>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-primary btn-sm" onClick={doAutoMatch} disabled={busy}>{t('autoMatch')}</button>
           <button className="btn btn-ghost btn-sm" onClick={refresh} disabled={busy}>{busy ? '…' : t('refresh')}</button>

@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * Company Settings — admin/superadmin/owner editable company profile.
  *
@@ -304,7 +304,7 @@ export default function CompanySettingsPage() {
   return (
     <div data-legacy-id="page-company-settings">
       <div className="mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {t('subtitle')}
         </div>
@@ -316,7 +316,7 @@ export default function CompanySettingsPage() {
           style={{ background: 'var(--amber-light)', borderColor: 'var(--amber)' }}
         >
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
-            {t('readOnly')}
+            <IconLabel label={t('readOnly')} />
           </div>
         </div>
       )}

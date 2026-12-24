@@ -11,7 +11,7 @@
  * Admin-only screen; the backend also enforces this. SSRF-unsafe URLs are
  * rejected server-side (localhost / private ranges).
  */
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { webhooksApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -84,7 +84,7 @@ export default function WebhooksPage() {
   if (!canManage) {
     return (
       <div>
-        <h2 className="crm-page-title" style={{ marginBottom: 8 }}>{t('title')}</h2>
+        <h2 className="crm-page-title" style={{ marginBottom: 8 }}><IconLabel label={t('title')} /></h2>
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('adminOnly')}</div>
       </div>
     );
@@ -94,7 +94,7 @@ export default function WebhooksPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('subtitle')}</div>
         </div>
         <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>{t('add')}</button>
@@ -197,7 +197,7 @@ function DeliveriesPanel({ logs, t, reload }) {
     <div className="card" style={{ padding: 0 }}>
       <div className="flex items-center justify-between" style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{t('recent')}</span>
-        <button className="btn btn-ghost btn-xs" onClick={reload}>{t('refresh')}</button>
+        <button className="btn btn-ghost btn-xs" onClick={reload}><IconLabel label={t('refresh')} /></button>
       </div>
       {logs === null ? (
         <div style={{ textAlign: 'center', padding: 24, color: 'var(--text3)' }}>…</div>
@@ -229,7 +229,7 @@ function SecretReveal({ data, t, onClose }) {
   };
   return (
     <div className="card" style={{ background: 'var(--surface2)', border: '1px solid var(--green)', marginBottom: 16 }}>
-      <div style={{ fontWeight: 700, color: 'var(--green)', marginBottom: 4 }}>{t('secretTitle')}</div>
+      <div style={{ fontWeight: 700, color: 'var(--green)', marginBottom: 4 }}><IconLabel label={t('secretTitle')} /></div>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 8 }}>{t('secretOnce')}</div>
       <div className="flex gap-2 items-center mb-2">
         <input className="input" readOnly value={data.secret} style={{ fontFamily: 'monospace', fontSize: 13 }} onFocus={(e) => e.target.select()} />

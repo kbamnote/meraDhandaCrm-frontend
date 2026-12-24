@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * My Attendance — self-service. Punch in/out for today (with optional GPS) and
  * see your own attendance history. Punch goes through meApi.punch.
@@ -82,8 +82,8 @@ export default function MyAttendancePage() {
           {t('in')}: <b>{fmt(todayRec?.checkIn)}</b> · {t('out')}: <b>{fmt(todayRec?.checkOut)}</b>
         </div>
         <div className="flex gap-2">
-          <button className="btn btn-success btn-sm" onClick={() => punch('in')} disabled={busy || !!todayRec?.checkIn}>{t('punchIn')}</button>
-          <button className="btn btn-danger btn-sm" onClick={() => punch('out')} disabled={busy || !todayRec?.checkIn || !!todayRec?.checkOut}>{t('punchOut')}</button>
+          <button className="btn btn-success btn-sm" onClick={() => punch('in')} disabled={busy || !!todayRec?.checkIn}><IconLabel label={t('punchIn')} /></button>
+          <button className="btn btn-danger btn-sm" onClick={() => punch('out')} disabled={busy || !todayRec?.checkIn || !!todayRec?.checkOut}><IconLabel label={t('punchOut')} /></button>
         </div>
       </div>
 

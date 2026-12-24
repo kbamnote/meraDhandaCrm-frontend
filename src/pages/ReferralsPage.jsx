@@ -4,6 +4,7 @@
  * referralsApi.list() gives totals (count, credits) + the referred-business table.
  * Read-only REST: fetch-on-mount + manual refresh (no realtime).
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { referralsApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
@@ -60,7 +61,7 @@ export default function ReferralsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <button className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>{loading ? '…' : t('refresh')}</button>
       </div>
 

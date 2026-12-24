@@ -4,6 +4,7 @@
  * (status 'pending'); actual sending happens once a provider (WhatsApp/SMS) is
  * connected — until then "Send pending" reports that it's queued.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { messagingApi } from '../services/api';
@@ -37,7 +38,7 @@ export default function BroadcastPage() {
   const [tab, setTab] = useState('send');
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 12 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 12 }}><IconLabel label={t('title')} /></h2>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
         {[['send', t('send')], ['outbox', t('outbox')], ['templates', t('templates')]].map(([k, label]) => (
           <button key={k} className="btn btn-xs" onClick={() => setTab(k)}

@@ -1,4 +1,4 @@
-import Icon from '../../components/common/Icon';
+import Icon, { IconLabel, plainIconLabel } from '../../components/common/Icon';
 /**
  * Purchase Orders — /purchase-orders.
  *
@@ -181,11 +181,11 @@ export default function PurchaseOrdersPage() {
                       {p.status === 'open' && (
                         <>
                           <button className="btn btn-xs btn-ghost" data-testid="po-to-gst-row"
-                            title={t('toGst')}
+                            title={plainIconLabel(t('toGst'))}
                             style={{ border: '1px solid var(--border)', color: 'var(--green, #16A34A)', fontWeight: 600, marginRight: 4 }}
                             onClick={(e) => { e.stopPropagation(); convert(p, 'gst'); }}><Icon name="ReceiptText" /> GST Bill</button>
                           <button className="btn btn-xs btn-ghost" data-testid="po-to-nongst-row"
-                            title={t('toNonGst')}
+                            title={plainIconLabel(t('toNonGst'))}
                             style={{ border: '1px solid var(--border)', fontWeight: 600, marginRight: 4 }}
                             onClick={(e) => { e.stopPropagation(); convert(p, 'nonGst'); }}><Icon name="Banknote" /> Non-GST</button>
                           <button className="btn btn-xs" data-testid="po-receive-row"
@@ -213,9 +213,9 @@ export default function PurchaseOrdersPage() {
                           {p.status === 'open' && (
                             <>
                               <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
-                                data-testid="po-to-gst" onClick={() => convert(p, 'gst')}>{t('toGst')}</button>
+                                data-testid="po-to-gst" onClick={() => convert(p, 'gst')}><IconLabel label={t('toGst')} /></button>
                               <button className="btn btn-xs btn-ghost" style={{ display: 'block', width: '100%' }}
-                                data-testid="po-to-nongst" onClick={() => convert(p, 'nonGst')}>{t('toNonGst')}</button>
+                                data-testid="po-to-nongst" onClick={() => convert(p, 'nonGst')}><IconLabel label={t('toNonGst')} /></button>
                             </>
                           )}
                           {p.status === 'open' && (

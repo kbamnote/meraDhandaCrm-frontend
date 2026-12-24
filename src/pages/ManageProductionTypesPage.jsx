@@ -10,6 +10,7 @@
  *   dropdown of tenant staff, Enabled). Save → POST/PATCH; Delete → confirm → DELETE.
  * - Live-refreshes on the socket 'productionTypes' change. Writes are admin-gated.
  */
+import { IconLabel, plainIconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { socket, ref, onValue, db } from '../services/realtime';
 import { productionTypesApi } from '../services/api';
@@ -125,7 +126,7 @@ export default function ManageProductionTypesPage() {
     <div data-legacy-id="page-production-types">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {filtered.length} {filtered.length === 1 ? t('type') : t('types')}
             {!canEdit && ` · ${t('readOnly')}`}
@@ -140,7 +141,7 @@ export default function ManageProductionTypesPage() {
 
       <input
         className="input mb-4"
-        placeholder={t('searchPlaceholder')}
+        placeholder={plainIconLabel(t('searchPlaceholder'))}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />

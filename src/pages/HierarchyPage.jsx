@@ -8,6 +8,7 @@
  * - Dropping onto the root "strip" clears the manager.
  * - Uses native HTML5 drag-and-drop — zero extra dependencies.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { useT } from '../i18n/LanguageContext';
@@ -361,7 +362,7 @@ export default function HierarchyPage() {
     <div data-legacy-id="page-hierarchy" style={{ minHeight: '60vh' }}>
       {/* header */}
       <div style={{ marginBottom: 20 }}>
-        <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('orgHierarchy')}</h2>
+        <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('orgHierarchy')} /></h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13, color: 'var(--text2)' }}>
             {totalUsers} {totalUsers === 1 ? t('person') : t('people')}

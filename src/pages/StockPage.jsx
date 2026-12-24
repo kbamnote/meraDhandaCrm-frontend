@@ -3,6 +3,7 @@
  * Each in/out adjusts the item's qty (stockApi.move) and is logged. Items are
  * created here too (generic create). Low-stock items are flagged.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { dbApi, stockApi } from '../services/api';
@@ -56,7 +57,7 @@ export default function StockPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('newItem')}</button>
       </div>
 
@@ -73,8 +74,8 @@ export default function StockPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <button className="btn btn-success btn-sm" onClick={() => move(item, 'in')}>{t('inBtn')}</button>
-              <button className="btn btn-danger btn-sm" onClick={() => move(item, 'out')}>{t('outBtn')}</button>
+              <button className="btn btn-success btn-sm" onClick={() => move(item, 'in')}><IconLabel label={t('inBtn')} /></button>
+              <button className="btn btn-danger btn-sm" onClick={() => move(item, 'out')}><IconLabel label={t('outBtn')} /></button>
             </div>
           </div>
         );

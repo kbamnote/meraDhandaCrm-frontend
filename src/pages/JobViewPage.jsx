@@ -10,6 +10,7 @@
  *   - Instantly renders from `location.state.job` if passed from JobCardsPage (0ms load).
  *   - Subscribes ONLY to `mpw/jobs/${id}` instead of downloading the entire jobs collection.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db } from '../services/realtime';
@@ -81,7 +82,7 @@ export default function JobViewPage() {
     <div data-legacy-id="page-job-view">
       <div className="flex items-center gap-3 mb-4">
         <button className="btn btn-ghost btn-sm" onClick={goBack}>
-          {t('back')}
+          <IconLabel label={t('back')} />
         </button>
         <h2 className="crm-page-title">{t('jobView')}</h2>
         {/* Only once it has loaded: this header also renders while

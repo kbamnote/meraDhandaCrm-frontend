@@ -2,6 +2,7 @@
  * HR — Leaves. Review staff leave requests and approve / reject them
  * (hrApi.leaveDecision, admin/hr only). Live via mpw/leaves.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { hrApi } from '../services/api';
@@ -41,7 +42,7 @@ export default function HrLeavesPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 14 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 14 }}><IconLabel label={t('title')} /></h2>
       {!all.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
       {all.map((lv) => (
         <div key={lv.id} className="card" style={{ marginBottom: 8 }}>
@@ -58,8 +59,8 @@ export default function HrLeavesPage() {
             </div>
             {lv.status === 'pending' && (
               <div className="flex gap-2" style={{ alignItems: 'center' }}>
-                <button className="btn btn-success btn-sm" onClick={() => decide(lv.id, 'approved')} disabled={busy === lv.id}>{t('approve')}</button>
-                <button className="btn btn-danger btn-sm" onClick={() => decide(lv.id, 'rejected')} disabled={busy === lv.id}>{t('reject')}</button>
+                <button className="btn btn-success btn-sm" onClick={() => decide(lv.id, 'approved')} disabled={busy === lv.id}><IconLabel label={t('approve')} /></button>
+                <button className="btn btn-danger btn-sm" onClick={() => decide(lv.id, 'rejected')} disabled={busy === lv.id}><IconLabel label={t('reject')} /></button>
               </div>
             )}
           </div>

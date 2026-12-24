@@ -9,6 +9,7 @@
  *              expense dr GROSS / tds_payable cr / cash|bank cr NET),
  *        DELETE /accounting/tds/:id   (delete-and-repost).
  */
+import { IconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -159,7 +160,7 @@ export default function TdsPage() {
     <div>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <button className="btn btn-ghost btn-sm" onClick={() => { if (tab === 'report') loadReport(); else loadList(); }} disabled={busy}>{busy ? '…' : t('refresh')}</button>
       </div>
 

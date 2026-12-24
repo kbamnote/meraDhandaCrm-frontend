@@ -11,6 +11,7 @@
  * who is absent and a rep whose tracking has quietly broken look identical if
  * missing people simply vanish.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trackingApi } from '../services/api';
@@ -131,7 +132,7 @@ export default function TeamMapPage() {
   return (
     <div>
       <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ margin: 0 }}>{t('title')}</h2>
+        <h2 style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
         {liveAt && (
           <span style={{ fontSize: 12, color: 'var(--green, #10B981)' }}>
             ● {t('live')} · {ago(liveAt)}

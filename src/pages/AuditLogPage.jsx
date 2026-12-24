@@ -4,6 +4,7 @@
  * re-fetches. Renders a table: Time, Actor, Action (badge), Summary, Target.
  * Super Admin module — REST fetch only (no realtime).
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { auditApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
@@ -86,7 +87,7 @@ export default function AuditLogPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <div className="flex gap-2 items-center">
           <select className="input btn-sm" style={{ width: 'auto' }} value={action} onChange={(e) => setAction(e.target.value)}>
             <option value="">{t('all')}</option>

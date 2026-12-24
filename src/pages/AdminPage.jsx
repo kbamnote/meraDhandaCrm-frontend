@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { useAuth } from '../context/AuthContext';
@@ -67,7 +67,7 @@ export default function AdminPage() {
       </div>
 
       <div className="card" style={{ marginTop: 20, background: 'var(--blue-light)', borderColor: 'var(--blue)' }}>
-        <div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--blue-dark)' }}>{t('devNotes')}</div>
+        <div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--blue-dark)' }}><IconLabel label={t('devNotes')} /></div>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {t('devNotesBody')} <code>docs/MIGRATION_GUIDE.md</code> {t('forPlan')}
         </div>

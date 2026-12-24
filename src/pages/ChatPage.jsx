@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 /**
  * Internal Chat — staff messaging (1-to-1 + groups), real-time.
  *
@@ -559,7 +559,7 @@ export default function ChatPage() {
     } : undefined}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         <h2 className="crm-page-title">
-          {t('title')}
+          <IconLabel label={t('title')} />
           {unreadTotal > 0 && (
             <span className="badge badge-red" data-testid="chat-unread-total" style={{ marginLeft: 8 }}>{unreadTotal}</span>
           )}
@@ -586,7 +586,7 @@ export default function ChatPage() {
         {/* ── Conversations ── */}
         <div className="card" style={{ width: 320, flexShrink: 0, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} data-chat-list>
           <div style={{ padding: 12, borderBottom: '1px solid var(--border)' }}>
-            <input className="input" data-testid="chat-search" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input" data-testid="chat-search" placeholder={plainIconLabel(t('search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div style={{ overflowY: 'auto', flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px 4px' }}>

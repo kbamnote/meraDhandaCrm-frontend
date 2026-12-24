@@ -1,4 +1,4 @@
-import Icon from './Icon';
+import Icon, { plainIconLabel } from './Icon';
 /**
  * ResourcePage — a data-driven CRUD page used to port the legacy collection
  * pages (vendors, products, clients, leads, machines, ...) to real React.
@@ -146,7 +146,7 @@ export default function ResourcePage({ config }) {
 
       <input
         className="input mb-4"
-        placeholder={`${t('searchPrefix')} ${(config.plural || (singular || t('recordPlural'))).toLowerCase()}...`}
+        placeholder={`${plainIconLabel(t('searchPrefix'))} ${(config.plural || (singular || t('recordPlural'))).toLowerCase()}...`}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />

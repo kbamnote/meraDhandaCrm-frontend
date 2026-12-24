@@ -3,6 +3,7 @@
  * salesperson leaderboard (with monthly targets), and a deal-outcome report.
  * Raw lead CRUD still lives on /leads-crm; this is the sales workflow surface.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Kpi, KpiGrid } from '../components/common/DashboardCharts';
 import { ref, onValue, db } from '../services/realtime';
@@ -102,7 +103,7 @@ export default function SalesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         {tab === 'leads' && (
           <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
             {/* The sample sits NEXT to the upload button, because the moment
@@ -116,7 +117,7 @@ export default function SalesPage() {
               {salespeople.map((u) => <option key={u.id} value={u.id}>{t('assignAll')}: {u.name || u.email}</option>)}
             </select>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={onFile} style={{ display: 'none' }} />
-            <button className="btn btn-primary btn-sm" onClick={() => fileRef.current?.click()}>{t('import')}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => fileRef.current?.click()}><IconLabel label={t('import')} /></button>
           </div>
         )}
       </div>

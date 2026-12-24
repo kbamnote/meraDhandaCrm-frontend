@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 /**
  * Job Cards / Enquiry — create orders and drive them through the 7-stage workflow.
  *
@@ -220,7 +220,7 @@ export default function JobCardsPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }} data-testid="job-total">
             {all.length} total{dateActive || stageFilter !== 'all' || search.trim() ? ` · ${t('showing')} ${filtered.length}` : ''}
           </div>
@@ -228,7 +228,7 @@ export default function JobCardsPage() {
         <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('newJob')}</button>
       </div>
 
-      <input className="input mb-4" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className="input mb-4" placeholder={plainIconLabel(t('search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
 
       {/* Date filter */}
       <div className="flex items-center gap-2 mb-4" style={{ flexWrap: 'wrap' }}>

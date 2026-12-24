@@ -4,7 +4,7 @@
  * Each template carries client info + line items + GST settings; "Generate
  * now" raises an invoice immediately and advances the next due date.
  */
-import Icon from '../../components/common/Icon';
+import Icon, { IconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -257,7 +257,7 @@ export default function RecurringInvoicesPage() {
                   <input className="input" type="number" min="0" placeholder={t('qty')} value={it.qty} onChange={(e) => updateItem(i, 'qty', e.target.value)} />
                   <input className="input" type="number" min="0" placeholder={t('rate')} value={it.rate} onChange={(e) => updateItem(i, 'rate', e.target.value)} />
                   <input className="input" type="number" min="0" placeholder={t('gstRate')} value={it.taxRate} onChange={(e) => updateItem(i, 'taxRate', e.target.value)} />
-                  {form.items.length > 1 && <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeItem(i)}>{t('removeItem')}</button>}
+                  {form.items.length > 1 && <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeItem(i)}><IconLabel label={t('removeItem')} /></button>}
                 </div>
               ))}
               <button className="btn btn-xs btn-ghost" onClick={addItem}>+ {t('addItem')}</button>

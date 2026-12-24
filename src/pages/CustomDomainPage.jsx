@@ -9,6 +9,7 @@
  * NOTE: this screen only verifies ownership + stores config. Routing live traffic
  * to the domain and issuing TLS still needs infra setup by the MeraDhanda team.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { domainApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -138,7 +139,7 @@ export default function CustomDomainPage() {
   return (
     <div>
       <div className="mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('subtitle')}</div>
       </div>
 

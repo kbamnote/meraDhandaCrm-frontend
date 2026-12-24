@@ -5,7 +5,7 @@
  * steps to reproduce, screenshot/video uploads, severity, status, expected
  * resolution date, and resolution notes.
  */
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { opsApi, uploadApi } from '../services/api';
@@ -86,7 +86,7 @@ export default function BugReportsPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 className="crm-page-title">🐞 Testing &amp; Bug Reporting</h2>
+          <h2 className="crm-page-title"><IconLabel label="🐞 Testing & Bug Reporting" /></h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             QA issue log for CGP, Mera Dhanda CRM &amp; other builds with screenshots/videos and resolution dates
           </div>

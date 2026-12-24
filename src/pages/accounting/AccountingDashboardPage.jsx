@@ -5,6 +5,7 @@
  * numbers derive from the same double-entry engine the Reports read, so the
  * dashboard and the reports can't disagree.
  */
+import { IconLabel, plainIconLabel } from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
@@ -217,8 +218,8 @@ export default function AccountingDashboardPage() {
                   </div>
                 </div>
                 {!r.read && (
-                  <button className="btn btn-xs btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => markRead(r.id)} title={t('markRead')}>
-                    {t('markRead')}
+                  <button className="btn btn-xs btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => markRead(r.id)} title={plainIconLabel(t('markRead'))}>
+                    <IconLabel label={t('markRead')} />
                   </button>
                 )}
               </div>

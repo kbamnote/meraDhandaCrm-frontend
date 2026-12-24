@@ -6,7 +6,7 @@
  * The token already exists on invoices created after 4B-1; older invoices get
  * one minted the first time this modal opens (POST /invoice/:id/pay-link).
  */
-import Icon from './Icon';
+import Icon, { IconLabel, plainIconLabel } from './Icon';
 import { useEffect, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -82,7 +82,7 @@ export default function PayLinkModal({ invoice, onClose }) {
 
   const markPaidViaLink = async () => {
     if (marking) return;
-    const v = window.prompt(`${t('markPaid')} (${t('outstanding')}: ${inr(due)})`, String(due));
+    const v = window.prompt(`${plainIconLabel(t('markPaid'))} (${t('outstanding')}: ${inr(due)})`, String(due));
     if (v === null) return;
     const amount = Number(v);
     if (!amount || amount <= 0) return;
@@ -99,7 +99,7 @@ export default function PayLinkModal({ invoice, onClose }) {
     <div style={overlayStyle} onClick={onClose}>
       <div style={{ ...modalStyle, maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 600 }}>{t('title')}</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 600 }}><IconLabel label={t('title')} /></h3>
           <button aria-label="Close" style={btnGhost} onClick={onClose}><Icon name="X" size={14} /></button>
         </div>
 
@@ -148,7 +148,7 @@ export default function PayLinkModal({ invoice, onClose }) {
             </div>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-              <button className="btn btn-primary btn-sm" style={{ fontWeight: 600 }} onClick={sendWa}>{t('sendWa')}</button>
+              <button className="btn btn-primary btn-sm" style={{ fontWeight: 600 }} onClick={sendWa}><IconLabel label={t('sendWa')} /></button>
               {due > 0 && (
                 <button className="btn btn-ghost btn-sm" onClick={markPaidViaLink} disabled={marking}>
                   {marking ? '…' : t('markPaid')}

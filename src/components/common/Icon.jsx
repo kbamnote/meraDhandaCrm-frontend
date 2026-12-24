@@ -38,6 +38,11 @@ const components = { AlarmClock, Archive, ArrowDownToLine, ArrowLeft, ArrowUpFro
 // Existing localized labels carry a decorative prefix. Keep their lookup keys
 // intact while rendering the prefix as an icon.
 const legacyIcons = {
+  '✓': Check,
+  '✕': X,
+  '✗': X,
+  '✎': Pencil,
+  '🐞': FlaskConical,
   '🏠': LayoutDashboard,
   '☎': Phone,
   '💹': TrendingUp,
@@ -217,7 +222,7 @@ const moduleIcons = {
   '/cust-dashboard': CircleUserRound,
 };
 
-const leadingSymbol = /^(?:\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?)*|[★☆✔✖↻])\s*/u;
+const leadingSymbol = /^(?:\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?)*|[★☆✓✔✕✖✗✎↻])\s*/u;
 
 export function plainIconLabel(label) {
   return String(label ?? '').trimStart().replace(leadingSymbol, '');

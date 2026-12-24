@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * My Designer Panel — the designer-side of the workflow.
  *
@@ -169,7 +169,7 @@ export default function DesignerPanelPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         <button className="btn btn-sm" onClick={toggleLeave}
           style={{ background: onLeave ? 'var(--amber)' : 'var(--surface2)', color: onLeave ? '#fff' : 'var(--text2)', border: 'none' }}>
           {onLeave ? '🌴 ' : '⚪ '}{t('onLeave')}

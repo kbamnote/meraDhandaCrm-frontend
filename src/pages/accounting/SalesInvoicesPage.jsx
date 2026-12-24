@@ -1,4 +1,4 @@
-import Icon from '../../components/common/Icon';
+import Icon, { IconLabel } from '../../components/common/Icon';
 /**
  * Sales Invoices — the /accounting/sales page. The GST/proforma invoice list that
  * used to live on the legacy Accounting page, plus payments, credit notes, and void.
@@ -678,7 +678,7 @@ export function InvoiceRow({ inv, t, returnFilters }) {
               a bill nobody can correct. */}
           <button type="button" className="btn btn-xs btn-ghost" data-testid="undo-receipt"
             style={{ color: 'var(--primary, #2563EB)' }}
-            onClick={() => setShowPayments(true)}>{t('undoReceipt')}</button>
+            onClick={() => setShowPayments(true)}><IconLabel label={t('undoReceipt')} /></button>
         </div>
       )}
       {showPayments && <PaymentsModal invoice={inv} t={t} onClose={() => setShowPayments(false)} />}

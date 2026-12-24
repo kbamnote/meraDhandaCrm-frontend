@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * HR — Payroll. Compute each staff member's salary from attendance
  * (base − absent-day deductions) and optionally generate the slips (persisted to
@@ -119,7 +119,7 @@ export default function HrPayrollPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 14 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 14 }}><IconLabel label={t('title')} /></h2>
       {/* Pay and advances sit above the month's run: you set what people earn
           and settle their requests BEFORE generating the payslips that carry
           both. */}

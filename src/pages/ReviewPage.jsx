@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * Review Generator — self-contained Google-review generator.
  * No backend: substitutes the form inputs into one of several template strings
@@ -116,10 +116,10 @@ export default function ReviewPage() {
 
         <div className="flex gap-2 mt-2">
           <button type="button" className="btn btn-primary" onClick={generate}>
-            {t('generate')}
+            <IconLabel label={t('generate')} />
           </button>
           <button type="button" className="btn btn-ghost" onClick={copy}>
-            {t('copy')}
+            <IconLabel label={t('copy')} />
           </button>
         </div>
       </div>

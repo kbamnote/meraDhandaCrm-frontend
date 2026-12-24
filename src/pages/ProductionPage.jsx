@@ -4,6 +4,7 @@
  * department (→ next dept or → QC), and hold all go through the order-workflow
  * engine (ordersApi → routes/orders.js). Jobs are read live from `mpw/jobs`.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { ordersApi } from '../services/api';
@@ -75,7 +76,7 @@ export default function ProductionPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>{prodJobs.length} active</div>
 
       {!selDept ? (
@@ -97,7 +98,7 @@ export default function ProductionPage() {
         </>
       ) : (
         <>
-          <button className="btn btn-ghost btn-sm mb-4" onClick={() => setSelDept(null)}>{t('back')}</button>
+          <button className="btn btn-ghost btn-sm mb-4" onClick={() => setSelDept(null)}><IconLabel label={t('back')} /></button>
           <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>
             {byKey[selDept]?.emoji} {byKey[selDept]?.name}
           </h3>

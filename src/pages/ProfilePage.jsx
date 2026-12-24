@@ -2,6 +2,7 @@
  * Profile — read-only self-service page.
  * Shows the caller's own profile from useAuth() and a sign-out button.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { meApi, uploadApi } from '../services/api';
@@ -102,7 +103,7 @@ export default function ProfilePage() {
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
             data-testid="avatar-input" onChange={pickPhoto} />
           <div>
-            <h2 className="crm-page-title">{t('myProfile')}</h2>
+            <h2 className="crm-page-title"><IconLabel label={t('myProfile')} /></h2>
             <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('accountDetails')}</div>
             <div style={{ fontSize: 12, marginTop: 4, display: 'flex', gap: 10 }}>
               <button className="btn btn-xs btn-ghost" disabled={busy}

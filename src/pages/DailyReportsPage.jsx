@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * DailyReportsPage — Daily End-of-Day (EOD) work reports for all staff and admin.
  *
@@ -279,7 +279,7 @@ export default function DailyReportsPage() {
       {/* Top Header */}
       <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <div>
-          <h2 className="crm-page-title">{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{t('subtitle')}</div>
         </div>
 
@@ -291,14 +291,14 @@ export default function DailyReportsPage() {
               className={'btn btn-sm ' + (activeTab === 'team' ? 'btn-primary' : 'btn-ghost')}
               onClick={() => setActiveTab('team')}
             >
-              {t('tabTeam')}
+              <IconLabel label={t('tabTeam')} />
             </button>
             <button
               type="button"
               className={'btn btn-sm ' + (activeTab === 'submit' ? 'btn-primary' : 'btn-ghost')}
               onClick={() => setActiveTab('submit')}
             >
-              {t('tabMy')}
+              <IconLabel label={t('tabMy')} />
             </button>
           </div>
         )}

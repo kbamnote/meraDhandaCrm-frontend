@@ -10,6 +10,7 @@
  * hidden — "still at the shop" and "never filed the feedback" look the same on
  * paper, and the person reading this is the one who can tell the difference.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { visitsApi } from '../services/api';
@@ -126,7 +127,7 @@ export default function ShopVisitsPage() {
   return (
     <div>
       <div className="flex items-center justify-between" style={{ marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>{t('title')}</h2>
+        <h2 style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
         <div className="flex items-center" style={{ gap: 8 }}>
           <label style={{ fontSize: 12.5, color: 'var(--text3)' }}>{t('date')}</label>
           <input className="input" type="date" value={date} max={today()} data-testid="visit-date"

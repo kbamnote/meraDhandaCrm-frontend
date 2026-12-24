@@ -15,6 +15,7 @@
  * check), dispatch (out for delivery), delivered (+ review link). NOTE the
  * 'designer' / with-design-team stage is intentionally NOT in this set.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { messagingApi } from '../services/api';
@@ -125,7 +126,7 @@ export default function CustomerOutboxPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 14 }}>{t('subtitle')}</div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>

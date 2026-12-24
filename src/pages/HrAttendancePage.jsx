@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * HR — Team Attendance. Owner / admin / HR view of every teammate's attendance
  * for a chosen day (present AND absent), with punch-in/out selfies, late tracking
@@ -532,7 +532,7 @@ export default function HrAttendancePage() {
       <div className="flex items-center justify-between mb-4 no-print" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="crm-page-title">{t('title')}</h2>
+            <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
             <span style={{ fontSize: 12, background: 'rgba(245,158,11,.15)', color: '#d97706', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
               ⏰ {t('timingNote')}
             </span>
@@ -559,11 +559,11 @@ export default function HrAttendancePage() {
                 onChange={(e) => setDate(e.target.value || today)}
               />
               <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadDayCsv} title="Download Day Attendance CSV">
-                {t('downloadCsv')}
+                <IconLabel label={t('downloadCsv')} />
               </button>
               <DownloadAttendancePdf from={date} to={date} disabled={loading} />
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()} title="Print Day Attendance">
-                {t('print')}
+                <IconLabel label={t('print')} />
               </button>
             </>
           )}
@@ -764,11 +764,11 @@ function RangeView({ t, range, setRange, today, onOpen, companyName }) {
               {data.workingDays} {t('workingDays')}
             </div>
             <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadRangeCsv} title="Download CSV summary">
-              {t('downloadCsv')}
+              <IconLabel label={t('downloadCsv')} />
             </button>
             <DownloadAttendancePdf from={range.from} to={range.to} disabled={loading} />
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()} title="Print attendance summary">
-              {t('print')}
+              <IconLabel label={t('print')} />
             </button>
           </div>
         )}

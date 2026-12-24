@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * Platform super-admin console — manage ALL tenants (MeraDhanda staff only).
  * Lists every company on the platform with plan/trial/status + actions to
@@ -124,11 +124,11 @@ export default function PlatformConsolePage() {
     <div data-legacy-id="page-platform">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('platformConsole')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('platformConsole')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('allCompanies')}</div>
         </div>
         <div className="flex gap-2">
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowBroadcast(true)}>{t('broadcastBtn')}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowBroadcast(true)}><IconLabel label={t('broadcastBtn')} /></button>
           <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('newBusiness')}</button>
         </div>
       </div>
@@ -151,7 +151,7 @@ export default function PlatformConsolePage() {
 
       {stats?.byPlan && Object.keys(stats.byPlan).length > 0 && (
         <div className="card mb-4">
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>{t('billingPlans')}</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}><IconLabel label={t('billingPlans')} /></h3>
           {Object.entries(stats.byPlan).map(([plan, n]) => {
             const max = Math.max(1, ...Object.values(stats.byPlan));
             const pct = Math.round((n / max) * 100);

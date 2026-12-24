@@ -3,6 +3,7 @@
  * (→ back to production, steps reset) with a comment. Comment is required to
  * reject. Goes through the order engine (ordersApi.qc).
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { ordersApi } from '../services/api';
@@ -29,7 +30,7 @@ export default function QCPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
       {!pending.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
       {pending.map((job) => <QCCard key={job.id} job={job} t={t} />)}
@@ -61,8 +62,8 @@ function QCCard({ job, t }) {
       <div style={{ fontSize: 12, color: 'var(--text2)' }}>{job.work || '—'}{job.deliveryDate ? ` · 📅 ${job.deliveryDate}` : ''}</div>
       <input className="input" style={{ marginTop: 8 }} placeholder={t('comment')} value={comment} onChange={(e) => setComment(e.target.value)} />
       <div className="flex gap-2" style={{ marginTop: 8 }}>
-        <button className="btn btn-success btn-sm" onClick={() => decide('pass')} disabled={busy}>{t('pass')}</button>
-        <button className="btn btn-danger btn-sm" onClick={() => decide('reject')} disabled={busy}>{t('reject')}</button>
+        <button className="btn btn-success btn-sm" onClick={() => decide('pass')} disabled={busy}><IconLabel label={t('pass')} /></button>
+        <button className="btn btn-danger btn-sm" onClick={() => decide('reject')} disabled={busy}><IconLabel label={t('reject')} /></button>
       </div>
     </div>
   );

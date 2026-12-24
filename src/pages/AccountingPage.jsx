@@ -3,6 +3,7 @@
  * GST report. Invoices are live (mpw/invoices); ledger/P&L/GST are computed
  * server-side (accountingApi) and fetched per tab.
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { accountingApi } from '../services/api';
@@ -53,7 +54,7 @@ export default function AccountingPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="crm-page-title">{t('title')}</h2>
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
         {tab === 'invoices' && <button className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>{t('newInv')}</button>}
       </div>
 

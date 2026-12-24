@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT, useLang } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import SalaryHikeModal from '../components/common/SalaryHikeModal';
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 import { canViewModule, PERMISSION_CATALOG } from '../config/access';
 
 const S = {
@@ -231,7 +231,7 @@ export default function PermissionsPage() {
     <div data-legacy-id="page-permissions">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('permissionsTeam')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('permissionsTeam')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {statusFilter === 'all' && !search.trim()
               ? `${rows.length} ${rows.length === 1 ? t('user') : t('users')}`
@@ -310,7 +310,7 @@ export default function PermissionsPage() {
           <input
             className="input"
             style={{ width: '100%', margin: 0 }}
-            placeholder={t('searchPlaceholder')}
+            placeholder={plainIconLabel(t('searchPlaceholder'))}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -408,7 +408,7 @@ function DesignationsPanel({ t, designations, reload }) {
   return (
     <div className="card mb-4" data-testid="designations-panel">
       <div className="flex items-center justify-between" style={{ cursor: 'pointer' }} onClick={() => setOpen((o) => !o)}>
-        <b>{t('designations')} ({designations.length})</b>
+        <b>{plainIconLabel(t('designations'))} ({designations.length})</b>
         <span style={{ color: 'var(--text3)' }}>{open ? '▲' : '▼'}</span>
       </div>
       {open && (
@@ -517,7 +517,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
       {canEdit && (
         <td>
           <button className="btn btn-ghost btn-xs" onClick={() => setShowAccess(true)}>
-            {t('manageAccess')}
+            <IconLabel label={t('manageAccess')} />
           </button>
           {showAccess && <PermissionsModal u={u} t={t} onClose={() => setShowAccess(false)} />}
         </td>
@@ -528,7 +528,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
               is where you already are when you decide somebody has earned a
               raise. The figure itself still lands in HR → Payroll. */}
           <button className="btn btn-ghost btn-xs" onClick={() => setShowHike(true)}>
-            {t('hike')}
+            <IconLabel label={t('hike')} />
           </button>
           {showHike && <SalaryHikeModal user={u} onClose={() => setShowHike(false)} />}
         </td>
@@ -545,7 +545,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
       {canEdit && (
         <td>
           <button className="btn btn-ghost btn-xs" onClick={() => setShowDocs(true)}>
-            {Array.isArray(u.documents) && u.documents.length > 0 ? `${t('docs')} (${u.documents.length})` : t('docs')}
+            {Array.isArray(u.documents) && u.documents.length > 0 ? `${plainIconLabel(t('docs'))} (${u.documents.length})` : t('docs')}
           </button>
           {showDocs && <DocumentsModal u={u} t={t} onClose={() => setShowDocs(false)} />}
         </td>

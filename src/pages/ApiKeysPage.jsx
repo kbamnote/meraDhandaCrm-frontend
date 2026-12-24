@@ -6,6 +6,7 @@
  * ever displayed. Revoking (apiKeysApi.revoke) is soft (revokedAt) and greys the
  * row. Data is fetched on mount via apiKeysApi.list() (REST, no realtime).
  */
+import { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
 import { apiKeysApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -65,7 +66,7 @@ export default function ApiKeysPage() {
   if (!isAdmin) {
     return (
       <div>
-        <h2 className="crm-page-title" style={{ marginBottom: 12 }}>{t('title')}</h2>
+        <h2 className="crm-page-title" style={{ marginBottom: 12 }}><IconLabel label={t('title')} /></h2>
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('adminOnly')}</div>
       </div>
     );
@@ -75,7 +76,7 @@ export default function ApiKeysPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="crm-page-title">{t('title')}</h2>
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
           <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{t('subtitle')}</div>
         </div>
         <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('generate')}</button>

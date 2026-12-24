@@ -1,4 +1,4 @@
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 /**
  * Invoice View — master/detail single-record page (read-only).
  * Left: a selectable list of invoices. Right: a detail card for the
@@ -378,7 +378,7 @@ export default function InvoiceViewPage() {
               compact
             />
             <EmailInvoiceButton invoice={output} />
-            <button className="btn btn-primary btn-sm" onClick={() => window.print()}>{t('print')}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => window.print()}><IconLabel label={t('print')} /></button>
           </div>
         </div>
         {pdfError && (
@@ -457,7 +457,7 @@ export default function InvoiceViewPage() {
             </button>
             <EmailInvoiceButton invoice={selected} />
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
-              {t('print')}
+              <IconLabel label={t('print')} />
             </button>
           </div>
         )}
@@ -554,7 +554,7 @@ export default function InvoiceViewPage() {
                    <Icon name="FileText" />  Open invoice
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setShowPayLink(true)}>
-                    {t('payLink')}
+                    <IconLabel label={t('payLink')} />
                   </button>
                 </div>
               </div>

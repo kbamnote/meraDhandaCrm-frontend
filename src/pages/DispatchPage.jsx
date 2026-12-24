@@ -7,7 +7,7 @@
  * dispatchInfo, and queues the customer "delivered" message + Google review link.
  * Also lists recently delivered jobs.
  */
-import Icon from '../components/common/Icon';
+import Icon, { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { ordersApi } from '../services/api';
@@ -83,7 +83,7 @@ export default function DispatchPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
       {!pending.length && <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('none')}</div>}
       {pending.map((job) => <DispatchCard key={job.id} job={job} t={t} />)}
@@ -140,7 +140,7 @@ function DispatchCard({ job, t }) {
         ) : (
           <div style={{ fontStyle: 'italic', color: 'var(--text3)', fontSize: 13 }}>{t('billAuto')}</div>
         )}
-        <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowInvoice(true)}>{t('createInv')}</button>
+        <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowInvoice(true)}><IconLabel label={t('createInv')} /></button>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, cursor: 'pointer' }}>
           <input type="checkbox" checked={gstInvoice} onChange={(e) => setGstInvoice(e.target.checked)} style={{ width: 16, height: 16 }} />
           {t('gstInvoice')}
@@ -214,7 +214,7 @@ function DispatchConfirmModal({ job, gstInvoice, onClose, onDone }) {
         {/* Header */}
         <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
           <div>
-            <h3 style={{ margin: 0 }}>{t('confirmTitle')}</h3>
+            <h3 style={{ margin: 0 }}><IconLabel label={t('confirmTitle')} /></h3>
             <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
               <span style={{ fontFamily: 'monospace' }}>{job.jobNo}</span> — {job.work}
             </div>
@@ -279,7 +279,7 @@ function DispatchConfirmModal({ job, gstInvoice, onClose, onDone }) {
           <input className="input" value={dateStr} disabled readOnly style={{ flex: 1 }} />
           <input className="input" value={timeStr} disabled readOnly style={{ flex: 1 }} />
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 6 }}>{t('dateTimeNote')}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 6 }}><IconLabel label={t('dateTimeNote')} /></div>
 
         {/* Notes */}
         <label style={sectionLabel}>{t('notesLabel')}</label>
@@ -287,7 +287,7 @@ function DispatchConfirmModal({ job, gstInvoice, onClose, onDone }) {
 
         {/* Delivering to */}
         <div style={{ marginTop: 14, padding: 10, borderRadius: 10, background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 13 }}>
-          <span style={{ fontWeight: 700 }}>{t('deliveringTo')}</span>{' '}
+          <span style={{ fontWeight: 700 }}><IconLabel label={t('deliveringTo')} /></span>{' '}
           {job.clientName}
           {job.clientMobile ? <span style={{ color: 'var(--text2)' }}> · 📞 {job.clientMobile}</span> : null}
         </div>

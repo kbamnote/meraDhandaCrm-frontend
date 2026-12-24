@@ -1,4 +1,4 @@
-import Icon from './Icon';
+import Icon, { IconLabel } from './Icon';
 /**
  * The admin half of pay: what each person earns, and the advances they have
  * asked for against it.
@@ -268,7 +268,7 @@ export default function SalaryAdmin() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between" style={{ marginBottom: 12, borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('adminGiveAdvanceTitle')}</h3>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}><IconLabel label={t('adminGiveAdvanceTitle')} /></h3>
               <button aria-label="Close"
                 type="button"
                 className="btn btn-sm btn-ghost"
