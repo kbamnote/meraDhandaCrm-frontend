@@ -2,9 +2,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { analyticsApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { homeIsAnalytics } from '../../config/access';
 import { useT } from '../../i18n/LanguageContext';
 import { ColumnChart } from '../common/DashboardCharts';
 import Icon from '../common/Icon';
+import PipelineTiles from '../common/PipelineTiles';
 import { Bars, DataTable, Figures, Panel } from './AnalyticsParts';
 import { ANALYTICS_TEXT, periodDates } from './text';
 
@@ -27,7 +30,13 @@ function Waiting({ q }) {
     : <div>{t('loading')}</div>;
 }
 
+// Those who start on Analytics get the live job counts their Dashboard had.
 export function Overview({ period }) {
+  const { profile } = useAuth();
+  return <>{homeIsAnalytics(profile) ? <PipelineTiles /> : null}<CompanyFigures period={period} /></>;
+}
+
+function CompanyFigures({ period }) {
   const t = useT(ANALYTICS_TEXT);
   const q = useOverview(period);
   if (!q.data) return <Waiting q={q} />;

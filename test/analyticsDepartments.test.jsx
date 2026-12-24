@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderScreen, OWNER } from './renderScreen';
 import AnalyticsPage from '../src/pages/AnalyticsPage';
+import RoleDashboard from '../src/pages/RoleDashboard';
+import Sidebar from '../src/components/layout/Sidebar';
+import { useLocation } from 'react-router-dom';
 import { analyticsDepartments, isSectionHidden } from '../src/config/access';
 import { analyticsApi } from '../src/services/api';
 import { periodDates, figure } from '../src/components/analytics/text';
@@ -44,6 +47,25 @@ describe('departments in Analytics', () => {
     renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=design' });
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.queryByTestId('figure-inDesign')).toBeNull();
+  });
+
+  it('starts owners and admins on Analytics, first in their menu in place of Dashboard', () => {
+    const Where = () => <><RoleDashboard /><i data-testid="at">{useLocation().pathname}</i></>;
+    renderScreen(Where, { auth: OWNER, route: '/admin' });
+    expect(screen.getByTestId('at').textContent).toBe('/analytics');
+    const { container } = renderScreen(Sidebar, { auth: OWNER, route: '/analytics', props: { open: true } });
+    const links = [...container.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+    expect(links[0]).toBe('/analytics');
+    expect(links.filter((l) => l === '/analytics')).toHaveLength(1);
+    expect(links).not.toContain('/admin');
+  });
+
+  it('leaves everyone else on their own Dashboard', () => {
+    const auth = { ...OWNER, profile: person('manager'), user: { uid: 'x' } };
+    const { container } = renderScreen(Sidebar, { auth, route: '/admin', props: { open: true } });
+    const links = [...container.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+    expect(links[0]).toBe('/admin');
+    expect(links.filter((l) => l === '/analytics').length).toBeLessThan(2);
   });
 
   it('works out the dates by the shop calendar', () => {

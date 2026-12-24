@@ -1,9 +1,10 @@
 /**
  * RoleDashboard — the home screen at /admin. Renders a different dashboard per
- * role so staff never land on the company/admin console. Admin-family roles get
- * the business overview; functional roles get their own dashboard; everyone else
+ * role so staff never land on the company/admin console. Owners and admins go to
+ * Analytics; managers get the business overview; functional roles get their own dashboard; everyone else
  * gets the personal "My Dashboard".
  */
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import PlatformConsolePage from './PlatformConsolePage';
 import AdminDashboard from './dashboards/AdminDashboard';
@@ -14,12 +15,9 @@ import DepartmentDashboard from '../components/analytics/DepartmentDashboard';
 import { DashHeader, QuickLinks } from '../components/common/DashboardCharts';
 import { ANALYTICS_TEXT } from '../components/analytics/text';
 import { useT } from '../i18n/LanguageContext';
-import { analyticsDepartments, isSectionHidden } from '../config/access';
+import { analyticsDepartments, homeIsAnalytics, isSectionHidden } from '../config/access';
 
 const BY_ROLE = {
-  owner: AdminDashboard,
-  admin: AdminDashboard,
-  superadmin: AdminDashboard,
   manager: AdminDashboard,
   sales: SalesDashboard,
   designer: DesignerDashboard,
@@ -46,6 +44,7 @@ function DepartmentHome({ department, profile }) {
 export default function RoleDashboard() {
   const { profile, isPlatformAdmin } = useAuth();
   if (isPlatformAdmin) return <PlatformConsolePage />; // MeraDhanda staff → cross-tenant console
+  if (homeIsAnalytics(profile)) return <Navigate to="/analytics" replace />;
   const department = HOME_DEPARTMENT[profile?.role];
   if (department && analyticsDepartments(profile).includes(department)) return <DepartmentHome department={department} profile={profile} />;
   const Comp = BY_ROLE[profile?.role] || StaffDashboard; // staff/pending/unknown → personal dashboard

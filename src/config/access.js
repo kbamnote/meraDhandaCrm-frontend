@@ -244,6 +244,9 @@ export function analyticsDepartments(profile, modules = null) {
   ].filter(Boolean);
 }
 
+// Owners and admins start on Analytics; everyone else has a dashboard of their own.
+export const homeIsAnalytics = (profile) => ADMIN_ROLES.includes(profile?.role);
+
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
   if (!profile) return false;

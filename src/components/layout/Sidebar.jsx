@@ -140,6 +140,8 @@ const SECTIONS = [
   {
     title: 'Workspace',
     items: [
+      // Owners and admins get Analytics here in place of Dashboard (see canSee).
+      { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics', first: true },
       { to: '/admin',         label: '🏠 Dashboard',          legacy: 'page-admin' },
       { to: '/job-cards',     label: '📋 Job Cards',          legacy: 'page-job-cards' },
       { to: '/completed',     label: '✅ Completed',          legacy: 'page-completed' },
@@ -364,7 +366,8 @@ function Sidebar({ open, onClose }) {
     if (item.platform) return isPlatformAdmin;
     if (['/company-email', '/sop', '/kpi-scores'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.
-    if (item.to === '/analytics') return analyticsDepartments(profile, modules).length > 0;
+    if (item.to === '/admin' && isAdmin) return false;
+    if (item.to === '/analytics') return !!item.first === isAdmin && analyticsDepartments(profile, modules).length > 0;
     const mod = MODULE_OF[item.to];
     if (mod && modules && modules[mod] === false) return false;
     if (isAdmin) return true; // admins/owners see everything
