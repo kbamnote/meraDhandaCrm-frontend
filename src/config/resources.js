@@ -30,6 +30,7 @@ export const RESOURCES = {
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true, table: true },
       { key: 'company', label: 'Company', type: 'text', table: true },
+      { key: 'labels', label: 'Labels', type: 'labels', table: true },
       { key: 'phone', label: 'Phone', type: 'tel', table: true },
       { key: 'email', label: 'Email', type: 'email' },
       { key: 'gstNo', label: 'GST No.', type: 'text' },

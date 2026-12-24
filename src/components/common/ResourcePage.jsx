@@ -20,6 +20,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from './toast';
 import RescheduleJobModal from './RescheduleJobModal';
+import { LabelBadges, LabelFilter, LabelsInput } from './Labels';
+import { labelsInUse, withLabels } from '../../utils/labels';
 
 const DEFAULT_WRITE_ROLES = ['admin', 'superadmin', 'owner'];
 
@@ -68,6 +70,8 @@ export default function ResourcePage({ config }) {
   const t = useT(S);
   const [records, setRecords] = useState({});
   const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState([]);
+  const labelField = fields.find((f) => f.type === 'labels')?.key;
   const [editing, setEditing] = useState(null); // null | {} (new) | record (edit)
   const [rescheduling, setRescheduling] = useState(null);
 
@@ -105,13 +109,14 @@ export default function ResourcePage({ config }) {
   const filtered = useMemo(() => {
     // A config may scope the collection to a subset (e.g. the Job Setter view
     // only wants jobs at stage 'jobsetter', not the whole jobs collection).
-    const base = typeof config.filter === 'function' ? rows.filter(config.filter) : rows;
+    const scoped = typeof config.filter === 'function' ? rows.filter(config.filter) : rows;
+    const base = labelField ? withLabels(scoped, picked, labelField) : scoped;
     const q = search.trim().toLowerCase();
     if (!q) return base;
     return base.filter((rec) =>
       fields.some((f) => cellText(rec[f.key]).toLowerCase().includes(q))
     );
-  }, [rows, search, fields, config]);
+  }, [rows, search, fields, config, picked, labelField]);
 
   const remove = async (rec) => {
     if (!confirm(`${t('confirmDeletePrefix')} ${singular || t('recordSingular')} ${t('confirmDeleteSuffix')}`)) return;
@@ -145,6 +150,7 @@ export default function ResourcePage({ config }) {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
+      {labelField ? <LabelFilter rows={rows} field={labelField} picked={picked} onPick={setPicked} /> : null}
 
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {!filtered.length ? (
@@ -168,7 +174,7 @@ export default function ResourcePage({ config }) {
                 >
                   {columns.map((c) => (
                     <td key={c.key}>
-                      {c.type === 'select' && rec[c.key]
+                      {c.type === 'labels' ? <LabelBadges value={rec[c.key]} /> : c.type === 'select' && rec[c.key]
                         ? <span className="badge badge-blue">{cellText(rec[c.key])}</span>
                         : cellText(rec[c.key])}
                     </td>
@@ -196,6 +202,7 @@ export default function ResourcePage({ config }) {
         <RecordModal
           config={config}
           record={editing.id ? editing : null}
+          known={labelField ? labelsInUse(rows, labelField).map((l) => l.label) : []}
           onClose={() => setEditing(null)}
         />
       )}
@@ -205,7 +212,7 @@ export default function ResourcePage({ config }) {
   );
 }
 
-function RecordModal({ config, record, onClose }) {
+function RecordModal({ config, record, known, onClose }) {
   const { collection, fields, singular } = config;
   const t = useT(S);
   const isEdit = !!record;
@@ -276,7 +283,9 @@ function RecordModal({ config, record, onClose }) {
         {fields.map((f) => (
           <div className="form-group" key={f.key}>
             <label>{f.label}{f.required ? ' *' : ''}</label>
-            {f.type === 'textarea' ? (
+            {f.type === 'labels' ? (
+              <LabelsInput value={form[f.key]} known={known} onChange={(v) => setField(f.key, v)} />
+            ) : f.type === 'textarea' ? (
               <textarea className="input" rows={2} value={form[f.key] ?? ''} onChange={(e) => setField(f.key, e.target.value)} />
             ) : f.type === 'select' ? (
               <select className="input" value={form[f.key] ?? ''} onChange={(e) => setField(f.key, e.target.value)}>
