@@ -13,6 +13,7 @@ const channels = [
 ];
 
 const workLinks = [
+  { path: '/whatsapp-web', name: 'WhatsApp Web', icon: 'Phone' },
   { path: '/daily-tasks', name: 'Daily Tasks', icon: 'ListChecks' },
   { path: '/accounting/parties', name: 'Parties', icon: 'Users' },
   { path: '/accounting/sales', name: 'Sales Invoices', icon: 'ReceiptText' },

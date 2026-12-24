@@ -52,9 +52,10 @@ const AnalyticsPage          = lazy(() => import('./pages/AnalyticsPage'));
 const CommandCentrePage      = lazy(() => import('./pages/CommandCentrePage'));
 const WorkCalendarPage       = lazy(() => import('./pages/WorkCalendarPage'));
 const MachineQrPage          = lazy(() => import('./pages/MachineQrPage'));
-const PaymentRemindersPage   = lazy(() => import('./pages/accounting/PaymentRemindersPage'));
+const FollowUpsPage          = lazy(() => import('./pages/accounting/FollowUpsPage'));
 const LocationPrivacyPage    = lazy(() => import('./pages/LocationPrivacyPage'));
-const ReminderCampaignPage   = lazy(() => import('./pages/accounting/ReminderCampaignPage'));
+// Auto Reminders is a tab of Follow-ups now; the old address still works.
+const AutoRemindersRedirect  = () => <Navigate to="/accounting/payment-reminders?tab=auto" replace />;
 // Reached by scanning a sticker, with no login — routed outside the
 // protected tree below, next to /pay/:token.
 const MachineServicePage     = lazy(() => import('./pages/MachineServicePage'));
@@ -173,9 +174,9 @@ const CUSTOM_PAGES = {
   'command-centre': CommandCentrePage,
   'work-calendar': WorkCalendarPage,
   'machine-qr': MachineQrPage,
-  'accounting/payment-reminders': PaymentRemindersPage,
+  'accounting/payment-reminders': FollowUpsPage,
   'location-privacy': LocationPrivacyPage,
-  'accounting/reminder-campaign': ReminderCampaignPage,
+  'accounting/reminder-campaign': AutoRemindersRedirect,
   'hr-dashboard': HrDashboardPage,
   'hr-leaves': HrLeavesPage,
   'hr-payroll': HrPayrollPage,
@@ -291,7 +292,7 @@ const STUB_ROUTES = [
   ['machines',        '⚙️  Machines',          'page-machines',        'mpw/machines'],
   ['machine-history', '🕐 Machine History',   'page-machine-history', 'mpw/machineHistory'],
   ['machine-qr',      '🔧 Machine Service QR','page-machine-qr',      'mpw/machines'],
-  ['accounting/payment-reminders', '📞 Payment Follow-ups', 'page-payment-reminders', 'mpw/invoices'],
+  ['accounting/payment-reminders', '📞 Follow-ups & Reminders', 'page-payment-reminders', 'mpw/invoices'],
   // Deliberately ungated: every tracked employee may read their own notice
   // and their own access log. Gating it would put the record of who watched
   // them behind the permission of the people doing the watching.
