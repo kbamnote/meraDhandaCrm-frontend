@@ -85,7 +85,7 @@ export default function BugReportsPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>🐞 Testing &amp; Bug Reporting</h2>
+          <h2 className="crm-page-title">🐞 Testing &amp; Bug Reporting</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             QA issue log for CGP, Mera Dhanda CRM &amp; other builds with screenshots/videos and resolution dates
           </div>

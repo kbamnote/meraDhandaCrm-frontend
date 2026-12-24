@@ -169,7 +169,7 @@ export default function DesignerPanelPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-sm" onClick={toggleLeave}
           style={{ background: onLeave ? 'var(--amber)' : 'var(--surface2)', color: onLeave ? '#fff' : 'var(--text2)', border: 'none' }}>
           {onLeave ? '🌴 ' : '⚪ '}{t('onLeave')}

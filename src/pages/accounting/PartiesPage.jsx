@@ -528,7 +528,7 @@ export default function PartiesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div className="flex" style={{ gap: 6 }}>
           <button className="btn btn-primary btn-sm" onClick={() => setPartyForm({ type: 'client' })}>{t('newCustomer')}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setPartyForm({ type: 'vendor' })}>{t('newSupplier')}</button>

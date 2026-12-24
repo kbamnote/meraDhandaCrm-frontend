@@ -304,7 +304,7 @@ export default function CompanySettingsPage() {
   return (
     <div data-legacy-id="page-company-settings">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {t('subtitle')}
         </div>

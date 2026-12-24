@@ -550,7 +550,7 @@ export default function HrAttendancePage() {
       <div className="flex items-center justify-between mb-4 no-print" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div className="flex items-center gap-2">
-            <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('title')}</h2>
+            <h2 className="crm-page-title">{t('title')}</h2>
             <span style={{ fontSize: 12, background: 'rgba(245,158,11,.15)', color: '#d97706', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
               ⏰ {t('timingNote')}
             </span>

@@ -3,6 +3,7 @@
  * dashboards: KPI cards, a labeled horizontal bar list, and a vertical column
  * chart. All use the app's CSS variables so dark mode + branding apply.
  */
+import { Link } from 'react-router-dom';
 import Icon from './Icon';
 /**
  * Money, in full, with Indian grouping: ₹4,900 — never ₹4.9k.
@@ -54,74 +55,47 @@ export function DashHeader({ title, subtitle }) {
 // money figure hides exactly the digits someone is reading it for.
 function kpiFontSize(value) {
   const n = String(value ?? '').length;
-  if (n <= 8) return 24;
-  if (n <= 11) return 20;
+  if (n <= 10) return 21;
   if (n <= 14) return 17;
   return 15;
 }
 
+/** One figure in its own box: what it is, the figure, and a note under it. */
 export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
   const clickable = typeof onClick === 'function';
   return (
     <div
-      className="card"
+      className={`card kpi${clickable ? ' kpi-link' : ''}`}
       data-testid={testId}
-      style={{
-        padding: 16,
-        // A grid item's default min-width is its content, which is what let a
-        // long figure push past the card edge. 0 lets the card own its width.
-        minWidth: 0,
-        overflow: 'hidden',
-        cursor: clickable ? 'pointer' : 'default',
-        transition: 'transform .12s ease, box-shadow .12s ease',
-      }}
       onClick={onClick}
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
-      onMouseEnter={clickable ? (e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,.10)'; } : undefined}
-      onMouseLeave={clickable ? (e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; } : undefined}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <div className="kpi-top">
+        <span className="crm-stat-label">{label}</span>
         {icon ? <Icon glyph={icon} /> : null}
-        <div
-          className="crm-stat-value"
-          data-testid="kpi-value"
-          title={String(value ?? '')}
-          style={{
-            fontSize: kpiFontSize(value), color: color || 'var(--text)',
-            minWidth: 0,
-            // Last resort on a very narrow screen: wrap inside the card rather
-            // than spill out of it.
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {value}
-        </div>
       </div>
-      <div className="crm-stat-label" style={{ marginTop: 4 }}>{label}</div>
-      {sub ? <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>{sub}</div> : null}
+      <div className="crm-stat-value kpi-figure" data-testid="kpi-value" title={String(value ?? '')} style={{ fontSize: kpiFontSize(value), color }}>
+        {value}
+      </div>
+      {sub ? <div className="kpi-note">{sub}</div> : null}
     </div>
   );
 }
 
-export function KpiGrid({ children, min = 150 }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 12, marginBottom: 16 }}>
-      {children}
-    </div>
-  );
+export function KpiGrid({ children, min = 160 }) {
+  return <div className="kpi-grid" style={{ '--kpi-min': `${min}px` }}>{children}</div>;
 }
 
-export function Section({ title, action, children }) {
+/** A titled box: the heading in a ruled strip, the contents under it.
+ *  `flush` leaves the padding out, for tables and grids that bring their own. */
+export function Section({ title, action, children, flush }) {
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 700 }}>{title}</h3>
-        {action || null}
-      </div>
-      {children}
-    </div>
+    <section className="card emp-panel report-section">
+      <div className="crm-panel-heading emp-panel-head"><h3>{title}</h3>{action || null}</div>
+      <div className={flush ? '' : 'emp-panel-body'}>{children}</div>
+    </section>
   );
 }
 
@@ -149,22 +123,33 @@ export function BarList({ items, money }) {
   );
 }
 
-// data: [{ label, value }]
-export function ColumnChart({ data, color = '#C05621', money, height = 150 }) {
+// data: [{ label, value, value2? }]. Pass `series` ([{ label, color }] × 2) to
+// stand two figures side by side in each column, named under the chart.
+export function ColumnChart({ data, color = '#C05621', money, height = 150, series }) {
   if (!data || !data.length) return <div style={{ color: 'var(--text3)', fontSize: 13 }}>No data yet.</div>;
-  const max = Math.max(1, ...data.map((d) => Number(d.value) || 0));
+  const num = (v) => Number(v) || 0;
+  const parts = (d) => (series ? [[d.value, series[0]], [d.value2, series[1]]] : [[d.value, { color }]]);
+  const max = Math.max(1, ...data.flatMap((d) => parts(d).map(([v]) => num(v))));
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height }}>
-      {data.map((d, i) => {
-        const pct = Math.round(((Number(d.value) || 0) / max) * 100);
-        return (
-          <div key={i} title={money ? inr(d.value) : String(d.value)}
-            style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-            <div style={{ width: '70%', height: `${pct}%`, minHeight: (Number(d.value) || 0) > 0 ? 3 : 0, background: color, borderRadius: '3px 3px 0 0' }} />
-            <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 4 }}>{d.label}</div>
+    <div>
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 5, height }}>
+        {data.map((d, i) => (
+          <div key={i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
+            title={`${d.label}: ${parts(d).map(([v, p]) => `${p.label ? `${p.label} ` : ''}${money ? inr(v) : num(v)}`).join(', ')}`}>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 2, borderBottom: '1px solid var(--border)' }}>
+              {parts(d).map(([v, p], n) => (
+                <div key={n} style={{ width: series ? '38%' : '70%', height: `${Math.round((num(v) / max) * 100)}%`, minHeight: num(v) > 0 ? 3 : 0, background: p.color, borderRadius: '3px 3px 0 0' }} />
+              ))}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{d.label}</div>
           </div>
-        );
-      })}
+        ))}
+      </div>
+      {series ? (
+        <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: 12, color: 'var(--text2)' }}>
+          {series.map((p) => <span key={p.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: p.color }} />{p.label}</span>)}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -173,7 +158,7 @@ export function QuickLinks({ links }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       {links.map((l) => (
-        <a key={l.to} href={l.to} className="btn btn-ghost btn-sm">{l.label}</a>
+        <Link key={l.to} to={l.to} className="btn btn-outline btn-sm">{l.label}</Link>
       ))}
     </div>
   );

@@ -231,7 +231,7 @@ export default function PermissionsPage() {
     <div data-legacy-id="page-permissions">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('permissionsTeam')}</h2>
+          <h2 className="crm-page-title">{t('permissionsTeam')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {statusFilter === 'all' && !search.trim()
               ? `${rows.length} ${rows.length === 1 ? t('user') : t('users')}`

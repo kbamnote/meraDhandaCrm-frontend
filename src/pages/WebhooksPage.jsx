@@ -83,7 +83,7 @@ export default function WebhooksPage() {
   if (!canManage) {
     return (
       <div>
-        <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>{t('title')}</h2>
+        <h2 className="crm-page-title" style={{ marginBottom: 8 }}>{t('title')}</h2>
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('adminOnly')}</div>
       </div>
     );
@@ -93,7 +93,7 @@ export default function WebhooksPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+          <h2 className="crm-page-title">{t('title')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('subtitle')}</div>
         </div>
         <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>{t('add')}</button>

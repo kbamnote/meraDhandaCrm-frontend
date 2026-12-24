@@ -77,7 +77,7 @@ export default function JobDetailPage() {
     <div data-legacy-id="page-job-detail">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Wrench" className="crm-icon-inline" /> {t('jobDetail')}</h2>
+          <h2 className="crm-page-title"><Icon name="Wrench" className="crm-icon-inline" /> {t('jobDetail')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {list.length} {list.length === 1 ? t('job') : t('jobs')}
           </div>

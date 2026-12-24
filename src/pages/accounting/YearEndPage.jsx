@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ledgerApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from '../../components/common/toast';
-import { inr } from '../../components/common/DashboardCharts';
+import { inr, Kpi, KpiGrid } from '../../components/common/DashboardCharts';
 
 // FY label for a date: April starts a new one.
 function fyOf(d = new Date()) {
@@ -121,7 +121,7 @@ export default function YearEndPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="CalendarDays" className="crm-icon-inline" /> {t('title')}</h2>
+        <h2 className="crm-page-title"><Icon name="CalendarDays" className="crm-icon-inline" /> {t('title')}</h2>
         <select className="input" style={{ width: 160 }} value={fy} onChange={(e) => setFy(e.target.value)}>
           {options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -149,15 +149,15 @@ export default function YearEndPage() {
               }}>{preview.closed ? t('closed') : t('open')}</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16, marginTop: 14 }}>
-              <Tile label={t('income')} value={inr(preview.income)} />
-              <Tile label={t('expense')} value={inr(preview.expense)} />
-              <Tile
+            <div style={{ marginTop: 14 }}><KpiGrid>
+              <Kpi label={t('income')} value={inr(preview.income)} />
+              <Kpi label={t('expense')} value={inr(preview.expense)} />
+              <Kpi
                 label={isProfit ? t('netProfit') : t('netLoss')}
                 value={inr(Math.abs(profit))}
                 color={isProfit ? 'var(--green, #059669)' : 'var(--red, #DC2626)'}
               />
-            </div>
+            </KpiGrid></div>
 
             <div className="flex" style={{ gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
               {!!preview.closing.length && (
@@ -210,15 +210,6 @@ export default function YearEndPage() {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function Tile({ label, value, color }) {
-  return (
-    <div>
-      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: .3 }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 800, color: color || 'var(--text)' }}>{value}</div>
     </div>
   );
 }

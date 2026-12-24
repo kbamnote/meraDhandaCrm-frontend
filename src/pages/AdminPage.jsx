@@ -47,7 +47,7 @@ export default function AdminPage() {
 
   return (
     <div data-legacy-id="page-admin">
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>
        <Icon name="LayoutDashboard" className="crm-icon-inline" />  {t('welcome')}{profile?.name ? `, ${profile.name}` : ''}
       </h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>

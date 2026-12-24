@@ -4,6 +4,7 @@
  * Raw lead CRUD still lives on /leads-crm; this is the sales workflow surface.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Kpi, KpiGrid } from '../components/common/DashboardCharts';
 import { ref, onValue, db } from '../services/realtime';
 import { salesApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
@@ -101,7 +102,7 @@ export default function SalesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         {tab === 'leads' && (
           <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
             {/* The sample sits NEXT to the upload button, because the moment
@@ -218,24 +219,14 @@ function ReportTab({ t }) {
   const [d, setD] = useState(null);
   useEffect(() => { salesApi.report({}).then(setD).catch(() => {}); }, []);
   if (!d) return <div className="card" style={{ textAlign: 'center', padding: 20, color: 'var(--text3)' }}>…</div>;
-  const Cell = ({ label, value, color }) => (
-    <div className="card" style={{ flex: 1, textAlign: 'center', minWidth: 90 }}>
-      <div style={{ fontSize: 22, fontWeight: 800, color: color || 'var(--text)' }}>{value}</div>
-      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{label}</div>
-    </div>
-  );
   return (
-    <>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        <Cell label={t('totalLeads')} value={d.total} />
-        <Cell label={t('won')} value={d.won} color="var(--green)" />
-        <Cell label={t('lost')} value={d.lost} color="var(--red)" />
-        <Cell label={t('pending')} value={d.pending} color="var(--amber)" />
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Cell label={t('revenue')} value={inr(d.revenue)} color="var(--green)" />
-        <Cell label={t('conversion')} value={`${d.conversion}%`} />
-      </div>
-    </>
+    <KpiGrid>
+        <Kpi label={t('totalLeads')} value={d.total} />
+        <Kpi label={t('won')} value={d.won} color="var(--green)" />
+        <Kpi label={t('lost')} value={d.lost} color="var(--red)" />
+        <Kpi label={t('pending')} value={d.pending} color="var(--amber)" />
+        <Kpi label={t('revenue')} value={inr(d.revenue)} color="var(--green)" />
+        <Kpi label={t('conversion')} value={`${d.conversion}%`} />
+    </KpiGrid>
   );
 }

@@ -1,17 +1,11 @@
 /** The pieces every department dashboard is drawn with. */
+import { Section } from '../common/DashboardCharts';
 import { useT } from '../../i18n/LanguageContext';
 import { ANALYTICS_TEXT, figure } from './text';
 
-const TONE = { red: 'var(--red)', amber: 'var(--amber)', green: 'var(--green)' };
+export { Section as Panel };
 
-export function Panel({ title, action, children, flush }) {
-  return (
-    <section className="card emp-panel">
-      <div className="crm-panel-heading emp-panel-head"><h3>{title}</h3>{action}</div>
-      <div className={flush ? '' : 'emp-panel-body'}>{children}</div>
-    </section>
-  );
-}
+const TONE = { red: 'var(--red)', amber: 'var(--amber)', green: 'var(--green)' };
 
 /** Figures in ruled boxes. A colour is a warning, so a zero never carries one. */
 export function Figures({ rows }) {

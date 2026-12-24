@@ -308,7 +308,7 @@ export default function ReportsPage() {
           report screens have. */}
       <div className="flex items-center mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <Link to="/reports" className="btn btn-ghost btn-sm" title="Back to Reports">←</Link>
-        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t(tab)}</h2>
+        <h2 className="crm-page-title">{t(tab)}</h2>
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>

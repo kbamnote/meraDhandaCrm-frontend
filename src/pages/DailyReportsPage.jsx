@@ -12,6 +12,7 @@ import Icon from '../components/common/Icon';
  * - Print daily summary for documentation / management review.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { Kpi, KpiGrid } from '../components/common/DashboardCharts';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { hrApi, meApi, opsApi } from '../services/api';
@@ -39,6 +40,7 @@ const S = {
   notSubmittedYet:{ en: 'Not submitted yet for this date', hi: 'इस तारीख की रिपोर्ट अभी सबमिट नहीं हुई है', hinglish: 'Is date ki report abhi submit nahi hui', gu: 'આ તારીખ માટે રિપોર્ટ હજુ સબમિટ નથી થયો', mr: 'या तारखेचा अहवाल अद्याप सबमिट केलेला नाही', mwr: 'इण तारीख री रिपोर्ट अजे तांई सबमिट कोनी हुई' },
   saveSuccess:    { en: 'Daily report saved successfully!', hi: 'दैनिक रिपोर्ट सफलतापूर्वक सेव हो गई!', hinglish: 'Daily report successfully save ho gayi!', gu: 'રિપોર્ટ સફળતાપૂર્વક સાચવવામાં આવ્યો!', mr: 'दैनिक अहवाल यशस्वीरीत्या जतन केला!', mwr: 'दैनिक रिपोर्ट ठीक सूं सेव हो गी!' },
   totalStaff:     { en: 'Total Staff', hi: 'कुल स्टाफ', hinglish: 'Total Staff', gu: 'કુલ સ્ટાફ', mr: 'एकूण कर्मचारी', mwr: 'कुल स्टाफ' },
+  submissionRate: { en: 'Submission rate', hi: 'जमा करने की दर', hinglish: 'Submission rate', gu: 'સબમિશન દર', mr: 'सादर करण्याचा दर', mwr: 'जमा करण री दर' },
   submittedCount: { en: 'Submitted Today', hi: 'रिपोर्ट आ गई', hinglish: 'Report aa gayi', gu: 'રિપોર્ટ આવ્યા', mr: 'अहवाल आले', mwr: 'रिपोर्ट आई' },
   pendingCount:   { en: 'Pending Submission', hi: 'रिपोर्ट बाकी', hinglish: 'Report baki', gu: 'રિપોર્ટ બાકી', mr: 'अहवाल प्रलंबित', mwr: 'रिपोर्ट बाकी' },
   missingAlert:   { en: 'Staff members who have not submitted yet for this date:', hi: 'जिन स्टाफ ने अभी तक इस तारीख की रिपोर्ट सबमिट नहीं की:', hinglish: 'Jin staff ne abhi tak report submit nahi ki:', gu: 'જે સ્ટાફે હજુ રિપોર્ટ સબમિટ નથી કર્યો:', mr: 'ज्या कर्मचाऱ्यांनी अद्याप अहवाल सबमिट केलेला नाही:', mwr: 'जिण स्टाफ अजे तांई रिपोर्ट कोनी दी:' },
@@ -277,7 +279,7 @@ export default function DailyReportsPage() {
       {/* Top Header */}
       <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <div>
-          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{t('title')}</h2>
+          <h2 className="crm-page-title">{t('title')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{t('subtitle')}</div>
         </div>
 
@@ -371,30 +373,12 @@ export default function DailyReportsPage() {
           </div>
 
           {/* Submission Status KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
-            <div className="card" style={{ padding: '12px 16px', background: 'var(--card-bg, #fff)' }}>
-              <div style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 600 }}>{t('totalStaff')}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4 }}>{teamData.totalStaff}</div>
-            </div>
-            <div className="card" style={{ padding: '12px 16px', background: 'var(--card-bg, #fff)', borderLeft: '4px solid var(--green, #10b981)' }}>
-              <div style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 600 }}>{t('submittedCount')}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--green, #10b981)', marginTop: 4 }}>
-                {teamData.submittedCount}
-              </div>
-            </div>
-            <div className="card" style={{ padding: '12px 16px', background: 'var(--card-bg, #fff)', borderLeft: '4px solid var(--amber, #f59e0b)' }}>
-              <div style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 600 }}>{t('pendingCount')}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--amber, #f59e0b)', marginTop: 4 }}>
-                {teamData.pendingCount}
-              </div>
-            </div>
-            <div className="card" style={{ padding: '12px 16px', background: 'var(--card-bg, #fff)' }}>
-              <div style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 600 }}>Submission Rate</div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4 }}>
-                {teamData.totalStaff > 0 ? Math.round((teamData.submittedCount / teamData.totalStaff) * 100) : 0}%
-              </div>
-            </div>
-          </div>
+          <KpiGrid min={180}>
+            <Kpi label={t('totalStaff')} value={teamData.totalStaff} />
+            <Kpi label={t('submittedCount')} value={teamData.submittedCount} color="var(--green)" />
+            <Kpi label={t('pendingCount')} value={teamData.pendingCount} color={teamData.pendingCount ? 'var(--amber)' : undefined} />
+            <Kpi label={t('submissionRate')} value={`${teamData.totalStaff > 0 ? Math.round((teamData.submittedCount / teamData.totalStaff) * 100) : 0}%`} />
+          </KpiGrid>
 
           {/* Missing / Pending Staff Warning Callout */}
           {teamData.pendingCount > 0 && teamFilterStatus !== 'submitted' && (

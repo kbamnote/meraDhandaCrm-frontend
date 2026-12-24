@@ -12,6 +12,7 @@ import Icon from '../../components/common/Icon';
  * are different conversations.
  */
 import { useEffect, useState, useCallback } from 'react';
+import { Kpi, KpiGrid } from '../../components/common/DashboardCharts';
 import { paymentRemindersApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/common/toast';
@@ -98,16 +99,16 @@ export default function PaymentRemindersPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 22, marginBottom: 2 }}><Icon name="Phone" className="crm-icon-inline" /> Payment Follow-ups</h1>
+      <h1 className="crm-page-title" style={{ marginBottom: 2 }}><Icon name="Phone" className="crm-icon-inline" /> Payment Follow-ups</h1>
       <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
         Oldest money first. Recording what was said keeps the next call from starting over.
       </p>
 
-      <div className="flex" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <Stat label="Outstanding" value={inr(data.summary.totalDue)} testid="stat-total" />
-        <Stat label="Overdue" value={inr(data.summary.overdueDue)} sub={`${data.summary.overdueCount} bills`} testid="stat-overdue" tone="#b91c1c" />
-        <Stat label="To chase today" value={data.todayCount} testid="stat-today" />
-      </div>
+      <KpiGrid>
+        <Kpi label="Outstanding" value={inr(data.summary.totalDue)} testId="stat-total" />
+        <Kpi label="Overdue" value={inr(data.summary.overdueDue)} sub={`${data.summary.overdueCount} bills`} testId="stat-overdue" color="var(--red)" />
+        <Kpi label="To chase today" value={data.todayCount} testId="stat-today" />
+      </KpiGrid>
 
       {/*
         * Said plainly rather than hidden in a tooltip: if most dates are
@@ -271,16 +272,6 @@ export default function PaymentRemindersPage() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, sub, tone, testid }) {
-  return (
-    <div style={{ ...card, flex: '1 1 160px', marginBottom: 0 }} data-testid={testid}>
-      <div style={{ fontSize: 11, color: 'var(--text3)' }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: tone || 'var(--text)' }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{sub}</div>}
     </div>
   );
 }

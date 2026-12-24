@@ -12,7 +12,7 @@ import Icon from '../../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
-import { inr } from '../../components/common/DashboardCharts';
+import { inr, Kpi, KpiGrid } from '../../components/common/DashboardCharts';
 import BranchSelect from '../../components/common/BranchSelect';
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -92,7 +92,7 @@ export default function ProfitPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="TrendingUp" className="crm-icon-inline" /> {t('title')}</h2>
+        <h2 className="crm-page-title"><Icon name="TrendingUp" className="crm-icon-inline" /> {t('title')}</h2>
         <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn btn-xs" style={sel} onClick={() => { setFrom(monthStart()); setTo(iso(new Date())); }}>{t('thisMonth')}</button>
           <button className="btn btn-xs" style={sel} onClick={() => { setFrom(fyStart()); setTo(iso(new Date())); }}>{t('thisFy')}</button>
@@ -111,20 +111,18 @@ export default function ProfitPage() {
 
       {data && sum && (
         <>
-          <div className="card" style={{ padding: 16, marginBottom: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-              <Tile label={t('netSales')} value={inr(sum.netSales)} />
-              <Tile label={t('cogs')} value={inr(sum.cogs)} />
-              <Tile label={t('profit')} value={inr(sum.grossProfit)} color={marginColor(sum.marginPct)} />
-              <Tile label={t('margin')} value={pct(sum.marginPct)} color={marginColor(sum.marginPct)} />
-              <Tile label={t('coverage')} value={pct(sum.coveragePct)} sub={t('ofSales')} />
-            </div>
+          <KpiGrid>
+            <Kpi label={t('netSales')} value={inr(sum.netSales)} />
+            <Kpi label={t('cogs')} value={inr(sum.cogs)} />
+            <Kpi label={t('profit')} value={inr(sum.grossProfit)} color={marginColor(sum.marginPct)} />
+            <Kpi label={t('margin')} value={pct(sum.marginPct)} color={marginColor(sum.marginPct)} />
+            <Kpi label={t('coverage')} value={pct(sum.coveragePct)} sub={t('ofSales')} />
+          </KpiGrid>
             {uncostedShare > 0 && (
-              <div style={{ marginTop: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+              <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
                 ⚠️ <b>{inr(sum.uncostedSales)}</b> ({uncostedShare}%) {t('uncostedWarn')}
               </div>
             )}
-          </div>
 
           <div className="flex" style={{ gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 12 }}>
             {[['invoice', t('byInvoice')], ['item', t('byItem')]].map(([k, label]) => (
@@ -181,17 +179,6 @@ export default function ProfitPage() {
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function Tile({ label, value, color, sub }) {
-  return (
-    <div>
-      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: .3 }}>
-        {label}{sub ? <span style={{ textTransform: 'none', fontWeight: 500 }}> {sub}</span> : null}
-      </div>
-      <div style={{ fontSize: 20, fontWeight: 800, color: color || 'var(--text)' }}>{value}</div>
     </div>
   );
 }

@@ -49,9 +49,9 @@ const right = { textAlign: 'right', whiteSpace: 'nowrap' };
 const exportValue = (n) => n ?? 'Not recorded';
 
 function Section({ title, children, note }) {
-  return <section className="card" style={{ padding: 0, marginBottom: 16, overflow: 'auto' }}>
-    <h3 style={{ margin: 0, padding: '12px 14px', fontSize: 14, borderBottom: '1px solid var(--border)' }}>{title}</h3>
-    {children}
+  return <section className="card emp-panel report-section">
+    <div className="crm-panel-heading emp-panel-head"><h3>{title}</h3></div>
+    <div style={{ overflowX: 'auto' }}>{children}</div>
     {note && <div style={{ padding: '10px 14px', color: 'var(--text3)', fontSize: 12 }}>{note}</div>}
   </section>;
 }

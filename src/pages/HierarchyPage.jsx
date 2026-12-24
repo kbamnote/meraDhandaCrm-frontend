@@ -361,7 +361,7 @@ export default function HierarchyPage() {
     <div data-legacy-id="page-hierarchy" style={{ minHeight: '60vh' }}>
       {/* header */}
       <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{t('orgHierarchy')}</h2>
+        <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('orgHierarchy')}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13, color: 'var(--text2)' }}>
             {totalUsers} {totalUsers === 1 ? t('person') : t('people')}

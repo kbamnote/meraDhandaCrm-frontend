@@ -5,6 +5,7 @@ import Icon from '../components/common/Icon';
  * won/open/lost counts, leads by stage) plus a table of recent sales.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { Kpi, KpiGrid, Section } from '../components/common/DashboardCharts';
 import { ref, onValue, db } from '../services/realtime';
 import { useT } from '../i18n/LanguageContext';
 
@@ -98,24 +99,17 @@ export default function SalesAdminPage() {
   return (
     <div data-legacy-id="page-sales-admin">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="ChartNoAxesCombined" className="crm-icon-inline" /> {t('salesAdmin')}</h2>
+        <h2 className="crm-page-title"><Icon name="ChartNoAxesCombined" className="crm-icon-inline" /> {t('salesAdmin')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {saleList.length} {saleList.length === 1 ? t('saleOne') : t('saleMany')} · {leadList.length} {t('leads')}
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 12, marginBottom: 20 }}>
-        {cards.map((c) => (
-          <div key={c.label} className="card">
-            <div style={{ fontSize: 24 }}>{c.icon}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{c.label}</div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{c.value}</div>
-          </div>
-        ))}
-      </div>
+      <KpiGrid min={180}>
+        {cards.map((c) => <Kpi key={c.label} label={c.label} value={c.value ?? '—'} icon={c.icon} />)}
+      </KpiGrid>
 
-      <div className="card mb-4">
-        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>{t('leadsByStage')}</div>
+      <Section title={t('leadsByStage')}>
         {!leadsByStage.length ? (
           <div style={{ color: 'var(--text3)', fontSize: 13 }}>{t('noLeads')}</div>
         ) : (
@@ -127,10 +121,9 @@ export default function SalesAdminPage() {
             ))}
           </div>
         )}
-      </div>
+      </Section>
 
-      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>{t('recentSales')}</div>
-      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+      <Section title={t('recentSales')} flush>
         {!recent.length ? (
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>
             {t('noSales')}
@@ -157,7 +150,7 @@ export default function SalesAdminPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </Section>
     </div>
   );
 }

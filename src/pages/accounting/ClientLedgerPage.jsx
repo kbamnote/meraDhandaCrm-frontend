@@ -88,7 +88,7 @@ export default function ClientLedgerPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 16 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 16 }}>{t('title')}</h2>
 
       {/* Client selector */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>

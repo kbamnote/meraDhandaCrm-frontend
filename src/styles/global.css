@@ -130,6 +130,15 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .emp-photo{width:72px;height:72px;flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--blue-light);color:var(--blue-dark);font-size:28px;font-weight:700;}
 .emp-small{width:44px;height:44px;font-size:18px;}
 /* Reports: figures in ruled boxes, bars, and plain ruled lists. */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--kpi-min,160px)),1fr));gap:var(--space-3);margin-bottom:var(--space-4);}
+.card.kpi{padding:var(--space-3) var(--space-4);min-width:0;overflow:hidden;}
+.kpi-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2);color:var(--text2);}
+.crm-stat-value.kpi-figure{margin-top:6px;white-space:normal;overflow-wrap:anywhere;}
+.kpi-note{margin-top:2px;font-size:var(--type-caption);color:var(--text2);}
+.kpi-link{cursor:pointer;transition:border-color .12s ease,background-color .12s ease;}
+.kpi-link:hover{border-color:var(--text3);background:var(--surface2);}
+.report-section{margin-bottom:var(--space-4);}
+.crm-stack>.report-section,.crm-box-grid>.report-section,.crm-stack>.kpi-grid{margin-bottom:0;}
 .figure-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));margin:0;overflow:hidden;}
 .figure-grid>div{padding:var(--space-4);min-width:0;box-shadow:1px 1px 0 var(--border);}
 .figure-grid dt{font-size:var(--type-caption);color:var(--text2);}
@@ -170,7 +179,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .sidebar-section-title{padding:14px 10px 6px;font-size:var(--type-caption);font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--sidebar-text);}
 .sidebar-section-title:hover{color:rgba(255,255,255,.75);}
 
-.main-area{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh;}
+.main-area{margin-left:var(--sidebar-w);flex:1;min-width:0;display:flex;flex-direction:column;min-height:100vh;}
 .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;}
 .topbar h1{font-size:var(--type-subheading);font-weight:700;}
 .topbar-title{min-width:0;}
@@ -189,7 +198,9 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
   .topbar{padding:0 10px;gap:6px;}
   .topbar-actions{gap:4px;}
   .topbar-shortcut{padding:6px;}
-  .topbar .language-picker>.input{max-width:100px;}
+  .topbar .language-picker>.input{max-width:92px;}
+  /* The role is on the profile; here it pushed every page off a phone's screen. */
+  .topbar-actions>.badge{display:none;}
   .sidebar{transform:translateX(-100%);}
   .sidebar.open{transform:translateX(0);}
   .sidebar-overlay.open{display:block;}

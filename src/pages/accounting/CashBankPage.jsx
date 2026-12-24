@@ -259,7 +259,7 @@ export default function CashBankPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm btn-ghost" onClick={() => setDialog('adjust')}>＋ Add/Reduce Money</button>
           <button className="btn btn-sm btn-ghost" onClick={() => setDialog('transfer')}>⇄ Transfer Money</button>

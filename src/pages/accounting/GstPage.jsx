@@ -216,7 +216,7 @@ export default function GstPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('title')}</h2>
+          <h2 className="crm-page-title">{t('title')}</h2>
           <div style={{ fontSize: 12, color: 'var(--text3)' }} data-testid="period-caption">
             {from || '—'} → {to || '—'}
           </div>

@@ -48,7 +48,7 @@ export default function JobSetterPage() {
   return (
     <div data-legacy-id="page-jobsetter">
       <div className="mb-4">
-        <h2 style={{ fontSize: 22, fontWeight: 700 }}><Icon name="Wrench" className="crm-icon-inline" /> {t('title')}</h2>
+        <h2 className="crm-page-title"><Icon name="Wrench" className="crm-icon-inline" /> {t('title')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{pending.length} {t('pendingCount')}</div>
       </div>
 

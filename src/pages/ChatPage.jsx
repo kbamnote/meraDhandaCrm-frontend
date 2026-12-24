@@ -557,7 +557,7 @@ export default function ChatPage() {
       flexDirection: 'column',
     } : undefined}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
+        <h2 className="crm-page-title">
           {t('title')}
           {unreadTotal > 0 && (
             <span className="badge badge-red" data-testid="chat-unread-total" style={{ marginLeft: 8 }}>{unreadTotal}</span>

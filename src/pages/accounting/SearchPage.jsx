@@ -91,7 +91,7 @@ export default function SearchPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 16 }}><Icon name="Search" className="crm-icon-inline" /> {t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 16 }}><Icon name="Search" className="crm-icon-inline" /> {t('title')}</h2>
 
       <input
         ref={inputRef}

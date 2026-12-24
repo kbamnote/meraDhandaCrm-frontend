@@ -124,7 +124,7 @@ export default function PlatformConsolePage() {
     <div data-legacy-id="page-platform">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('platformConsole')}</h2>
+          <h2 className="crm-page-title">{t('platformConsole')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('allCompanies')}</div>
         </div>
         <div className="flex gap-2">

@@ -306,7 +306,7 @@ export default function PurchaseReturnPage() {
     <div>
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>↩️ Purchase Return Register</h2>
+          <h2 className="crm-page-title">↩️ Purchase Return Register</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Return purchased goods to suppliers, reverse Input GST &amp; deduct stock automatically
           </div>

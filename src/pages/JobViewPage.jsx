@@ -83,7 +83,7 @@ export default function JobViewPage() {
         <button className="btn btn-ghost btn-sm" onClick={goBack}>
           {t('back')}
         </button>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('jobView')}</h2>
+        <h2 className="crm-page-title">{t('jobView')}</h2>
         {/* Only once it has loaded: this header also renders while
             loading and when the job was not found. */}
         {job && (

@@ -102,7 +102,7 @@ export default function ProfilePage() {
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
             data-testid="avatar-input" onChange={pickPhoto} />
           <div>
-            <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('myProfile')}</h2>
+            <h2 className="crm-page-title">{t('myProfile')}</h2>
             <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('accountDetails')}</div>
             <div style={{ fontSize: 12, marginTop: 4, display: 'flex', gap: 10 }}>
               <button className="btn btn-xs btn-ghost" disabled={busy}

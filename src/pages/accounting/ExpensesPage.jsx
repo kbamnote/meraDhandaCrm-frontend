@@ -795,7 +795,7 @@ export default function ExpensesPage() {
           printer — the list behind it is not part of the slip. */}
       <div className={voucher ? 'no-print' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap' }}>
           <ExportButtons
             title={`${t('title')} Report`}

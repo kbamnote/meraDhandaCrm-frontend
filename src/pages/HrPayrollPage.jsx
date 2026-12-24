@@ -119,7 +119,7 @@ export default function HrPayrollPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 14 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 14 }}>{t('title')}</h2>
       {/* Pay and advances sit above the month's run: you set what people earn
           and settle their requests BEFORE generating the payslips that carry
           both. */}

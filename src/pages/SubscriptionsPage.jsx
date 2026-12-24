@@ -8,6 +8,7 @@ import Icon from '../components/common/Icon';
  * monthly & annual totals, 30-day upcoming alerts, and Excel export.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Kpi, KpiGrid } from '../components/common/DashboardCharts';
 import { createPortal } from 'react-dom';
 import { opsApi } from '../services/api';
 import { downloadExcel } from '../components/common/reportExport';
@@ -186,7 +187,7 @@ export default function SubscriptionsPage() {
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}><Icon name="CreditCard" className="crm-icon-inline" /> Company Subscriptions &amp; Autopay Records</h2>
+          <h2 className="crm-page-title"><Icon name="CreditCard" className="crm-icon-inline" /> Company Subscriptions &amp; Autopay Records</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Recurring software, hosting, domains, WhatsApp API, AI tools &amp; automatic payment audit
           </div>
@@ -198,12 +199,12 @@ export default function SubscriptionsPage() {
       </div>
 
       {/* Summary KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
-        <Kpi title="Total Monthly Recurring" value={money(summary.monthlyTotal)} sub={`${summary.totalCount || 0} active records`} />
-        <Kpi title="Total Annual Recurring" value={money(summary.annualTotal)} color="var(--blue, #2563EB)" />
-        <Kpi title="Upcoming (Next 30 Days)" value={`${summary.upcoming30Count || 0} (${money(summary.upcoming30Total)})`} color="var(--amber, #d97706)" />
-        <Kpi title="Unused / Can Discontinue" value={`${summary.unusedCount || 0} (~${money(summary.unusedMonthlySavings)}/mo)`} color="var(--red, #dc2626)" />
-      </div>
+      <KpiGrid min={190}>
+        <Kpi label="Total Monthly Recurring" value={money(summary.monthlyTotal)} sub={`${summary.totalCount || 0} active records`} />
+        <Kpi label="Total Annual Recurring" value={money(summary.annualTotal)} color="var(--blue, #2563EB)" />
+        <Kpi label="Upcoming (Next 30 Days)" value={`${summary.upcoming30Count || 0} (${money(summary.upcoming30Total)})`} color="var(--amber, #d97706)" />
+        <Kpi label="Unused / Can Discontinue" value={`${summary.unusedCount || 0} (~${money(summary.unusedMonthlySavings)}/mo)`} color="var(--red, #dc2626)" />
+      </KpiGrid>
 
       {/* Filters */}
       <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -340,16 +341,6 @@ export default function SubscriptionsPage() {
           onClose={() => setShowManageCats(false)}
         />
       )}
-    </div>
-  );
-}
-
-function Kpi({ title, value, sub, color }) {
-  return (
-    <div className="card" style={{ padding: 14 }}>
-      <div style={{ fontSize: 12, color: 'var(--text2)' }}>{title}</div>
-      <div style={{ fontSize: 20, fontWeight: 800, color: color || 'var(--text)', marginTop: 4 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
 }

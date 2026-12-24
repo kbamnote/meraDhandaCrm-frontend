@@ -291,7 +291,7 @@ export default function SalesInvoicesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div className="flex" style={{ gap: 6 }}>
           {/* Exports what the list below shows — the chip, period, amount and
               search filters all apply. */}

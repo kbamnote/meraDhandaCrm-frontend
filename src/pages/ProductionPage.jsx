@@ -75,7 +75,7 @@ export default function ProductionPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>{prodJobs.length} active</div>
 
       {!selDept ? (

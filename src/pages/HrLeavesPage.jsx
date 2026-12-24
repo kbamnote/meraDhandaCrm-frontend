@@ -39,7 +39,7 @@ export default function HrLeavesPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 14 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 14 }}>{t('title')}</h2>
       {!all.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
       {all.map((lv) => (
         <div key={lv.id} className="card" style={{ marginBottom: 8 }}>

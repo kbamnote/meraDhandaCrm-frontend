@@ -147,7 +147,7 @@ export default function QuotationsPage() {
   return (
     <div data-legacy-id="page-quotations">
       <div className="flex items-center justify-between mb-4" style={{ gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-primary btn-sm" data-testid="quote-create"
           onClick={() => setCreating(true)}>{t('create')}</button>
       </div>

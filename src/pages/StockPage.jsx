@@ -56,7 +56,7 @@ export default function StockPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>{t('newItem')}</button>
       </div>
 

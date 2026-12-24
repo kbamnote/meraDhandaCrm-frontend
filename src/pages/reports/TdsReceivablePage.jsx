@@ -75,7 +75,7 @@ export default function TdsReceivablePage() {
     <div>
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>🧾 TDS Receivable</h2>
+          <h2 className="crm-page-title">🧾 TDS Receivable</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             TDS deducted by customers on Sales Invoices &amp; Payment Receipts
           </div>

@@ -58,7 +58,7 @@ export default function ProdStepsPage() {
   return (
     <div data-legacy-id="page-prod-steps">
       <div className="mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="Settings" className="crm-icon-inline" /> {t('productionSteps')}</h2>
+        <h2 className="crm-page-title"><Icon name="Settings" className="crm-icon-inline" /> {t('productionSteps')}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {entries.length} {entries.length === 1 ? t('itemOne') : t('itemMany')} {t('across')} {groups.length} {groups.length === 1 ? t('stageOne') : t('stageMany')}
         </div>

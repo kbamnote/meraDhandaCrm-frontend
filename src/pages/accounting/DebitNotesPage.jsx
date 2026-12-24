@@ -242,7 +242,7 @@ export default function DebitNotesPage() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <div className="flex" style={{ gap: 8 }}>
           <button className="btn btn-ghost btn-sm" onClick={() => setCreatePartyType('client')}>+ Customer Debit Note</button>
           <button className="btn btn-primary btn-sm" onClick={() => setCreatePartyType('vendor')}>+ Supplier Debit Note</button>

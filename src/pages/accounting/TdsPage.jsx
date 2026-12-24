@@ -159,7 +159,7 @@ export default function TdsPage() {
     <div>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-ghost btn-sm" onClick={() => { if (tab === 'report') loadReport(); else loadList(); }} disabled={busy}>{busy ? '…' : t('refresh')}</button>
       </div>
 

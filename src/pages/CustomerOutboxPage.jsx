@@ -125,7 +125,7 @@ export default function CustomerOutboxPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>{t('title')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('title')}</h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 14 }}>{t('subtitle')}</div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>

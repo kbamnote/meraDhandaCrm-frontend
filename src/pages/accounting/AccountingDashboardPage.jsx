@@ -140,7 +140,7 @@ export default function AccountingDashboardPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-primary btn-sm" onClick={() => nav('/accounting/sales')}>+ {t('invoices')}</button>
       </div>
 
@@ -165,10 +165,8 @@ export default function AccountingDashboardPage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         <Section title={t('salesVsPurchases')}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, alignItems: 'end' }}>
-            <ColumnChart data={monthSeries.map((m) => ({ label: m.label, value: m.sales }))} color="var(--green)" money height={140} />
-            <ColumnChart data={monthSeries.map((m) => ({ label: m.label, value: m.purchases }))} color="var(--blue)" money height={140} />
-          </div>
+          <ColumnChart money height={160} series={[{ label: t('sales'), color: 'var(--green)' }, { label: t('purchases'), color: 'var(--amber)' }]}
+            data={monthSeries.map((m) => ({ label: m.label, value: m.sales, value2: m.purchases }))} />
         </Section>
 
         <Section title={t('topClients')}>

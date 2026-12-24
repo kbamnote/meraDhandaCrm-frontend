@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Kpi, KpiGrid, Section } from '../components/common/DashboardCharts';
 import { ref, onValue, db, socket } from '../services/realtime';
 import { hrApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -141,25 +142,16 @@ export default function ProductivityPage() {
 
   return (
     <div data-legacy-id="page-productivity">
-      <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 4 }}>🚀 {t('productivity')}</h2>
+      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('productivity')}</h2>
       <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
         {t('subtitle')}{profile?.name ? ` · ${profile.name}` : ''}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 12 }}>
-        {cards.map((c) => (
-          <div key={c.label} className="card">
-            <div style={{ fontSize: 24 }}>{c.icon}</div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{c.label}</div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{c.value ?? '—'}</div>
-          </div>
-        ))}
-      </div>
+      <KpiGrid min={180}>
+        {cards.map((c) => <Kpi key={c.label} label={c.label} value={c.value ?? '—'} icon={c.icon} />)}
+      </KpiGrid>
 
-      <div className="card" style={{ marginTop: 16, padding: 0, overflow: 'auto' }}>
-        <div style={{ fontWeight: 600, padding: '12px 14px' }}>
-          {t('tasksPerAssignee')}
-        </div>
+      <Section title={t('tasksPerAssignee')} flush>
         {!perAssignee.length ? (
           <div style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>
             {t('noTasks')}
@@ -193,7 +185,7 @@ export default function ProductivityPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </Section>
       <AdditionalWorkReport />
     </div>
   );

@@ -166,10 +166,10 @@ describe('Purchase Orders page', () => {
 
 describe('KPI card', () => {
   it('shrinks a long figure instead of letting it overflow', () => {
-    const { getAllByTestId } = render(<><Kpi label="a" value="₹900" /><Kpi label="b" value="₹96,66,550" /></>);
+    const { getAllByTestId } = render(<><Kpi label="a" value="₹900" /><Kpi label="b" value="₹1,96,66,550.50" /></>);
     const [short, long] = getAllByTestId('kpi-value');
-    expect(parseInt(short.style.fontSize, 10)).toBe(24);
-    expect(parseInt(long.style.fontSize, 10)).toBeLessThan(24);
-    expect(parseInt(long.style.minWidth, 10)).toBe(0);
+    expect(parseInt(short.style.fontSize, 10)).toBe(21);
+    expect(parseInt(long.style.fontSize, 10)).toBeLessThan(21);
+    expect(long.closest('.card').className).toContain('kpi');
   });
 });

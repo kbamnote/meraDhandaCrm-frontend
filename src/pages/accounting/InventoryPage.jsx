@@ -100,7 +100,7 @@ export default function InventoryPage() {
     <div>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)' }}>
           {t('method')}
           <select className="input" value={method} onChange={(e) => setMethod(e.target.value)} style={{ width: 140, padding: '5px 8px', fontSize: 13 }}>

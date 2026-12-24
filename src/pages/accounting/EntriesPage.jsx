@@ -143,7 +143,7 @@ export default function EntriesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+        <h2 className="crm-page-title">{t('title')}</h2>
         <button className="btn btn-primary btn-sm" data-testid="new-voucher" onClick={() => setShowNew(true)}>{t('newVoucher')}</button>
       </div>
 

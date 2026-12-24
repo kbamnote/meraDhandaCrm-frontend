@@ -432,7 +432,7 @@ export default function InvoiceViewPage() {
     <div data-legacy-id="page-invoice-view">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}><Icon name="ReceiptText" className="crm-icon-inline" /> {t('invoiceView')}</h2>
+          <h2 className="crm-page-title"><Icon name="ReceiptText" className="crm-icon-inline" /> {t('invoiceView')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {list.length} {list.length === 1 ? t('invoice') : t('invoices')}
           </div>

@@ -55,7 +55,7 @@ export default function CompanyDetailPage() {
       {back}
 
       <div className="card mb-4">
-        <h2 style={{ fontSize: 22, fontWeight: 700 }}>{tn.name}</h2>
+        <h2 className="crm-page-title">{tn.name}</h2>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>
           <span style={{ textTransform: 'capitalize' }}>{tn.plan}</span> · <span className={`badge ${statusBadge}`}>{expired ? 'expired' : tn.status}</span>
           {' · '}Created {fmtDate(tn.createdAt)}{tn.trialEndsAt ? ` · Trial ends ${fmtDate(tn.trialEndsAt)}` : ''}

@@ -125,7 +125,7 @@ export default function ManageProductionTypesPage() {
     <div data-legacy-id="page-production-types">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>{t('title')}</h2>
+          <h2 className="crm-page-title">{t('title')}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {filtered.length} {filtered.length === 1 ? t('type') : t('types')}
             {!canEdit && ` · ${t('readOnly')}`}
