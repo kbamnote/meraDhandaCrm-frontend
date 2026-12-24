@@ -16,6 +16,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { inr } from '../components/common/DashboardCharts';
 import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
+import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../components/common/ChatExtras';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
@@ -465,7 +466,7 @@ export default function ChatPage() {
     if (c) { openConv(c); setSearch(''); }
   };
 
-  const send = async (text, media, mentions) => {
+  const send = async (text, media, mentions, location) => {
     if (!active) return;
     try {
       if (editing) {
@@ -480,7 +481,7 @@ export default function ChatPage() {
       }
       const saved = await chatApi.send({
         to: active.id, isGroup: active.type === 'group',
-        text: text || null, media: media || null,
+        text: text || null, media: media || null, location: location || undefined,
         replyTo: replyTo ? { id: replyTo.id } : undefined,
         mentions: Array.isArray(mentions) && mentions.length ? mentions : undefined,
       });
@@ -1005,8 +1006,15 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
               <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>{m.text}</div>
             )}
           </>
+        ) : m.location ? (
+          <LocationBubble location={m.location} mine={mine} />
         ) : isVoice ? (
           <VoiceBubble media={m.media} mine={mine} />
+        ) : isVideoMedia(m.media) ? (
+          <>
+            <VideoBubble media={m.media} onDownload={downloadMedia} />
+            {m.text && <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 4 }}>{m.text}</div>}
+          </>
         ) : isImg ? (
           <div>
             <a href={m.media.url} target="_blank" rel="noreferrer">
@@ -1063,7 +1071,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
             </span>
           ) : null}
         </span>
-        {m.from === me && !m.deleted && m.text && (
+        {m.from === me && !m.deleted && m.text && !m.location && (
           <button
             type="button"
             data-testid="edit-btn"
@@ -1649,6 +1657,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
             📷
           </button>
         )}
+        {!editing && <ShareLocation disabled={busy} onSend={(place) => onSend(null, null, undefined, place)} />}
         {mentionables.length > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" data-testid="mention-btn"
             onClick={() => setPicker((p) => !p)} title="Mention someone" disabled={busy}>@</button>

@@ -19,7 +19,9 @@ import useDragPosition from '../../hooks/useDragPosition';
 import { TASK_EXTRA_TEXT } from '../tasks/extraText';
 import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
-import { CameraCaptureModal, ChatAvatar, UserProfileModal } from '../../pages/ChatPage';
+import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
+import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
+import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
 
 const MAX_CHAT_BATCH = 10;
 const dmId = (a, b) => [a, b].sort().join('_');
@@ -245,19 +247,37 @@ export default function ChatWidget() {
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 
+  // Sent to the chat it was started in, even if another is opened meanwhile.
+  const sendTo = async (thread, body) => {
+    const saved = await chatApi.send({ to: thread.id, isGroup: thread.type === 'group', ...body });
+    if (saved?.id && openThreadRef.current?.convId === thread.convId) {
+      setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+    }
+    loadConvs();
+  };
+
   const sendCameraFile = async (file) => {
     if (!active) return;
     const r = await uploadApi.upload(file);
     const caption = text.trim();
-    const saved = await chatApi.send({
-      to: active.id,
-      isGroup: active.type === 'group',
-      text: caption || null,
-      media: { url: r.url, type: r.type || file.type, name: file.name, size: file.size },
-    });
-    if (saved?.id) setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+    await sendTo(active, { text: caption || null, media: { url: r.url, type: r.type || file.type, name: file.name, size: file.size } });
     if (caption) setText('');
-    loadConvs();
+  };
+
+  const sendVoice = async (blob, seconds) => {
+    setSending(true);
+    try {
+      const file = new File([blob], `voice-${Date.now()}.webm`, { type: blob.type || 'audio/webm' });
+      const r = await uploadApi.upload(file);
+      await sendTo(active, { text: null, media: { url: r.url, type: r.type || file.type, name: file.name, size: file.size, voice: true, seconds } });
+    } catch (e) {
+      showToast(e?.response?.data?.error || 'Could not send message', 'error');
+    } finally { setSending(false); }
+  };
+
+  const sendLocation = async (location) => {
+    try { await sendTo(active, { location }); }
+    catch (e) { showToast(e?.response?.data?.error || 'Could not send message', 'error'); throw e; }
   };
 
   const submit = async () => {
@@ -641,16 +661,23 @@ export default function ChatWidget() {
                           whiteSpace: 'pre-wrap',
                           fontStyle: m.deleted ? 'italic' : 'normal',
                         }}>
-                          {m.deleted ? 'This message was deleted' : (m.text || (m.media ? (
-                            <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
-                              📎 {m.media.name || 'Attachment'}
-                            </a>
-                          ) : (m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : '')))}
+                          {m.deleted ? 'This message was deleted' : m.location ? <LocationBubble location={m.location} mine={mine} /> : (
+                            <>
+                              {m.media && (m.media.voice ? <VoiceBubble media={m.media} mine={mine} />
+                                : isVideoMedia(m.media) ? <VideoBubble media={m.media} onDownload={downloadMedia} />
+                                  : (
+                                    <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
+                                      📎 {m.media.name || 'Attachment'}
+                                    </a>
+                                  ))}
+                              {m.media && m.text ? <div>{m.text}</div> : (m.text || (!m.media && m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : ''))}
+                            </>
+                          )}
                         </div>
                       )}
                       <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2, display: 'flex', gap: 6, justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'center' }}>
                         <span>{hhmm(m.timestamp)}{m.editedAt && !m.deleted ? ' · edited' : ''}</span>
-                        {mine && !m.deleted && m.text && (
+                        {mine && !m.deleted && m.text && !m.location && (
                           <button
                             type="button"
                             onClick={() => startEdit(m)}
@@ -786,6 +813,8 @@ export default function ChatWidget() {
                   >
                     📷
                   </button>
+                  <ShareLocation small disabled={sending} onSend={sendLocation} />
+                  <VoiceRecorder key={active?.convId} disabled={sending} onError={(msg) => showToast(msg, 'error')} onDone={sendVoice} />
                 </>
               )}
               <textarea

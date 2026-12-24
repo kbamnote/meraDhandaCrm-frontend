@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { describeError, kpiApi } from '../services/api';
 import { isoDay } from '../utils/jobDateFilter';
 import Icon from '../components/common/Icon';
+import { showToast } from '../components/common/toast';
 
 const policyRoles = ['owner', 'admin', 'superadmin', 'hr'];
 const scoreFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
@@ -24,7 +25,53 @@ function StatusBadge({ row }) {
   return <span className={`badge ${status === 'Calculated' ? 'badge-green' : 'badge-amber'}`}>{status}</span>;
 }
 
-function ScoreDetails({ employee, onClose }) {
+const monthName = (month) => new Date(`${month}-15T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+/** The marks only a person can give, one set per month. */
+function RatingForm({ employee, onSaved }) {
+  const rows = employee.rows.filter((row) => row.source === 'manual');
+  const start = () => Object.fromEntries(rows.map((row) => [row.id, row.rating ? String(row.rating.value) : '']));
+  const [values, setValues] = useState(start);
+  const [note, setNote] = useState(rows.find((row) => row.rating?.note)?.rating.note || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const before = start();
+  const firstNote = rows.find((row) => row.rating?.note)?.rating.note || '';
+  // A changed note belongs to every rating given; a changed figure to itself.
+  const changed = rows.filter((row) => values[row.id] !== before[row.id] || (note.trim() !== firstNote && values[row.id] !== ''));
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving || !changed.length) return;
+    setSaving(true);
+    setError('');
+    try {
+      await kpiApi.rate(employee.userId, {
+        month: employee.ratingMonth, note,
+        ratings: Object.fromEntries(changed.map((row) => [row.id, values[row.id] === '' ? null : Number(values[row.id])])),
+      });
+      showToast('Ratings saved', 'success');
+      onSaved();
+    } catch (err) { setError(describeError(err, 'Could not save the ratings.')); setSaving(false); }
+  }
+
+  return <form className="card" style={{ marginTop: 16 }} onSubmit={save}>
+    <h4 style={{ margin: 0 }}>Your ratings for {monthName(employee.ratingMonth)}</h4>
+    <p style={{ color: 'var(--text2)', margin: '4px 0 12px' }}>{employee.name} can see the ratings, the note and your name. Leave a box empty if you cannot judge it.</p>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      {rows.map((row) => <label key={row.id}>{row.label} (0 to {format(row.ratingMax)})
+        <input className="input" type="number" min="0" max={row.ratingMax} step="any" value={values[row.id]} disabled={saving}
+          onChange={(event) => setValues((all) => ({ ...all, [row.id]: event.target.value }))} />
+        {row.rating && <span style={{ color: 'var(--text2)', fontSize: 12 }}>Given by {row.rating.byName || 'a manager'}</span>}
+      </label>)}
+    </div>
+    <label style={{ display: 'block', marginTop: 12 }}>Reason or note<textarea className="input" rows={2} maxLength={500} value={note} disabled={saving} onChange={(event) => setNote(event.target.value)} /></label>
+    {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}
+    <button type="submit" className="btn btn-primary" style={{ marginTop: 12 }} disabled={saving || !changed.length}>{saving ? 'Saving…' : 'Save ratings'}</button>
+  </form>;
+}
+
+function ScoreDetails({ employee, onClose, onRated }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={`KPI details for ${employee.name}`} style={overlay} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="card" style={{ ...modal, maxWidth: 850 }}>
@@ -41,13 +88,14 @@ function ScoreDetails({ employee, onClose }) {
           <table className="crm-table">
             <thead><tr>{['Parameter', 'Weight', 'Target', 'Actual', 'Effective weight', 'Marks', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{employee.rows.map(row => <tr key={row.id}>
-              <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}</div></td>
+              <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}{!employee.canRate && row.rating?.byName ? ` by ${row.rating.byName}` : ''}{!employee.canRate && row.rating?.note ? <div>{row.rating.note}</div> : null}</div></td>
               <td>{format(row.weight)}</td><td>{format(row.target)}</td><td>{format(row.value)}</td>
               <td>{row.applied ? format(row.effectiveWeight) : '—'}</td><td>{row.applied ? format(row.marks) : '—'}</td>
               <td><span className={`badge ${row.applied ? 'badge-green' : 'badge-amber'}`}>{row.applied ? 'Measured' : 'Pending'}</span></td>
             </tr>)}</tbody>
           </table>
         </div>}
+        {employee.canRate && <RatingForm key={employee.userId} employee={employee} onSaved={onRated} />}
       </section>
     </div>
   );
@@ -212,13 +260,13 @@ export default function KpiScoresPage() {
             <td><b>{employee.name}</b></td><td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td>
             <td style={{ minWidth: 140 }}>{hasScore(employee) ? <><b>{format(employee.total)}</b><progress aria-label={`Score for ${employee.name}`} value={employee.total} max={employee.outOf || 100} style={{ display: 'block', width: 100, height: 7, marginTop: 5, accentColor: reviewStatus(employee) === 'Provisional' ? 'var(--amber)' : 'var(--green)' }} /></> : '—'}</td>
             <td>{employee.rows?.length ? `${employee.rows.filter(row => row.applied).length} / ${employee.rows.length}` : '—'}</td><td><StatusBadge row={employee} /></td>
-            <td><div className="flex gap-2" style={{ flexWrap: 'wrap' }}><button className="btn btn-ghost btn-sm" aria-label={`View KPI details for ${employee.name}`} onClick={() => setSelectedId(employee.userId)}>Details</button>{canConfigure && employee.reason && employee.designation && <button className="btn btn-ghost btn-sm" aria-label={`Configure scorecard for ${employee.designation}`} onClick={() => setEditor({ designation: employee.designation })}>Configure</button>}</div></td>
+            <td><div className="flex gap-2" style={{ flexWrap: 'wrap' }}><button className="btn btn-ghost btn-sm" aria-label={`View KPI details for ${employee.name}`} onClick={() => setSelectedId(employee.userId)}>{employee.canRate && employee.awaitingManualRating ? 'Details and rating' : 'Details'}</button>{canConfigure && employee.reason && employee.designation && <button className="btn btn-ghost btn-sm" aria-label={`Configure scorecard for ${employee.designation}`} onClick={() => setEditor({ designation: employee.designation })}>Configure</button>}</div></td>
           </tr>)}</tbody>
         </table>
         {!filtered.length && <p style={{ padding: 18, color: 'var(--text2)' }}>No employees match the selected filters.</p>}
       </div>
     </>}
-    {selected && <ScoreDetails employee={selected} onClose={() => setSelectedId(null)} />}
+    {selected && <ScoreDetails employee={selected} onClose={() => setSelectedId(null)} onRated={() => setRevision(value => value + 1)} />}
     {editor && <ScorecardEditor designations={designations} initialDesignation={editor.designation} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setRevision(value => value + 1); }} />}
   </div>;
 }

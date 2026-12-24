@@ -53,8 +53,9 @@ export default function VoiceRecorder({ onDone, onError, disabled }) {
     setSecs(0);
   }, []);
 
-  // Unmounting mid-recording must not leave the microphone open.
-  useEffect(() => release, [release]);
+  // Unmounting mid-recording must not leave the microphone open, and must not
+  // send: opening another chat is not pressing Send.
+  useEffect(() => () => { keep.current = false; release(); }, [release]);
 
   const start = async () => {
     if (!canRecord()) return;

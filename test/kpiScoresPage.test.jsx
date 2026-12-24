@@ -36,6 +36,24 @@ it('shows measured and missing scores accurately and filters the management view
   expect(screen.queryByText('Bilal')).toBeNull();
 });
 
+it('lets a manager give the marks the CRM cannot measure', async () => {
+  const waiting = { ...employees[1], canRate: true, ratingMonth: '2026-12', rows: [{ ...employees[1].rows[0], ratingMax: 5, rating: null }, { ...employees[1].rows[0], id: 'team', label: 'Teamwork', ratingMax: 5, rating: { value: 3, byName: 'Asha', note: null } }] };
+  const fetch = vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: [employees[0], waiting] });
+  const rate = vi.spyOn(kpiApi, 'rate').mockResolvedValue({ ok: true });
+  renderScreen(KpiScoresPage);
+  await screen.findByText('Asha');
+  fireEvent.click(screen.getByLabelText('View KPI details for Asha'));
+  expect(screen.queryByText(/Your ratings for/)).toBeNull();
+  fireEvent.click(screen.getByLabelText('Close KPI details'));
+  fireEvent.click(screen.getByLabelText('View KPI details for Bilal'));
+  screen.getByText('Your ratings for December 2026');
+  fireEvent.change(screen.getByLabelText(/^Quality/), { target: { value: '4' } });
+  fireEvent.click(screen.getByText('Save ratings'));
+  // Only what was changed goes up: the other mark stays under the name that gave it.
+  await waitFor(() => expect(rate).toHaveBeenCalledWith('e2', { month: '2026-12', note: '', ratings: { quality: 4 } }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+});
+
 it('uses the selected period and follows the server-scoped employee view', async () => {
   const fetch = vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: employees.slice(0, 1) });
   renderScreen(KpiScoresPage, { auth: STAFF });

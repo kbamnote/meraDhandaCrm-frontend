@@ -451,6 +451,8 @@ export const kpiApi = {
   metrics: () => api.get('/kpi/metrics').then(r => r.data),
   scorecards: () => api.get('/kpi/scorecards').then(r => r.data),
   saveScorecard: (designation, body) => api.put(`/kpi/scorecards/${encodeURIComponent(designation)}`, body).then(r => r.data),
+  // { month: 'YYYY-MM', ratings: { [parameterId]: number|null }, note }
+  rate: (userId, body) => api.put(`/kpi/ratings/${encodeURIComponent(userId)}`, body).then(r => r.data),
 };
 
 // Order workflow engine — job cards + 7-stage pipeline (FY job numbering server-side).
