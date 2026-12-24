@@ -100,6 +100,21 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .task-cal-day.is-today{font-weight:750;border-color:var(--border2);}
 .task-cal-day.is-on{outline:2px solid var(--blue);outline-offset:-1px;font-weight:750;}
 .task-cal-dot{width:11px;height:11px;border-radius:3px;border:1px solid var(--border2);display:inline-block;}
+/* Machine History: one block per machine, and the facts inside a block. */
+.crm-stack{display:flex;flex-direction:column;gap:var(--space-4);}
+.crm-stack>*{min-width:0;}
+.machine-block{display:flex;flex-direction:column;gap:var(--space-3);text-align:start;font:inherit;color:var(--text);cursor:pointer;}
+.machine-block:hover{border-color:var(--blue);}
+.machine-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:var(--space-2) var(--space-4);font-size:var(--type-control);}
+.machine-block .machine-facts{border-top:1px solid var(--border);padding-top:var(--space-3);}
+.machine-facts>*{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.machine-facts dt,.machine-facts>span>span{font-size:var(--type-caption);color:var(--text2);}
+.machine-facts dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;}
+.machine-record{border-top:1px solid var(--border);padding:var(--space-3) 0;margin-top:var(--space-3);}
+.machine-record .machine-facts{margin:var(--space-2) 0 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));}
+.machine-photo{width:64px;height:64px;object-fit:cover;border-radius:var(--radius);border:1px solid var(--border);}
+.machine-qr{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;}
+.machine-qr-code svg{display:block;width:150px;height:150px;}
 /* Only cards that actually hold a figure become query containers, so no
    other card's layout is touched by the containment this introduces. */
 .card:has(.crm-stat-value){container-type:inline-size;}
@@ -168,6 +183,8 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .btn-primary:hover{background:var(--blue-dark);}
 .btn-ghost{background:transparent;color:var(--text);}
 .btn-ghost:hover{background:var(--surface2);}
+.btn-outline{background:var(--surface);color:var(--text);border-color:var(--border2);}
+.btn-outline:hover{background:var(--surface2);}
 .btn-danger{background:var(--red);color:#fff;}
 .btn-success{background:var(--green);color:#fff;}
 .btn-xs{padding:4px 8px;font-size:11px;}
@@ -225,6 +242,7 @@ table.crm-table{width:100%;border-collapse:collapse;}
 .badge-green{background:var(--green-light);color:var(--green);}
 .badge-red{background:var(--red-light);color:var(--red);}
 .badge-amber{background:var(--amber-light);color:var(--amber);}
+.badge-gray{background:var(--surface2);color:var(--text2);}
 
 /* Toast container — components/Toast.jsx renders into this */
 #toast-container{position:fixed;bottom:20px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:8px;}

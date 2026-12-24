@@ -1,7 +1,8 @@
 /**
- * The engineer's page — reached by scanning the sticker on a machine.
+ * Where the sticker on a machine leads. Our own staff, signed in, go straight
+ * to the entry form under their own name.
  *
- * NO LOGIN. The person holding the phone is a service engineer who has
+ * For anybody else, NO LOGIN. The person holding the phone is a service engineer who has
  * never had an account here, so the page has to be obvious: which machine,
  * prove your number, say what you did.
  *
@@ -10,8 +11,12 @@
  * somebody who was expecting to sign a paper docket.
  */
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { machineQrApi } from '../services/api';
+import { Link, useParams } from 'react-router-dom';
+import { machineAdminApi, machineQrApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
+import MachineEntryForm from '../components/machines/MachineEntryForm';
+import { MACHINE_TEXT, fill } from '../components/machines/text';
 
 const card = {
   background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12,
@@ -29,8 +34,59 @@ const btn = (primary) => ({
   color: primary ? '#fff' : '#374151',
 });
 
+/** Signed-in staff who scanned: which machine, what happened, saved. */
+function StaffUpdate({ machine: first, token, name }) {
+  const t = useT(MACHINE_TEXT);
+  const [machine, setMachine] = useState(first);
+  const [saved, setSaved] = useState(false);
+  const again = () => machineAdminApi.scan(token).then((r) => setMachine(r.machine)).catch(() => {}).finally(() => setSaved(false));
+  return (
+    <div className="crm-stack" style={{ maxWidth: 560, margin: '0 auto', padding: 16 }} data-testid="staff-update">
+      <div className="card">
+        <h1 className="crm-page-title" data-testid="machine-name">{machine.name}</h1>
+        <div style={{ color: 'var(--text2)', marginTop: 4 }}>{[machine.number, machine.location || machine.dept].filter(Boolean).join(' · ')}</div>
+        <div style={{ marginTop: 8 }}>{t('last')}: <b>{machine.lastDate || '—'}</b></div>
+        <div>{t('next')}: <b style={machine.overdue ? { color: 'var(--red)' } : undefined}>{machine.nextDate || '—'}</b></div>
+        <div style={{ color: 'var(--text2)', fontSize: 13, marginTop: 8 }}>{fill(t('as'), { name })}</div>
+      </div>
+      {saved ? (
+        <div className="card" style={{ textAlign: 'center' }} data-testid="staff-saved">
+          <p style={{ marginBottom: 12, fontWeight: 600 }}>{t('thanks')}</p>
+          <button className="btn btn-outline" onClick={again}>{t('another')}</button>
+        </div>
+      ) : <div className="card"><MachineEntryForm machine={machine} viaQr onSaved={() => setSaved(true)} /></div>}
+    </div>
+  );
+}
+
 export default function MachineServicePage() {
   const { token } = useParams();
+  const { user, profile, loading } = useAuth();
+  const { data: mine, done } = useStaffScan(token, user, loading);
+  if (loading || !done) return <div style={{ padding: 40, textAlign: 'center' }}>Loading…</div>;
+  return mine
+    ? <StaffUpdate machine={mine} token={token} name={profile?.name || user.email} />
+    : <EngineerService token={token} signedIn={!!user} />;
+}
+
+/** The machine, when the person signed in works where it stands. */
+function useStaffScan(token, user, loading) {
+  const [state, setState] = useState({ data: null, done: false });
+  const uid = user?.uid;
+  useEffect(() => {
+    if (loading) return undefined;
+    if (!uid) { setState({ data: null, done: true }); return undefined; }
+    let live = true;
+    machineAdminApi.scan(token)
+      .then((r) => { if (live) setState({ data: r.machine, done: true }); })
+      .catch(() => { if (live) setState({ data: null, done: true }); });
+    return () => { live = false; };
+  }, [token, uid, loading]);
+  return state;
+}
+
+function EngineerService({ token, signedIn }) {
+  const t = useT(MACHINE_TEXT);
   const [machine, setMachine] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [step, setStep] = useState('mobile');   // mobile → code → form → done
@@ -164,6 +220,11 @@ export default function MachineServicePage() {
               {busy ? 'Sending…' : 'Send me a code'}
             </button>
           </div>
+          {signedIn ? null : (
+            <Link to={`/login?next=/service/${token}`} data-testid="staff-sign-in" style={{ display: 'inline-block', marginTop: 16, color: '#C05621', fontWeight: 600 }}>
+              {t('staffSignIn')}
+            </Link>
+          )}
         </div>
       )}
 

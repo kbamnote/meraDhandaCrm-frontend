@@ -1,6 +1,6 @@
 // Email + password login. Accounts are created by signup or by an admin.
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
@@ -23,11 +23,15 @@ export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const t = useT(S);
   const nav = useNavigate();
+  // Back to the machine whose QR code was scanned. Only that page: any other
+  // address in the link is ignored.
+  const [params] = useSearchParams();
+  const next = /^\/service\/[\w-]+$/.test(params.get('next') || '') ? params.get('next') : '/admin';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (!loading && user) nav('/admin', { replace: true }); }, [loading, user, nav]);
+  useEffect(() => { if (!loading && user) nav(next, { replace: true }); }, [loading, user, nav, next]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -36,7 +40,7 @@ export default function LoginPage() {
     try {
       const { token, profile, tenant } = await authApi.login(email.trim(), password);
       login(token, profile, tenant);
-      nav('/admin', { replace: true });
+      nav(next, { replace: true });
     } catch (err) {
       showToast(err.response?.data?.error || t('failed'), 'error');
     } finally { setBusy(false); }

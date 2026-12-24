@@ -333,10 +333,14 @@ export const machineQrApi = {
 
 /** The shop side of the same feature: issuing stickers and reading history. */
 export const machineAdminApi = {
-  issueQr:  (id)   => api.post(`/operations/machines/${id}/qr`).then(r => r.data),
-  revokeQr: (id)   => api.delete(`/operations/machines/${id}/qr`).then(r => r.data),
-  history:  (id)   => api.get(`/operations/machines/${id}/service-history`).then(r => r.data),
-  otpOutbox:()     => api.get('/operations/machine-otp-outbox').then(r => r.data),
+  list:     ()     => api.get('/ops/machines').then(r => r.data),
+  scan:     (token) => api.get(`/ops/machine-scan/${encodeURIComponent(token)}`).then(r => r.data),
+  addRecord: (id, body) => api.post(`/ops/machines/${id}/records`, body).then(r => r.data),
+  getQr:    (id)   => api.get(`/ops/machines/${id}/qr`).then(r => r.data),
+  issueQr:  (id)   => api.post(`/ops/machines/${id}/qr`).then(r => r.data),
+  revokeQr: (id)   => api.delete(`/ops/machines/${id}/qr`).then(r => r.data),
+  history:  (id)   => api.get(`/ops/machines/${id}/service-history`).then(r => r.data),
+  otpOutbox:()     => api.get('/ops/machine-otp-outbox').then(r => r.data),
 };
 
 export const hrApi = {

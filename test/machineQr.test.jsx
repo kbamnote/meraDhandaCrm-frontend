@@ -1,14 +1,16 @@
 /**
  * The machine QR flow, from the two sides that matter:
- * the engineer who has no login, and the manager who issues the sticker.
+ * the engineer who has no login, and the shop: its blocks, its staff scanning,
+ * and the manager who prints the sticker.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { renderScreen, OWNER, STAFF } from './renderScreen';
 import MachineServicePage from '../src/pages/MachineServicePage';
-import MachineQrPage from '../src/pages/MachineQrPage';
-import { machineQrApi, machineAdminApi, dbApi } from '../src/services/api';
+import MachineHistoryPage from '../src/pages/MachineHistoryPage';
+import { machineQrApi, machineAdminApi } from '../src/services/api';
+import { MACHINE_TEXT } from '../src/components/machines/text';
 
 vi.mock('qrcode', () => ({ default: { toString: () => Promise.resolve('<svg data-qr="1"></svg>') } }));
 
@@ -25,6 +27,7 @@ function ServiceAtToken() {
   );
 }
 
+const NOBODY = { ...OWNER, user: null, profile: null };
 const MACHINE = { name: 'Offset Press Machine', number: 'OFF-001', dept: 'offset', lastServiceDate: '2026-04-06', nextDueDate: '2026-05-06' };
 
 beforeEach(() => vi.restoreAllMocks());
@@ -32,13 +35,13 @@ beforeEach(() => vi.restoreAllMocks());
 describe('the engineer scanning a sticker', () => {
   it('names the machine so they know they scanned the right one', async () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => expect(screen.getByTestId('machine-name').textContent).toBe('Offset Press Machine'));
   });
 
   it('says plainly when the sticker is dead, and why', async () => {
     vi.spyOn(machineQrApi, 'machine').mockRejectedValue({ response: { data: { error: 'This QR code is not valid' } } });
-    renderScreen(ServiceAtToken, { route: '/service/dead' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/dead' });
     await waitFor(() => expect(screen.getByTestId('qr-invalid')).toBeTruthy());
     // A revoked sticker is the common case, so the page should hint at it.
     expect(screen.getByTestId('qr-invalid').textContent).toMatch(/replaced/i);
@@ -46,7 +49,7 @@ describe('the engineer scanning a sticker', () => {
 
   it('will not ask for a code until a full mobile number is typed', async () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     expect(screen.getByTestId('request-otp').disabled).toBe(true);
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
@@ -57,7 +60,7 @@ describe('the engineer scanning a sticker', () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
     const msg = 'If that number is registered with the shop, a code is on its way.';
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: msg });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
     fireEvent.click(screen.getByTestId('request-otp'));
@@ -69,7 +72,7 @@ describe('the engineer scanning a sticker', () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
     vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin Graphics' });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
     fireEvent.click(screen.getByTestId('request-otp'));
@@ -85,7 +88,7 @@ describe('the engineer scanning a sticker', () => {
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
     vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin' });
     const file = vi.spyOn(machineQrApi, 'fileService').mockResolvedValue({ ok: true });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
     fireEvent.click(screen.getByTestId('request-otp'));
@@ -103,7 +106,7 @@ describe('the engineer scanning a sticker', () => {
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
     vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 'sess-abc', engineerName: 'Vipin' });
     const file = vi.spyOn(machineQrApi, 'fileService').mockResolvedValue({ ok: true });
-    renderScreen(ServiceAtToken, { route: '/service/tok123' });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
     fireEvent.click(screen.getByTestId('request-otp'));
@@ -122,80 +125,128 @@ describe('the engineer scanning a sticker', () => {
   });
 });
 
-describe('the shop issuing a sticker', () => {
-  const hist = (hasQr) => ({
-    machine: { id: 'm1', name: 'Offset Press Machine', number: 'OFF-001', hasQr },
-    records: [],
+const M1 = { id: 'm1', name: 'Flex Printer', number: 'FX-1', status: 'down', lastDate: '2026-12-01', nextDate: '2026-12-10', overdue: true, hasQr: true, entries: 2, breakdowns: 1, openBreakdowns: 1 };
+const M2 = { id: 'm2', name: 'Cutter', status: 'operational', hasQr: false, entries: 0, breakdowns: 0, openBreakdowns: 0 };
+const RECORDS = [
+  { id: 'r2', kind: 'maintenance', serviceDate: '2026-12-01', workDone: 'Oiled the rail', partsReplaced: [], photos: [], employee: { id: 'u4', name: 'Sunil' }, verification: { viaQr: true } },
+  { id: 'r1', kind: 'breakdown', serviceDate: '2026-11-20', complaint: 'Head jam', open: true, partsReplaced: [], photos: [], employee: { id: 'u4', name: 'Sunil' } },
+];
+const mockShop = (machine = M1, canManageQr = true) => {
+  vi.spyOn(machineAdminApi, 'list').mockResolvedValue({ canManageQr, machines: [M1, M2], older: [{ id: 'o', kind: 'note', machineName: 'Sold press', title: 'Head cleaned', serviceDate: '2025-01-01' }] });
+  vi.spyOn(machineAdminApi, 'getQr').mockResolvedValue({ token: 'tok' });
+  return vi.spyOn(machineAdminApi, 'history').mockResolvedValue({ canManageQr, machine, records: RECORDS });
+};
+
+describe('our own staff scanning', () => {
+  it('go straight to the form under their own name, with no code to ask for', async () => {
+    vi.spyOn(machineAdminApi, 'scan').mockResolvedValue({ machine: M1 });
+    const add = vi.spyOn(machineAdminApi, 'addRecord').mockResolvedValue({ ok: true });
+    renderScreen(ServiceAtToken, { auth: STAFF, route: '/service/tok123' });
+    await waitFor(() => expect(screen.getByTestId('staff-update').textContent).toMatch(/Test Owner/));
+    expect(screen.queryByTestId('mobile-input')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Kya kaam kiya|What work was done/), { target: { value: 'Cleaned heads' } });
+    fireEvent.click(screen.getByTestId('fixed'));
+    fireEvent.click(screen.getByTestId('save-entry'));
+    await waitFor(() => screen.getByTestId('staff-saved'));
+    expect(add.mock.calls[0][0]).toBe('m1');
+    expect(add.mock.calls[0][1]).toMatchObject({ kind: 'maintenance', workDone: 'Cleaned heads', viaQr: true, fixed: true });
   });
 
-  it('keeps non-managers out', async () => {
-    renderScreen(MachineQrPage, { auth: STAFF });
-    await waitFor(() => expect(screen.getByTestId('not-allowed')).toBeTruthy());
+  it('a breakdown asks only what is wrong', async () => {
+    vi.spyOn(machineAdminApi, 'scan').mockResolvedValue({ machine: M2 });
+    const add = vi.spyOn(machineAdminApi, 'addRecord').mockResolvedValue({ ok: true });
+    renderScreen(ServiceAtToken, { auth: STAFF, route: '/service/tok123' });
+    fireEvent.click(await screen.findByTestId('kind-breakdown'));
+    expect(screen.queryByLabelText(/Kya kaam kiya/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/kharabi/), { target: { value: 'Belt snapped' } });
+    fireEvent.click(screen.getByTestId('save-entry'));
+    await waitFor(() => expect(add).toHaveBeenCalled());
+    expect(add.mock.calls[0][1]).toMatchObject({ kind: 'breakdown', complaint: 'Belt snapped', fixed: false });
   });
 
-  it('warns that a reissue kills the sticker already on the machine', async () => {
-    vi.spyOn(dbApi, 'list').mockResolvedValue([{ id: 'm1', name: 'Offset Press Machine', number: 'OFF-001' }]);
-    vi.spyOn(machineAdminApi, 'history').mockResolvedValue(hist(true));
-    const issue = vi.spyOn(machineAdminApi, 'issueQr').mockResolvedValue({ ok: true, token: 't', replaced: true });
-    // Declining the confirmation must not issue anything.
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderScreen(MachineQrPage, { auth: OWNER });
-    await waitFor(() => screen.getByTestId('machine-select'));
-    fireEvent.change(screen.getByTestId('machine-select'), { target: { value: 'm1' } });
-    await waitFor(() => screen.getByTestId('issue-qr'));
-    fireEvent.click(screen.getByTestId('issue-qr'));
-    expect(confirm.mock.calls[0][0]).toMatch(/KILLS the sticker/);
+  it('somebody signed in to another shop is treated as an outside engineer', async () => {
+    vi.spyOn(machineAdminApi, 'scan').mockRejectedValue({ response: { status: 404 } });
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    renderScreen(ServiceAtToken, { auth: STAFF, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+  });
+
+  it('somebody not signed in is offered the way in, back to this machine', async () => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    expect((await screen.findByTestId('staff-sign-in')).getAttribute('href')).toBe('/login?next=/service/tok123');
+  });
+});
+
+describe('Machine History', () => {
+  it('shows a block for every machine, and opens only the one that was picked', async () => {
+    const history = mockShop();
+    renderScreen(MachineHistoryPage);
+    const blocks = await screen.findAllByTestId('machine-block');
+    expect(blocks.map((b) => b.textContent)).toEqual([expect.stringContaining('Flex Printer'), expect.stringContaining('Cutter')]);
+    expect(screen.getByTestId('older').textContent).toMatch(/Sold press/);
+    expect(history).not.toHaveBeenCalled();
+    fireEvent.click(blocks[0]);
+    await waitFor(() => expect(screen.getByTestId('machine-title').textContent).toBe('Flex Printer'));
+    expect(history).toHaveBeenCalledWith('m1');
+    expect(screen.getAllByTestId('machine-record')).toHaveLength(2);
+    expect(screen.getAllByTestId('machine-record')[0].textContent).toMatch(/Sunil/);
+  });
+
+  it('separates breakdowns from maintenance', async () => {
+    mockShop();
+    renderScreen(MachineHistoryPage, { route: '/machine-history?machine=m1' });
+    fireEvent.click(await screen.findByTestId('show-breakdown'));
+    expect(screen.getAllByTestId('machine-record')).toHaveLength(1);
+    expect(screen.getByTestId('machine-record').textContent).toMatch(/Head jam/);
+  });
+
+  it('prints the sticker in use without making a new one', async () => {
+    mockShop();
+    const issue = vi.spyOn(machineAdminApi, 'issueQr').mockResolvedValue({ token: 'new' });
+    renderScreen(MachineHistoryPage, { route: '/machine-history?machine=m1' });
+    await waitFor(() => expect(screen.getByTestId('qr-image')).toBeTruthy());
+    const doc = { write: vi.fn(), close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue({ document: doc, print: vi.fn() });
+    fireEvent.click(screen.getByTestId('print-qr'));
+    expect(doc.write.mock.calls[0][0]).toMatch(/Flex Printer[\s\S]*data-qr/);
     expect(issue).not.toHaveBeenCalled();
   });
 
-  it('shows the QR and a print button once a code is issued', async () => {
-    vi.spyOn(dbApi, 'list').mockResolvedValue([{ id: 'm1', name: 'Offset Press Machine' }]);
-    vi.spyOn(machineAdminApi, 'history').mockResolvedValue(hist(false));
-    vi.spyOn(machineAdminApi, 'issueQr').mockResolvedValue({ ok: true, token: 'tok-xyz', replaced: false });
-    renderScreen(MachineQrPage, { auth: OWNER });
-    await waitFor(() => screen.getByTestId('machine-select'));
-    fireEvent.change(screen.getByTestId('machine-select'), { target: { value: 'm1' } });
-    await waitFor(() => screen.getByTestId('issue-qr'));
-    fireEvent.click(screen.getByTestId('issue-qr'));
-    await waitFor(() => expect(screen.getByTestId('qr-image')).toBeTruthy());
-    expect(screen.getByTestId('print-sticker')).toBeTruthy();
+  it('warns that a new code stops the sticker already on the machine', async () => {
+    mockShop();
+    const issue = vi.spyOn(machineAdminApi, 'issueQr').mockResolvedValue({ token: 'new' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderScreen(MachineHistoryPage, { route: '/machine-history?machine=m1' });
+    fireEvent.click(await screen.findByTestId('new-qr'));
+    expect(confirm.mock.calls[0][0]).toMatch(/sticker/);
+    expect(issue).not.toHaveBeenCalled();
   });
 
-  it('explains why codes are not arriving when no provider is configured', async () => {
-    vi.spyOn(dbApi, 'list').mockResolvedValue([{ id: 'm1', name: 'Offset Press Machine' }]);
-    vi.spyOn(machineAdminApi, 'history').mockResolvedValue(hist(true));
-    vi.spyOn(machineAdminApi, 'otpOutbox').mockResolvedValue({
-      delivery: { sms: 'not configured', note: 'No SMS provider is set up, so codes appear in the outbox.' },
-      codes: [{ id: 'o1', code: '445566', mobile: '7841840840', vendorName: 'Vipin', machineName: 'Offset Press Machine' }],
-    });
-    renderScreen(MachineQrPage, { auth: OWNER });
-    await waitFor(() => screen.getByTestId('machine-select'));
-    fireEvent.change(screen.getByTestId('machine-select'), { target: { value: 'm1' } });
-    await waitFor(() => screen.getByTestId('load-outbox'));
-    fireEvent.click(screen.getByTestId('load-outbox'));
-    await waitFor(() => expect(screen.getByTestId('delivery-note').textContent).toMatch(/No SMS provider/));
-    expect(screen.getByTestId('outbox-row').textContent).toMatch(/445566/);
+  it('makes a first code without asking, and hides QR codes from everybody else', async () => {
+    mockShop(M2);
+    const issue = vi.spyOn(machineAdminApi, 'issueQr').mockResolvedValue({ token: 'new' });
+    const view = renderScreen(MachineHistoryPage, { route: '/machine-history?machine=m2' });
+    fireEvent.click(await screen.findByTestId('make-qr'));
+    await waitFor(() => expect(issue).toHaveBeenCalledWith('m2'));
+    view.unmount();
+    mockShop(M1, false);
+    renderScreen(MachineHistoryPage, { auth: STAFF, route: '/machine-history?machine=m1' });
+    await screen.findByTestId('machine-title');
+    expect(screen.queryByTestId('machine-qr')).toBeNull();
   });
 
-  it('shows a filed report with its engineer and verification', async () => {
-    vi.spyOn(dbApi, 'list').mockResolvedValue([{ id: 'm1', name: 'Offset Press Machine' }]);
-    vi.spyOn(machineAdminApi, 'history').mockResolvedValue({
-      machine: { id: 'm1', name: 'Offset Press Machine', hasQr: true },
-      records: [{
-        id: 'r1', serviceDate: '2026-12-14', complaint: 'Streaking on long runs',
-        workDone: 'Replaced blanket', partsReplaced: [{ name: 'Blanket', qty: 1 }],
-        remarks: 'Rollers due next time', photos: [], nextServiceDate: '2027-03-14',
-        engineer: { name: 'Vipin Graphics', mobile: '7841840840' },
-        verification: { method: 'otp', viaQr: true },
-      }],
-    });
-    renderScreen(MachineQrPage, { auth: OWNER });
-    await waitFor(() => screen.getByTestId('machine-select'));
-    fireEvent.change(screen.getByTestId('machine-select'), { target: { value: 'm1' } });
-    await waitFor(() => expect(screen.getByTestId('service-record')).toBeTruthy());
-    const t = screen.getByTestId('service-record').textContent;
-    expect(t).toMatch(/Vipin Graphics/);
-    expect(t).toMatch(/OTP verified/);
-    expect(t).toMatch(/Blanket ×1/);
+  it('asks the server at the address it answers on', async () => {
+    const { default: api } = await import('../src/services/api');
+    if (!api?.get) return;
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: {} });
+    await machineAdminApi.history('m1');
+    expect(get.mock.calls[0][0]).toBe('/ops/machines/m1/service-history');
+  });
+
+  it('has every word in all six languages', () => {
+    for (const [key, entry] of Object.entries(MACHINE_TEXT)) {
+      for (const lang of ['en', 'hi', 'hinglish', 'gu', 'mr', 'mwr']) expect(entry[lang], `${key}.${lang}`).toBeTruthy();
+    }
   });
 });

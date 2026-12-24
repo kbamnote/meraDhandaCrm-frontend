@@ -149,17 +149,6 @@ export const RESOURCES = {
     ],
   },
 
-  'machine-history': {
-    collection: 'machineHistory', title: '🕐 Machine History', plural: 'Entries', singular: 'Entry',
-    legacyId: 'page-machine-history', writeRoles: ADMIN,
-    fields: [
-      { key: 'machine', label: 'Machine', type: 'text', required: true, table: true },
-      { key: 'event', label: 'Event', type: 'text', table: true },
-      { key: 'date', label: 'Date', type: 'date', table: true },
-      { key: 'note', label: 'Note', type: 'textarea' },
-    ],
-  },
-
   'dept-mgmt': {
     collection: 'departments', title: '🏢 Departments', plural: 'Departments', singular: 'Department',
     legacyId: 'page-dept-mgmt', writeRoles: ADMIN_HR,

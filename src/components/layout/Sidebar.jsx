@@ -84,7 +84,6 @@ const SECTION_S = {
   '⏱  My Attendance':      { en: '⏱  My Attendance',      hi: '⏱  मेरी हाजिरी',          hinglish: '⏱  My Attendance',      gu: '⏱  મારી હાજરી',          mr: '⏱  माझी हजेरी',          mwr: '⏱  म्हारी हाजरी' },
   '💸 My Salary':          { en: '💸 My Salary',          hi: '💸 मेरी सैलरी',          hinglish: '💸 My Salary',          gu: '💸 મારો પગાર',           mr: '💸 माझा पगार',           mwr: '💸 म्हारी सैलरी' },
   '🗓 Work Calendar':      { en: '🗓 Work Calendar',      hi: '🗓 कार्य कैलेंडर',        hinglish: '🗓 Work Calendar',      gu: '🗓 કાર્ય કૅલેન્ડર',        mr: '🗓 कार्य कॅलेंडर',        mwr: '🗓 काम रो कैलेंडर' },
-  '🔧 Machine Service QR': { en: '🔧 Machine Service QR', hi: '🔧 मशीन सर्विस QR', hinglish: '🔧 Machine Service QR', gu: '🔧 મશીન સર્વિસ QR', mr: '🔧 मशीन सर्व्हिस QR', mwr: '🔧 मशीन सर्विस QR' },
   '📞 Follow-ups & Reminders': { en: '📞 Follow-ups & Reminders', hi: '📞 फॉलो-अप और रिमाइंडर', hinglish: '📞 Follow-ups & Reminders', gu: '📞 ફોલો-અપ અને રિમાઇન્ડર', mr: '📞 फॉलो-अप आणि रिमाइंडर', mwr: '📞 फॉलो-अप अर रिमाइंडर' },
   '📞 Payment Follow-ups': { en: '📞 Payment Follow-ups', hi: '📞 पेमेंट फॉलो-अप', hinglish: '📞 Payment Follow-ups', gu: '📞 પેમેન્ટ ફોલો-અપ', mr: '📞 पेमेंट फॉलो-अप', mwr: '📞 पेमेंट रो फॉलो-अप' },
   '📍 Location & Privacy': { en: '📍 Location & Privacy', hi: '📍 लोकेशन और प्राइवेसी', hinglish: '📍 Location & Privacy', gu: '📍 લોકેશન અને પ્રાઇવસી', mr: '📍 लोकेशन आणि प्रायव्हसी', mwr: '📍 लोकेशन अर प्राइवेसी' },
@@ -172,7 +171,6 @@ const SECTIONS = [
       { to: '/dispatch',          label: '🚚 Dispatch',          legacy: 'page-dispatch' },
       { to: '/machines',          label: '⚙️  Machines',          legacy: 'page-machines' },
       { to: '/machine-history',   label: '🕐 Machine History',   legacy: 'page-machine-history' },
-      { to: '/machine-qr',        label: '🔧 Machine Service QR', legacy: 'page-machine-qr', roles: ['admin','superadmin','owner','manager','floor_manager'] },
     ],
   },
   {
@@ -343,7 +341,7 @@ const PLATFORM_SECTIONS = [
 // turned it off during onboarding (settings.modules[key] === false).
 const MODULE_OF = {
   '/designers': 'designers', '/designer': 'designers', '/designers-view': 'designers', '/jobsetter': 'designers',
-  '/machines': 'machines', '/machine-history': 'machines', '/machine-qr': 'machines',
+  '/machines': 'machines', '/machine-history': 'machines',
   '/qc': 'qcDispatch', '/dispatch': 'qcDispatch',
   '/hr-dashboard': 'hr', '/hr-staff': 'hr', '/hr-leaves': 'hr', '/hr-payroll': 'hr',
   '/hr-attendance': 'hr', '/attendance': 'hr', '/productivity': 'hr', '/kpi-scores': 'hr', '/my-leaves': 'hr', '/my-attendance': 'hr',

@@ -100,7 +100,7 @@ export const PERM_OF = {
   '/enquiry': 'leads', '/sample-dm': 'leads', '/bulk-orders': 'leads',
   '/expenses': 'expenses', '/purchase-orders': 'expenses',
   '/products': 'products', '/stock': 'stock', '/vendors': 'vendors',
-  '/machines': 'machines', '/machine-history': 'machines',
+  '/machines': 'machines', '/machine-history': 'machines', '/machine-qr': 'machines',
   '/cust-dashboard': 'clients', '/customer-outbox': 'clients', '/review': 'review',
   // Where the field team is. No role carries this by default — see
   // ROLE_READ_DEFAULTS — so it is granted per person in Permissions. A rep

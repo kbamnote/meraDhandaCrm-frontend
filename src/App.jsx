@@ -51,7 +51,9 @@ const ProfilePage            = lazy(() => import('./pages/ProfilePage'));
 const AnalyticsPage          = lazy(() => import('./pages/AnalyticsPage'));
 const CommandCentrePage      = lazy(() => import('./pages/CommandCentrePage'));
 const WorkCalendarPage       = lazy(() => import('./pages/WorkCalendarPage'));
-const MachineQrPage          = lazy(() => import('./pages/MachineQrPage'));
+const MachineHistoryPage     = lazy(() => import('./pages/MachineHistoryPage'));
+// The old address, still in people's bookmarks.
+const MachineQrRedirect      = () => <Navigate to="/machine-history" replace />;
 const FollowUpsPage          = lazy(() => import('./pages/accounting/FollowUpsPage'));
 const LocationPrivacyPage    = lazy(() => import('./pages/LocationPrivacyPage'));
 // Auto Reminders is a tab of Follow-ups now; the old address still works.
@@ -173,7 +175,8 @@ const CUSTOM_PAGES = {
   'analytics': AnalyticsPage,
   'command-centre': CommandCentrePage,
   'work-calendar': WorkCalendarPage,
-  'machine-qr': MachineQrPage,
+  'machine-history': MachineHistoryPage,
+  'machine-qr': MachineQrRedirect,
   'accounting/payment-reminders': FollowUpsPage,
   'location-privacy': LocationPrivacyPage,
   'accounting/reminder-campaign': AutoRemindersRedirect,
@@ -291,7 +294,7 @@ const STUB_ROUTES = [
   ['dispatch',        '🚚 Dispatch',          'page-dispatch',        'mpw/dispatch'],
   ['machines',        '⚙️  Machines',          'page-machines',        'mpw/machines'],
   ['machine-history', '🕐 Machine History',   'page-machine-history', 'mpw/machineHistory'],
-  ['machine-qr',      '🔧 Machine Service QR','page-machine-qr',      'mpw/machines'],
+  ['machine-qr',      '🕐 Machine History',   'page-machine-qr',      'mpw/machines'],
   ['accounting/payment-reminders', '📞 Follow-ups & Reminders', 'page-payment-reminders', 'mpw/invoices'],
   // Deliberately ungated: every tracked employee may read their own notice
   // and their own access log. Gating it would put the record of who watched

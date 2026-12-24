@@ -211,7 +211,7 @@ const moduleIcons = {
   '/payments/out': ArrowUpFromLine,
   '/reports': ChartNoAxesCombined,
   '/company-settings': Settings,
-  '/machine-qr': MachineService,
+  '/machine-history': Wrench,
   '/machines': MachineService,
   '/products': ShoppingBag,
   '/cust-dashboard': CircleUserRound,
