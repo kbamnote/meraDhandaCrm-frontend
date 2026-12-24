@@ -69,11 +69,7 @@ export default function PipelineTiles({ title = 'All Time Overview' }) {
       </button>
 
       {open && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
-          gap: 10, padding: 12,
-        }}>
+        <div className="pipeline-grid">
           {TILES.map((t) => (
             <div
               key={t.key}

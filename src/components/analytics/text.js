@@ -3,6 +3,8 @@
 export const ANALYTICS_TEXT = {
   title: { en: "Analytics", hi: "एनालिटिक्स", hinglish: "Analytics", gu: "એનાલિટિક્સ", mr: "अ‍ॅनालिटिक्स", mwr: "एनालिटिक्स" },
   intro: { en: "Every department in one place. Pick one to see its figures.", hi: "सभी विभाग एक जगह। आँकड़े देखने के लिए एक चुनें।", hinglish: "Sabhi departments ek jagah. Figures dekhne ke liye ek chunein.", gu: "બધા વિભાગ એક જગ્યાએ. આંકડા જોવા એક પસંદ કરો.", mr: "सर्व विभाग एका जागी. आकडे पाहण्यासाठी एक निवडा.", mwr: "सगळा विभाग एक जगै। आंकड़ा देखण सारू एक चुणो।" },
+  pickDepartment: { en: "Department", hi: "विभाग", hinglish: "Department", gu: "વિભાગ", mr: "विभाग", mwr: "विभाग" },
+  pickTime: { en: "Time", hi: "समय", hinglish: "Time", gu: "સમય", mr: "कालावधी", mwr: "समय" },
   d_overview: { en: "Overview", hi: "ओवरव्यू", hinglish: "Overview", gu: "ઓવરવ્યૂ", mr: "आढावा", mwr: "ओवरव्यू" },
   d_design: { en: "Design", hi: "डिज़ाइन", hinglish: "Design", gu: "ડિઝાઇન", mr: "डिझाइन", mwr: "डिजाइन" },
   d_production: { en: "Production", hi: "प्रोडक्शन", hinglish: "Production", gu: "પ્રોડક્શન", mr: "प्रॉडक्शन", mwr: "प्रोडक्शन" },

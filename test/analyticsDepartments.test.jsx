@@ -42,6 +42,15 @@ describe('departments in Analytics', () => {
     await waitFor(() => expect(ask.mock.calls.at(-1)[1]).toEqual(periodDates('lastMonth')));
   });
 
+  it('has a dropdown each for department and time, for phones', async () => {
+    const ask = vi.spyOn(analyticsApi, 'department').mockResolvedValue(REPLY);
+    renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=production' });
+    fireEvent.change(screen.getByRole('combobox', { name: /Department/ }), { target: { value: 'design' } });
+    await waitFor(() => expect(ask.mock.calls.at(-1)[0]).toBe('design'));
+    fireEvent.change(screen.getByRole('combobox', { name: /Time/ }), { target: { value: 'fy' } });
+    await waitFor(() => expect(ask.mock.calls.at(-1)).toEqual(['design', periodDates('fy')]));
+  });
+
   it('says so when the figures cannot be loaded, instead of showing zeros', async () => {
     vi.spyOn(analyticsApi, 'department').mockRejectedValue(new Error('down'));
     renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=design' });

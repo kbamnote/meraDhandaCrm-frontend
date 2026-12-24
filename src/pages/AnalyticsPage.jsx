@@ -29,13 +29,30 @@ export default function AnalyticsPage() {
     <div className="crm-stack">
       <div>
         <h1 className="crm-page-title">{t('title')}</h1>
-        <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
+        <p className="analytics-choices" style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
       </div>
-      <div className="flex" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
+      {/* On a phone: two dropdowns in place of the rows of buttons. */}
+      {department ? (
+        <div className="analytics-pickers">
+          <label>{t('pickDepartment')}
+            <select className="input" value={department} onChange={(e) => go({ department: e.target.value })}>
+              {departments.map((d) => <option key={d} value={d}>{t(`d_${d}`)}</option>)}
+            </select>
+          </label>
+          {department !== 'accounts' ? (
+            <label>{t('pickTime')}
+              <select className="input" value={period} onChange={(e) => go({ period: e.target.value })}>
+                {periods.map((p) => <option key={p} value={p}>{t(p === 'month' ? 'thisMonth' : p)}</option>)}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="flex analytics-choices" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
         {departments.map((d) => <button key={d} role="tab" aria-selected={d === department} data-testid={`tab-${d}`} className={`btn btn-sm ${d === department ? 'btn-primary' : 'btn-outline'}`} onClick={() => go({ department: d })}>{t(`d_${d}`)}</button>)}
       </div>
       {department && department !== 'accounts' ? (
-        <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <div className="flex analytics-choices" style={{ gap: 6, flexWrap: 'wrap' }}>
           {periods.map((p) => <button key={p} aria-pressed={p === period} data-testid={`period-${p}`} className={`btn btn-xs ${p === period ? 'btn-primary' : 'btn-ghost'}`} onClick={() => go({ period: p })}>{t(p === 'month' ? 'thisMonth' : p)}</button>)}
         </div>
       ) : null}

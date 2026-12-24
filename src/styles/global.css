@@ -194,11 +194,22 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .menu-toggle{display:none;background:none;border:none;cursor:pointer;padding:8px;color:var(--text);font-size:20px;}
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:49;}
 
+.pipeline-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;padding:12px;}
+.analytics-pickers{display:none;}
+.analytics-pickers>label{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--text2);}
+.analytics-pickers .input{width:100%;margin-top:4px;font-size:16px;}
+
 @media(max-width:768px){
+  .analytics-pickers{display:flex;gap:10px;}
+  .crm-stack .analytics-choices{display:none;}
+  /* Three across; one left over takes the whole last line. */
+  .pipeline-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;}
+  .pipeline-grid>:last-child:nth-child(3n+1){grid-column:1/-1;}
   .topbar{padding:0 10px;gap:6px;}
   .topbar-actions{gap:4px;}
   .topbar-shortcut{padding:6px;}
-  .topbar .language-picker>.input{max-width:92px;}
+  .topbar .language-picker>.crm-icon{display:none;}
+  .topbar .language-picker>.input{max-width:92px;padding-inline:10px 4px;}
   /* The role is on the profile; here it pushed every page off a phone's screen. */
   .topbar-actions>.badge{display:none;}
   .sidebar{transform:translateX(-100%);}
