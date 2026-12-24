@@ -55,24 +55,6 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const isoDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
-// Morning timing cutoff: 10:30 AM IST (10 * 60 + 30 = 630 minutes from midnight IST)
-export function isLateCheckIn(ms, cutoffMinutes = 630) {
-  if (!ms) return false;
-  const istDate = new Date(Number(ms) + 19800000); // UTC to IST (+5:30)
-  const h = istDate.getUTCHours();
-  const m = istDate.getUTCMinutes();
-  return (h * 60 + m) > cutoffMinutes;
-}
-
-export function getLateMinutes(ms, cutoffMinutes = 630) {
-  if (!ms) return 0;
-  const istDate = new Date(Number(ms) + 19800000);
-  const h = istDate.getUTCHours();
-  const m = istDate.getUTCMinutes();
-  const diff = (h * 60 + m) - cutoffMinutes;
-  return diff > 0 ? diff : 0;
-}
-
 // Quick picks for the range mode.
 export function rangePreset(kind, today) {
   const t = parseDay(today);
@@ -210,7 +192,7 @@ function DownloadAttendancePdf({ from, to, userId, disabled, size = 'sm' }) {
 
 // `range` ({ from, to }) opens the view on that custom period; without it the view is month-by-month.
 function UserAttendanceModal({ user, range, onClose, companyName }) {
-  const todayStr = new Date().toISOString().slice(0, 7);
+  const todayStr = isoDay(new Date()).slice(0, 7);
   const todayDay = isoDay(new Date());
   const [month, setMonth] = useState(todayStr);
   const [loading, setLoading] = useState(false);
@@ -234,7 +216,7 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
   const allDays = listDays(from, to, todayDay).map((d) => ({ ...d, record: byDate.get(d.date) }));
   const workingDays = allDays.filter((d) => !d.isSunday).length;
 
-  const lateDays = records.filter((r) => r.isLate || (r.checkIn && isLateCheckIn(r.checkIn))).length;
+  const lateDays = records.filter((r) => r.isLate).length;
   const presentDays = records.filter((r) => r.status && r.status !== 'absent').length;
   const onTimeDays = Math.max(0, presentDays - lateDays);
   const absentDays = Math.max(0, workingDays - presentDays);
@@ -248,8 +230,8 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
     const dataRows = allDays.map(({ date, isSunday, record }) => {
       const dayName = new Date(date + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'short' });
       if (record) {
-        const late = record.isLate || (record.checkIn && isLateCheckIn(record.checkIn));
-        const lateMins = record.lateMinutes || (record.checkIn ? getLateMinutes(record.checkIn) : 0);
+        const late = record.isLate;
+        const lateMins = record.lateMinutes || 0;
         const lateStr = late ? `Late by ${lateMins} mins` : (record.checkIn ? 'On time' : '—');
         const effStatus = (record.status === 'present' && late) ? 'late' : (record.status || 'present');
         return [
@@ -359,8 +341,8 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
                <tbody>
                  {allDays.map(({ date, isSunday, record }) => {
                    if (record) {
-                     const late = record.isLate || (record.checkIn && isLateCheckIn(record.checkIn));
-                     const lateMins = record.lateMinutes || (record.checkIn ? getLateMinutes(record.checkIn) : 0);
+                     const late = record.isLate;
+                     const lateMins = record.lateMinutes || 0;
                      const effectiveStatus = (record.status === 'present' && late) ? 'late' : (record.status || 'present');
                      return (
                        <tr key={date}>
@@ -425,7 +407,7 @@ export default function HrAttendancePage() {
     || (attPerms['attendance.write'] === true
       || (attPerms['attendance.write'] !== false && attRole === 'hr'));
   const companyName = tenant?.name || 'MeraDhanda CRM';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDay(new Date());
   const [date, setDate] = useState(today);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -452,7 +434,7 @@ export default function HrAttendancePage() {
   useEffect(() => { if (mode === 'day') load(date); }, [date, load, mode]);
 
   const presentCount = rows.filter((r) => r.status !== 'absent').length;
-  const lateCount = rows.filter((r) => r.isLate || (r.checkIn && isLateCheckIn(r.checkIn))).length;
+  const lateCount = rows.filter((r) => r.isLate).length;
   const onTimeCount = Math.max(0, presentCount - lateCount);
 
   // Day view CSV export
@@ -463,8 +445,8 @@ export default function HrAttendancePage() {
     }
     const headers = ['Teammate', 'Department', 'Date', 'Status', 'In Time', 'Late Status', 'Out Time', 'Hours Worked'];
     const dataRows = rows.map((r) => {
-      const late = r.isLate || (r.checkIn && isLateCheckIn(r.checkIn));
-      const lateMins = r.lateMinutes || (r.checkIn ? getLateMinutes(r.checkIn) : 0);
+      const late = r.isLate;
+      const lateMins = r.lateMinutes || 0;
       const lateStr = late ? `Late by ${lateMins} mins` : (r.checkIn ? 'On time' : '—');
       const effStatus = (r.status === 'present' && late) ? 'late' : r.status;
       return [
@@ -618,8 +600,8 @@ export default function HrAttendancePage() {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const late = r.isLate || (r.checkIn && isLateCheckIn(r.checkIn));
-                const lateMins = r.lateMinutes || (r.checkIn ? getLateMinutes(r.checkIn) : 0);
+                const late = r.isLate;
+                const lateMins = r.lateMinutes || 0;
                 const effectiveStatus = (r.status === 'present' && late) ? 'late' : r.status;
                 return (
                   <tr key={r.userId}>

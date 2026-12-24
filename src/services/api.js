@@ -201,6 +201,11 @@ export const meApi = {
   attendance:   () => api.get('/me/attendance').then(r => r.data),
   tasks:        () => api.get('/me/tasks').then(r => r.data),
   requestLeave: (body) => api.post('/me/leaves', body).then(r => r.data),
+  // The leave that is ending, and the answer: accepted, or a note.
+  leaveReturn:       ()         => api.get('/me/leave-return').then(r => r.data),
+  answerLeaveReturn: (id, body) => api.post(`/me/leaves/${id}/return`, body).then(r => r.data),
+  // Fixes the punch time at the press of the button, however long location takes.
+  punchTicket:  (type) => api.post('/me/attendance/ticket', { type }).then(r => r.data.ticket),
   punch:        (body) => api.post('/me/attendance/punch', body).then(r => r.data),
   notifications:        ()     => api.get('/me/notifications').then(r => r.data),
   readNotification:     (id)   => api.post(`/me/notifications/${id}/read`).then(r => r.data),
@@ -235,6 +240,8 @@ export const dailyTasksApi = {
   addMine:      (body)     => api.post('/daily-tasks/mine', body).then(r => r.data),
   submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
   dashboard:    (params)   => api.get('/daily-tasks/dashboard', { params }).then(r => r.data),
+  // Who is on leave or just back on a day.
+  availability: (date)     => api.get('/daily-tasks/availability', { params: { date } }).then(r => r.data),
   // How each day of a month stands, and one person's month.
   calendar:     (params)   => api.get('/daily-tasks/calendar', { params }).then(r => r.data),
   scoreboard:   (params)   => api.get('/daily-tasks/scoreboard', { params }).then(r => r.data),
@@ -256,6 +263,15 @@ export const dailyTasksApi = {
   periodDraft:  (params)   => api.get('/daily-tasks/period-report', { params }).then(r => r.data),
   submitPeriod: (body)     => api.post('/daily-tasks/period-report', body).then(r => r.data),
   periodReports:(params)   => api.get('/daily-tasks/period-reports', { params }).then(r => r.data),
+};
+
+// An admin's own to-do list. Private to whoever is signed in.
+export const todosApi = {
+  list:      ()         => api.get('/my-todos').then(r => r.data),
+  add:       (body)     => api.post('/my-todos', body).then(r => r.data),
+  update:    (id, body) => api.patch(`/my-todos/${id}`, body).then(r => r.data),
+  remove:    (id)       => api.delete(`/my-todos/${id}`).then(r => r.data),
+  clearDone: ()         => api.delete('/my-todos/done').then(r => r.data),
 };
 
 export const opsApi = {

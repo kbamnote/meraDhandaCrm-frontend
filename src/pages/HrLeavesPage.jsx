@@ -7,6 +7,7 @@ import { ref, onValue, db } from '../services/realtime';
 import { hrApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { TASK_EXTRA_TEXT } from '../components/tasks/extraText';
 
 const S = {
   title:    { en: '🏖 Leaves', hi: '🏖 छुट्टियां', hinglish: '🏖 Leaves', gu: '🏖 રજાઓ', mr: '🏖 रजा', mwr: '🏖 छुट्टियां' },
@@ -23,6 +24,7 @@ const TONE = { pending: 'badge-amber', approved: 'badge-green', rejected: 'badge
 
 export default function HrLeavesPage() {
   const t = useT(S);
+  const extra = useT(TASK_EXTRA_TEXT);
   const [leaves, setLeaves] = useState({});
   const [busy, setBusy] = useState(null);
   useEffect(() => { const u = onValue(ref(db, 'mpw/leaves'), (s) => setLeaves(s.val() || {})); return () => u(); }, []);
@@ -48,6 +50,11 @@ export default function HrLeavesPage() {
               <div style={{ fontWeight: 600 }}>{lv.username || lv.userId} <span className={`badge ${TONE[lv.status] || ''}`}>{t(lv.status || 'pending')}</span></div>
               <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{lv.type || 'leave'} · {lv.fromDate} → {lv.toDate}</div>
               {lv.reason && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{lv.reason}</div>}
+              {lv.returnResponse && lv.returnResponse.forDate === (lv.toDate || lv.fromDate) && (
+                <div data-testid="leave-answer" style={{ fontSize: 13, marginTop: 4, color: 'var(--text)' }}>
+                  {lv.returnResponse.status === 'accepted' ? `✓ ${extra('accepted')}` : `${extra('note')}: ${lv.returnResponse.note}`}
+                </div>
+              )}
             </div>
             {lv.status === 'pending' && (
               <div className="flex gap-2" style={{ alignItems: 'center' }}>

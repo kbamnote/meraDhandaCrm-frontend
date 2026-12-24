@@ -5,6 +5,7 @@
  * - Search + Chats / People pill tabs
  * - Real profile pictures (click any avatar to open UserProfileModal)
  * - Active thread view with send, inline message edit, and delete
+ * - Drag the header to move it; double-click the header to dock it again
  * - One-click expand to full-screen /chat (preserving the open thread)
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,6 +14,9 @@ import { ref, onValue, db, socket } from '../../services/realtime';
 import { chatApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
+import { useT } from '../../i18n/LanguageContext';
+import useDragPosition from '../../hooks/useDragPosition';
+import { TASK_EXTRA_TEXT } from '../tasks/extraText';
 import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
 import { CameraCaptureModal, ChatAvatar, UserProfileModal } from '../../pages/ChatPage';
@@ -50,6 +54,8 @@ export default function ChatWidget() {
   const hidden = !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
 
   const [open, setOpen] = useState(false);
+  const extra = useT(TASK_EXTRA_TEXT);
+  const drag = useDragPosition('chat-widget-place', { right: 20, bottom: 0 }, `${open}${hidden}`);
   const [tab, setTab] = useState('chats'); // 'chats' | 'people'
   const [search, setSearch] = useState('');
   const [usersMap, setUsersMap] = useState({});
@@ -317,20 +323,24 @@ export default function ChatWidget() {
   return (
     <>
       <div
+        ref={drag.ref}
         className="no-print"
         data-testid="chat-widget"
         style={{
           position: 'fixed',
-          right: 20,
-          bottom: 0,
+          ...drag.style,
           zIndex: 900,
           width: open ? 340 : 270,
           maxWidth: 'calc(100vw - 24px)',
-          borderRadius: '10px 10px 0 0',
+          borderRadius: drag.moved ? 10 : '10px 10px 0 0',
           overflow: 'hidden',
           boxShadow: '0 8px 30px rgba(0,0,0,0.22)',
-          border: '1px solid rgba(17,24,39,0.2)',
-          borderBottom: 'none',
+          borderStyle: 'solid',
+          borderColor: 'rgba(17,24,39,0.2)',
+          borderTopWidth: 1,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderBottomWidth: drag.moved ? 1 : 0,
           background: 'var(--surface)',
           display: 'flex',
           flexDirection: 'column',
@@ -341,14 +351,20 @@ export default function ChatWidget() {
         {/* Dark header bar matching Freelancer-style side drawer */}
         <div
           onClick={() => { if (!open) setOpen(true); }}
+          {...drag.header}
+          onDoubleClick={(e) => { if (!e.target.closest('button')) drag.reset(); }}
+          title={extra('dragHint')}
+          data-testid="chat-widget-header"
           style={{
+            touchAction: 'none',
+            userSelect: 'none',
             background: '#111827',
             color: '#fff',
             padding: '10px 12px',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            cursor: open ? 'default' : 'pointer',
+            cursor: open ? 'move' : 'pointer',
             flexShrink: 0,
           }}
         >

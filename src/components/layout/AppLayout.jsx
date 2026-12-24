@@ -5,6 +5,7 @@ import Topbar from './Topbar';
 import ChatWidget from './ChatWidget';
 import JobAlertPopup from '../common/JobAlertPopup';
 import PaymentReminderPopup from '../common/PaymentReminderPopup';
+import LeaveReturnBanner from '../common/LeaveReturnBanner';
 import { useAuth } from '../../context/AuthContext';
 import { prefetchCoreRoutes } from '../../utils/prefetch';
 
@@ -40,6 +41,7 @@ export default function AppLayout() {
       <div className="main-area">
         <Topbar onMenu={handleMenu} />
         <main className="page-content">
+          <LeaveReturnBanner />
           <Outlet />
         </main>
       </div>

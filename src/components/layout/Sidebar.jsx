@@ -395,8 +395,8 @@ function Sidebar({ open, onClose }) {
     return Number(n) || 0;
   }, [stageCounts]);
 
-  // Search matches against the TRANSLATED label (what's actually on screen),
-  // so typing in Hindi/Gujarati/etc. finds the same items a user is reading.
+  // Search matches the label on screen in any language, and its English name.
+  // Typing a department's name shows everything inside that department.
   // Sections with no match collapse away instead of showing an empty title.
   const sections = isPlatformAdmin ? PLATFORM_SECTIONS : SECTIONS;
 
@@ -411,11 +411,12 @@ function Sidebar({ open, onClose }) {
 
   const query = q.trim().toLowerCase();
   const visibleSections = useMemo(() => {
+    const has = (label) => [t(label), label].some((l) => plainIconLabel(l).toLowerCase().includes(query));
     return sections
       .map((sec) => ({ ...sec, items: sec.items.filter(canSee) }))
       .map((sec) => ({
         ...sec,
-        items: query ? sec.items.filter((item) => plainIconLabel(t(item.label)).toLowerCase().includes(query)) : sec.items,
+        items: query && !has(sec.title) ? sec.items.filter((item) => has(item.label)) : sec.items,
       }))
       .filter((sec) => sec.items.length > 0);
   }, [sections, canSee, query, t]);

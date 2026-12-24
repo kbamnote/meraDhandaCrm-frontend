@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { meApi } from '../services/api';
 import { showToast } from '../components/common/toast';
 import { useT } from '../i18n/LanguageContext';
+import { currentShift, shopDate } from '../utils/attendanceShift';
 
 const S = {
   myAttendance: { en: 'My Attendance', hi: 'मेरी उपस्थिति', hinglish: 'My Attendance', gu: 'મારી હાજરી', mr: 'माझी उपस्थिती', mwr: 'म्हारी हाजरी' },
@@ -50,15 +51,16 @@ export default function MyAttendancePage() {
   };
   useEffect(() => { load(); }, []);
 
-  const today = new Date().toISOString().slice(0, 10);
-  const todayRec = useMemo(() => records.find((r) => r.date === today), [records, today]);
+  const todayRec = currentShift(records);
+  const today = todayRec?.date || shopDate();
   const presentCount = useMemo(() => records.filter((r) => String(r.status || '').toLowerCase() === 'present').length, [records]);
 
   const punch = async (type) => {
     setBusy(true);
     try {
+      const ticket = await meApi.punchTicket(type).catch(() => undefined);
       const loc = await getLoc();
-      await meApi.punch({ type, ...(loc || {}) });
+      await meApi.punch({ type, ticket, ...(loc || {}) });
       showToast(type === 'in' ? t('punchedIn') : t('punchedOut'), 'success');
       await load();
     } catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }

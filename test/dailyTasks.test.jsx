@@ -57,6 +57,7 @@ vi.mock('../src/services/api.js', async () => {
     },
     dailyTasksApi: {
       projectRegister: vi.fn(async () => ({ entries: [] })),
+      availability: vi.fn(async () => ({ people: {} })),
       calendar: vi.fn(async () => ({ days: {} })),
       translate: vi.fn(async (_lang, texts) => ({
         translations: texts.map((text) => text === 'Print flex banner' ? 'फ्लेक्स बैनर प्रिंट करें' : text),
@@ -70,7 +71,7 @@ vi.mock('../src/services/api.js', async () => {
           {
             id: 'dt1',
             date: '2026-12-10',
-            title: 'Print flex banner',
+            title: 'Print flex banner', workProofRequired: true,
             priority: 'urgent',
             deadlineDate: '2026-12-10',
             subtasks: [

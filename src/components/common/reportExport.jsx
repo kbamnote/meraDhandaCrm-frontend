@@ -75,8 +75,8 @@ export async function downloadPdf(title, grid, filename) {
   } catch (e) { showToast('Could not download the PDF report', 'error'); }
 }
 
-export function printReport(title, grid) {
-  const w = window.open('', '_blank', 'width=900,height=650');
+export function printReport(title, grid, page) {
+  const w = page || window.open('', '_blank', 'width=900,height=650');
   if (!w) return;
   if (grid.pdfDocument) {
     import('./pdfMakeLoader').then(async ({ loadPdfMake }) => {
@@ -85,17 +85,19 @@ export function printReport(title, grid) {
     }).catch(() => { w.close(); showToast('Could not prepare the PDF report', 'error'); });
     return;
   }
+  // Task titles and remarks are typed by staff: shown as text, never run as page code.
+  const safe = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const right = (h) => /₹|Amount|Debit|Credit|Balance|Total|In|Out|Net/.test(h);
-  w.document.write(`<html><head><title>${title}</title><style>
+  w.document.write(`<html><head><title>${safe(title)}</title><style>
     body{font-family:Arial,Helvetica,sans-serif;padding:24px;color:#111}
     h2{font-size:20px;margin:0 0 4px} .sub{color:#666;font-size:12px;margin-bottom:16px}
     table{width:100%;border-collapse:collapse;font-size:12px}
     th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}
     th{background:#f4f4f4;font-weight:700} td.r,th.r{text-align:right}
   </style></head><body>`);
-  w.document.write(`<h2>${title}</h2><div class="sub">${new Date().toLocaleString()}</div>`);
-  w.document.write('<table><thead><tr>' + grid.headers.map((h) => `<th class="${right(h) ? 'r' : ''}">${h}</th>`).join('') + '</tr></thead><tbody>');
-  grid.rows.forEach((r) => w.document.write('<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>'));
+  w.document.write(`<h2>${safe(title)}</h2><div class="sub">${new Date().toLocaleString()}</div>`);
+  w.document.write('<table><thead><tr>' + grid.headers.map((h) => `<th class="${right(h) ? 'r' : ''}">${safe(h)}</th>`).join('') + '</tr></thead><tbody>');
+  grid.rows.forEach((r) => w.document.write('<tr>' + r.map((c) => `<td>${safe(c)}</td>`).join('') + '</tr>'));
   w.document.write('</tbody></table></body></html>');
   w.document.close();
   w.focus();

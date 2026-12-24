@@ -68,6 +68,19 @@ describe('the page', () => {
     expect(calls.summary).toHaveLength(0);
   });
 
+  it('marks somebody late by their own timing, not by 10:30 for everyone', async () => {
+    const { hrApi } = await import('../src/services/api.js');
+    const checkIn = Date.parse('2026-12-23T10:45:00+05:30');
+    hrApi.attendance.mockResolvedValueOnce({ date: '2026-12-23', rows: [
+      { userId: 'u1', username: 'Asha', status: 'present', date: '2026-12-23', checkIn, isLate: false, lateMinutes: 0 },
+      { userId: 'u2', username: 'Bilal', status: 'late', date: '2026-12-23', checkIn, isLate: true, lateMinutes: 15 },
+    ] });
+    renderScreen(HrAttendancePage);
+    const row = async (name) => (await screen.findByText(name)).closest('tr, .card').textContent;
+    expect(await row('Asha')).not.toMatch(/late/i);
+    expect(await row('Bilal')).toMatch(/late/i);
+  });
+
   it('Date range shows each teammate’s totals for the chosen period', async () => {
     renderScreen(HrAttendancePage);
     fireEvent.click(screen.getByRole('button', { name: 'Date range' }));

@@ -35,6 +35,10 @@ import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
+import MyTodoList from '../components/tasks/MyTodoList';
+import FullTaskReport from '../components/tasks/FullTaskReport';
+import { LeaveBadge, niceDate, useLeaveOn, useLeaveWords } from '../components/tasks/LeaveInfo';
+import { TASK_EXTRA_TEXT, put } from '../components/tasks/extraText';
 import { VIEWS, inView, isCarried, isClosed, isRealTask } from '../utils/taskViews';
 
 /*
@@ -120,6 +124,7 @@ const BASE_STRINGS = {
 const S = Object.fromEntries(Object.entries(BASE_STRINGS)
   .map(([key, value]) => [key, { ...value, ...dailyTasksLocales[key] }]));
 
+const ADMIN_ROLES = new Set(['superadmin', 'admin', 'owner']);
 const MANAGER_ROLES = new Set(['superadmin', 'admin', 'owner', 'manager', 'hr', 'floor_manager']);
 // Use the same business clock for the selected day and deadline badges as the dashboard.
 const BUSINESS_OFFSET_MS = (Number(import.meta.env.VITE_BUSINESS_UTC_OFFSET_MIN) || 330) * 60000;
@@ -273,6 +278,8 @@ export default function DailyTasksPage() {
   const t = useT(S);
   const { profile, user } = useAuth();
   const isMgr = !!(profile && (MANAGER_ROLES.has(profile.role) || profile.permissions?.tasks?.manage));
+  const isAdmin = ADMIN_ROLES.has(profile?.role);
+  const extra = useT(TASK_EXTRA_TEXT);
   // Who I am, for "is this task mine to pass on?" — the same test the
   // server applies, so no button is offered that it will refuse.
   const myId = (profile && profile.id) || (user && user.uid) || null;
@@ -736,6 +743,7 @@ export default function DailyTasksPage() {
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
         <TabBtn active={tab === 'my'} onClick={() => setTab('my')}>{t('title')}</TabBtn>
+        {isAdmin && <TabBtn active={tab === 'todo'} onClick={() => setTab('todo')}>{extra('todoTab')}</TabBtn>}
         <TabBtn active={tab === 'score'} onClick={() => setTab('score')}><IconLabel label={`🏆 ${taskLabel('scoreboard')}`} /></TabBtn>
         {teamMembers.length > 0 && <TabBtn active={isTeamView} onClick={() => setTab('team')}>{taskLabel('teamTasks')}</TabBtn>}
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}>{t('assignBulk')}</TabBtn>}
@@ -744,7 +752,7 @@ export default function DailyTasksPage() {
       </div>
 
       {/* Filters bar for My Tasks & Dashboard */}
-      {tab !== 'assign' && tab !== 'score' && (
+      {tab !== 'assign' && tab !== 'score' && tab !== 'todo' && (
         <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
           {isTeamView && (
@@ -1040,12 +1048,13 @@ export default function DailyTasksPage() {
 
       {tab === 'score' && <TaskScoreboard today={todayStr()} people={scorePeople} />}
 
+      {tab === 'todo' && isAdmin && <MyTodoList today={todayStr()} />}
+
       {/* TAB 2: BULK ASSIGN */}
       {tab === 'assign' && isMgr && (
         <BulkAssignTab
           staffList={staffList}
           departments={departments}
-          defaultDate={date}
           onAssigned={() => { setTab('my'); loadTasks(); }}
         />
       )}
@@ -1061,6 +1070,7 @@ export default function DailyTasksPage() {
         <ManagementDashboardTab
           displayText={translation.display}
           reportDate={date}
+          filters={{ ...(deptFilter && { department: deptFilter }), ...(empFilter && { assignedTo: empFilter }) }}
           onOverride={grantOverride}
           data={dashData}
           loading={dashLoading}
@@ -1480,8 +1490,9 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
   );
 }
 
-function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
+function BulkAssignTab({ staffList, departments, onAssigned }) {
   const t = useT(S);
+  const extra = useT(TASK_EXTRA_TEXT);
   const [projectId, setProjectId] = useState('');
   const [projects, setProjects] = useState([]);
   // What the whole batch is called. A day's work is handed over as a named
@@ -1491,7 +1502,11 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   const [workProofRequired, setWorkProofRequired] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState([{ title: '', description: '', priority: 'normal', deadlineTime: DEFAULT_EOD, subtasks: [], showSubtasks: false }]);
-  const [date, setDate] = useState(defaultDate || todayStr());
+  // Always today, whatever day the list beside this was showing, until the
+  // manager picks another. Left empty so a tab open overnight moves on too.
+  const [pickedDate, setPickedDate] = useState('');
+  const date = pickedDate || todayStr();
+  const onLeave = useLeaveOn(date);
   const [defaultDeadlineTime, setDefaultDeadlineTime] = useState(DEFAULT_EOD);
   const [selectedDept, setSelectedDept] = useState('');
   const [selectedUids, setSelectedUids] = useState([]);
@@ -1529,11 +1544,15 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
   };
 
   const validRows = rows.filter((r) => r.title.trim());
+  const needsPhoto = (r) => r.proof ?? workProofRequired;
+  const nameOf = (uid) => { const u = staffList.find((x) => x.uid === uid); return u?.name || u?.email || uid; };
 
   const submit = async (e) => {
     e.preventDefault();
     if (!validRows.length) return showToast('Add at least one task title', 'error');
     if (!selectedUids.length && !selectedDept) return showToast('Select at least one employee or department', 'error');
+    const away = selectedUids.filter((uid) => onLeave[uid]?.state === 'leave').map(nameOf);
+    if (away.length && !window.confirm(put(extra('assignAnyway'), { names: away.join(', ') }))) return undefined;
     setSaving(true);
     try {
       const res = await dailyTasksApi.bulkAssign({
@@ -1543,6 +1562,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           priority: r.priority,
           deadlineTime: r.deadlineTime,
           subtasks: (r.subtasks || []).map((s) => s.trim()).filter(Boolean),
+          workProofRequired: needsPhoto(r),
         })),
         listTitle: listTitle.trim() || undefined,
         workProofRequired,
@@ -1570,7 +1590,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ margin: 0 }}>
             <label>{t('dateReq')}</label>
-            <input type="date" className="input" data-testid="assign-date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" className="input" data-testid="assign-date" value={date} onChange={(e) => setPickedDate(e.target.value)} />
           </div>
           <div className="form-group" style={{ margin: 0, flex: '1 1 320px' }}>
             <label>{t('listTitle')}</label>
@@ -1599,18 +1619,16 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
             </select>
           </label>
         )}
-        {/* One switch for the list. Per-task control exists in the API, but
-            a checkbox per line would be in the way of the thing this tab is
-            actually for, which is getting ten tasks out in one paste. */}
+        {/* One switch for the whole list; each task below has its own too. */}
         <label className="flex" style={{ gap: 8, alignItems: 'center', marginTop: 10, cursor: 'pointer' }}>
           <input type="checkbox" data-testid="assign-work-proof"
             checked={workProofRequired}
-            onChange={(e) => setWorkProofRequired(e.target.checked)} />
+            onChange={(e) => {
+              setWorkProofRequired(e.target.checked);
+              setRows((prev) => prev.map(({ proof, ...r }) => r));
+            }} />
           <span style={{ fontSize: 13 }}>
-            <b>{t('proofReq')}</b>
-            <span style={{ color: 'var(--text2)' }}>
-              {' '}— these tasks cannot be marked done without a photo or document attached.
-            </span>
+            <b>{extra('photoAll')}</b>
           </span>
         </label>
       </div>
@@ -1652,13 +1670,14 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
           </div>
         </div>
 
+        <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>{extra('photoEach')}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rows.map((r, idx) => {
             const subList = Array.isArray(r.subtasks) ? r.subtasks : [];
             const activeSubCount = subList.filter((s) => s.trim()).length;
             return (
               <div key={idx} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 8 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 2fr) minmax(140px, 1.5fr) 110px 100px auto 36px', gap: 8, alignItems: 'center' }}>
+                <div className="assign-task-row">
                   <input
                     className="input"
                     placeholder={`Task ${idx + 1} title *`}
@@ -1686,6 +1705,11 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
                     value={r.deadlineTime}
                     onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, deadlineTime: e.target.value } : x)))}
                   />
+                  <label className="flex items-center" style={{ gap: 5, margin: 0, fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                    <input type="checkbox" data-testid="row-photo" checked={needsPhoto(r)}
+                      onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, proof: e.target.checked } : x)))} />
+                    {extra('photoReq')}
+                  </label>
                   <button
                     type="button"
                     className="btn btn-xs btn-ghost"
@@ -1776,6 +1800,15 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
             <button type="button" className="btn btn-xs btn-ghost" onClick={() => { setSelectedUids([]); setSelectedDept(''); }}>{t('clear')}</button>
           </div>
         </div>
+        {eligibleStaff.some((u) => onLeave[u.uid]) && (
+          <div data-testid="leave-strip" style={{ fontSize: 13, marginBottom: 10, padding: '8px 10px', borderRadius: 8, background: 'var(--surface2)' }}>
+            <b>{extra('leaveStrip')}</b>
+            {eligibleStaff.filter((u) => onLeave[u.uid]).map((u) => (
+              <div key={u.uid}>{u.name || u.email}: <LeaveBadge at={onLeave[u.uid]} /></div>
+            ))}
+          </div>
+        )}
+        {selectedUids.length > 1 && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 8 }}>{extra('shared')}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
           {eligibleStaff.map((u) => {
             const checked = selectedUids.includes(u.uid);
@@ -1792,6 +1825,7 @@ function BulkAssignTab({ staffList, departments, defaultDate, onAssigned }) {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name || u.email}</div>
                   <div style={{ fontSize: 11, color: 'var(--text3)' }}>{u.department || u.role}</div>
+                  <LeaveBadge at={onLeave[u.uid]} />
                 </div>
               </label>
             );
@@ -2107,7 +2141,7 @@ function reportMetrics(row) {
   };
 }
 
-function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride, displayText }) {
+function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride, displayText }) {
   const t = useT(S);
   const label = useT(TASK_LABELS);
   const s = reportMetrics(data?.summary || {});
@@ -2171,6 +2205,8 @@ function ManagementDashboardTab({ data, reportDate, loading, tasks, previousPend
         <KpiCard label="Overdue" value={s.overdue} color="var(--red, #dc2626)" />
         <KpiCard label="Completion %" value={`${s.completionPct}%`} />
       </div>
+
+      <FullTaskReport from={s.from} to={s.to} filters={filters} />
 
       {/* Previous Pending Carry Forward */}
       {previousPending.length > 0 && (
@@ -2612,9 +2648,11 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
           <input type="number" min="0" className="input" value={actualMinutes} onChange={(e) => setActualMinutes(e.target.value)} placeholder={control('minutesAuto')} />
         </div>
 
-        <div className="form-group">
+        {/* Asked for only on the tasks that need it. What an older task already
+            carries still shows, so nothing on file disappears. */}
+        {(task.workProofRequired || attachments.length > 0) && <div className="form-group">
           <label>{control('attachments')}</label>
-          <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onChange={handleFiles} disabled={uploading} />
+          {task.workProofRequired && <input type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onChange={handleFiles} disabled={uploading} />}
           {uploading && <div style={{ fontSize: 12, color: 'var(--blue)', marginTop: 4 }}>{control('uploading')}</div>}
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
@@ -2627,7 +2665,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>{control('cancel')}</button>
@@ -2665,6 +2703,8 @@ function AddToListModal({ list, date, staffList, onClose, onAdded }) {
   const [deadlineTime, setDeadlineTime] = useState(DEFAULT_EOD);
   const [picked, setPicked] = useState([]);
   const [proof, setProof] = useState(false);
+  const extra = useT(TASK_EXTRA_TEXT);
+  const onLeave = useLeaveOn(date);
   const [saving, setSaving] = useState(false);
 
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.concat([id])));
@@ -2744,7 +2784,7 @@ function AddToListModal({ list, date, staffList, onClose, onAdded }) {
                 className={`btn btn-xs ${picked.includes(u.id) ? 'btn-primary' : 'btn-ghost'}`}
                 style={picked.includes(u.id) ? undefined : { border: '1px solid var(--border)' }}
                 onClick={() => toggle(u.id)}>
-                {u.name || u.email || u.id}
+                {u.name || u.email || u.id}{onLeave[u.id]?.state === 'leave' ? ` · ${put(extra('leaveTill'), { date: niceDate(onLeave[u.id].to) })}` : ''}
               </button>
             ))}
           </div>
@@ -2752,7 +2792,7 @@ function AddToListModal({ list, date, staffList, onClose, onAdded }) {
 
         <label className="flex" style={{ gap: 8, alignItems: 'center', marginBottom: 12, cursor: 'pointer' }}>
           <input type="checkbox" data-testid="addto-work-proof" checked={proof} onChange={(e) => setProof(e.target.checked)} />
-          <span style={{ fontSize: 13 }}>{t('proofReq')}</span>
+          <span style={{ fontSize: 13 }}>{extra('photoReq')}</span>
         </label>
 
         <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
@@ -2778,6 +2818,9 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
   const [proof, setProof] = useState(!!task.workProofRequired);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const onLeave = useLeaveOn(deadlineDate && deadlineDate > todayStr() ? deadlineDate : todayStr());
+  const leaveWords = useLeaveWords();
+  const extra = useT(TASK_EXTRA_TEXT);
 
   const history = Array.isArray(task.history) ? task.history.slice().reverse() : [];
 
@@ -2857,7 +2900,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
               <option value={assignedTo}>{task.assignedToName || assignedTo}</option>
             ) : null}
             {staffList.map((u) => (
-              <option key={u.id} value={u.id}>{u.name || u.email || u.id}</option>
+              <option key={u.id} value={u.id}>{u.name || u.email || u.id}{onLeave[u.id] ? ` (${leaveWords(onLeave[u.id])})` : ''}</option>
             ))}
           </select>
           {assignedTo !== task.assignedTo ? (
@@ -2871,7 +2914,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
 
         <label className="flex" style={{ gap: 8, alignItems: 'center', marginBottom: 10, cursor: 'pointer' }}>
           <input type="checkbox" data-testid="edit-work-proof" checked={proof} onChange={(e) => setProof(e.target.checked)} />
-          <span style={{ fontSize: 13 }}>Work proof required to mark this done</span>
+          <span style={{ fontSize: 13 }}>{extra('photoReq')}</span>
         </label>
 
         <div className="form-group">
