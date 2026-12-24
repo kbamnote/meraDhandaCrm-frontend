@@ -219,11 +219,37 @@ export function canViewModule(role, module, permissions) {
   return false;
 }
 
+/**
+ * The departments of the Analytics page this person may open, in order. Each
+ * follows the grant of the department's own pages, as the server does; the
+ * company-wide figures stay with owners, admins and managers.
+ */
+export function analyticsDepartments(profile, modules = null) {
+  if (!profile || profile.active === false || ['pending', 'customer'].includes(profile.role)) return [];
+  const { role, permissions: perms = {} } = profile;
+  const admin = ADMIN_ROLES.includes(role);
+  const may = (module) => canViewModule(role, module, perms);
+  const on = (module) => !(modules && modules[module] === false);
+  const company = may('analytics') && (admin || role === 'manager');
+  return [
+    company && 'overview',
+    on('designers') && may('designers') && 'design',
+    may('production') && 'production',
+    // An accountant sees the Sales Admin page by default, but the server keeps
+    // colleagues' sales figures for those who were given them.
+    may('salesAdmin') && (role !== 'accountant' || perms['salesAdmin.read'] === true) && 'sales',
+    may('invoices') && 'accounts',
+    on('hr') && (admin || (perms['hr.read'] !== false && (role === 'hr' || perms['hr.read'] === true))) && 'hr',
+    company && 'teams',
+  ].filter(Boolean);
+}
+
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
   if (!profile) return false;
   if (path === '/kpi-scores') return profile.active === false || !profile.role || ['pending', 'customer'].includes(profile.role);
   if (['/company-email', '/sop'].includes(path)) return profile.active === false || ['pending', 'customer'].includes(profile.role);
+  if (path === '/analytics') return !analyticsDepartments(profile).length;
   if (ADMIN_ROLES.includes(profile.role)) return false; // admins/owners see everything
   const mod = PERM_OF[path];
   if (!mod) return false; // not a gated section → a "basic", always visible

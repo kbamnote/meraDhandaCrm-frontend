@@ -62,13 +62,11 @@ const AutoRemindersRedirect  = () => <Navigate to="/accounting/payment-reminders
 // Reached by scanning a sticker, with no login — routed outside the
 // protected tree below, next to /pay/:token.
 const MachineServicePage     = lazy(() => import('./pages/MachineServicePage'));
-const HrDashboardPage        = lazy(() => import('./pages/HrDashboardPage'));
 const HrLeavesPage           = lazy(() => import('./pages/HrLeavesPage'));
 const HrPayrollPage          = lazy(() => import('./pages/HrPayrollPage'));
 const HrAttendancePage       = lazy(() => import('./pages/HrAttendancePage'));
 const ProductivityPage       = lazy(() => import('./pages/ProductivityPage'));
 const DailyReportsPage       = lazy(() => import('./pages/DailyReportsPage'));
-const CustDashboardPage      = lazy(() => import('./pages/CustDashboardPage'));
 const PermissionsPage        = lazy(() => import('./pages/PermissionsPage'));
 const HierarchyPage          = lazy(() => import('./pages/HierarchyPage'));
 const InvoiceViewPage        = lazy(() => import('./pages/InvoiceViewPage'));
@@ -105,7 +103,6 @@ const ShopVisitsPage         = lazy(() => import('./pages/ShopVisitsPage'));
 const RouteHistoryPage       = lazy(() => import('./pages/RouteHistoryPage'));
 
 // Accounting — grouped so they share one HTTP request on first access.
-const AccountingDashboardPage = lazy(() => import('./pages/accounting/AccountingDashboardPage'));
 const SalesInvoicesPage      = lazy(() => import('./pages/accounting/SalesInvoicesPage'));
 const ProformaPage           = lazy(() => import('./pages/accounting/ProformaPage'));
 const CashBillsPage          = lazy(() => import('./pages/accounting/CashBillsPage'));
@@ -182,13 +179,11 @@ const CUSTOM_PAGES = {
   'accounting/payment-reminders': FollowUpsPage,
   'location-privacy': LocationPrivacyPage,
   'accounting/reminder-campaign': AutoRemindersRedirect,
-  'hr-dashboard': HrDashboardPage,
   'hr-leaves': HrLeavesPage,
   'hr-payroll': HrPayrollPage,
   'hr-attendance': HrAttendancePage,
   'productivity': ProductivityPage,
   'daily-reports': DailyReportsPage,
-  'cust-dashboard': CustDashboardPage,
   'permissions': PermissionsPage,
   'hierarchy': HierarchyPage,
   'invoice-view': InvoiceViewPage,
@@ -204,7 +199,6 @@ const CUSTOM_PAGES = {
   'production': ProductionPage,
   'qc': QCPage,
   'dispatch': DispatchPage,
-  'accounting': AccountingDashboardPage,
   'accounting/sales': SalesInvoicesPage,
   'accounting/proforma': ProformaPage,
   'accounting/cash-bills': CashBillsPage,
@@ -322,7 +316,6 @@ const STUB_ROUTES = [
   ['stock',           '📦 Stock',             'page-stock',           'mpw/stock'],
   ['vendors',         '🏪 Vendors',           'page-vendors',         'mpw/vendors'],
 
-  ['accounting',      '💰 Accounting',        'page-accounting',      'mpw/invoices'],
   ['accounting/sales', '🧾 Sales Invoices',   'page-accounting-sales', 'mpw/invoices'],
   ['accounting/proforma', '📄 Proforma Invoices', 'page-accounting-proforma', 'mpw/invoices'],
   ['accounting/cash-bills', '💵 Non-GST Bills',  'page-accounting-cash-bills', 'mpw/invoices'],
@@ -367,7 +360,6 @@ const STUB_ROUTES = [
   ['purchase-orders', '📦 Purchase Orders',   'page-purchase-orders', 'mpw/purchaseOrders'],
   ['client-ledger',   '📒 Client Ledger',     'page-client-ledger',   'mpw/clients'],
 
-  ['hr-dashboard',    '👥 HR Dashboard',      'page-hr-dashboard',    'mpw/users'],
   ['hr-staff',        '🧑‍💼 Staff',            'page-hr-staff',        'mpw/users'],
   ['hr-leaves',       '🏖  Leaves',           'page-hr-leaves',       'mpw/leaves'],
   ['hr-payroll',      '💵 Payroll',           'page-hr-payroll',      'mpw/payroll'],
@@ -382,7 +374,6 @@ const STUB_ROUTES = [
   ['work-calendar',   '🗓 Work Calendar',     'page-work-calendar',   'mpw/holidays'],
   ['manage-depts',    '🗂  Manage Depts',     'page-manage-depts',    'mpw/departments'],
 
-  ['cust-dashboard',  '🙂 Customer',          'page-cust-dashboard',  'mpw/clients'],
   ['customer-outbox', '📲 WhatsApp Outbox',   'page-customer-outbox', 'mpw/tenantNotifications'],
   ['review',          '⭐ Review',            'page-review',          null],
   ['job-detail',      '📄 Job Detail',        'page-job-detail',      'mpw/jobs'],
@@ -455,6 +446,10 @@ export default function App() {
               <Route element={<ProtectedRoute><RequireOnboarded><AppLayout /></RequireOnboarded></ProtectedRoute>}>
                 <Route index element={<Navigate to="/admin" replace />} />
                 <Route path="/admin" element={<RoleDashboard />} />
+                {/* These dashboards are now departments of Analytics. */}
+                <Route path="/accounting" element={<Navigate to="/analytics?department=accounts" replace />} />
+                <Route path="/hr-dashboard" element={<Navigate to="/analytics?department=hr" replace />} />
+                <Route path="/cust-dashboard" element={<Navigate to="/admin" replace />} />
                 <Route path="/daily-tasks" element={<DailyTasksPage />} />
                 <Route path="/subscriptions" element={<SubscriptionsPage />} />
                 {/* <Route path="/bug-reports" element={<BugReportsPage />} /> */}

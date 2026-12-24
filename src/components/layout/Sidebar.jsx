@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useT } from '../../i18n/LanguageContext';
-import { PERM_OF, canViewModule, isSectionHidden } from '../../config/access';
+import { PERM_OF, canViewModule, analyticsDepartments, isSectionHidden } from '../../config/access';
 import useStageCounts from '../../hooks/useStageCounts';
 import { prefetchRoute } from '../../utils/prefetch';
 import Icon, { IconLabel, plainIconLabel } from '../common/Icon';
@@ -45,7 +45,6 @@ const SECTION_S = {
   '🛍  Products':          { en: '🛍  Products',          hi: '🛍  प्रोडक्ट्स',          hinglish: '🛍  Products',          gu: '🛍  પ્રોડક્ટ્સ',          mr: '🛍  प्रोडक्ट्स',          mwr: '🛍  प्रोडक्ट्स' },
   '📦 Stock':              { en: '📦 Stock',              hi: '📦 स्टॉक',               hinglish: '📦 Stock',              gu: '📦 સ્ટોક',               mr: '📦 स्टॉक',               mwr: '📦 स्टॉक' },
   '🏪 Vendors':            { en: '🏪 Vendors',            hi: '🏪 वेंडर',               hinglish: '🏪 Vendors',            gu: '🏪 વેન્ડર',              mr: '🏪 व्हेंडर',             mwr: '🏪 वेंडर' },
-  '💰 Dashboard':         { en: '💰 Dashboard',         hi: '💰 डैशबोर्ड',            hinglish: '💰 Dashboard',          gu: '💰 ડેશબોર્ડ',            mr: '💰 डॅशबोर्ड',            mwr: '💰 डैशबोर्ड' },
   '📄 Quotation / Estimate': { en: '📄 Quotation / Estimate', hi: '📄 कोटेशन / अनुमान', hinglish: '📄 Quotation / Estimate', gu: '📄 ક્વોટેશન / અંદાજ', mr: '📄 कोटेशन / अंदाज', mwr: '📄 कोटेशन / अंदाज' },
   '🧾 Sales Invoices':    { en: '🧾 Sales Invoices',    hi: '🧾 सेल्स इनवॉइस',        hinglish: '🧾 Sales Invoices',     gu: '🧾 સેલ્સ ઇન્વોઇસ',        mr: '🧾 सेल्स इनव्हॉइस',       mwr: '🧾 सेल्स इनवॉइस' },
   '📄 Proforma Invoices': { en: '📄 Proforma Invoices', hi: '📄 प्रोफॉर्मा इनवॉइस',    hinglish: '📄 Proforma Invoices',  gu: '📄 પ્રોફોર્મા ઇન્વોઇસ',   mr: '📄 प्रोफॉर्मा इनव्हॉइस',  mwr: '📄 प्रोफॉर्मा इनवॉइस' },
@@ -72,7 +71,6 @@ const SECTION_S = {
   '📦 Purchase Orders':    { en: '📦 Purchase Orders',    hi: '📦 परचेज़ ऑर्डर',         hinglish: '📦 Purchase Orders',    gu: '📦 પરચેઝ ઓર્ડર',         mr: '📦 परचेस ऑर्डर',         mwr: '📦 परचेज़ ऑर्डर' },
   '📦 Purchase Invoices':  { en: '📦 Purchase Invoices',  hi: '📦 खरीद इनवॉइस',           hinglish: '📦 Purchase Invoices',  gu: '📦 ખરીદી ઇન્વોઇસ',        mr: '📦 खरेदी इनव्हॉइस',        mwr: '📦 खरीद इनवॉइस' },
   '📒 Client Ledger':      { en: '📒 Client Ledger',      hi: '📒 क्लाइंट लेजर',         hinglish: '📒 Client Ledger',      gu: '📒 ક્લાયન્ટ લેજર',        mr: '📒 क्लायंट लेजर',         mwr: '📒 क्लाइंट लेजर' },
-  '👥 HR Dashboard':       { en: '👥 HR Dashboard',       hi: '👥 HR डैशबोर्ड',          hinglish: '👥 HR Dashboard',       gu: '👥 HR ડેશબોર્ડ',          mr: '👥 HR डॅशबोर्ड',          mwr: '👥 HR डैशबोर्ड' },
   '🧑‍💼 Staff':            { en: '🧑‍💼 Staff',            hi: '🧑‍💼 स्टाफ',             hinglish: '🧑‍💼 Staff',            gu: '🧑‍💼 સ્ટાફ',             mr: '🧑‍💼 कर्मचारी',          mwr: '🧑‍💼 स्टाफ' },
   '🏖  Leaves':            { en: '🏖  Leaves',            hi: '🏖  छुट्टियां',           hinglish: '🏖  Leaves',            gu: '🏖  રજાઓ',               mr: '🏖  रजा',                mwr: '🏖  छुट्टियां' },
   '💵 Payroll':            { en: '💵 Payroll',            hi: '💵 पेरोल',               hinglish: '💵 Payroll',            gu: '💵 પેરોલ',               mr: '💵 पेरोल',               mwr: '💵 पेरोल' },
@@ -194,7 +192,6 @@ const SECTIONS = [
   {
     title: 'Accounting',
     items: [
-      { to: '/accounting',       label: '💰 Dashboard',        legacy: 'page-accounting' },
 
       // Parties first, and Party Outstanding with it. Who you deal with
       // and what they owe is the question this section gets asked most,
@@ -250,7 +247,6 @@ const SECTIONS = [
   {
     title: 'HR',
     items: [
-      { to: '/hr-dashboard',  label: '👥 HR Dashboard',      legacy: 'page-hr-dashboard', roles: ['admin','superadmin','owner','hr'] },
       { to: '/hr-staff',      label: '🧑‍💼 Staff',             legacy: 'page-hr-staff',     roles: ['admin','superadmin','owner','hr'] },
       { to: '/hr-leaves',     label: '🏖  Leaves',           legacy: 'page-hr-leaves',    roles: ['admin','superadmin','owner','hr'] },
       { to: '/hr-payroll',    label: '💵 Payroll',           legacy: 'page-hr-payroll',   roles: ['admin','superadmin','owner','hr'] },
@@ -272,7 +268,6 @@ const SECTIONS = [
   {
     title: 'Customer',
     items: [
-      { to: '/cust-dashboard', label: '🙂 Customer',          legacy: 'page-cust-dashboard' },
       { to: '/official-whatsapp', label: '📲 Official WhatsApp', legacy: 'page-official-whatsapp' },
       { to: '/job-detail',     label: '📄 Job Detail',        legacy: 'page-job-detail' },
     ],
@@ -369,6 +364,7 @@ function Sidebar({ open, onClose }) {
     if (item.platform) return isPlatformAdmin;
     if (['/company-email', '/sop', '/kpi-scores'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.
+    if (item.to === '/analytics') return analyticsDepartments(profile, modules).length > 0;
     const mod = MODULE_OF[item.to];
     if (mod && modules && modules[mod] === false) return false;
     if (isAdmin) return true; // admins/owners see everything

@@ -1,0 +1,116 @@
+/** The words of the department dashboards, in the six languages.
+ *  The website and the app carry the same list. */
+export const ANALYTICS_TEXT = {
+  title: { en: "Analytics", hi: "एनालिटिक्स", hinglish: "Analytics", gu: "એનાલિટિક્સ", mr: "अ‍ॅनालिटिक्स", mwr: "एनालिटिक्स" },
+  intro: { en: "Every department in one place. Pick one to see its figures.", hi: "सभी विभाग एक जगह। आँकड़े देखने के लिए एक चुनें।", hinglish: "Sabhi departments ek jagah. Figures dekhne ke liye ek chunein.", gu: "બધા વિભાગ એક જગ્યાએ. આંકડા જોવા એક પસંદ કરો.", mr: "सर्व विभाग एका जागी. आकडे पाहण्यासाठी एक निवडा.", mwr: "सगळा विभाग एक जगै। आंकड़ा देखण सारू एक चुणो।" },
+  d_overview: { en: "Overview", hi: "ओवरव्यू", hinglish: "Overview", gu: "ઓવરવ્યૂ", mr: "आढावा", mwr: "ओवरव्यू" },
+  d_design: { en: "Design", hi: "डिज़ाइन", hinglish: "Design", gu: "ડિઝાઇન", mr: "डिझाइन", mwr: "डिजाइन" },
+  d_production: { en: "Production", hi: "प्रोडक्शन", hinglish: "Production", gu: "પ્રોડક્શન", mr: "प्रॉडक्शन", mwr: "प्रोडक्शन" },
+  d_sales: { en: "Sales", hi: "सेल्स", hinglish: "Sales", gu: "સેલ્સ", mr: "सेल्स", mwr: "सेल्स" },
+  d_accounts: { en: "Accounts", hi: "अकाउंट्स", hinglish: "Accounts", gu: "એકાઉન્ટ્સ", mr: "अकाउंट्स", mwr: "अकाउंट्स" },
+  d_hr: { en: "HR", hi: "HR", hinglish: "HR", gu: "HR", mr: "HR", mwr: "HR" },
+  d_teams: { en: "Teams", hi: "टीमें", hinglish: "Teams", gu: "ટીમો", mr: "टीम्स", mwr: "टीमां" },
+  thisMonth: { en: "This month", hi: "इस महीने", hinglish: "Is mahine", gu: "આ મહિને", mr: "या महिन्यात", mwr: "इण महीनै" },
+  lastMonth: { en: "Last month", hi: "पिछले महीने", hinglish: "Pichhle mahine", gu: "ગયા મહિને", mr: "मागील महिन्यात", mwr: "पाछलै महीनै" },
+  fy: { en: "This financial year", hi: "इस वित्त वर्ष", hinglish: "Is financial year", gu: "આ નાણાકીય વર્ષ", mr: "या आर्थिक वर्षात", mwr: "इण वित्त साल" },
+  all: { en: "All time", hi: "अब तक", hinglish: "Ab tak", gu: "અત્યાર સુધી", mr: "आतापर्यंत", mwr: "अब तांई" },
+  now: { en: "Right now", hi: "अभी", hinglish: "Abhi", gu: "અત્યારે", mr: "आत्ता", mwr: "अबार" },
+  inPeriod: { en: "In this period", hi: "इस अवधि में", hinglish: "Is period mein", gu: "આ સમયગાળામાં", mr: "या कालावधीत", mwr: "इण टेम में" },
+  person: { en: "Name", hi: "नाम", hinglish: "Naam", gu: "નામ", mr: "नाव", mwr: "नाम" },
+  team: { en: "People", hi: "टीम के लोग", hinglish: "Team ke log", gu: "ટીમના લોકો", mr: "टीममधील लोक", mwr: "टीम रा लोग" },
+  nobody: { en: "Nobody has figures in this period.", hi: "इस अवधि में किसी के आँकड़े नहीं।", hinglish: "Is period mein kisi ke figures nahi.", gu: "આ સમયગાળામાં કોઈના આંકડા નથી.", mr: "या कालावधीत कोणाचे आकडे नाहीत.", mwr: "इण टेम में किणी रा आंकड़ा कोनी।" },
+  nothing: { en: "Nothing here.", hi: "यहाँ कुछ नहीं।", hinglish: "Yahan kuch nahi.", gu: "અહીં કંઈ નથી.", mr: "इथे काही नाही.", mwr: "अठै कीं कोनी।" },
+  failed: { en: "Could not load these figures. Please try again.", hi: "आँकड़े लोड नहीं हुए। फिर कोशिश करें।", hinglish: "Figures load nahi hue. Phir try karein.", gu: "આંકડા લોડ થયા નથી. ફરી પ્રયાસ કરો.", mr: "आकडे लोड झाले नाहीत. पुन्हा प्रयत्न करा.", mwr: "आंकड़ा लोड कोनी हुया। फेर कोशिश करो।" },
+  retry: { en: "Try again", hi: "फिर कोशिश करें", hinglish: "Phir try karein", gu: "ફરી પ્રયાસ કરો", mr: "पुन्हा प्रयत्न करा", mwr: "फेर कोशिश करो" },
+  loading: { en: "Loading…", hi: "लोड हो रहा है…", hinglish: "Load ho raha hai…", gu: "લોડ થઈ રહ્યું છે…", mr: "लोड होत आहे…", mwr: "लोड हुय रह्यो है…" },
+  open: { en: "Open", hi: "खोलें", hinglish: "Kholein", gu: "ખોલો", mr: "उघडा", mwr: "खोलो" },
+  inDesign: { en: "In design", hi: "डिज़ाइन में", hinglish: "Design mein", gu: "ડિઝાઇનમાં", mr: "डिझाइनमध्ये", mwr: "डिजाइन में" },
+  noDesigner: { en: "No designer yet", hi: "डिज़ाइनर तय नहीं", hinglish: "Designer tay nahi", gu: "ડિઝાઇનર નક્કી નથી", mr: "डिझायनर ठरलेला नाही", mwr: "डिजाइनर तय कोनी" },
+  withClient: { en: "Waiting for client", hi: "क्लाइंट का इंतज़ार", hinglish: "Client ka intezaar", gu: "ક્લાયન્ટની રાહ", mr: "क्लायंटची वाट", mwr: "क्लाइंट री बाट" },
+  designed: { en: "Designs finished", hi: "डिज़ाइन पूरे", hinglish: "Designs poore", gu: "ડિઝાઇન પૂર્ણ", mr: "डिझाइन पूर्ण", mwr: "डिजाइन पूरा" },
+  designHours: { en: "Average hours per design", hi: "प्रति डिज़ाइन औसत घंटे", hinglish: "Har design ke average ghante", gu: "ડિઝાઇન દીઠ સરેરાશ કલાક", mr: "प्रति डिझाइन सरासरी तास", mwr: "हर डिजाइन रा औसत घंटा" },
+  inHand: { en: "In hand", hi: "हाथ में", hinglish: "Haath mein", gu: "હાથમાં", mr: "हातात", mwr: "हाथ में" },
+  openJobs: { en: "Open jobs", hi: "खुले जॉब", hinglish: "Open jobs", gu: "ખુલ્લા જોબ", mr: "सुरू जॉब", mwr: "खुला जॉब" },
+  lateJobs: { en: "Past the promised date", hi: "वादे की तारीख निकल गई", hinglish: "Promise ki date nikal gayi", gu: "વાયદાની તારીખ વીતી ગઈ", mr: "ठरलेली तारीख उलटली", mwr: "वादै री तारीख निकळगी" },
+  onHold: { en: "On hold", hi: "होल्ड पर", hinglish: "Hold par", gu: "હોલ્ડ પર", mr: "होल्डवर", mwr: "होल्ड माथे" },
+  machinesDown: { en: "Machines stopped", hi: "बंद मशीनें", hinglish: "Band machines", gu: "બંધ મશીનો", mr: "बंद मशीन", mwr: "बंद मशीनां" },
+  delivered: { en: "Delivered", hi: "डिलीवर हुए", hinglish: "Deliver hue", gu: "ડિલિવર થયા", mr: "डिलिव्हर झाले", mwr: "डिलीवर हुया" },
+  deliveredToday: { en: "Delivered today", hi: "आज डिलीवर हुए", hinglish: "Aaj deliver hue", gu: "આજે ડિલિવર થયા", mr: "आज डिलिव्हर झाले", mwr: "आज डिलीवर हुया" },
+  toProduction: { en: "Production", hi: "प्रोडक्शन", hinglish: "Production", gu: "પ્રોડક્શન", mr: "प्रॉडक्शन", mwr: "प्रोडक्शन" },
+  toQc: { en: "QC", hi: "QC", hinglish: "QC", gu: "QC", mr: "QC", mwr: "QC" },
+  toDispatch: { en: "Dispatch", hi: "डिस्पैच", hinglish: "Dispatch", gu: "ડિસ્પેચ", mr: "डिस्पॅच", mwr: "डिस्पैच" },
+  toAssign: { en: "Assign production", hi: "प्रोडक्शन असाइन करें", hinglish: "Production assign karein", gu: "પ્રોડક્શન સોંપો", mr: "प्रॉडक्शन नेमून द्या", mwr: "प्रोडक्शन सौंपो" },
+  toStaff: { en: "Staff", hi: "स्टाफ़", hinglish: "Staff", gu: "સ્ટાફ", mr: "स्टाफ", mwr: "स्टाफ" },
+  toLeaves: { en: "Leaves", hi: "छुट्टियाँ", hinglish: "Leaves", gu: "રજાઓ", mr: "रजा", mwr: "छुट्टियां" },
+  toPayroll: { en: "Payroll", hi: "पेरोल", hinglish: "Payroll", gu: "પેરોલ", mr: "पेरोल", mwr: "पेरोल" },
+  toAttendance: { en: "Attendance", hi: "उपस्थिति", hinglish: "Attendance", gu: "હાજરી", mr: "हजेरी", mwr: "हाजरी" },
+  onTime: { en: "On time", hi: "समय पर", hinglish: "Time par", gu: "સમયસર", mr: "वेळेवर", mwr: "टेम माथे" },
+  avgDays: { en: "Average days to deliver", hi: "डिलीवरी में औसत दिन", hinglish: "Delivery mein average din", gu: "ડિલિવરીમાં સરેરાશ દિવસ", mr: "डिलिव्हरीचे सरासरी दिवस", mwr: "डिलीवरी में औसत दिन" },
+  byStage: { en: "Open jobs by stage", hi: "स्टेज अनुसार खुले जॉब", hinglish: "Stage ke hisaab se open jobs", gu: "સ્ટેજ પ્રમાણે ખુલ્લા જોબ", mr: "स्टेजनुसार सुरू जॉब", mwr: "स्टेज मुजब खुला जॉब" },
+  stage_enquiry: { en: "Enquiry", hi: "पूछताछ", hinglish: "Enquiry", gu: "પૂછપરછ", mr: "चौकशी", mwr: "पूछताछ" },
+  stage_designer: { en: "Design", hi: "डिज़ाइन", hinglish: "Design", gu: "ડિઝાઇન", mr: "डिझाइन", mwr: "डिजाइन" },
+  stage_jobsetter: { en: "Job setter", hi: "जॉब सेटर", hinglish: "Job setter", gu: "જોબ સેટર", mr: "जॉब सेटर", mwr: "जॉब सेटर" },
+  stage_production: { en: "Production", hi: "प्रोडक्शन", hinglish: "Production", gu: "પ્રોડક્શન", mr: "प्रॉडक्शन", mwr: "प्रोडक्शन" },
+  stage_qc: { en: "QC", hi: "QC", hinglish: "QC", gu: "QC", mr: "QC", mwr: "QC" },
+  stage_dispatch: { en: "Dispatch", hi: "डिस्पैच", hinglish: "Dispatch", gu: "ડિસ્પેચ", mr: "डिस्पॅच", mwr: "डिस्पैच" },
+  stage_delivered: { en: "Delivered", hi: "डिलीवर", hinglish: "Delivered", gu: "ડિલિવર", mr: "डिलिव्हर", mwr: "डिलीवर" },
+  stage_hold: { en: "On hold", hi: "होल्ड", hinglish: "Hold", gu: "હોલ્ડ", mr: "होल्ड", mwr: "होल्ड" },
+  stage_cancelled: { en: "Cancelled", hi: "रद्द", hinglish: "Cancelled", gu: "રદ", mr: "रद्द", mwr: "रद्द" },
+  openLeads: { en: "Open leads", hi: "खुली लीड", hinglish: "Open leads", gu: "ખુલ્લી લીડ", mr: "सुरू लीड", mwr: "खुली लीड" },
+  noOwner: { en: "Leads with nobody assigned", hi: "बिना किसी को दी गई लीड", hinglish: "Bina assign ki leads", gu: "કોઈને સોંપ્યા વગરની લીડ", mr: "कोणालाही न दिलेल्या लीड", mwr: "बिना किणी नै दीयोड़ी लीड" },
+  orders: { en: "Orders", hi: "ऑर्डर", hinglish: "Orders", gu: "ઓર્ડર", mr: "ऑर्डर", mwr: "ऑर्डर" },
+  orderValue: { en: "Order value", hi: "ऑर्डर की कीमत", hinglish: "Order value", gu: "ઓર્ડરની કિંમત", mr: "ऑर्डरची किंमत", mwr: "ऑर्डर री कीमत" },
+  billed: { en: "Billed", hi: "बिल बना", hinglish: "Bill bana", gu: "બિલ બન્યું", mr: "बिल झाले", mwr: "बिल बण्यो" },
+  collected: { en: "Collected", hi: "वसूल", hinglish: "Collected", gu: "વસૂલ", mr: "जमा", mwr: "वसूल" },
+  newLeads: { en: "New leads", hi: "नई लीड", hinglish: "Nayi leads", gu: "નવી લીડ", mr: "नवीन लीड", mwr: "नई लीड" },
+  leadsWon: { en: "Leads won", hi: "जीती लीड", hinglish: "Leads jeeti", gu: "જીતેલી લીડ", mr: "जिंकलेल्या लीड", mwr: "जीती लीड" },
+  leadsLost: { en: "Leads lost", hi: "हारी लीड", hinglish: "Leads haari", gu: "હારેલી લીડ", mr: "गमावलेल्या लीड", mwr: "हारी लीड" },
+  conversion: { en: "Leads that became orders", hi: "ऑर्डर बनी लीड", hinglish: "Order bani leads", gu: "ઓર્ડર બનેલી લીડ", mr: "ऑर्डर झालेल्या लीड", mwr: "ऑर्डर बणी लीड" },
+  leadSources: { en: "Where leads came from", hi: "लीड कहाँ से आईं", hinglish: "Leads kahan se aayi", gu: "લીડ ક્યાંથી આવી", mr: "लीड कुठून आल्या", mwr: "लीड कठै सूं आई" },
+  target: { en: "Target", hi: "लक्ष्य", hinglish: "Target", gu: "લક્ષ્ય", mr: "लक्ष्य", mwr: "लक्ष्य" },
+  staff: { en: "Staff", hi: "स्टाफ़", hinglish: "Staff", gu: "સ્ટાફ", mr: "स्टाफ", mwr: "स्टाफ" },
+  inToday: { en: "In today", hi: "आज आए", hinglish: "Aaj aaye", gu: "આજે આવ્યા", mr: "आज आले", mwr: "आज आया" },
+  onLeaveToday: { en: "On leave today", hi: "आज छुट्टी पर", hinglish: "Aaj leave par", gu: "આજે રજા પર", mr: "आज रजेवर", mwr: "आज छुट्टी माथे" },
+  notIn: { en: "Not in yet", hi: "अभी नहीं आए", hinglish: "Abhi nahi aaye", gu: "હજી આવ્યા નથી", mr: "अजून आले नाहीत", mwr: "अबार कोनी आया" },
+  leavesPending: { en: "Leave requests waiting", hi: "छुट्टी के अनुरोध बाकी", hinglish: "Leave requests baaki", gu: "રજાની અરજીઓ બાકી", mr: "रजेचे अर्ज बाकी", mwr: "छुट्टी री अरज्यां बाकी" },
+  daysPresent: { en: "Days present", hi: "उपस्थित दिन", hinglish: "Present din", gu: "હાજર દિવસ", mr: "हजर दिवस", mwr: "हाजर दिन" },
+  daysLate: { en: "Days late", hi: "देर वाले दिन", hinglish: "Late din", gu: "મોડા દિવસ", mr: "उशीर झालेले दिवस", mwr: "मोड़ा दिन" },
+  daysHalf: { en: "Half days", hi: "आधे दिन", hinglish: "Half days", gu: "અડધા દિવસ", mr: "अर्धे दिवस", mwr: "आधा दिन" },
+  daysLeave: { en: "Days on leave", hi: "छुट्टी के दिन", hinglish: "Leave ke din", gu: "રજાના દિવસ", mr: "रजेचे दिवस", mwr: "छुट्टी रा दिन" },
+  joined: { en: "Joined", hi: "जॉइन हुए", hinglish: "Join hue", gu: "જોડાયા", mr: "रुजू झाले", mwr: "जॉइन हुया" },
+  left: { en: "Left", hi: "छोड़ गए", hinglish: "Chhod gaye", gu: "છોડી ગયા", mr: "सोडून गेले", mwr: "छोड़ग्या" },
+  byDepartment: { en: "Staff in each department", hi: "हर विभाग में स्टाफ़", hinglish: "Har department mein staff", gu: "દરેક વિભાગમાં સ્ટાફ", mr: "प्रत्येक विभागातील स्टाफ", mwr: "हर विभाग में स्टाफ" },
+  revenue: { en: "Sales billed", hi: "बिल की बिक्री", hinglish: "Billed sales", gu: "બિલ થયેલું વેચાણ", mr: "बिल झालेली विक्री", mwr: "बिल री बिक्री" },
+  outstanding: { en: "Still to collect", hi: "वसूली बाकी", hinglish: "Collection baaki", gu: "વસૂલી બાકી", mr: "वसुली बाकी", mwr: "वसूली बाकी" },
+  profit: { en: "Sales less purchases and expenses", hi: "बिक्री में से खरीद और खर्च घटाकर", hinglish: "Sales minus purchase aur kharcha", gu: "વેચાણમાંથી ખરીદી અને ખર્ચ બાદ", mr: "विक्रीतून खरेदी व खर्च वजा", mwr: "बिक्री में सूं खरीद अर खरचो घटा’र" },
+  jobs: { en: "Jobs", hi: "जॉब", hinglish: "Jobs", gu: "જોબ", mr: "जॉब", mwr: "जॉब" },
+  monthly: { en: "Sales billed, last 12 months", hi: "पिछले 12 महीनों की बिक्री", hinglish: "Pichhle 12 mahine ki sales", gu: "છેલ્લા 12 મહિનાનું વેચાણ", mr: "मागील 12 महिन्यांची विक्री", mwr: "पाछला 12 महीनां री बिक्री" },
+  jobsByStage: { en: "Jobs by stage", hi: "स्टेज अनुसार जॉब", hinglish: "Stage ke hisaab se jobs", gu: "સ્ટેજ પ્રમાણે જોબ", mr: "स्टेजनुसार जॉब", mwr: "स्टेज मुजब जॉब" },
+  funnel: { en: "Leads", hi: "लीड", hinglish: "Leads", gu: "લીડ", mr: "लीड", mwr: "लीड" },
+  waiting: { en: "Still open", hi: "अभी खुली", hinglish: "Abhi open", gu: "હજી ખુલ્લી", mr: "अजून सुरू", mwr: "अबार खुली" },
+  tasksDone: { en: "Tasks done", hi: "पूरे काम", hinglish: "Tasks poore", gu: "પૂર્ણ કામ", mr: "पूर्ण कामे", mwr: "पूरा काम" },
+  overdue: { en: "Overdue tasks", hi: "देर वाले काम", hinglish: "Overdue tasks", gu: "મોડાં કામ", mr: "उशीर झालेली कामे", mwr: "मोड़ा काम" },
+  reports: { en: "Daily reports", hi: "दैनिक रिपोर्ट", hinglish: "Daily reports", gu: "દૈનિક રિપોર્ટ", mr: "दैनिक रिपोर्ट", mwr: "रोज री रिपोर्ट" },
+  rating: { en: "Rating", hi: "रेटिंग", hinglish: "Rating", gu: "રેટિંગ", mr: "रेटिंग", mwr: "रेटिंग" },
+  attendance: { en: "Present / late / half days", hi: "उपस्थित / देर / आधे दिन", hinglish: "Present / late / half days", gu: "હાજર / મોડા / અડધા દિવસ", mr: "हजर / उशीर / अर्धे दिवस", mwr: "हाजर / मोड़ा / आधा दिन" },
+  unassigned: { en: "No department", hi: "कोई विभाग नहीं", hinglish: "Koi department nahi", gu: "કોઈ વિભાગ નહીં", mr: "विभाग नाही", mwr: "कोई विभाग कोनी" },
+  backTeams: { en: "All teams", hi: "सभी टीमें", hinglish: "Sabhi teams", gu: "બધી ટીમો", mr: "सर्व टीम्स", mwr: "सगळी टीमां" },
+};
+
+const iso = (d) => d.toISOString().slice(0, 10);
+/** The dates behind each choice of period, by the shop's own calendar. */
+export function periodDates(period, now = Date.now()) {
+  const today = new Date(now + 330 * 60000);
+  const y = today.getUTCFullYear();
+  const m = today.getUTCMonth();
+  if (period === 'lastMonth') return { from: iso(new Date(Date.UTC(y, m - 1, 1))), to: iso(new Date(Date.UTC(y, m, 0))) };
+  if (period === 'fy') return { from: `${m >= 3 ? y : y - 1}-04-01`, to: iso(today) };
+  return { from: iso(new Date(Date.UTC(y, m, 1))), to: iso(today) };
+}
+/** A figure as it is read out: ₹, %, hours, days, or a plain number. */
+export function figure(value, unit) {
+  if (value == null) return '—';
+  if (unit === 'money') return `₹${Math.round(value).toLocaleString('en-IN')}`;
+  if (unit === 'pct') return `${value}%`;
+  return Number(value).toLocaleString('en-IN');
+}

@@ -835,6 +835,7 @@ export const analyticsApi = {
   overview: (params) => api.get('/analytics/overview', { params }).then(r => r.data),
   // Live job-pipeline tile strip (stage counts + approval + online staff).
   pipeline: () => api.get('/analytics/pipeline').then(r => r.data),
+  department: (name, params) => api.get(`/department-analytics/${name}`, { params }).then(r => r.data),
   commandCentre: (params) => api.get('/analytics/command-centre', { params }).then(r => r.data),
 };
 
