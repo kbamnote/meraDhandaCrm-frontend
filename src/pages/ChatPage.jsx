@@ -1153,6 +1153,13 @@ export function CameraCaptureModal({ onCapture, onClose }) {
   const [gpsState, setGpsState] = useState('');   // '' | finding | denied | unavailable | oldPhoto
   const [stamped, setStamped] = useState(null);    // { file, url }
   const [attempt, setAttempt] = useState(0);
+  const [gpsCheck, setGpsCheck] = useState(''), [gpsChecking, setGpsChecking] = useState(false);
+  const checkGps = async () => {
+    setGpsChecking(true); setGpsCheck('');
+    try { const fix = await currentFix(); const lines = stampLines(Date.now(), fix); setGpsCheck(`GPS ready: ${lines[2]}. A fresh location is captured when the photo is stamped.`); }
+    catch (failure) { setGpsCheck(failure?.message === 'denied' ? 'Location permission is blocked. Allow location access in browser/app settings, then retry.' : 'GPS unavailable. Check device location services and retry.'); }
+    finally { setGpsChecking(false); }
+  };
 
   // Decided once, when the photo arrives: a retry minutes later is still the same photo.
   const justTaken = useMemo(() => !!capturedFile && takenJustNow(capturedFile), [capturedFile]);
@@ -1303,7 +1310,7 @@ export function CameraCaptureModal({ onCapture, onClose }) {
       }}
       onClick={(e) => { if (!sending && e.target === e.currentTarget) onClose(); }}
     >
-      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, padding: 16 }}>
+      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, padding: 16, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <b style={{ fontSize: 15 }}>📷 Take Photo</b>
           <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose} disabled={sending}><Icon name="X" size={14} /></button>
@@ -1318,10 +1325,13 @@ export function CameraCaptureModal({ onCapture, onClose }) {
           onChange={handleFallbackFile}
         />
 
-        <label className="flex items-center gap-2" style={{ fontSize: 13, marginBottom: 10, cursor: 'pointer' }}>
+        <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, marginBottom: 10 }}><strong style={{ fontSize: 13 }}>Geo-tagging / GPS</strong>
+        <label className="flex items-center gap-2" style={{ fontSize: 13, margin: '8px 0', cursor: 'pointer' }}>
           <input type="checkbox" checked={gps} disabled={sending} onChange={(e) => setGps(e.target.checked)} data-testid="camera-gps" />
           <Icon name="MapPin" className="crm-icon-inline" /> {gt('add')}
         </label>
+        {gps && <><button className="btn btn-outline btn-xs" type="button" disabled={sending || gpsChecking} onClick={checkGps}>{gpsChecking ? 'Checking GPS…' : 'Check GPS location'}</button>{gpsCheck && <p role="status" style={{ fontSize: 12, margin: '8px 0 0' }}>{gpsCheck}</p>}<p style={{ fontSize: 11, margin: '8px 0 0', color: 'var(--text2)' }}>Coordinates, GPS accuracy, date and time are stamped onto newly captured photos. Camera and location permissions are required.</p></>}
+        </div>
         {gpsState && (
           <div role="status" className="flex items-center gap-2" style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
             <span className="flex-1">{gt(gpsState)}</span>

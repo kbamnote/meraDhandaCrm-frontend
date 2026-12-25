@@ -35,6 +35,8 @@ import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
+import DailyReportCards from '../components/tasks/DailyReportCards';
+import '../components/tasks/reportCards.css';
 import MyTodoList from '../components/tasks/MyTodoList';
 import FullTaskReport from '../components/tasks/FullTaskReport';
 import { LeaveBadge, niceDate, useLeaveOn, useLeaveWords } from '../components/tasks/LeaveInfo';
@@ -745,6 +747,7 @@ export default function DailyTasksPage() {
         <TabBtn active={tab === 'my'} onClick={() => setTab('my')}><IconLabel label={t('title')} /></TabBtn>
         {isAdmin && <TabBtn active={tab === 'todo'} onClick={() => setTab('todo')}>{extra('todoTab')}</TabBtn>}
         <TabBtn active={tab === 'score'} onClick={() => setTab('score')}><IconLabel label={`🏆 ${taskLabel('scoreboard')}`} /></TabBtn>
+        <TabBtn active={tab === 'report-cards'} onClick={() => setTab('report-cards')}>Daily report cards</TabBtn>
         {teamMembers.length > 0 && <TabBtn active={isTeamView} onClick={() => setTab('team')}>{taskLabel('teamTasks')}</TabBtn>}
         {isMgr && <TabBtn active={tab === 'assign'} onClick={() => setTab('assign')}><IconLabel label={t('assignBulk')} /></TabBtn>}
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')}><IconLabel label={t('weeklyReport')} /></TabBtn>
@@ -752,7 +755,7 @@ export default function DailyTasksPage() {
       </div>
 
       {/* Filters bar for My Tasks & Dashboard */}
-      {tab !== 'assign' && tab !== 'score' && tab !== 'todo' && (
+      {tab !== 'assign' && tab !== 'score' && tab !== 'todo' && tab !== 'report-cards' && (
         <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
           {isTeamView && (
@@ -1047,6 +1050,7 @@ export default function DailyTasksPage() {
       )}
 
       {tab === 'score' && <TaskScoreboard today={todayStr()} people={scorePeople} />}
+      {tab === 'report-cards' && <DailyReportCards initialDate={date} people={scorePeople} ownId={myId} management={isMgr} />}
 
       {tab === 'todo' && isAdmin && <MyTodoList today={todayStr()} />}
 
@@ -1490,7 +1494,7 @@ function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onF
   );
 }
 
-function BulkAssignTab({ staffList, departments, onAssigned }) {
+export function BulkAssignTab({ staffList, departments, onAssigned }) {
   const t = useT(S);
   const extra = useT(TASK_EXTRA_TEXT);
   const [projectId, setProjectId] = useState('');
@@ -1513,6 +1517,15 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
   const [saving, setSaving] = useState(false);
   const projectDepartment = projects.find((item) => item.id === projectId)?.department;
   const eligibleStaff = projectDepartment ? staffList.filter((user) => user.department === projectDepartment) : staffList;
+  const [coverage, setCoverage] = useState({}), [coverageError, setCoverageError] = useState(''), [coverageRevision, setCoverageRevision] = useState(0);
+  useEffect(() => {
+    let live = true; setCoverage({}); setCoverageError('');
+    const refresh = () => Promise.resolve(dailyTasksApi.assignmentCoverage?.(date)).then(result => { if (live) setCoverage(result?.counts || {}); }).catch(() => { if (live) setCoverageError('Assignment status could not be loaded. Refresh before assigning.'); });
+    refresh();
+    const changed = message => { if (String(message?.path || '').includes('dailyTasks')) refresh(); };
+    socket.on('data:change', changed); socket.on('connect', refresh);
+    return () => { live = false; socket.off('data:change', changed); socket.off('connect', refresh); };
+  }, [date, coverageRevision]);
 
   useEffect(() => {
     let active = true;
@@ -1573,6 +1586,7 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
         defaultDeadlineTime,
       });
       showToast(`Assigned ${res?.createdCount || validRows.length} daily task(s) & notified staff`, 'success');
+      setCoverageRevision(value => value + 1);
       onAssigned();
     } catch (err) {
       showToast(err?.response?.data?.error || 'Failed to assign tasks', 'error');
@@ -1809,12 +1823,17 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
           </div>
         )}
         {selectedUids.length > 1 && <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 8 }}>{extra('shared')}</div>}
+        <p style={{ fontSize: 12 }}>Green means new management-assigned tasks already exist for {date}. Carry-forward-only and self-added tasks do not turn the box green.</p>
+        {coverageError && <p role="status">{coverageError}</p>}
+        <div className="assignment-teams">{departments.filter(department => !projectDepartment || department === projectDepartment).map(department => { const team = eligibleStaff.filter(person => person.department === department), assigned = team.filter(person => Number(coverage[person.uid]) > 0).length; return <button type="button" key={department} aria-label={`Assign to ${department} team`} className={team.length && assigned === team.length ? 'assignment-done' : ''} onClick={() => selectByDept(department)}>{department}<span className="assignment-status">{assigned}/{team.length} staff assigned</span></button>; })}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
           {eligibleStaff.map((u) => {
             const checked = selectedUids.includes(u.uid);
             return (
               <label
                 key={u.uid}
+                className={Number(coverage[u.uid]) > 0 ? 'assignment-done' : ''}
+                data-testid={`assignment-person-${u.uid}`}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
                   borderRadius: 8, border: checked ? '1px solid var(--primary, #2563EB)' : '1px solid var(--border)',
@@ -1825,6 +1844,7 @@ function BulkAssignTab({ staffList, departments, onAssigned }) {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name || u.email}</div>
                   <div style={{ fontSize: 11, color: 'var(--text3)' }}>{u.department || u.role}</div>
+                  {Number(coverage[u.uid]) > 0 && <span className="assignment-status">✓ Already assigned: {coverage[u.uid]} task(s)</span>}
                   <LeaveBadge at={onLeave[u.uid]} />
                 </div>
               </label>

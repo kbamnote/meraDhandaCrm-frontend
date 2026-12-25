@@ -27,9 +27,9 @@ function StaffList({ onOpen }) {
   useEffect(() => { load(); }, [load]);
   const depts = [...new Set((staff || []).map((s) => s.department).filter(Boolean))].sort();
   const find = q.trim().toLowerCase();
-  const kind = s => s.staffCategory || (s.active === false ? 'inactive' : 'working');
+  const kind = s => s.internship?.isIntern ? 'intern' : s.staffCategory || (s.active === false ? 'inactive' : 'working');
   const count = key => (staff || []).filter(s => kind(s) === key).length;
-  const categories = [['working', 'Continue Working Staff'], ['resigned', 'Resigned Staff'], ['terminated', 'Terminated Staff'], ...(count('inactive') ? [['inactive', 'Other inactive / Needs classification']] : [])];
+  const categories = [['working', 'Continue Working Staff'], ['intern', 'Interns'], ['resigned', 'Resigned Staff'], ['terminated', 'Terminated Staff'], ...(count('inactive') ? [['inactive', 'Other inactive / Needs classification']] : [])];
   const shown = (staff || []).filter((s) => kind(s) === category && (!dept || s.department === dept)
     && (!find || [s.name, s.email, s.phone, s.employeeId, s.department, s.customRole, s.role].some((v) => String(v || '').toLowerCase().includes(find))));
   return (
@@ -61,7 +61,8 @@ function StaffList({ onOpen }) {
                   <span className="machine-facts">
                     <span><span>{t('department')}</span><b>{s.department || '—'}</b></span>
                     <span><span>{t('employeeId')}</span><b>{s.employeeId || '—'}</b></span>
-                    <span><span>{t(kind(s) === 'working' ? 'joiningDate' : 'lastDay')}</span><b>{(kind(s) === 'working' ? s.joiningDate : s.lastDay) || '—'}</b></span>
+                    <span><span>{t(['working', 'intern'].includes(kind(s)) ? 'joiningDate' : 'lastDay')}</span><b>{(['working', 'intern'].includes(kind(s)) ? s.internship?.startDate || s.joiningDate : s.lastDay) || '—'}</b></span>
+                    {kind(s) === 'intern' && <span><span>Internship duration</span><b>{s.internship.durationMonths ? `${s.internship.durationMonths} month(s)` : 'Not configured'}</b></span>}
                     <span><span>{t('s_documents')}</span><b>{s.documents}</b></span>
                   </span>
                 </button>

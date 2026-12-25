@@ -22,6 +22,7 @@ import { showToast } from '../common/toast';
 import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
 import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
+import { CHAT_WIDGET_RESTORE, dismissWidget, widgetDismissed } from '../../utils/chatWidgetVisibility';
 
 const MAX_CHAT_BATCH = 10;
 const dmId = (a, b) => [a, b].sort().join('_');
@@ -52,8 +53,10 @@ export default function ChatWidget() {
   const location = useLocation();
   const navigate = useNavigate();
   const me = profile?.id;
+  const [dismissed, setDismissed] = useState(() => widgetDismissed(me));
+  useEffect(() => { setDismissed(widgetDismissed(me)); const restore = event => { if (!event.detail?.userId || event.detail.userId === me) setDismissed(false); }; window.addEventListener(CHAT_WIDGET_RESTORE, restore); return () => window.removeEventListener(CHAT_WIDGET_RESTORE, restore); }, [me]);
 
-  const hidden = !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
+  const hidden = dismissed || !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
 
   const [open, setOpen] = useState(false);
   const extra = useT(TASK_EXTRA_TEXT);
@@ -443,6 +446,7 @@ export default function ChatWidget() {
           >
             <Icon name="Maximize2" size={14} />
           </button>
+          <button type="button" data-testid="chat-widget-close" aria-label="Remove floating chat panel" title="Remove panel. Use the top Chat button to restore it." onClick={event => { event.stopPropagation(); dismissWidget(me); setDismissed(true); setOpen(false); }} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><Icon name="X" size={16} /></button>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}

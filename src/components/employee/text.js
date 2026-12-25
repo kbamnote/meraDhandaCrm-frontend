@@ -1,6 +1,12 @@
 /** Every word of the employee profile, in the six languages.
  *  The website and the app carry the same list. */
 export const EMPLOYEE_TEXT = {
+  s_internship: { en: 'Internship & journey', hi: 'इंटर्नशिप और यात्रा', hinglish: 'Internship & journey', gu: 'ઇન્ટર્નશિપ અને સફર', mr: 'इंटर्नशिप आणि प्रवास', mwr: 'इंटर्नशिप अर सफर' },
+  startDate: { en: 'Internship joining date', hi: 'इंटर्नशिप जॉइनिंग तारीख', hinglish: 'Internship joining date', gu: 'ઇન્ટર્નશિપ જોડાવાની તારીખ', mr: 'इंटर्नशिप रुजू तारीख', mwr: 'इंटर्नशिप शुरू तारीख' },
+  durationMonths: { en: 'Duration in months', hi: 'अवधि (महीने)', hinglish: 'Duration in months', gu: 'અવધિ (મહિના)', mr: 'कालावधी (महिने)', mwr: 'अवधि (महीना)' },
+  endDate: { en: 'End date (optional override)', hi: 'समाप्ति तारीख (वैकल्पिक)', hinglish: 'End date (optional override)', gu: 'સમાપ્તિ તારીખ (વૈકલ્પિક)', mr: 'समाप्ती तारीख (पर्यायी)', mwr: 'पूरी होण री तारीख (वैकल्पिक)' },
+  supervisorName: { en: 'Internship supervisor', hi: 'इंटर्नशिप पर्यवेक्षक', hinglish: 'Internship supervisor', gu: 'ઇન્ટર્નશિપ સુપરવાઇઝર', mr: 'इंटर्नशिप पर्यवेक्षक', mwr: 'इंटर्नशिप सुपरवाइजर' },
+  notes: { en: 'Notes', hi: 'नोट्स', hinglish: 'Notes', gu: 'નોંધ', mr: 'नोंदी', mwr: 'नोट्स' },
   marriageAnniversary: { en: 'Marriage anniversary', hi: 'विवाह की वर्षगांठ', hinglish: 'Marriage anniversary', gu: 'લગ્નની વર્ષગાંઠ', mr: 'लग्नाचा वाढदिवस', mwr: 'ब्याव री सालगिरह' },
   photoUrl: { en: 'Profile photo', hi: 'प्रोफ़ाइल फोटो', hinglish: 'Profile photo', gu: 'પ્રોફાઇલ ફોટો', mr: 'प्रोफाइल फोटो', mwr: 'प्रोफाइल फोटो' },
   reasonDetail: { en: 'Reason / Explanation', hi: 'कारण / स्पष्टीकरण', hinglish: 'Reason / Explanation', gu: 'કારણ / સ્પષ્ટતા', mr: 'कारण / स्पष्टीकरण', mwr: 'कारण / जानकारी' },
@@ -127,11 +133,12 @@ export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 export const SECTION_FIELDS = {
   personal: ['photoUrl', 'dob', 'gender', 'bloodGroup', 'maritalStatus', 'marriageAnniversary', 'guardianName', 'phone', 'email', 'address', 'emergencyName', 'emergencyPhone'],
   employment: ['joiningDate', 'confirmationDate', 'employmentType', 'workLocation', 'qualification', 'experience'],
+  internship: ['startDate', 'durationMonths', 'endDate', 'supervisorName', 'notes'],
   pay: ['bankName', 'accountNo', 'ifsc', 'upi', 'pan', 'uan', 'esic'],
   exit: ['exitReason', 'reasonDetail', 'resignedOn', 'lastDay', 'settlement', 'officeNotes'],
 };
-export const DATE_FIELDS = ['dob', 'marriageAnniversary', 'joiningDate', 'confirmationDate', 'resignedOn', 'lastDay'];
-export const LONG_FIELDS = ['address', 'officeNotes', 'reasonDetail'];
+export const DATE_FIELDS = ['dob', 'marriageAnniversary', 'joiningDate', 'confirmationDate', 'resignedOn', 'lastDay', 'startDate', 'endDate'];
+export const LONG_FIELDS = ['address', 'officeNotes', 'reasonDetail', 'notes'];
 /** The shop's own month: before 5:30 in the morning UTC is still yesterday. */
 export const thisMonth = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
 export const money = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;

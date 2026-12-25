@@ -6,6 +6,7 @@ import { useT } from '../../i18n/LanguageContext';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import NotificationBell from './NotificationBell';
 import Icon from '../common/Icon';
+import { restoreWidget } from '../../utils/chatWidgetVisibility';
 
 const LABELS = {
   email: { en: 'Company Email', hinglish: 'Company Email', hi: 'कंपनी ईमेल', mr: 'कंपनी ईमेल', gu: 'કંપની ઈમેલ', mwr: 'कंपनी ईमेल' },
@@ -28,7 +29,7 @@ function Topbar({ onMenu, title }) {
           </NavLink>
         )}
         {profile && !isSectionHidden('/chat', profile) && (
-          <NavLink to="/chat" className="btn btn-ghost btn-sm topbar-shortcut" title={t('chat')} aria-label={t('chat')}>
+          <NavLink to="/chat" onClick={() => restoreWidget(profile.id)} className="btn btn-ghost btn-sm topbar-shortcut" title={t('chat')} aria-label={t('chat')}>
             <Icon name="MessageSquare" size={18} /> <span>{t('chat')}</span>
           </NavLink>
         )}

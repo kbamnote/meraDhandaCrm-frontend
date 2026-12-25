@@ -13,6 +13,7 @@ import { downloadSlipPdf } from '../common/StaffSalarySlipModal';
 import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fill, money, thisMonth } from './text';
 import EmployeeExtras, { EmployeePhotoInput } from './EmployeeExtras';
 import EmployeePassport from './EmployeePassport';
+import InternshipJourney from './InternshipJourney';
 import './employeeWorkspace.css';
 const PermissionsPage = lazy(() => import('../../pages/PermissionsPage'));
 
@@ -77,6 +78,7 @@ function Details({ data, section, title, values, extra = [], onSaved }) {
     if (k === 'photoUrl') return <EmployeePhotoInput label="Upload profile photo" value={form[k]} disabled={busy} onBusyChange={setPhotoBusy} onChange={value => setForm(old => ({ ...old, [k]: value }))} />;
     if (data.lists[k]) return <select {...common} onChange={e => setForm(old => ({ ...old, [k]: e.target.value, ...(k === 'exitReason' && e.target.value === 'Continue Working' ? { resignedOn: '', lastDay: '' } : {}) }))}><option value="">{t('choose')}</option>{data.lists[k].map((o) => <option key={o}>{o}</option>)}</select>;
     if (LONG_FIELDS.includes(k)) return <textarea {...common} rows={3} />;
+    if (k === 'durationMonths') return <input {...common} type="number" min="1" max="36" step="1" />;
     return <input {...common} type={DATE_FIELDS.includes(k) ? 'date' : 'text'} autoComplete="off" />;
   };
   return (
@@ -304,7 +306,7 @@ export default function EmployeeProfile({ id }) {
   if (!data) return <div>{t('loading')}</div>;
 
   const p = data.person;
-  const tabs = ['personal', 'employment', 'family', 'career', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit', ['owner', 'admin', 'superadmin'].includes(profile?.role) && 'permissions'].filter(Boolean);
+  const tabs = ['personal', 'employment', 'internship', 'family', 'career', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit', ['owner', 'admin', 'superadmin'].includes(profile?.role) && 'permissions'].filter(Boolean);
   const time = p.workTiming ? `${p.workTiming.startTime} · ${t('a_late')} > ${p.workTiming.lateTime}` : '';
   return (
     <div className="crm-stack employee-workspace" data-testid="employee-profile">
@@ -316,6 +318,7 @@ export default function EmployeeProfile({ id }) {
         </div>
         <div><span className={`badge ${p.staffCategory === 'terminated' ? 'badge-red' : p.staffCategory === 'resigned' ? 'badge-amber' : p.active ? 'badge-green' : 'badge-gray'}`}>{({ working: 'Continue Working', resigned: 'Resigned', terminated: 'Terminated', inactive: 'Other inactive' })[p.staffCategory] || t(p.active ? 'active' : 'left')}</span><div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 5 }}>Login {p.active ? 'enabled' : 'disabled'}</div></div>
         <EmployeePassport data={data} />
+        {data.internshipSummary?.isIntern && <span className="badge badge-blue">Intern</span>}
       </div>
       <div className="flex" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
         {tabs.map((k) => <button key={k} role="tab" aria-selected={k === tab} data-testid={`tab-${k}`} className={`btn btn-sm ${k === tab ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab(k)}>{k === 'permissions' ? 'Permissions & Access' : t(`s_${k}`)}</button>)}
@@ -324,6 +327,7 @@ export default function EmployeeProfile({ id }) {
       {tab === 'employment' ? <Details data={data} section="employment" title={t('s_employment')} values={data.employment} onSaved={load}
         extra={[[t('employeeId'), p.employeeId], [t('department'), p.department], [t('designation'), p.designation || said(p.role)], [t('reportsTo'), p.reportsTo], [t('workTiming'), time]]} /> : null}
       {['family', 'career'].includes(tab) ? <EmployeeExtras key={tab} data={data} section={tab} onSaved={load} /> : null}
+      {tab === 'internship' ? <><Details data={data} section="internship" title="Internship setup" values={data.internship || {}} onSaved={load} /><InternshipJourney data={data} onSaved={load} /></> : null}
       {tab === 'attendance' ? <Attendance id={p.id} /> : null}
       {tab === 'leaves' ? <Leaves leaves={data.leaves} /> : null}
       {tab === 'pay' ? <Pay data={data} onSaved={load} /> : null}

@@ -227,6 +227,8 @@ export const meApi = {
 
 // HR admin — leave decisions, payroll compute/generate, productivity, team attendance (admin/hr).
 export const dailyTasksApi = {
+    reportCards: params => api.get('/daily-tasks/report-cards', { params }).then(r => r.data),
+    assignmentCoverage: date => api.get('/daily-tasks/assignment-coverage', { params: { date } }).then(r => r.data),
   projectRegister: () => api.get('/daily-tasks/project-register').then((r) => r.data),
   saveProject: (body, id) => (id ? api.patch(`/daily-tasks/project-register/${encodeURIComponent(id)}`, body)
     : api.post('/daily-tasks/project-register', body)).then((r) => r.data),
@@ -439,6 +441,9 @@ export const hrApi = {
 
 // One person's profile. `id` is a user id, or 'me'.
 export const employeesApi = {
+  internshipPerformance: id => api.get(`/employees/${encodeURIComponent(id)}/internship-performance`).then(r => r.data),
+  releaseInternshipCertificate: (id, body) => api.post(`/employees/${encodeURIComponent(id)}/internship/certificate`, body).then(r => r.data),
+  convertIntern: (id, body) => api.post(`/employees/${encodeURIComponent(id)}/internship/convert`, body).then(r => r.data),
   list:      ()          => api.get('/employees').then(r => r.data),
   get:       (id)        => api.get(`/employees/${id}`).then(r => r.data),
   month:     (id, month) => api.get(`/employees/${id}/month`, { params: { month } }).then(r => r.data),

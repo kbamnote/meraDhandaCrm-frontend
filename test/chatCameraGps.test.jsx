@@ -64,4 +64,11 @@ describe('GPS on a chat camera photo', () => {
     fireEvent.click(send());
     await waitFor(() => expect(onCapture).toHaveBeenCalledWith(file));
   });
+  it('offers an explicit geotagging panel and a GPS permission check', async () => {
+    open();
+    expect(screen.getByText('Geo-tagging / GPS')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check GPS location' }));
+    expect(await screen.findByText(/GPS ready: 21.145800/)).toBeTruthy();
+    expect(locate).toHaveBeenCalled();
+  });
 });

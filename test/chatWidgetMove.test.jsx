@@ -1,7 +1,8 @@
 /** The chat window can be dragged, remembers its place, and stays on screen. */
 import { it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, act } from '@testing-library/react';
 import { renderScreen } from './renderScreen.jsx';
+import { restoreWidget } from '../src/utils/chatWidgetVisibility';
 
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} }, ref: (_d, p) => ({ path: p }),
@@ -47,4 +48,14 @@ it('cannot be dragged off the screen, and a small shake is still a click', () =>
   localStorage.clear();
   drag([900, 400], [902, 401]);
   expect(localStorage.length).toBe(0);
+});
+
+it('removes the floating panel without deleting chat and restores it from the Chat shortcut', () => {
+  const { unmount } = renderScreen(ChatWidget);
+  fireEvent.click(screen.getByTestId('chat-widget-close'));
+  expect(screen.queryByTestId('chat-widget')).toBeNull();
+  unmount(); renderScreen(ChatWidget);
+  expect(screen.queryByTestId('chat-widget')).toBeNull();
+  act(() => restoreWidget('u1'));
+  expect(screen.getByTestId('chat-widget')).toBeTruthy();
 });
