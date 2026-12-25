@@ -71,7 +71,7 @@ describe('the engineer scanning a sticker', () => {
   it('opens the report form once the code is accepted, naming the engineer', async () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
-    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin Graphics' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin Graphics', person: { kind: 'vendor', id: 'v1', name: 'Vipin Graphics' } });
     renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
     fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
@@ -79,6 +79,9 @@ describe('the engineer scanning a sticker', () => {
     await waitFor(() => screen.getByTestId('code-input'));
     fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
     fireEvent.click(screen.getByTestId('verify-otp'));
+    // Verifying now asks who is holding the phone before the report form.
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
     await waitFor(() => expect(screen.getByTestId('verified-as').textContent).toMatch(/Vipin Graphics/));
     expect(screen.getByTestId('work-done')).toBeTruthy();
   });
@@ -86,7 +89,7 @@ describe('the engineer scanning a sticker', () => {
   it('refuses to file a report with no work described', async () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
-    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 's1', engineerName: 'Vipin', person: { kind: 'vendor', id: 'v1', name: 'Vipin' } });
     const file = vi.spyOn(machineQrApi, 'fileService').mockResolvedValue({ ok: true });
     renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
@@ -95,6 +98,9 @@ describe('the engineer scanning a sticker', () => {
     await waitFor(() => screen.getByTestId('code-input'));
     fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
     fireEvent.click(screen.getByTestId('verify-otp'));
+    // Verifying now asks who is holding the phone before the report form.
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
     await waitFor(() => screen.getByTestId('submit-service'));
     fireEvent.click(screen.getByTestId('submit-service'));
     await waitFor(() => expect(screen.getByTestId('error').textContent).toMatch(/what work was done/i));
@@ -104,7 +110,7 @@ describe('the engineer scanning a sticker', () => {
   it('sends the session token with the report, not a login', async () => {
     vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
     vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
-    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 'sess-abc', engineerName: 'Vipin' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({ ok: true, sessionToken: 'sess-abc', engineerName: 'Vipin', person: { kind: 'vendor', id: 'v1', name: 'Vipin' } });
     const file = vi.spyOn(machineQrApi, 'fileService').mockResolvedValue({ ok: true });
     renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
     await waitFor(() => screen.getByTestId('mobile-input'));
@@ -113,6 +119,9 @@ describe('the engineer scanning a sticker', () => {
     await waitFor(() => screen.getByTestId('code-input'));
     fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
     fireEvent.click(screen.getByTestId('verify-otp'));
+    // Verifying now asks who is holding the phone before the report form.
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
     await waitFor(() => screen.getByTestId('work-done'));
     fireEvent.change(screen.getByTestId('work-done'), { target: { value: 'Replaced the blanket, cleaned rollers' } });
     fireEvent.click(screen.getByTestId('submit-service'));
@@ -248,5 +257,76 @@ describe('Machine History', () => {
     for (const [key, entry] of Object.entries(MACHINE_TEXT)) {
       for (const lang of ['en', 'hi', 'hinglish', 'gu', 'mr', 'mwr']) expect(entry[lang], `${key}.${lang}`).toBeTruthy();
     }
+  });
+});
+
+/**
+ * "Who are you?" — the step between the code and the report.
+ *
+ * This log exists to say who worked on the machine, so the question is asked
+ * every time. What changes is how much work it is: a number the shop already
+ * holds is pre-filled and pre-chosen, and a stranger has to type a name.
+ */
+describe('saying who you are', () => {
+  const walkToWho = async (person) => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({
+      ok: true, sessionToken: 's1', engineerName: person.name, person,
+    });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+    fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
+    fireEvent.click(screen.getByTestId('request-otp'));
+    await waitFor(() => screen.getByTestId('code-input'));
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByTestId('verify-otp'));
+    await waitFor(() => screen.getByTestId('who-continue'));
+  };
+
+  it('a number nobody knows is asked for a name, and cannot skip it', async () => {
+    await walkToWho({ kind: 'unknown', id: null, name: null });
+    expect(screen.getByTestId('not-recognised')).toBeTruthy();
+    expect(screen.getByTestId('who-name').value).toBe('');
+    // An anonymous row in a machine's history is barely a history.
+    expect(screen.getByTestId('who-continue').disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('who-name'), { target: { value: 'Ramesh' } });
+    expect(screen.getByTestId('who-continue').disabled).toBe(false);
+  });
+
+  it('a number on file is named back, not asked to type it again', async () => {
+    await walkToWho({ kind: 'vendor', id: 'v1', name: 'Vipin Graphics' });
+    expect(screen.getByTestId('recognised').textContent).toContain('Vipin Graphics');
+    expect(screen.getByTestId('who-name').value).toBe('Vipin Graphics');
+    expect(screen.getByTestId('who-continue').disabled).toBe(false);
+  });
+
+  it('a staff number arrives with "I work here" already chosen', async () => {
+    await walkToWho({ kind: 'staff', id: 'u1', name: 'Akshay Sahare' });
+    // Pre-chosen, so the shop's own people tap straight through.
+    expect(screen.getByTestId('role-staff')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('who-continue'));
+    await waitFor(() => expect(screen.getByTestId('verified-as').textContent).toMatch(/works here/));
+  });
+
+  it('a vendor number arrives as an outside engineer', async () => {
+    await walkToWho({ kind: 'vendor', id: 'v1', name: 'Vipin Graphics' });
+    fireEvent.click(screen.getByTestId('who-continue'));
+    await waitFor(() => expect(screen.getByTestId('verified-as').textContent).toMatch(/outside engineer/));
+  });
+
+  it('sends the name and the role with the report', async () => {
+    await walkToWho({ kind: 'unknown', id: null, name: null });
+    const file = vi.spyOn(machineQrApi, 'fileService').mockResolvedValue({ ok: true });
+    fireEvent.change(screen.getByTestId('who-name'), { target: { value: 'Ramesh' } });
+    fireEvent.click(screen.getByTestId('role-staff'));
+    fireEvent.click(screen.getByTestId('who-continue'));
+    await waitFor(() => screen.getByTestId('work-done'));
+    fireEvent.change(screen.getByTestId('work-done'), { target: { value: 'Cleaned the head' } });
+    fireEvent.click(screen.getByTestId('submit-service'));
+    await waitFor(() => expect(file).toHaveBeenCalled());
+    const body = file.mock.calls[0][1];
+    expect(body.filedByName).toBe('Ramesh');
+    expect(body.role).toBe('staff');
   });
 });

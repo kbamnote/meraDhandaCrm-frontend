@@ -89,11 +89,15 @@ function EngineerService({ token, signedIn }) {
   const t = useT(MACHINE_TEXT);
   const [machine, setMachine] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [step, setStep] = useState('mobile');   // mobile → code → form → done
+  const [step, setStep] = useState('mobile');   // mobile → code → who → form → done
   const [mobile, setMobile] = useState('');
   const [code, setCode] = useState('');
   const [session, setSession] = useState(null);
   const [engineer, setEngineer] = useState('');
+  // Who the number turned out to be, and what they say they are.
+  const [person, setPerson] = useState(null);
+  const [role, setRole] = useState('engineer');
+  const [nameInput, setNameInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -115,9 +119,9 @@ function EngineerService({ token, signedIn }) {
     setErr(''); setBusy(true);
     try {
       const r = await machineQrApi.requestOtp(token, mobile);
-      // The server says the same thing whether or not the number is known,
-      // so the page must not pretend to more certainty than that.
-      setMsg(r.message || 'If that number is registered, a code is on its way.');
+      // Any number can ask for a code now: this is the shop's own machine
+      // log, and a technician nobody entered yet still did the work.
+      setMsg(r.message || 'A code is on its way to that number.');
       setStep('code');
     } catch (e) {
       setErr(e.response?.data?.error || 'Could not request a code');
@@ -129,9 +133,15 @@ function EngineerService({ token, signedIn }) {
     try {
       const r = await machineQrApi.verifyOtp(token, mobile, code);
       setSession(r.sessionToken);
-      setEngineer(r.engineerName || '');
+      const p = r.person || { kind: 'unknown', name: r.engineerName || null };
+      setPerson(p);
+      // Pre-chosen where the shop already knows the number, so its own
+      // people tap straight through instead of filling in what it holds.
+      setRole(p.kind === 'staff' ? 'staff' : 'engineer');
+      setNameInput(p.name || '');
+      setEngineer(p.name || '');
       setMsg('');
-      setStep('form');
+      setStep('who');
     } catch (e) {
       setErr(e.response?.data?.error || 'That code was not accepted');
     } finally { setBusy(false); }
@@ -157,6 +167,8 @@ function EngineerService({ token, signedIn }) {
       await machineQrApi.fileService(token, {
         ...form,
         sessionToken: session,
+        role,
+        filedByName: nameInput.trim(),
         partsReplaced: parts.filter((p) => p.name.trim()),
         photos,
       });
@@ -249,11 +261,52 @@ function EngineerService({ token, signedIn }) {
         </div>
       )}
 
+      {step === 'who' && (
+        <div style={card}>
+          <h3 style={{ fontSize: 15, marginTop: 0 }}>Who are you?</h3>
+          {person && person.kind !== 'unknown' ? (
+            <p data-testid="recognised" style={{ fontSize: 13, color: '#065f46', marginTop: 0 }}>
+              ✓ This number is on file as <strong>{person.name}</strong>
+            </p>
+          ) : (
+            <p data-testid="not-recognised" style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>
+              This number is not on file, so please tell us who you are. It goes on the machine's record.
+            </p>
+          )}
+
+          {/*
+            * Two big buttons rather than a dropdown: this is filled in
+            * standing at a machine, often one-handed.
+            */}
+          <div className="flex" style={{ gap: 8, margin: '10px 0 14px' }}>
+            {[['staff', 'I work here'], ['engineer', 'Outside engineer']].map(([v, labelText]) => (
+              <button key={v} type="button" data-testid={`role-${v}`}
+                onClick={() => setRole(v)}
+                style={{ ...btn(role === v), flex: 1 }}>
+                {labelText}
+              </button>
+            ))}
+          </div>
+
+          <label style={label}>Your name</label>
+          <input style={input} data-testid="who-name" maxLength={80}
+            value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
+
+          <div className="flex" style={{ marginTop: 14, gap: 8 }}>
+            <button style={btn(true)} data-testid="who-continue"
+              onClick={() => { setEngineer(nameInput.trim()); setStep('form'); }}
+              disabled={busy || !nameInput.trim()}>
+              Continue
+            </button>
+          </div>
+        </div>
+      )}
+
       {step === 'form' && (
         <>
           <div style={{ ...card, background: '#ecfdf5', borderColor: '#a7f3d0' }}>
             <div style={{ fontSize: 13, color: '#065f46' }} data-testid="verified-as">
-              ✓ Verified as <strong>{engineer}</strong>
+              ✓ <strong>{engineer}</strong> — {role === 'staff' ? 'works here' : 'outside engineer'}
             </div>
           </div>
 
