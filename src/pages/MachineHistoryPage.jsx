@@ -46,15 +46,42 @@ function Failed({ onRetry }) {
 function EngineerCodes() {
   const t = useT(MACHINE_TEXT);
   const [codes, setCodes] = useState(null);
-  const load = () => machineAdminApi.otpOutbox().then((r) => setCodes(r.codes || [])).catch(() => showToast(t('failed'), 'error'));
+  const [delivery, setDelivery] = useState(null);
+  const load = () => machineAdminApi.otpOutbox()
+    .then((r) => { setCodes(r.codes || []); setDelivery(r.delivery || null); })
+    .catch(() => showToast(t('failed'), 'error'));
   return (
     <>
       <button className="btn btn-outline btn-sm" data-testid="engineer-codes" onClick={load}><Icon name="KeyRound" /> {t('codes')}</button>
       {codes ? (
         <div className="card" style={{ flexBasis: '100%' }}>
           <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 8 }}>{t('codesHelp')}</p>
+          {/*
+            * Said once, at the top: whether codes are being emailed at all.
+            * Without it a short list looks like a quiet system rather than an
+            * unconfigured one, and nobody goes looking for the setting.
+            */}
+          {delivery ? (
+            <p data-testid="delivery-note" style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>{delivery.note}</p>
+          ) : null}
           {codes.length ? codes.map((c) => (
-            <div key={c.id} data-testid="outbox-row" style={{ padding: '4px 0' }}><strong>{c.code}</strong> · {c.vendorName || c.mobile} · {c.machineName}</div>
+            <div key={c.id} data-testid="outbox-row" style={{ padding: '4px 0' }}>
+              <strong>{c.code}</strong> · {c.vendorName || c.mobile} · {c.machineName}
+              {/*
+                * An emailed code needs nothing from the office; one that fell
+                * through to the outbox needs a phone call. Showing which is
+                * which is the difference between a list and a to-do list.
+                */}
+              {c.channel === 'whatsapp' ? (
+                <span data-testid="sent-wa" style={{ marginLeft: 8, fontSize: 11, color: 'var(--text3)' }}>
+                  {t('codeSentWa')}{c.sentTo ? ` · ${c.sentTo}` : ''}
+                </span>
+              ) : (
+                <span data-testid="needs-call" style={{ marginLeft: 8, fontSize: 11, color: 'var(--amber, #B45309)', fontWeight: 600 }}>
+                  {t('codeReadOut')}
+                </span>
+              )}
+            </div>
           )) : t('codesNone')}
         </div>
       ) : null}
