@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { opsApi } from '../services/api';
 import { downloadExcel } from '../components/common/reportExport';
 import { showToast } from '../components/common/toast';
+import '../components/employee/employeeWorkspace.css';
 
 const CATEGORIES = [
   'Website & App Hosting',
@@ -59,6 +60,7 @@ const EMPTY_FORM = {
 };
 
 const ADD_NEW_CATEGORY = '__add_new_category__';
+const categoryKey = value => String(value || 'Other Recurring').replace(/\s+/g, ' ').trim().toLowerCase();
 
 function mergeCategories(...lists) {
   const seen = new Set();
@@ -89,6 +91,7 @@ export default function SubscriptionsPage() {
   const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [categoryOverview, setCategoryOverview] = useState(true);
   const [viewFilter, setViewFilter] = useState('all'); // 'all' | 'upcoming30' | 'unused'
   const [editing, setEditing] = useState(null); // null | {} | existing row
 
@@ -137,13 +140,13 @@ export default function SubscriptionsPage() {
     load();
   }, [load]);
 
-  const addSubscription = () => setEditing({ ...EMPTY_FORM });
+  const addSubscription = () => setEditing({ ...EMPTY_FORM, ...(catFilter ? { category: catFilter } : {}) });
 
   const today = todayStr();
   const in30Days = addDays(today, 30);
 
   const filtered = useMemo(() => rows.filter((r) => {
-    if (catFilter && r.category !== catFilter) return false;
+    if (catFilter && categoryKey(r.category) !== categoryKey(catFilter)) return false;
     if (viewFilter === 'upcoming30') {
       if (!r.nextPaymentDate || r.nextPaymentDate < today || r.nextPaymentDate > in30Days) return false;
     } else if (viewFilter === 'unused') {
@@ -184,7 +187,7 @@ export default function SubscriptionsPage() {
   };
 
   return (
-    <div>
+    <div className="subscriptions-workspace">
       <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 className="crm-page-title"><Icon name="CreditCard" className="crm-icon-inline" /> Company Subscriptions &amp; Autopay Records</h2>
@@ -215,7 +218,7 @@ export default function SubscriptionsPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select className="input" style={{ width: 'auto' }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+        <select className="input" aria-label="Subscription category" style={{ width: 'auto' }} value={catFilter} onChange={(e) => { setCatFilter(e.target.value); setCategoryOverview(false); }}>
           <option value="">All Categories</option>
           {allCategories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
@@ -228,14 +231,19 @@ export default function SubscriptionsPage() {
           { k: 'unused', label: `Unused / Review (${summary.unusedCount || 0})` },
         ].map((f) => (
           <button key={f.k} className={`btn btn-xs ${viewFilter === f.k ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setViewFilter(f.k)}>
+            onClick={() => { setViewFilter(f.k); setCategoryOverview(false); }}>
             {f.label}
           </button>
         ))}
       </div>
 
+      {!loading && !loadError && <>
+        <div className="flex gap-2" style={{ alignItems: 'center', margin: '12px 0', flexWrap: 'wrap' }}><button type="button" className={`btn btn-sm ${categoryOverview ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setCategoryOverview(true); setCatFilter(''); setViewFilter('all'); setQ(''); }}>Category boxes</button><button type="button" className="btn btn-outline btn-sm" onClick={() => { setCategoryOverview(false); setCatFilter(''); setViewFilter('all'); setQ(''); }}>All subscription records</button>{!categoryOverview && catFilter && <b>{catFilter}</b>}</div>
+        {categoryOverview && <div className="subscription-category-grid" aria-label="Subscription categories">{allCategories.map(category => { const matching = rows.filter(row => categoryKey(row.category) === categoryKey(category)); return <button type="button" key={category} className="subscription-category" aria-label={`Open ${category}`} onClick={() => { setCatFilter(category); setViewFilter('all'); setQ(''); setCategoryOverview(false); }}><Icon name={category === 'Electricity Bill' ? 'Zap' : 'FolderOpen'} size={18} /><strong>{category}</strong><span>{matching.length} {matching.length === 1 ? 'record' : 'records'} · Open category →</span></button>; })}</div>}
+      </>}
+
       {/* Table */}
-      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
+      {(!categoryOverview || !rows.length || loading || loadError || q) && <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {loading ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--text3)' }}>Loading subscriptions…</div>
         ) : loadError ? (
@@ -316,7 +324,7 @@ export default function SubscriptionsPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
 
       {editing && (
         <SubscriptionModal

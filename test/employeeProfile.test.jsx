@@ -46,7 +46,7 @@ describe('employee profile', () => {
   it('lists who works here, and those who left separately', async () => {
     renderScreen(StaffPage, { auth: OWNER, route: '/hr-staff' });
     expect(await screen.findAllByTestId('staff-block')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /\(1\)$/, pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: /Other inactive/, pressed: false }));
     expect(screen.getByText('Old Hand')).toBeTruthy();
     expect(screen.getByText('2026-01-31')).toBeTruthy();
   });

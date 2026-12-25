@@ -43,3 +43,18 @@ it('keeps the entered values visible when saving fails', async () => {
   expect(service.value).toBe('Hosting plan');
   expect(opsApi.subscriptions).toHaveBeenCalledTimes(1);
 });
+
+it('opens only the selected category and defaults new records to that category', async () => {
+  opsApi.subscriptions.mockResolvedValue({ rows: [
+    { id: 'factory', serviceName: 'Factory Power', category: 'Electricity Bill', brandOrProject: 'Factory', amount: 2000 },
+    { id: 'office', serviceName: 'Office Power', category: 'electricity bill', brandOrProject: 'Office', amount: 1000 },
+    { id: 'hosting', serviceName: 'Company Hosting', category: 'Website & App Hosting', amount: 500 },
+  ], summary: {} });
+  renderScreen(SubscriptionsPage);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Electricity Bill' }));
+  expect(screen.getByText('Factory Power')).toBeTruthy(); expect(screen.getByText('Office Power')).toBeTruthy();
+  expect(screen.queryByText('Company Hosting')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add Subscription' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('combobox', { name: /Category/ }).value).toBe('Electricity Bill');
+});

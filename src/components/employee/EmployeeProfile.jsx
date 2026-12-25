@@ -11,6 +11,9 @@ import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
 import { downloadSlipPdf } from '../common/StaffSalarySlipModal';
 import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fill, money, thisMonth } from './text';
+import EmployeeExtras, { EmployeePhotoInput } from './EmployeeExtras';
+import EmployeePassport from './EmployeePassport';
+import './employeeWorkspace.css';
 const PermissionsPage = lazy(() => import('../../pages/PermissionsPage'));
 
 const ATT_TONE = { present: 'badge-green', late: 'badge-amber', 'half-day': 'badge-amber', leave: 'badge-blue', absent: 'badge-red' };
@@ -57,20 +60,22 @@ function Details({ data, section, title, values, extra = [], onSaved }) {
   const fields = SECTION_FIELDS[section].filter((k) => k !== 'officeNotes' || data.can.officeNotes);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
       const changed = Object.fromEntries(fields.filter((k) => (form[k] || '') !== (values[k] || '')).map((k) => [k, form[k]]));
-      if (Object.keys(changed).length) await employeesApi.update(data.person.id, { [section]: changed });
+      if (Object.keys(changed).length) await employeesApi.update(data.person.id, { [section]: changed, ...(data.recordVersion !== undefined ? { recordVersion: data.recordVersion } : {}) });
       showToast(t('saved'), 'success');
       setForm(null);
       await onSaved();
     } catch (x) { showToast(x.response?.data?.error || t('saveFailed'), 'error'); } finally { setBusy(false); }
   };
   const input = (k) => {
-    const common = { id: `emp-${k}`, className: 'input', value: form[k] || '', onChange: (e) => setForm((f) => ({ ...f, [k]: e.target.value })) };
-    if (data.lists[k]) return <select {...common}><option value="">{t('choose')}</option>{data.lists[k].map((o) => <option key={o}>{o}</option>)}</select>;
+    const common = { id: `emp-${k}`, className: 'input', required: section === 'exit' && (k === 'reasonDetail' && !!form.exitReason || k === 'lastDay' && ['Resigned', 'Terminated'].includes(form.exitReason)), minLength: k === 'reasonDetail' ? 5 : undefined, maxLength: k === 'reasonDetail' ? 1000 : undefined, value: form[k] || '', onChange: (e) => setForm((f) => ({ ...f, [k]: e.target.value })) };
+    if (k === 'photoUrl') return <EmployeePhotoInput label="Upload profile photo" value={form[k]} disabled={busy} onBusyChange={setPhotoBusy} onChange={value => setForm(old => ({ ...old, [k]: value }))} />;
+    if (data.lists[k]) return <select {...common} onChange={e => setForm(old => ({ ...old, [k]: e.target.value, ...(k === 'exitReason' && e.target.value === 'Continue Working' ? { resignedOn: '', lastDay: '' } : {}) }))}><option value="">{t('choose')}</option>{data.lists[k].map((o) => <option key={o}>{o}</option>)}</select>;
     if (LONG_FIELDS.includes(k)) return <textarea {...common} rows={3} />;
     return <input {...common} type={DATE_FIELDS.includes(k) ? 'date' : 'text'} autoComplete="off" />;
   };
@@ -80,11 +85,11 @@ function Details({ data, section, title, values, extra = [], onSaved }) {
         <form onSubmit={save} data-testid={`form-${section}`}>
           <div className="emp-form">{fields.map((k) => <div className={`form-group${LONG_FIELDS.includes(k) ? ' emp-wide' : ''}`} key={k}><label htmlFor={`emp-${k}`}>{t(k)}</label>{input(k)}</div>)}</div>
           <div className="flex" style={{ gap: 8 }}>
-            <button className="btn btn-primary btn-sm" disabled={busy}>{t('save')}</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(null)}>{t('cancel')}</button>
+            <button className="btn btn-primary btn-sm" disabled={busy || photoBusy}>{t('save')}</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy || photoBusy} onClick={() => setForm(null)}>{t('cancel')}</button>
           </div>
         </form>
-      ) : <Facts rows={[...extra, ...fields.map((k) => [t(k), values[k]])]} />}
+      ) : <>{section === 'personal' && values.photoUrl && <img className="emp-photo" src={values.photoUrl} alt="Profile photograph" />}<Facts rows={[...extra, ...fields.filter(k => k !== 'photoUrl').map((k) => [t(k), values[k]])]} /></>}
     </Panel>
   );
 }
@@ -299,17 +304,18 @@ export default function EmployeeProfile({ id }) {
   if (!data) return <div>{t('loading')}</div>;
 
   const p = data.person;
-  const tabs = ['personal', 'employment', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit', ['owner', 'admin', 'superadmin'].includes(profile?.role) && 'permissions'].filter(Boolean);
+  const tabs = ['personal', 'employment', 'family', 'career', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit', ['owner', 'admin', 'superadmin'].includes(profile?.role) && 'permissions'].filter(Boolean);
   const time = p.workTiming ? `${p.workTiming.startTime} · ${t('a_late')} > ${p.workTiming.lateTime}` : '';
   return (
-    <div className="crm-stack" data-testid="employee-profile">
+    <div className="crm-stack employee-workspace" data-testid="employee-profile">
       <div className="card emp-top">
-        {p.avatar ? <img src={p.avatar} alt="" className="emp-photo" /> : <span className="emp-photo" aria-hidden="true">{(p.name || '?').charAt(0).toUpperCase()}</span>}
+        {data.personal?.photoUrl || p.avatar ? <img src={data.personal?.photoUrl || p.avatar} alt="" className="emp-photo" /> : <span className="emp-photo" aria-hidden="true">{(p.name || '?').charAt(0).toUpperCase()}</span>}
         <div style={{ flex: 1, minWidth: 200 }}>
           <h1 className="crm-page-title">{p.name}</h1>
           <div style={{ color: 'var(--text2)', marginTop: 4 }}>{[p.designation || said(p.role), p.department, p.employeeId].filter(Boolean).join(' · ')}</div>
         </div>
-        <span className={`badge ${p.active ? 'badge-green' : 'badge-gray'}`}>{t(p.active ? 'active' : 'left')}</span>
+        <div><span className={`badge ${p.staffCategory === 'terminated' ? 'badge-red' : p.staffCategory === 'resigned' ? 'badge-amber' : p.active ? 'badge-green' : 'badge-gray'}`}>{({ working: 'Continue Working', resigned: 'Resigned', terminated: 'Terminated', inactive: 'Other inactive' })[p.staffCategory] || t(p.active ? 'active' : 'left')}</span><div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 5 }}>Login {p.active ? 'enabled' : 'disabled'}</div></div>
+        <EmployeePassport data={data} />
       </div>
       <div className="flex" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
         {tabs.map((k) => <button key={k} role="tab" aria-selected={k === tab} data-testid={`tab-${k}`} className={`btn btn-sm ${k === tab ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab(k)}>{k === 'permissions' ? 'Permissions & Access' : t(`s_${k}`)}</button>)}
@@ -317,6 +323,7 @@ export default function EmployeeProfile({ id }) {
       {tab === 'personal' ? <Details data={data} section="personal" title={t('s_personal')} values={data.personal} extra={[[t('loginEmail'), p.email]]} onSaved={load} /> : null}
       {tab === 'employment' ? <Details data={data} section="employment" title={t('s_employment')} values={data.employment} onSaved={load}
         extra={[[t('employeeId'), p.employeeId], [t('department'), p.department], [t('designation'), p.designation || said(p.role)], [t('reportsTo'), p.reportsTo], [t('workTiming'), time]]} /> : null}
+      {['family', 'career'].includes(tab) ? <EmployeeExtras key={tab} data={data} section={tab} onSaved={load} /> : null}
       {tab === 'attendance' ? <Attendance id={p.id} /> : null}
       {tab === 'leaves' ? <Leaves leaves={data.leaves} /> : null}
       {tab === 'pay' ? <Pay data={data} onSaved={load} /> : null}
@@ -324,8 +331,8 @@ export default function EmployeeProfile({ id }) {
       {tab === 'sop' ? <Sops data={data} /> : null}
       {tab === 'tasks' ? <Tasks id={p.id} /> : null}
       {tab === 'permissions' && ['owner', 'admin', 'superadmin'].includes(profile?.role) ? <Suspense fallback={<div className="card">Loading…</div>}><PermissionsPage employeeId={p.id} /></Suspense> : null}
-      {tab === 'exit' ? <Details data={data} section="exit" title={t('s_exit')} values={data.exit} onSaved={load}
-        extra={[[t('joiningDate'), data.employment.joiningDate], [t('status'), p.active ? t('stillHere') : t('left')]]} /> : null}
+      {tab === 'exit' ? <><p style={{ fontSize: 13 }}>Record the staff category, last working date and the reason below. Login access is managed separately in Staff Access & Setup.</p><Details data={data} section="exit" title={t('s_exit')} values={data.exit} onSaved={load}
+        extra={[[t('joiningDate'), data.employment.joiningDate], ['Staff category', p.staffCategory || (p.active ? 'working' : 'inactive')]]} /><Panel title="Staff category & exit history">{!data.exitHistory?.length ? <p>No category changes recorded yet. Existing exit details are preserved above.</p> : <ol className="employee-exit-history">{[...data.exitHistory].reverse().map((event, index) => <li key={index}><b>{event.current.exitReason || 'Exit details updated'}</b><p>{event.current.reasonDetail || '—'}</p><p>Last working day: {event.current.lastDay || '—'} · {event.byName || 'HR'} · {day(event.at)}</p><details><summary>Previous details</summary><p>{event.previous.exitReason || 'No exit category'} · {event.previous.reasonDetail || 'No reason recorded'} · {event.previous.lastDay || '—'}</p></details></li>)}</ol>}</Panel></> : null}
       {data.self && !data.can.edit ? <p style={{ fontSize: 13, color: 'var(--text2)' }}>{t('askHr')}</p> : null}
     </div>
   );

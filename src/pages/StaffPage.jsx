@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { ModuleTabs } from './ConsolidatedPages';
 import ResourcePage from '../components/common/ResourcePage';
 import { RESOURCES } from '../config/resources';
+import '../components/employee/employeeWorkspace.css';
 const PermissionsPage = lazy(() => import('./PermissionsPage'));
 
 function StaffList({ onOpen }) {
@@ -18,7 +19,7 @@ function StaffList({ onOpen }) {
   const [failed, setFailed] = useState('');
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
-  const [active, setActive] = useState(true);
+  const [category, setCategory] = useState('working');
   const load = useCallback(() => {
     setFailed('');
     employeesApi.list().then(setStaff).catch((e) => setFailed(e.response?.data?.error || 'x'));
@@ -26,11 +27,13 @@ function StaffList({ onOpen }) {
   useEffect(() => { load(); }, [load]);
   const depts = [...new Set((staff || []).map((s) => s.department).filter(Boolean))].sort();
   const find = q.trim().toLowerCase();
-  const count = (on) => (staff || []).filter((s) => s.active === on).length;
-  const shown = (staff || []).filter((s) => s.active === active && (!dept || s.department === dept)
+  const kind = s => s.staffCategory || (s.active === false ? 'inactive' : 'working');
+  const count = key => (staff || []).filter(s => kind(s) === key).length;
+  const categories = [['working', 'Continue Working Staff'], ['resigned', 'Resigned Staff'], ['terminated', 'Terminated Staff'], ...(count('inactive') ? [['inactive', 'Other inactive / Needs classification']] : [])];
+  const shown = (staff || []).filter((s) => kind(s) === category && (!dept || s.department === dept)
     && (!find || [s.name, s.email, s.phone, s.employeeId, s.department, s.customRole, s.role].some((v) => String(v || '').toLowerCase().includes(find))));
   return (
-    <div className="crm-stack">
+    <div className="crm-stack staff-workspace">
       <div>
         <h1 className="crm-page-title">{t('staff')}</h1>
         <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('staffIntro')}</p>
@@ -40,8 +43,8 @@ function StaffList({ onOpen }) {
         <select className="input" style={{ width: 200 }} aria-label={t('department')} value={dept} onChange={(e) => setDept(e.target.value)}>
           <option value="">{t('allDepts')}</option>{depts.map((d) => <option key={d}>{d}</option>)}
         </select>
-        {[true, false].map((on) => <button key={String(on)} className={`btn btn-sm ${on === active ? 'btn-primary' : 'btn-outline'}`} aria-pressed={on === active} onClick={() => setActive(on)}>{t(on ? 'active' : 'left')} ({count(on)})</button>)}
       </div>
+      <div className="staff-category-grid" aria-label="Staff categories">{categories.map(([key, label]) => <button key={key} className={`staff-category ${category === key ? 'selected' : ''}`} aria-pressed={category === key} onClick={() => setCategory(key)}><span>{label}</span><strong>{count(key)}</strong></button>)}</div>
       {failed ? <div className="card" role="alert"><p style={{ marginBottom: 12 }}>{failed === 'x' ? t('failed') : failed}</p><button className="btn btn-outline btn-sm" onClick={load}>{t('retry')}</button></div>
         : !staff ? <div>{t('loading')}</div>
           : !shown.length ? <div className="card">{t('noStaff')}</div> : (
@@ -58,7 +61,7 @@ function StaffList({ onOpen }) {
                   <span className="machine-facts">
                     <span><span>{t('department')}</span><b>{s.department || '—'}</b></span>
                     <span><span>{t('employeeId')}</span><b>{s.employeeId || '—'}</b></span>
-                    <span><span>{t(s.active ? 'joiningDate' : 'lastDay')}</span><b>{(s.active ? s.joiningDate : s.lastDay) || '—'}</b></span>
+                    <span><span>{t(kind(s) === 'working' ? 'joiningDate' : 'lastDay')}</span><b>{(kind(s) === 'working' ? s.joiningDate : s.lastDay) || '—'}</b></span>
                     <span><span>{t('s_documents')}</span><b>{s.documents}</b></span>
                   </span>
                 </button>

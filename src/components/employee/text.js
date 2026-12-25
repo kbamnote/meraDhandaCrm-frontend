@@ -1,6 +1,11 @@
 /** Every word of the employee profile, in the six languages.
  *  The website and the app carry the same list. */
 export const EMPLOYEE_TEXT = {
+  marriageAnniversary: { en: 'Marriage anniversary', hi: 'विवाह की वर्षगांठ', hinglish: 'Marriage anniversary', gu: 'લગ્નની વર્ષગાંઠ', mr: 'लग्नाचा वाढदिवस', mwr: 'ब्याव री सालगिरह' },
+  photoUrl: { en: 'Profile photo', hi: 'प्रोफ़ाइल फोटो', hinglish: 'Profile photo', gu: 'પ્રોફાઇલ ફોટો', mr: 'प्रोफाइल फोटो', mwr: 'प्रोफाइल फोटो' },
+  reasonDetail: { en: 'Reason / Explanation', hi: 'कारण / स्पष्टीकरण', hinglish: 'Reason / Explanation', gu: 'કારણ / સ્પષ્ટતા', mr: 'कारण / स्पष्टीकरण', mwr: 'कारण / जानकारी' },
+  s_family: { en: 'Family', hi: 'परिवार', hinglish: 'Family', gu: 'પરિવાર', mr: 'कुटुंब', mwr: 'परिवार' },
+  s_career: { en: 'Previous jobs', hi: 'पिछली नौकरियाँ', hinglish: 'Previous jobs', gu: 'અગાઉની નોકરીઓ', mr: 'मागील नोकऱ्या', mwr: 'पाछली नौकरियां' },
   staff: { en: "Staff", hi: "स्टाफ़", hinglish: "Staff", gu: "સ્ટાફ", mr: "स्टाफ", mwr: "स्टाफ" },
   staffIntro: { en: "Open a person to see everything about them in one place.", hi: "किसी व्यक्ति को खोलें, उनकी सारी जानकारी एक जगह मिलेगी।", hinglish: "Kisi ko kholein, unki saari jaankari ek jagah milegi.", gu: "કોઈને ખોલો, તેમની બધી માહિતી એક જગ્યાએ મળશે.", mr: "कोणालाही उघडा, त्यांची सर्व माहिती एका जागी मिळेल.", mwr: "किणनै भी खोलो, उणरी सगळी जाणकारी एक जगै मिलसी।" },
   search: { en: "Search by name, department or designation…", hi: "नाम, विभाग या पद से खोजें…", hinglish: "Naam, department ya designation se khojein…", gu: "નામ, વિભાગ કે હોદ્દાથી શોધો…", mr: "नाव, विभाग किंवा पदाने शोधा…", mwr: "नाम, विभाग या पद सूं खोजो…" },
@@ -58,7 +63,7 @@ export const EMPLOYEE_TEXT = {
   esic: { en: "ESIC number", hi: "ESIC नंबर", hinglish: "ESIC number", gu: "ESIC નંબર", mr: "ESIC क्रमांक", mwr: "ESIC नंबर" },
   resignedOn: { en: "Resigned on", hi: "इस्तीफ़े की तारीख", hinglish: "Resign kab kiya", gu: "રાજીનામાની તારીખ", mr: "राजीनाम्याची तारीख", mwr: "इस्तीफै री तारीख" },
   lastDay: { en: "Last working day", hi: "आख़िरी कार्य दिवस", hinglish: "Last working day", gu: "છેલ્લો કામનો દિવસ", mr: "शेवटचा कामाचा दिवस", mwr: "छेल्लो काम रो दिन" },
-  exitReason: { en: "Reason for leaving", hi: "छोड़ने का कारण", hinglish: "Chhodne ka reason", gu: "છોડવાનું કારણ", mr: "सोडण्याचे कारण", mwr: "छोड़ण रो कारण" },
+  exitReason: { en: "Staff category / Exit type", hi: "छोड़ने का कारण", hinglish: "Chhodne ka reason", gu: "છોડવાનું કારણ", mr: "सोडण्याचे कारण", mwr: "छोड़ण रो कारण" },
   settlement: { en: "Final settlement", hi: "फ़ाइनल हिसाब", hinglish: "Final settlement", gu: "અંતિમ હિસાબ", mr: "अंतिम हिशोब", mwr: "फाइनल हिसाब" },
   officeNotes: { en: "Office notes (the employee does not see these)", hi: "ऑफ़िस नोट (कर्मचारी को नहीं दिखते)", hinglish: "Office notes (employee ko nahi dikhte)", gu: "ઑફિસ નોંધ (કર્મચારીને દેખાતી નથી)", mr: "ऑफिस नोंद (कर्मचाऱ्याला दिसत नाही)", mwr: "ऑफिस नोट (कर्मचारी नै कोनी दीखै)" },
   stillHere: { en: "Still working here", hi: "अभी यहीं काम करते हैं", hinglish: "Abhi yahin kaam karte hain", gu: "હજી અહીં કામ કરે છે", mr: "अजून इथेच काम करतात", mwr: "अबार अठै ही काम करै" },
@@ -120,13 +125,13 @@ export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 
 /** Which details each section holds, in the order they are read. */
 export const SECTION_FIELDS = {
-  personal: ['dob', 'gender', 'bloodGroup', 'maritalStatus', 'guardianName', 'phone', 'email', 'address', 'emergencyName', 'emergencyPhone'],
+  personal: ['photoUrl', 'dob', 'gender', 'bloodGroup', 'maritalStatus', 'marriageAnniversary', 'guardianName', 'phone', 'email', 'address', 'emergencyName', 'emergencyPhone'],
   employment: ['joiningDate', 'confirmationDate', 'employmentType', 'workLocation', 'qualification', 'experience'],
   pay: ['bankName', 'accountNo', 'ifsc', 'upi', 'pan', 'uan', 'esic'],
-  exit: ['resignedOn', 'lastDay', 'exitReason', 'settlement', 'officeNotes'],
+  exit: ['exitReason', 'reasonDetail', 'resignedOn', 'lastDay', 'settlement', 'officeNotes'],
 };
-export const DATE_FIELDS = ['dob', 'joiningDate', 'confirmationDate', 'resignedOn', 'lastDay'];
-export const LONG_FIELDS = ['address', 'officeNotes'];
+export const DATE_FIELDS = ['dob', 'marriageAnniversary', 'joiningDate', 'confirmationDate', 'resignedOn', 'lastDay'];
+export const LONG_FIELDS = ['address', 'officeNotes', 'reasonDetail'];
 /** The shop's own month: before 5:30 in the morning UTC is still yesterday. */
 export const thisMonth = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
 export const money = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
