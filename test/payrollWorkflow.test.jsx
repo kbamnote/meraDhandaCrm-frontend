@@ -28,7 +28,7 @@ it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', 
   await screen.findByText('Sample Employee');
   expect(screen.getByText(/2026-11-15 → 2026-12-14/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Payroll settings' }));
-  expect(screen.queryByRole('checkbox', { name: /Deduct late minutes/ })).toBeNull();
+  expect(screen.getByRole('checkbox', { name: /Deduct late minutes/ }).checked).toBe(false);
   const toggle = screen.getByRole('checkbox', { name: 'Enable Provident Fund (EPF)' });
   expect(toggle.checked).toBe(false);
   expect(screen.getByLabelText('Provident Fund (EPF) value').disabled).toBe(true);
@@ -41,13 +41,31 @@ it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', 
   await waitFor(() => expect(api.workflowGenerate).toHaveBeenCalledTimes(1));
 });
 
+it('saves an explicit opt-in for late-minute deductions and can turn it off again', async () => {
+  renderScreen(PayrollWorkspace);
+  await screen.findByText('Sample Employee');
+  fireEvent.click(screen.getByRole('button', { name: 'Payroll settings' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Deduct late minutes/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save payroll settings' }));
+  await waitFor(() => expect(api.saveWorkflowSettings).toHaveBeenCalledWith(expect.objectContaining({ deductLateMinutes: true })));
+  api.workflowSettings.mockResolvedValue({ settings: { ...SETTINGS, deductLateMinutes: true }, canWrite: true, canApprove: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(api.workflowSettings).toHaveBeenCalledTimes(3));
+  fireEvent.click(screen.getByRole('button', { name: 'Payroll settings' }));
+  const toggle = screen.getByRole('checkbox', { name: /Deduct late minutes/ });
+  expect(toggle.checked).toBe(true);
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: 'Save payroll settings' }));
+  await waitFor(() => expect(api.saveWorkflowSettings).toHaveBeenLastCalledWith(expect.objectContaining({ deductLateMinutes: false })));
+});
+
 it('submits corrections with reason and version and resets for fresh review', async () => {
   api.workflowCorrect.mockImplementation(async (_id, body) => ({ ...SLIP, ...body, version: 2, status: 'draft' }));
   renderScreen(PayrollWorkspace); await screen.findByText('Sample Employee');
   fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.click(dialog.getByRole('button', { name: 'Edit salary' }));
-  expect(dialog.queryByLabelText('Late minutes')).toBeNull();
+  expect(dialog.getByLabelText('Late minutes').value).toBe('30');
   const reason = dialog.getByLabelText('Reason for correction (required)');
   expect(reason.required).toBe(true);
   fireEvent.change(reason, { target: { value: 'Verified additional work day' } });
