@@ -22,7 +22,8 @@ describe('departments in Analytics', () => {
   beforeEach(() => { vi.restoreAllMocks(); });
 
   it('gives each person only the departments they may open', () => {
-    expect(analyticsDepartments(person('owner'))).toEqual(['overview', 'design', 'production', 'sales', 'accounts', 'hr', 'teams', 'system']);
+    expect(analyticsDepartments(person('owner'))).toEqual(['overview', 'design', 'production', 'sales', 'accounts', 'hr', 'teams', 'system', 'activity']);
+    expect(analyticsDepartments(person('hr'))).not.toContain('activity');
     expect(analyticsDepartments(person('hr'))).not.toContain('system');
     expect(analyticsDepartments(person('manager'))).not.toContain('system');
     expect(analyticsDepartments(person('hr'))).toEqual(['hr']);

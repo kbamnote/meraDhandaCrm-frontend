@@ -1,6 +1,7 @@
 /** The words of the department dashboards, in the six languages.
  *  The website and the app carry the same list. */
 export const ANALYTICS_TEXT = {
+  d_activity: { en: 'Staff activity', hi: 'कर्मचारी गतिविधि', hinglish: 'Staff activity', mr: 'कर्मचारी क्रियाकलाप', gu: 'કર્મચારી પ્રવૃત્તિ', mwr: 'कर्मचारी गतिविधि' },
   d_system: { en: 'System overview', hi: 'सिस्टम ओवरव्यू', hinglish: 'System overview', mr: 'सिस्टम आढावा', gu: 'સિસ્ટમ અવલોકન', mwr: 'सिस्टम ओवरव्यू' },
   title: { en: "Analytics", hi: "एनालिटिक्स", hinglish: "Analytics", gu: "એનાલિટિક્સ", mr: "अ‍ॅनालिटिक्स", mwr: "एनालिटिक्स" },
   intro: { en: "Every department in one place. Pick one to see its figures.", hi: "सभी विभाग एक जगह। आँकड़े देखने के लिए एक चुनें।", hinglish: "Sabhi departments ek jagah. Figures dekhne ke liye ek chunein.", gu: "બધા વિભાગ એક જગ્યાએ. આંકડા જોવા એક પસંદ કરો.", mr: "सर्व विभाग एका जागी. आकडे पाहण्यासाठी एक निवडा.", mwr: "सगळा विभाग एक जगै। आंकड़ा देखण सारू एक चुणो।" },

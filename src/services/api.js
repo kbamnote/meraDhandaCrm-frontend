@@ -535,7 +535,11 @@ export const companyEmailApi = {
   status: () => api.get('/company-email/status').then((r) => r.data),
   connect: (details) => api.put('/company-email/personal', details, { timeout: 65000 }).then((r) => r.data),
   disconnect: () => api.delete('/company-email/personal').then((r) => r.data),
-  messages: (folder, offset, accountId) => api.get('/company-email/messages', { params: { folder, offset, accountId } }).then((r) => r.data),
+  messages: (folder, offset, accountId, filters = {}) => api.get('/company-email/messages', { params: { folder, offset, accountId, ...filters } }).then((r) => r.data),
+  labels: accountId => api.get('/company-email/labels', { params: { accountId } }).then(r => r.data),
+  saveLabel: (accountId, body) => (body.id ? api.put(`/company-email/labels/${encodeURIComponent(body.id)}`, { ...body, accountId }) : api.post('/company-email/labels', { ...body, accountId })).then(r => r.data),
+  deleteLabel: (accountId, id) => api.delete(`/company-email/labels/${encodeURIComponent(id)}`, { params: { accountId } }).then(r => r.data),
+  messageMetadata: body => api.patch('/company-email/message-metadata', body).then(r => r.data),
   message: (uid, folder, uidValidity, accountId) => api.get(`/company-email/messages/${uid}`, { params: { folder, uidValidity, accountId } }).then((r) => r.data),
   reply: (uid, body) => api.post(`/company-email/messages/${uid}/reply`, body, { timeout: 65000 }).then((r) => r.data),
   send: (body) => api.post('/company-email/messages', body, { timeout: 65000 }).then((r) => r.data),
@@ -915,6 +919,7 @@ export const chatApi = {
 // ── Module 14 — Super Admin ─────────────────────────────────────────────────
 // Audit trail (read-only viewer).
 export const auditApi = {
+  staff: () => api.get('/audit/staff').then(r => r.data),
   list: (params) => api.get('/audit', { params }).then(r => r.data),
 };
 

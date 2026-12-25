@@ -243,6 +243,7 @@ export function analyticsDepartments(profile, modules = null) {
     on('hr') && (admin || (perms['hr.read'] !== false && (role === 'hr' || perms['hr.read'] === true))) && 'hr',
     company && 'teams',
     admin && 'system',
+    admin && 'activity',
   ].filter(Boolean);
 }
 

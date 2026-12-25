@@ -13,13 +13,13 @@ const LABELS = {
 };
 
 function Topbar({ onMenu, title }) {
-  const { profile } = useAuth();
+  const { profile, tenant } = useAuth();
   const t = useT(LABELS);
   return (
     <header className="topbar">
       <div className="flex items-center gap-3 topbar-title">
         <button className="menu-toggle" onClick={onMenu} aria-label="Open menu"><Icon name="Menu" size={21} /></button>
-        <h1>{title || 'MeraDhanda CRM'}</h1>
+        <h1>{title || tenant?.name || 'MeraDhanda CRM'}</h1>
       </div>
       <div className="flex items-center gap-3 topbar-actions">
         {profile && !isSectionHidden('/company-email', profile) && (

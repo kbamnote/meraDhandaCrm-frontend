@@ -6,6 +6,8 @@
  */
 import { IconLabel } from '../components/common/Icon';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { auditApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 
@@ -70,19 +72,38 @@ const S = {
 
 export default function AuditLogPage() {
   const t = useT(S);
+  const { profile } = useAuth();
+  const allowed = ['owner', 'admin', 'superadmin'].includes(profile?.role);
+  const [params, setParams] = useSearchParams();
+  const actorId = params.get('actorId') || '';
+  const [staff, setStaff] = useState(null);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   const [action, setAction] = useState('');
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => {
+  const load = () => setRevision(value => value + 1);
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    auditApi.staff().then(data => { if (active) setStaff(data.staff || []); }).catch(() => { if (active) setError('Could not load staff. Please retry.'); });
+    return () => { active = false; };
+  }, [allowed, revision]);
+  useEffect(() => {
+    if (!allowed || !actorId) { setRows(null); return; }
+    let active = true;
     setBusy(true);
-    auditApi.list({ limit: 200, action: action || undefined })
-      .then((r) => setRows(Array.isArray(r) ? r : r?.rows || []))
-      .catch(() => setRows([]))
-      .finally(() => setBusy(false));
-  };
-
-  useEffect(() => { load(); }, [action]); // eslint-disable-line
+    setRows(null); setError('');
+    auditApi.list({ limit: 200, action: action || undefined, actorId })
+      .then(r => { if (active) setRows(Array.isArray(r) ? r : r?.rows || []); })
+      .catch(() => { if (active) setError('Could not load this employee’s activity. Please retry.'); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [allowed, action, actorId, revision]);
+  const selectActor = id => setParams(previous => { const next = new URLSearchParams(previous); if (id) next.set('actorId', id); else next.delete('actorId'); return next; });
+  if (!allowed) return <div className="card">Only authorized administrators can view staff activity.</div>;
 
   return (
     <div>
@@ -96,12 +117,27 @@ export default function AuditLogPage() {
           <button className="btn btn-ghost btn-sm" onClick={load} disabled={busy}>{busy ? '…' : t('refresh')}</button>
         </div>
       </div>
-
-      {!rows ? (
+      {error && <div className="card" role="alert">{error} <button className="btn" onClick={load}>Retry</button></div>}
+      {!actorId ? <>
+        <p style={{ color: 'var(--text2)' }}>Choose a staff member to see only their recorded activity.</p>
+        <input className="input" aria-label="Search staff activity" placeholder="Search staff or designation…" value={search} onChange={event => setSearch(event.target.value)} style={{ margin: '12px 0 18px', maxWidth: 420 }} />
+        {!staff && !error && <p role="status">Loading staff…</p>}
+        <div className="audit-staff-grid">
+          {(staff || []).filter(person => `${person.name} ${person.customRole || ''} ${person.employeeId || ''}`.toLowerCase().includes(search.trim().toLowerCase())).map(person => <button className="card audit-staff-card" key={person.id} onClick={() => selectActor(person.id)}>
+            <b style={{ fontSize: 16 }}>{person.name || person.employeeId || person.id}</b>
+            <span>{person.customRole || person.role}</span>
+            <span style={{ fontSize: 12, color: 'var(--text2)' }}>{person.employeeId || person.id}{person.active === false ? ' · Inactive' : ''}</span>
+            <span style={{ color: 'var(--blue)' }}>View activity →</span>
+          </button>)}
+          <button className="card audit-staff-card" onClick={() => selectActor('system')}><b>System activity</b><span>Automated events without a staff actor</span></button>
+        </div>
+      </> : <>
+      <div className="flex items-center gap-2" style={{ marginBottom: 16 }}><button className="btn btn-outline btn-sm" onClick={() => selectActor('')}>← All staff</button><b>{actorId === 'system' ? 'System activity' : staff?.find(person => person.id === actorId)?.name || 'Staff activity'}</b><span style={{ color: 'var(--text2)', fontSize: 12 }}>Latest 200 matching recorded events</span></div>
+      {!rows && !error ? (
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>…</div>
-      ) : !rows.length ? (
+      ) : rows && !rows.length ? (
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>
-      ) : (
+      ) : rows ? (
         <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
           <table className="crm-table" style={{ width: '100%' }}>
             <thead>
@@ -130,7 +166,8 @@ export default function AuditLogPage() {
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
+      </>}
     </div>
   );
 }

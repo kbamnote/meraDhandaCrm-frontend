@@ -14,6 +14,7 @@ import { EMPLOYEE_TEXT } from '../components/employee/text';
 const S = {
   employeeId: { en: 'Employee ID', hi: 'कर्मचारी ID', hinglish: 'Employee ID', gu: 'કર્મચારી ID', mr: 'कर्मचारी ID', mwr: 'कर्मचारी ID' },
   changePhoto: { en: 'Change photo', hi: 'फोटो बदलें', hinglish: 'Photo badlein', gu: 'ફોટો બદલો', mr: 'फोटो बदला', mwr: 'फोटो बदलो' },
+  uploadPhoto: { en: 'Upload profile photo', hi: 'प्रोफाइल फोटो अपलोड करें', hinglish: 'Profile photo upload karein', gu: 'પ્રોફાઇલ ફોટો અપલોડ કરો', mr: 'प्रोफाइल फोटो अपलोड करा', mwr: 'प्रोफाइल फोटो अपलोड करो' },
   removePhoto: { en: 'Remove', hi: 'हटाएं', hinglish: 'Remove', gu: 'કાઢો', mr: 'काढा', mwr: 'हटाओ' },
   uploading: { en: 'Uploading…', hi: 'अपलोड हो रहा है…', hinglish: 'Uploading…', gu: 'અપલોડ થઈ રહ્યું છે…', mr: 'अपलोड होत आहे…', mwr: 'अपलोड हो रयो है…' },
   photoSaved: { en: 'Photo updated', hi: 'फोटो अपडेट हुई', hinglish: 'Photo update ho gayi', gu: 'ફોટો અપડેટ થયો', mr: 'फोटो अपडेट झाला', mwr: 'फोटो अपडेट हुई' },
@@ -61,6 +62,10 @@ export default function ProfilePage() {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';           // let the same file be picked again after a failure
     if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+      showToast('Choose a JPG, PNG or WebP photo up to 8 MB.', 'error');
+      return;
+    }
     setBusy(true);
     try {
       const up = await uploadApi.upload(file, 'selfie');
@@ -100,7 +105,7 @@ export default function ProfilePage() {
                 {(p.name || p.email || '?').trim().slice(0, 1).toUpperCase()}
               </span>}
           </button>
-          <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label={t('uploadPhoto')} style={{ display: 'none' }}
             data-testid="avatar-input" onChange={pickPhoto} />
           <div>
             <h2 className="crm-page-title"><IconLabel label={t('myProfile')} /></h2>
@@ -108,7 +113,7 @@ export default function ProfilePage() {
             <div style={{ fontSize: 12, marginTop: 4, display: 'flex', gap: 10 }}>
               <button className="btn btn-xs btn-ghost" disabled={busy}
                 onClick={() => fileRef.current && fileRef.current.click()}>
-                {busy ? t('uploading') : t('changePhoto')}
+                {busy ? t('uploading') : p.avatar ? t('changePhoto') : t('uploadPhoto')}
               </button>
               {p.avatar && (
                 <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}

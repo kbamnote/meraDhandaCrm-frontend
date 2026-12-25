@@ -425,11 +425,13 @@ function Sidebar({ open, onClose }) {
     <>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-logo" style={{ display: 'block' }}>
-          <div style={{ background: '#fff', borderRadius: 8, padding: '6px 10px', display: 'inline-block', marginBottom: 8 }}>
-            <img src={tenant?.settings?.branding?.logo || '/logo.png'} alt="Logo" style={{ height: 24, display: 'block', maxWidth: 120, objectFit: 'contain' }} />
-          </div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--sidebar-text-active)' }}>
-            {tenant?.name || 'MeraDhanda CRM'}
+          <div className="company-identity">
+            <img className="company-identity-logo" src={tenant?.settings?.branding?.logo || '/logo.png'} alt={`${tenant?.name || 'Company'} logo`} />
+            <div className="company-identity-copy">
+              <strong title={tenant?.name}>{tenant?.name || 'MeraDhanda CRM'}</strong>
+              <span title={profile?.employeeId || profile?.id}>User ID: {profile?.employeeId || profile?.id || '—'}</span>
+              <span title={profile?.customRole || role}>{profile?.customRole || String(role || '').replace(/_/g, ' ') || '—'}</span>
+            </div>
           </div>
           {onTrial && (
             <a href="/billing" style={{ display: 'block', marginTop: 6, fontSize: 11, fontWeight: 500,

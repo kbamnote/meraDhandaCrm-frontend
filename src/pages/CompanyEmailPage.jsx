@@ -186,11 +186,28 @@ export default function CompanyEmailPage() {
   const [showSetup, setShowSetup] = useState(false);
   const [composing, setComposing] = useState(false);
   const [statusRetry, setStatusRetry] = useState(0);
+  const [labels, setLabels] = useState([]);
+  const [labelsError, setLabelsError] = useState('');
+  const [labelEditor, setLabelEditor] = useState(null);
+  const [labelBusy, setLabelBusy] = useState(false);
+  const [metadataBusy, setMetadataBusy] = useState(false);
+  const [filterLabel, setFilterLabel] = useState('');
+  const [starredOnly, setStarredOnly] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [search, setSearch] = useState('');
   const accounts = status?.accounts || (status?.connected ? [{ address: status.address, canSend: status.canSend }] : []);
   const personal = accounts.find((account) => account.kind === 'personal');
   const account = accounts.find((item) => item.id === mailer) || accounts[0];
   const accountId = account?.id;
   const connected = !!account;
+
+  useEffect(() => {
+    setLabels([]); setLabelsError(''); setLabelEditor(null); setFilterLabel(''); setStarredOnly(false); setSearch(''); setSearchText(''); setOffset(0);
+    if (!connected) return;
+    let active = true;
+    companyEmailApi.labels(accountId).then(data => { if (active) setLabels(data.labels || []); }).catch(error => { if (active) setLabelsError(describeError(error, 'Could not load labels')); });
+    return () => { active = false; };
+  }, [connected, accountId]);
 
   useEffect(() => {
     let active = true;
@@ -215,13 +232,13 @@ export default function CompanyEmailPage() {
     setMessageError('');
     if (!connected) return;
     let active = true;
-    companyEmailApi.messages(folder, offset, accountId).then((data) => {
+    companyEmailApi.messages(folder, offset, accountId, { q: search, labelId: filterLabel, starred: starredOnly || undefined }).then((data) => {
       if (active) setPage(data);
     }).catch((error) => {
       if (active) setListError(describeError(error, 'Could not load messages'));
     });
     return () => { active = false; };
-  }, [connected, folder, offset, refresh, accountId]);
+  }, [connected, folder, offset, refresh, accountId, search, filterLabel, starredOnly]);
 
   useEffect(() => {
     if (!selected) return;
@@ -260,6 +277,44 @@ export default function CompanyEmailPage() {
     loadPage('inbox', 0);
   }
 
+  async function saveLabel(event) {
+    event.preventDefault();
+    if (labelBusy) return;
+    setLabelBusy(true); setLabelsError('');
+    try {
+      const saved = await companyEmailApi.saveLabel(accountId, labelEditor);
+      setLabels(previous => [...previous.filter(label => label.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
+      setLabelEditor(null);
+    } catch (error) { setLabelsError(describeError(error, 'Could not save label')); }
+    finally { setLabelBusy(false); }
+  }
+  async function removeLabel(label) {
+    if (!window.confirm(`Delete label “${label.name}”? The emails will remain in your mailbox.`)) return;
+    setLabelBusy(true); setLabelsError('');
+    try {
+      await companyEmailApi.deleteLabel(accountId, label.id);
+      setLabels(previous => previous.filter(item => item.id !== label.id));
+      setPage(previous => previous && ({ ...previous, messages: previous.messages.map(item => ({ ...item, labelIds: (item.labelIds || []).filter(id => id !== label.id) })) }));
+      if (filterLabel === label.id) { setFilterLabel(''); loadPage(folder, 0); }
+    } catch (error) { setLabelsError(describeError(error, 'Could not delete label')); }
+    finally { setLabelBusy(false); }
+  }
+  async function updateMetadata(item, patch) {
+    if (metadataBusy || !page) return;
+    setMetadataBusy(true);
+    try {
+      await companyEmailApi.messageMetadata({ accountId, folder, uid: item.uid, uidValidity: page.uidValidity, ...patch });
+      const updated = { ...item, ...patch };
+      const removed = (starredOnly && !updated.starred) || (filterLabel && !(updated.labelIds || []).includes(filterLabel));
+      setPage(previous => previous && ({ ...previous, messages: previous.messages.map(row => row.uid === item.uid ? updated : row).filter(row => !removed || row.uid !== item.uid) }));
+      if (removed && selected?.uid === item.uid) { setSelected(null); setMessage(null); }
+    } catch (error) { showToast(describeError(error, 'Could not update message'), 'error'); }
+    finally { setMetadataBusy(false); }
+  }
+  const selectedItem = page?.messages?.find(item => item.uid === selected?.uid);
+  const folderTitle = folder === 'sent' ? 'Sent' : 'Inbox';
+  const viewTitle = filterLabel ? `${labels.find(label => label.id === filterLabel)?.name || 'Label'} · ${folderTitle}` : starredOnly ? `Starred · ${folderTitle}` : folderTitle;
+
   return (
     <div className="company-email">
       <header className="company-email-header">
@@ -268,9 +323,6 @@ export default function CompanyEmailPage() {
           <p className="company-email-muted">{account?.address || 'Your work conversations, in one place.'}</p>
         </div>
         {connected && <div className="company-email-header-actions">
-          {account.canSend && !composing && <button type="button" className="btn btn-primary btn-sm" onClick={() => setComposing(true)}>
-            <Icon name="Pencil" /> New email
-          </button>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
             <Icon name="RefreshCw" /> Refresh
           </button>
@@ -288,7 +340,7 @@ export default function CompanyEmailPage() {
       )}
       {accounts.length > 1 && (
         <label className="company-email-account">Mailbox
-          <select className="input" value={accountId} onChange={(event) => {
+          <select className="input" value={accountId} disabled={labelBusy || metadataBusy} onChange={(event) => {
             setMailer(event.target.value);
             loadPage('inbox', 0);
           }}>
@@ -308,30 +360,57 @@ export default function CompanyEmailPage() {
         <NewEmail account={account} onClose={() => setComposing(false)}
           onSent={() => { setComposing(false); if (folder === 'sent') loadPage('sent', 0); }} />
       )}
+      {labelsError && !labelEditor && <p className="company-email-error" role="alert">{labelsError}</p>}
+      {labelEditor && <div className="mail-label-overlay"><form className="card mail-label-dialog" role="dialog" aria-modal="true" aria-label={labelEditor.id ? 'Edit email label' : 'Create email label'} onSubmit={saveLabel}>
+        <h3>{labelEditor.id ? 'Edit label' : 'New label'}</h3>
+        {labelsError && <p className="company-email-error" role="alert">{labelsError}</p>}
+        <label>Label name<input className="input" autoFocus required maxLength={60} value={labelEditor.name} disabled={labelBusy} onChange={event => setLabelEditor(previous => ({ ...previous, name: event.target.value }))} /></label>
+        <label>Label color<input type="color" value={labelEditor.color} disabled={labelBusy} onChange={event => setLabelEditor(previous => ({ ...previous, color: event.target.value }))} /></label>
+        <div className="flex gap-2"><button type="button" className="btn" disabled={labelBusy} onClick={() => setLabelEditor(null)}>Cancel</button><button className="btn btn-primary" disabled={labelBusy || !labelEditor.name.trim()}>{labelBusy ? 'Saving…' : 'Save label'}</button></div>
+      </form></div>}
       {connected && (
-        <>
+        <div className="mail-app">
+        <aside className="mail-navigation" aria-label="Mailbox navigation">
+          {account.canSend && <button className="mail-compose-button" disabled={composing} onClick={() => setComposing(true)}><Icon name="Pencil" size={20} /> Compose</button>}
           <nav aria-label="Email folders" className="company-email-folders">
             {['inbox', 'sent'].map((item) => (
-              <button type="button" key={item} className={`btn btn-sm ${item === folder ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={item === folder} onClick={() => loadPage(item, 0)}>
+              <button type="button" key={item} className={`mail-nav-item ${item === folder && !filterLabel && !starredOnly ? 'is-active' : ''}`}
+                aria-pressed={item === folder && !filterLabel && !starredOnly} onClick={() => { setFilterLabel(''); setStarredOnly(false); setSearch(''); setSearchText(''); loadPage(item, 0); }}>
                 <Icon name={item === 'inbox' ? 'Inbox' : 'Send'} /> {item === 'inbox' ? 'Inbox' : 'Sent'}
               </button>
             ))}
           </nav>
-          <div className="company-email-workspace">
+          <button className={`mail-nav-item ${starredOnly ? 'is-active' : ''}`} aria-pressed={starredOnly} onClick={() => { setFilterLabel(''); setStarredOnly(true); loadPage(folder, 0); }}><Icon name="Star" size={17} /> Starred</button>
+          <div className="mail-label-heading"><b>Labels</b><button className="btn btn-ghost btn-xs" aria-label="Create label" disabled={labelBusy} onClick={() => setLabelEditor({ name: '', color: '#3b82f6' })}><Icon name="Plus" size={17} /></button></div>
+          {labels.map(label => <div className="mail-label-entry" key={label.id}>
+            <button className={`mail-nav-item ${filterLabel === label.id ? 'is-active' : ''}`} aria-pressed={filterLabel === label.id} onClick={() => { setFilterLabel(label.id); setStarredOnly(false); loadPage(folder, 0); }}><Icon name="Tag" size={16} style={{ color: label.color }} /><span>{label.name}</span></button>
+            <button className="btn btn-ghost btn-xs" aria-label={`Edit label ${label.name}`} disabled={labelBusy} onClick={() => setLabelEditor({ ...label })}><Icon name="Pencil" size={13} /></button>
+            <button className="btn btn-ghost btn-xs" aria-label={`Delete label ${label.name}`} disabled={labelBusy} onClick={() => removeLabel(label)}><Icon name="Trash2" size={13} /></button>
+          </div>)}
+          <p className="mail-label-note">Labels and stars are personal to this mailbox in MeraDhanda. Filters search the selected Inbox or Sent folder.</p>
+        </aside>
+        <main className="mail-main">
+          <form className="mail-search" role="search" onSubmit={event => { event.preventDefault(); setSearch(searchText.trim()); loadPage(folder, 0); }}>
+            <Icon name="Search" size={21} /><input aria-label="Search email" placeholder={`Search in ${folderTitle}`} maxLength={200} value={searchText} onChange={event => setSearchText(event.target.value)} /><button className="btn btn-ghost btn-sm" type="submit">Search</button>
+            {search && <button className="btn btn-ghost btn-sm" aria-label="Clear email search" type="button" onClick={() => { setSearch(''); setSearchText(''); loadPage(folder, 0); }}><Icon name="X" size={16} /></button>}
+          </form>
+          <div className="mail-toolbar"><b>{viewTitle}</b>{(filterLabel || starredOnly) && <select className="input" aria-label="Folder for filtered mail" value={folder} onChange={event => loadPage(event.target.value, 0)}><option value="inbox">Inbox</option><option value="sent">Sent</option></select>}<span>{page?.total != null ? `${page.total} messages` : ''}</span></div>
+          <div className={`company-email-workspace ${selected ? 'has-selection' : ''}`}>
             <section className="card company-email-list" aria-label="Messages">
-              <div className="company-email-list-heading"><h3>{folder === 'inbox' ? 'Inbox' : 'Sent'}</h3>{page && <span>{page.messages.length} on this page</span>}</div>
+              <div className="company-email-list-heading"><h3>{viewTitle}</h3>{page && <span>{page.messages.length} on this page</span>}</div>
               {listError && <p className="company-email-error" role="alert">{listError}</p>}
               {!page && !listError && <p role="status">Loading messages…</p>}
               {page?.messages.length === 0 && <div className="company-email-empty"><Icon name="Inbox" size={30} /><p>No messages on this page.</p></div>}
               {page?.messages.map((item) => {
                 const contact = folder === 'sent' ? item.to : item.from;
                 return (
-                  <button type="button" key={item.uid} className="company-email-row"
-                    aria-pressed={item.uid === selected?.uid} onClick={() => openMessage(item.uid)}>
+                  <div key={item.uid} className={`company-email-row ${!item.seen ? 'is-unread' : ''}`} data-selected={item.uid === selected?.uid}>
+                    <button className="mail-star-button" disabled={metadataBusy} aria-label={`${item.starred ? 'Unstar' : 'Star'} email ${item.subject || '(No subject)'}`} aria-pressed={!!item.starred} onClick={() => updateMetadata(item, { starred: !item.starred })}><Icon name="Star" size={17} style={{ color: item.starred ? '#e5a000' : 'var(--text3)', fill: item.starred ? '#fbbc04' : 'none' }} /></button>
+                    <button type="button" className="mail-open-message" aria-pressed={item.uid === selected?.uid} onClick={() => openMessage(item.uid)}>
                     <span className="company-email-avatar" aria-hidden="true">{(contact?.name || contact?.email || '?').trim().slice(0, 1).toUpperCase()}</span>
-                    <span className="company-email-row-content"><span className="company-email-row-meta"><span>{contact?.name || contact?.email || '—'}</span>{item.date && <time dateTime={item.date}>{new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>}</span><strong>{item.subject || '(No subject)'}</strong></span>
-                  </button>
+                    <span className="company-email-row-content"><span className="company-email-row-meta"><span>{contact?.name || contact?.email || '—'}</span>{item.date && <time dateTime={item.date}>{new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>}</span><strong>{item.subject || '(No subject)'}</strong><span className="mail-message-tags">{(item.labelIds || []).map(id => labels.find(label => label.id === id)).filter(Boolean).map(label => <span key={label.id} style={{ color: label.color }}>{label.name}</span>)}</span></span>
+                    </button>
+                  </div>
                 );
               })}
               {page && (page.previousOffset != null || page.nextOffset != null) && (
@@ -344,6 +423,7 @@ export default function CompanyEmailPage() {
               )}
             </section>
             <section className="card company-email-detail" aria-label="Open message">
+              {selectedItem && <div className="mail-message-actions"><button className="btn btn-ghost btn-sm" onClick={() => { setSelected(null); setMessage(null); }}><Icon name="ArrowLeft" size={16} /> Inbox list</button><details><summary><Icon name="Tag" size={16} /> Labels</summary><div className="mail-label-picker">{labels.length ? labels.map(label => <label key={label.id}><input type="checkbox" disabled={metadataBusy} checked={(selectedItem.labelIds || []).includes(label.id)} onChange={event => updateMetadata(selectedItem, { labelIds: event.target.checked ? [...(selectedItem.labelIds || []), label.id] : (selectedItem.labelIds || []).filter(id => id !== label.id) })} />{label.name}</label>) : <span>Create a label from the left menu first.</span>}</div></details></div>}
               {!selected && <div className="company-email-empty company-email-empty-reader"><span className="company-email-icon"><Icon name="Mail" size={30} /></span><h3>Select a conversation</h3><p>Select an email to read it.</p></div>}
               {selected && !message && !messageError && <p role="status">Opening message…</p>}
               {messageError && <p className="company-email-error" role="alert">{messageError}</p>}
@@ -351,7 +431,8 @@ export default function CompanyEmailPage() {
                 uidValidity={selected.uidValidity} accountId={selected.accountId} />}
             </section>
           </div>
-        </>
+        </main>
+        </div>
       )}
     </div>
   );

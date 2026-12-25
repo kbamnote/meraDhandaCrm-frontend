@@ -13,6 +13,7 @@ import { ANALYTICS_TEXT } from '../components/analytics/text';
 
 const AccountingDashboard = lazy(() => import('./accounting/AccountingDashboardPage'));
 const SystemOverview = lazy(() => import('./SuperAdminPage'));
+const StaffActivity = lazy(() => import('./AuditLogPage'));
 
 export default function AnalyticsPage() {
   const t = useT(ANALYTICS_TEXT);
@@ -40,7 +41,7 @@ export default function AnalyticsPage() {
               {departments.map((d) => <option key={d} value={d}>{t(`d_${d}`)}</option>)}
             </select>
           </label>
-          {!['accounts', 'system'].includes(department) ? (
+          {!['accounts', 'system', 'activity'].includes(department) ? (
             <label>{t('pickTime')}
               <select className="input" value={period} onChange={(e) => go({ period: e.target.value })}>
                 {periods.map((p) => <option key={p} value={p}>{t(p === 'month' ? 'thisMonth' : p)}</option>)}
@@ -52,7 +53,7 @@ export default function AnalyticsPage() {
       <div className="flex analytics-choices" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
         {departments.map((d) => <button key={d} role="tab" aria-selected={d === department} data-testid={`tab-${d}`} className={`btn btn-sm ${d === department ? 'btn-primary' : 'btn-outline'}`} onClick={() => go({ department: d })}>{t(`d_${d}`)}</button>)}
       </div>
-      {department && !['accounts', 'system'].includes(department) ? (
+      {department && !['accounts', 'system', 'activity'].includes(department) ? (
         <div className="flex analytics-choices" style={{ gap: 6, flexWrap: 'wrap' }}>
           {periods.map((p) => <button key={p} aria-pressed={p === period} data-testid={`period-${p}`} className={`btn btn-xs ${p === period ? 'btn-primary' : 'btn-ghost'}`} onClick={() => go({ period: p })}>{t(p === 'month' ? 'thisMonth' : p)}</button>)}
         </div>
@@ -61,7 +62,8 @@ export default function AnalyticsPage() {
         : department === 'overview' ? <Overview period={period} />
           : department === 'teams' ? <Teams period={period} />
             : department === 'accounts' ? <AccountingDashboard />
-              : department === 'system' ? <Suspense fallback={<div className="card">Loading…</div>}><SystemOverview /></Suspense> : <DepartmentDashboard department={department} period={period} />}
+              : department === 'system' ? <Suspense fallback={<div className="card">Loading…</div>}><SystemOverview /></Suspense>
+                : department === 'activity' ? <Suspense fallback={<div className="card">Loading…</div>}><StaffActivity /></Suspense> : <DepartmentDashboard department={department} period={period} />}
     </div>
   );
 }
