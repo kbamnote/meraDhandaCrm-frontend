@@ -4,6 +4,7 @@ import KpiScoresPage from '../src/pages/KpiScoresPage';
 import { kpiApi } from '../src/services/api';
 import { isSectionHidden } from '../src/config/access';
 import { renderScreen, STAFF } from './renderScreen';
+import { socket } from '../src/services/realtime';
 
 const employees = [
   { userId: 'e1', name: 'Asha', designation: 'Designer', department: 'Design', total: 90, outOf: 100, rows: [{ id: 'completion', label: 'Task completion', source: 'auto', weight: 100, target: 100, value: 90, effectiveWeight: 100, marks: 90, applied: true }], skipped: [] },
@@ -36,6 +37,20 @@ it('shows measured and missing scores accurately and filters the management view
   expect(screen.queryByText('Bilal')).toBeNull();
 });
 
+it('shows an automatically assigned SOP score as provisional with the evidence coverage and original role weights', async () => {
+  vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: [{ ...employees[0], name: 'Intern', designation: 'IT Development Intern', total: 100,
+    automaticSop: true, approvalStatus: 'pending', sopDocumentId: 'MPW-SOP-013', sopDesignation: 'IT Development Intern', sopVersion: '1.0', coveredWeight: 25, earnedMarks: 25 }] });
+  renderScreen(KpiScoresPage, { auth: STAFF });
+  await screen.findByText('Intern');
+  expect(within(screen.getByText('Intern').closest('tr')).getByText('Provisional')).toBeTruthy();
+  expect(screen.getByText('25 / 100 marks covered')).toBeTruthy();
+  expect(screen.getByText('Automatic · MPW-SOP-013')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('View KPI details for Intern'));
+  const details = screen.getByRole('dialog', { name: 'KPI details for Intern' });
+  expect(within(details).getByText(/Evidence covers 25 of 100 allocated marks/)).toBeTruthy();
+  expect(within(details).getByText(/initial 30-day baseline/)).toBeTruthy();
+});
+
 it('lets a manager give the marks the CRM cannot measure', async () => {
   const waiting = { ...employees[1], canRate: true, ratingMonth: '2026-12', rows: [{ ...employees[1].rows[0], ratingMax: 5, rating: null }, { ...employees[1].rows[0], id: 'team', label: 'Teamwork', ratingMax: 5, rating: { value: 3, byName: 'Asha', note: null } }] };
   const fetch = vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: [employees[0], waiting] });
@@ -66,6 +81,26 @@ it('uses the selected period and follows the server-scoped employee view', async
   expect(isSectionHidden('/kpi-scores', { role: 'customer' })).toBe(true);
   expect(isSectionHidden('/kpi-scores', { role: 'staff', active: false })).toBe(true);
   expect(isSectionHidden('/kpi-scores', { role: 'manager' })).toBe(false);
+});
+
+it('updates scores after task/report changes and reconnect, and removes listeners on exit', async () => {
+  const on = vi.spyOn(socket, 'on');
+  const off = vi.spyOn(socket, 'off');
+  const scores = vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: employees.slice(0, 1) });
+  const { unmount } = renderScreen(KpiScoresPage, { auth: STAFF });
+  await screen.findByText('Asha');
+  const changed = on.mock.calls.find(([name]) => name === 'data:change')[1];
+  const connected = on.mock.calls.find(([name]) => name === 'connect')[1];
+  changed({ path: 'mpw/invoices' });
+  expect(scores).toHaveBeenCalledTimes(1);
+  changed({ path: 'mpw/dailyTasks/task-1' });
+  changed({ path: 'mpw/dailyReports' });
+  await waitFor(() => expect(scores).toHaveBeenCalledTimes(2));
+  connected();
+  await waitFor(() => expect(scores).toHaveBeenCalledTimes(3));
+  unmount();
+  expect(off).toHaveBeenCalledWith('data:change', changed);
+  expect(off).toHaveBeenCalledWith('connect', connected);
 });
 
 it('lets management configure an approved designation card and reload calculated scores', async () => {

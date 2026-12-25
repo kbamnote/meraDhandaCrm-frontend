@@ -4,6 +4,7 @@ import { describeError, kpiApi } from '../services/api';
 import { isoDay } from '../utils/jobDateFilter';
 import Icon from '../components/common/Icon';
 import { showToast } from '../components/common/toast';
+import { socket } from '../services/realtime';
 
 const policyRoles = ['owner', 'admin', 'superadmin', 'hr'];
 const scoreFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
@@ -11,7 +12,7 @@ const format = (value) => value === null || value === undefined || !Number.isFin
 const hasScore = (row) => typeof row.total === 'number' && Number.isFinite(row.total);
 const reviewStatus = (row) => {
   if (!hasScore(row)) return row.reason ? 'Scorecard required' : 'Awaiting evidence';
-  if (row.skipped?.length || row.awaitingManualRating || row.redistributed) return 'Provisional';
+  if (row.automaticSop || row.skipped?.length || row.awaitingManualRating || row.redistributed) return 'Provisional';
   return 'Calculated';
 };
 
@@ -80,15 +81,21 @@ function ScoreDetails({ employee, onClose, onRated }) {
           <button className="btn btn-ghost" aria-label="Close KPI details" onClick={onClose}><Icon name="X" size={20} /></button>
         </div>
         <div className="flex items-center" style={{ gap: 12, margin: '18px 0' }}>
-          <strong style={{ fontSize: 30 }}>{hasScore(employee) ? `${format(employee.total)} / ${employee.outOf || 100}` : '—'}</strong><StatusBadge row={employee} />
+          <strong style={{ fontSize: 30 }}>{hasScore(employee) ? `${format(employee.total)} / ${employee.outOf || 100}${employee.automaticSop ? ' estimated' : ''}` : '—'}</strong><StatusBadge row={employee} />
         </div>
         {employee.reason && <p style={{ color: 'var(--text2)' }}>{employee.reason}</p>}
+        {employee.automaticSop && <div className="card" style={{ marginBottom: 12 }}>
+          <b>Automatic SOP score · {employee.sopDocumentId}</b>
+          <p>{employee.sopDesignation} · version {employee.sopVersion}. The role's original parameter weights are used automatically.</p>
+          <p>Evidence covers {format(employee.coveredWeight)} of 100 allocated marks; {format(employee.earnedMarks)} marks earned within that coverage. The score above is an estimate normalized from measured parameters. Missing evidence is pending, not a zero or a pass.</p>
+          <p>Management approval, the initial 30-day baseline and verification of compound parameters are required before formal appraisal. This score does not change salary.</p>
+        </div>}
         {employee.skipped?.length > 0 && <p style={{ color: 'var(--text2)', marginBottom: 12 }}>Some parameters have no verified measurement. The current score uses the measured parameters and is provisional.</p>}
         {employee.rows?.length > 0 && <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
           <table className="crm-table">
             <thead><tr>{['Parameter', 'Weight', 'Target', 'Actual', 'Effective weight', 'Marks', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{employee.rows.map(row => <tr key={row.id}>
-              <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}{!employee.canRate && row.rating?.byName ? ` by ${row.rating.byName}` : ''}{!employee.canRate && row.rating?.note ? <div>{row.rating.note}</div> : null}</div></td>
+              <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}{!employee.canRate && row.rating?.byName ? ` by ${row.rating.byName}` : ''}{!employee.canRate && row.rating?.note ? <div>{row.rating.note}</div> : null}{row.evidenceRule && <div>{row.evidenceRule}</div>}</div></td>
               <td>{format(row.weight)}</td><td>{format(row.target)}</td><td>{format(row.value)}</td>
               <td>{row.applied ? format(row.effectiveWeight) : '—'}</td><td>{row.applied ? format(row.marks) : '—'}</td>
               <td><span className={`badge ${row.applied ? 'badge-green' : 'badge-amber'}`}>{row.applied ? 'Measured' : 'Pending'}</span></td>
@@ -207,6 +214,15 @@ export default function KpiScoresPage() {
   const validRange = !!range.from && !!range.to && range.from <= range.to;
 
   useEffect(() => {
+    let timer;
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => setRevision(value => value + 1), 500); };
+    const changed = event => { if (/^(dailyTasks|dailyReports|attendance|users|kpiScorecards|kpiRatings)(\/|$)/.test(String(event?.path || '').replace(/^mpw\//, ''))) refresh(); };
+    socket.on('data:change', changed);
+    socket.on('connect', refresh);
+    return () => { clearTimeout(timer); socket.off('data:change', changed); socket.off('connect', refresh); };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     setScores(null);
     setError('');
@@ -253,13 +269,13 @@ export default function KpiScoresPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 12, marginBottom: 16 }}>
         {[['Employees', filtered.length, 'UsersRound'], ['Calculated', calculated.length, 'CircleCheck'], ['Provisional', provisional.length, 'Clock'], ['Awaiting score', filtered.length - calculated.length - provisional.length, 'FileText'], ['Average calculated score', format(average), 'ChartNoAxesCombined']].map(([label, value, icon]) => <div key={label} className="card"><div className="flex items-center" style={{ gap: 8, color: 'var(--text2)' }}><Icon name={icon} size={17} />{label}</div><strong style={{ display: 'block', fontSize: 27, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{value}</strong></div>)}
       </div>
-      <p style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 14 }}>Calculated scores use saved scorecards and available CRM evidence. Provisional scores are pending verification. Formal appraisal requires management review.</p>
+      <p style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 14 }}>Assigned SOP scorecards are applied automatically when no matching management-configured card exists. Automatic SOP scores use recorded evidence and remain provisional; missing evidence is pending. Formal appraisal requires management review.</p>
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="crm-table"><thead><tr>{['Employee', 'Designation', 'Department', 'Score / 100', 'Evidence', 'Status', 'Details'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{filtered.map(employee => <tr key={employee.userId}>
-            <td><b>{employee.name}</b></td><td>{employee.designation || '—'}</td><td>{employee.department || '—'}</td>
-            <td style={{ minWidth: 140 }}>{hasScore(employee) ? <><b>{format(employee.total)}</b><progress aria-label={`Score for ${employee.name}`} value={employee.total} max={employee.outOf || 100} style={{ display: 'block', width: 100, height: 7, marginTop: 5, accentColor: reviewStatus(employee) === 'Provisional' ? 'var(--amber)' : 'var(--green)' }} /></> : '—'}</td>
-            <td>{employee.rows?.length ? `${employee.rows.filter(row => row.applied).length} / ${employee.rows.length}` : '—'}</td><td><StatusBadge row={employee} /></td>
+            <td><b>{employee.name}</b></td><td>{employee.designation || '—'}{employee.automaticSop && <div style={{ fontSize: 12, color: 'var(--text2)' }}>Automatic · {employee.sopDocumentId}</div>}</td><td>{employee.department || '—'}</td>
+            <td style={{ minWidth: 140 }}>{hasScore(employee) ? <><b>{format(employee.total)}</b>{employee.automaticSop && <div style={{ fontSize: 12, color: 'var(--text2)' }}>Provisional estimate</div>}<progress aria-label={`Score for ${employee.name}`} value={employee.total} max={employee.outOf || 100} style={{ display: 'block', width: 100, height: 7, marginTop: 5, accentColor: reviewStatus(employee) === 'Provisional' ? 'var(--amber)' : 'var(--green)' }} /></> : '—'}</td>
+            <td>{employee.rows?.length ? `${employee.rows.filter(row => row.applied).length} / ${employee.rows.length}` : '—'}{employee.automaticSop && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{format(employee.coveredWeight)} / 100 marks covered</div>}</td><td><StatusBadge row={employee} /></td>
             <td><div className="flex gap-2" style={{ flexWrap: 'wrap' }}><button className="btn btn-ghost btn-sm" aria-label={`View KPI details for ${employee.name}`} onClick={() => setSelectedId(employee.userId)}>{employee.canRate && employee.awaitingManualRating ? 'Details and rating' : 'Details'}</button>{canConfigure && employee.reason && employee.designation && <button className="btn btn-ghost btn-sm" aria-label={`Configure scorecard for ${employee.designation}`} onClick={() => setEditor({ designation: employee.designation })}>Configure</button>}</div></td>
           </tr>)}</tbody>
         </table>
