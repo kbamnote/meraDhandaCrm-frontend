@@ -37,14 +37,23 @@ describe('consolidated navigation', () => {
     expect(links).toContain('/my-leaves');
   });
 
-  it('switches machine tabs and preserves the selected machine in the address', async () => {
+  /*
+   * Was: 'switches machine tabs and preserves the selected machine in the
+   * address'. The tab it switched to — 'Manage Machines', the generic
+   * resource editor over RESOURCES.machines — is retired. It wrote `ip`,
+   * `lastService` and a status of `operational` into the same records the
+   * rest of the app reads as `ipAddress`, `lastDate` and `ok`, so the two
+   * editors disagreed about one machine. The asset register on the machines
+   * page replaced it, which leaves one tab and therefore none.
+   */
+  it('opens the machines page with no second editor to switch to', async () => {
     const Page = () => <><MachinesWorkspace /><output data-testid="address">{useLocation().search}</output></>;
     renderScreen(Page, { route: '/machines?machine=m1' });
     expect(await screen.findByText('Machine history content')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Manage Machines' }));
-    expect(await screen.findByText('Records: machines')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Manage Machines' })).toBe(null);
+    expect(screen.queryByText('Records: machines')).toBe(null);
+    // The selected machine still survives in the address.
     expect(screen.getByTestId('address').textContent).toContain('machine=m1');
-    expect(screen.getByTestId('address').textContent).toContain('tab=machines');
   });
 
   it('puts team attendance and records together for HR', async () => {

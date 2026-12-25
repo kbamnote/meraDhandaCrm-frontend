@@ -1,0 +1,165 @@
+/**
+ * The asset register form — the one place a machine's own details are set.
+ *
+ * Until this existed there was no way to add a machine or correct one from
+ * the CRM at all. The sixteen in the database arrived with the data, and the
+ * only editor was the generic resource page, which wrote a DIFFERENT set of
+ * field names into the same records (`ip` for `ipAddress`, `lastService` for
+ * `lastDate`, a status of `operational` where the rest of the app says `ok`).
+ * That page is retired; this is its replacement.
+ *
+ * The field list is data, not markup, so adding a field is one line here and
+ * one label in text.js rather than another twenty lines of near-identical
+ * JSX.
+ *
+ * On an edit only the fields that actually CHANGED are sent. The API treats
+ * an absent field as "leave it alone" and an empty one as "clear it", so
+ * sending the whole form back would be harmless but sending only the diff
+ * makes the audit line — which names the fields touched — actually mean
+ * something.
+ */
+import { useState } from 'react';
+import { machineAdminApi } from '../../services/api';
+import { useT } from '../../i18n/LanguageContext';
+import { MACHINE_TEXT } from './text';
+
+// [field, label key, input type, extras]
+const GROUPS = [
+  ['gIdentity', [
+    ['name', 'fName', 'text', { required: true, maxLength: 120 }],
+    ['category', 'fCategory', 'category'],
+    ['status', 'status', 'status'],
+    ['number', 'fNumber', 'text', { maxLength: 60 }],
+    ['brand', 'fBrand', 'text', { maxLength: 80 }],
+    ['model', 'fModel', 'text', { maxLength: 80 }],
+    ['serial', 'fSerial', 'text', { maxLength: 80 }],
+    ['manufacturer', 'fManufacturer', 'text', { maxLength: 120 }],
+  ]],
+  ['gPlace', [
+    ['dept', 'fDept', 'text', { maxLength: 80 }],
+    ['location', 'fLocation', 'text', { maxLength: 120 }],
+    ['responsibleStaff', 'fResponsible', 'text', { maxLength: 80, newRequired: true }],
+    ['backupStaff', 'fBackup', 'text', { maxLength: 80 }],
+  ]],
+  ['gPurchase', [
+    ['purchaseDate', 'fPurchaseDate', 'date'],
+    ['installedDate', 'fInstalled', 'date'],
+    ['supplier', 'fSupplier', 'text', { maxLength: 120 }],
+    ['invoiceNumber', 'fInvoice', 'text', { maxLength: 60 }],
+    ['amount', 'fAmount', 'money'],
+  ]],
+  ['gCover', [
+    ['warrantyStart', 'fWarrantyStart', 'date'],
+    ['warrantyEnd', 'fWarrantyEnd', 'date'],
+    ['amcProvider', 'fAmcProvider', 'text', { maxLength: 120 }],
+    ['amcStart', 'fAmcStart', 'date'],
+    ['amcEnd', 'fAmcEnd', 'date'],
+    ['amcContact', 'fAmcContact', 'tel', { maxLength: 60 }],
+  ]],
+  ['gNetwork', [
+    ['ipAddress', 'fIp', 'text', { maxLength: 45, placeholder: '192.168.1.10' }],
+    ['macAddress', 'fMac', 'text', { maxLength: 17, placeholder: '00:1B:44:11:3A:B7' }],
+  ]],
+];
+
+const CATEGORIES = [['machine', 'catMachine'], ['computer', 'catComputer'], ['other', 'catOther']];
+const STATUSES = [['ok', 'operational'], ['partial', 'partial'], ['down', 'down'], ['retired', 'retired']];
+
+const ALL_FIELDS = GROUPS.flatMap(([, fs]) => fs.map(([k]) => k));
+
+/** Blank rather than undefined, so every input stays controlled from the start. */
+function initial(machine) {
+  const f = {};
+  for (const k of ALL_FIELDS) f[k] = machine && machine[k] != null ? String(machine[k]) : '';
+  if (!machine) { f.category = 'machine'; f.status = 'ok'; }
+  return f;
+}
+
+export default function MachineAssetForm({ machine = null, onSaved, onCancel }) {
+  const t = useT(MACHINE_TEXT);
+  const creating = !machine;
+  const [f, setF] = useState(() => initial(machine));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  // The network pair is noise on a printing press. It stays hidden unless
+  // this is a computer, or something already put an address there.
+  const showNetwork = f.category === 'computer' || !!(f.ipAddress || f.macAddress);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setErr(''); setBusy(true);
+    try {
+      let body;
+      if (creating) {
+        body = {};
+        for (const k of ALL_FIELDS) if (f[k] !== '') body[k] = f[k];
+      } else {
+        body = {};
+        const was = initial(machine);
+        for (const k of ALL_FIELDS) if (f[k] !== was[k]) body[k] = f[k];
+        if (!Object.keys(body).length) { onCancel(); return; }
+      }
+      const r = creating
+        ? await machineAdminApi.create(body)
+        : await machineAdminApi.update(machine.id, body);
+      onSaved(r);
+    } catch (x) {
+      setErr(x.response?.data?.error || t('saveFailed'));
+      setBusy(false);
+    }
+  };
+
+  const field = ([key, labelKey, type, extra = {}]) => {
+    const id = `asset-${key}`;
+    const required = extra.required || (creating && extra.newRequired);
+    const label = <label htmlFor={id}>{t(labelKey)}{required ? ' *' : ''}</label>;
+    if (type === 'category' || type === 'status') {
+      const opts = type === 'category' ? CATEGORIES : STATUSES;
+      return (
+        <div className="form-group" key={key}>
+          {label}
+          <select id={id} className="input" value={f[key]} onChange={set(key)} data-testid={id}>
+            {opts.map(([v, lk]) => <option key={v} value={v}>{t(lk)}</option>)}
+          </select>
+        </div>
+      );
+    }
+    return (
+      <div className="form-group" key={key}>
+        {label}
+        <input
+          id={id} data-testid={id} className="input"
+          type={type === 'money' ? 'number' : type}
+          {...(type === 'money' ? { min: '0', step: '0.01' } : {})}
+          maxLength={extra.maxLength} placeholder={extra.placeholder}
+          required={required} value={f[key]} onChange={set(key)}
+        />
+      </div>
+    );
+  };
+
+  return (
+    <form onSubmit={save} data-testid="machine-asset-form">
+      {GROUPS.map(([groupKey, fields]) => {
+        if (groupKey === 'gNetwork' && !showNetwork) return null;
+        return (
+          <fieldset key={groupKey} style={{ border: 0, padding: 0, margin: '0 0 18px' }}>
+            <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--text2)', padding: 0, marginBottom: 8 }}>
+              {t(groupKey)}
+            </legend>
+            <div className="crm-box-grid" style={{ '--box-min': '200px' }}>
+              {fields.map(field)}
+            </div>
+          </fieldset>
+        );
+      })}
+      {err ? <div role="alert" data-testid="asset-error" style={{ color: 'var(--red)', marginBottom: 12 }}>{err}</div> : null}
+      <div className="flex" style={{ gap: 8, justifyContent: 'flex-end' }}>
+        {onCancel ? <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('cancel')}</button> : null}
+        <button type="submit" className="btn btn-primary" data-testid="save-asset" disabled={busy}>{t('save')}</button>
+      </div>
+    </form>
+  );
+}

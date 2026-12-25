@@ -21,10 +21,23 @@ export function ModuleTabs({ options, children }) {
   </div>;
 }
 
+/*
+ * One tab, so no tabs.
+ *
+ * This used to offer 'Manage Machines' beside the history: the generic
+ * resource editor over RESOURCES.machines. It wrote a different set of field
+ * names into the same records as the rest of the app — `ip` against
+ * `ipAddress`, `lastService` against `lastDate`, and a status of
+ * `operational | maintenance | idle` where a machine is actually stored as
+ * `ok | partial | down`. The two editors disagreed about the same machine,
+ * and the status half of that was already visible on the page.
+ *
+ * The asset register on the machines page replaced it, so the tab is gone
+ * and its config entry with it. /machine-history and /machine-qr still land
+ * here through CONSOLIDATED_ROUTES.
+ */
 export function MachinesWorkspace() {
-  return <ModuleTabs options={[{ key: 'history', label: 'Machine History & QR' }, { key: 'machines', label: 'Manage Machines' }]}>
-    {tab => tab === 'machines' ? <ResourcePage config={RESOURCES.machines} /> : <Machines />}
-  </ModuleTabs>;
+  return <Suspense fallback={<div className="card">Loading…</div>}><Machines /></Suspense>;
 }
 
 export function AttendanceWorkspace() {

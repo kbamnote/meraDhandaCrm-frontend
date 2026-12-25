@@ -6,7 +6,7 @@
  * hand it the code that opens this machine's service form.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { machineAdminApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +16,7 @@ import Icon from '../components/common/Icon';
 import MachineEntryForm from '../components/machines/MachineEntryForm';
 import MachineRecord from '../components/machines/MachineRecord';
 import { KINDS, MACHINE_TEXT, statusKey } from '../components/machines/text';
+import MachineAssetForm from '../components/machines/MachineAssetForm';
 
 const STATUS_TONE = { down: 'badge-red', maintenance: 'badge-amber', idle: 'badge-gray' };
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -119,12 +120,75 @@ function MachineQr({ machine, onChanged }) {
   );
 }
 
+/** The asset form is tall; on a laptop it has to scroll inside the dialog. */
+function AssetDialog({ title, machine, onClose, onSaved }) {
+  return (
+    <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 900, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflow: 'auto' }}>
+      <div className="card" role="dialog" aria-label={title} style={{ width: '100%', maxWidth: 760, margin: 'auto' }}>
+        <h3 style={{ marginBottom: 14 }}>{title}</h3>
+        <MachineAssetForm machine={machine} onCancel={onClose} onSaved={onSaved} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the shop knows about the machine itself.
+ *
+ * Cover that has lapsed, or is about to, goes FIRST and in colour. The whole
+ * reason for recording an AMC date is to be told before it runs out, and a
+ * date sitting quietly in a list of twenty fields does not do that.
+ */
+function AssetDetails({ m, t, onEdit }) {
+  const rows = [
+    ['fCategory', m.category ? t({ machine: 'catMachine', computer: 'catComputer', other: 'catOther' }[m.category] || 'catOther') : null],
+    ['fBrand', m.brand], ['fModel', m.model], ['fSerial', m.serial], ['fManufacturer', m.manufacturer],
+    ['fNumber', m.number], ['fDept', m.dept], ['fLocation', m.location],
+    ['fResponsible', m.responsibleStaff], ['fBackup', m.backupStaff],
+    ['fPurchaseDate', m.purchaseDate], ['fInstalled', m.installedDate],
+    ['fSupplier', m.supplier], ['fInvoice', m.invoiceNumber],
+    ['fAmount', m.amount == null ? null : `₹${Number(m.amount).toLocaleString('en-IN')}`],
+    ['fWarrantyStart', m.warrantyStart], ['fWarrantyEnd', m.warrantyEnd],
+    ['fAmcProvider', m.amcProvider], ['fAmcStart', m.amcStart], ['fAmcEnd', m.amcEnd], ['fAmcContact', m.amcContact],
+    ['fIp', m.ipAddress], ['fMac', m.macAddress],
+  ].filter(([, v]) => v);
+
+  return (
+    <div className="card" data-testid="asset-details">
+      <div className="flex" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+        <h3 style={{ margin: 0, fontSize: 14 }}>{t('assetDetails')}</h3>
+        {onEdit ? <button className="btn btn-outline btn-sm" data-testid="edit-asset" onClick={onEdit}><Icon name="Pencil" /> {t('editDetails')}</button> : null}
+      </div>
+      {(m.cover || []).map((c) => (
+        <div key={c.kind} role="status" data-testid="cover-warning"
+          style={{ color: c.expired ? 'var(--red)' : 'var(--amber, #B45309)', fontWeight: 600, marginBottom: 8 }}>
+          {t(c.kind === 'amcEnd' ? 'amcWord' : 'warrantyWord')}{' '}
+          {c.expired ? `${t('coverExpired')} (${c.endsOn})` : `${t('coverEndsIn')} ${c.daysLeft} ${t('daysLeft')} (${c.endsOn})`}
+        </div>
+      ))}
+      {rows.length ? (
+        <dl className="asset-grid">
+          {rows.map(([k, v]) => (
+            <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>
+          ))}
+        </dl>
+      ) : <p style={{ color: 'var(--text2)', margin: 0 }}>{t('notFilled')}</p>}
+      {m.missing?.length ? (
+        <p style={{ color: 'var(--text3)', fontSize: 12, marginTop: 10, marginBottom: 0 }} data-testid="asset-missing">
+          {t('missingSome')}: {m.missing.map((k) => t(`f${k[0].toUpperCase()}${k.slice(1)}`)).join(', ')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function OneMachine({ id, onBack }) {
   const t = useT(MACHINE_TEXT);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState('all');
   const [adding, setAdding] = useState('');
+  const [editing, setEditing] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
     return machineAdminApi.history(id).then(setData).catch(() => setFailed(true));
@@ -157,6 +221,7 @@ function OneMachine({ id, onBack }) {
         <Box label={t('next')} value={m.nextDate || '—'} note={m.overdue ? t('overdue') : ''} color={m.overdue ? 'var(--red)' : undefined} />
         <Box label={t('breakdowns')} value={count('breakdown')} />
       </div>
+      <AssetDetails m={m} t={t} onEdit={data.canManageQr ? () => setEditing(true) : null} />
       {data.canManageQr ? <MachineQr machine={m} onChanged={load} /> : null}
       <div className="card">
         <div className="flex" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
@@ -168,6 +233,14 @@ function OneMachine({ id, onBack }) {
         </div>
         {shown.length ? shown.map((r) => <MachineRecord key={r.id} r={r} />) : <p style={{ color: 'var(--text2)', marginTop: 12 }}>{t('emptyKind')}</p>}
       </div>
+      {editing ? (
+        <AssetDialog title={m.name} machine={m} onClose={() => setEditing(false)}
+          onSaved={(r) => {
+            setEditing(false);
+            showToast(r?.duplicateSerial ? `${t('dupSerial')}: ${r.duplicateSerial}` : t('saved'), r?.duplicateSerial ? 'error' : 'success');
+            load();
+          }} />
+      ) : null}
       {adding ? (
         <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 900, display: 'flex' }}>
           <div className="card" role="dialog" aria-label={m.name} style={{ width: '100%', maxWidth: 560 }}>
@@ -188,6 +261,7 @@ function AllMachines({ onOpen }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
+  const [creating, setCreating] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
     machineAdminApi.list().then(setData).catch(() => setFailed(true));
@@ -202,7 +276,7 @@ function AllMachines({ onOpen }) {
           <h1 className="crm-page-title">{t('title')}</h1>
           <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
         </div>
-        {canEdit ? <Link className="btn btn-outline" to="/machines"><Icon name="Settings" /> {t('manage')}</Link> : null}
+        {canEdit ? <button className="btn btn-primary" data-testid="add-machine" onClick={() => setCreating(true)}><Icon name="Plus" /> {t('addMachine')}</button> : null}
       </div>
       <div className="flex" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input className="input" style={{ maxWidth: 320 }} type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -229,6 +303,14 @@ function AllMachines({ onOpen }) {
               ))}
             </div>
           ) : <div className="card">{t(find ? 'noMatch' : 'none')}</div>}
+          {creating ? (
+            <AssetDialog title={t('newMachine')} machine={null} onClose={() => setCreating(false)}
+              onSaved={(r) => {
+                setCreating(false);
+                showToast(r?.duplicateSerial ? `${t('dupSerial')}: ${r.duplicateSerial}` : t('saved'), r?.duplicateSerial ? 'error' : 'success');
+                load();
+              }} />
+          ) : null}
           {data.older?.length && !find ? (
             <details className="card" data-testid="older">
               <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('older')} ({data.older.length})</summary>

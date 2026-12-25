@@ -441,3 +441,14 @@ table.line-table { width: 100%; border-collapse: collapse; table-layout: fixed; 
 @media (max-width: 880px) {
   .invoice-form-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/*
+ * The asset register's detail grid.
+ *
+ * A definition list rather than a table: these are one machine's own facts,
+ * not rows to compare, and a table of two columns and twenty rows reads far
+ * worse on a phone than pairs that reflow.
+ */
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 20px;margin:0;}
+.asset-grid dt{font-size:var(--type-caption);color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
+.asset-grid dd{margin:0;font-size:13px;color:var(--text);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere;}

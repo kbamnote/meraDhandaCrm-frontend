@@ -133,22 +133,13 @@ export const RESOURCES = {
     ],
   },
 
-  machines: {
-    collection: 'machines', title: '⚙️ Machines', plural: 'Machines', singular: 'Machine',
-    legacyId: 'page-machines', writeRoles: ADMIN,
-    fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, table: true },
-      { key: 'type', label: 'Type', type: 'text', table: true },
-      { key: 'model', label: 'Model', type: 'text' },
-      { key: 'location', label: 'Location', type: 'text', table: true },
-      { key: 'ip', label: 'IP address', type: 'text' },
-      { key: 'lastService', label: 'Last service', type: 'date' },
-      { key: 'nextService', label: 'Next service due', type: 'date', table: true },
-      { key: 'partsPhoto', label: 'Parts photo (image URL)', type: 'text' },
-      { key: 'status', label: 'Status', type: 'select', table: true,
-        options: ['operational', 'maintenance', 'idle', 'down'] },
-    ],
-  },
+  /*
+   * machines: RETIRED. It edited the same records as the asset register but
+   * with different field names (ip / lastService / nextService) and a
+   * different status vocabulary (operational, maintenance, idle), so the
+   * two disagreed about the same machine. Machines are edited on Machine
+   * History now; /machines redirects there.
+   */
 
   'dept-mgmt': {
     collection: 'departments', title: '🏢 Departments', plural: 'Departments', singular: 'Department',
