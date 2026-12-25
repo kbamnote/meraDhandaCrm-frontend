@@ -875,6 +875,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   // time. An item saved without a GST% keeps inheriting the invoice's rate.
   const pickCatalogItem = (i, p) => setItems((arr) => arr.map((it, idx) => (idx === i ? {
     ...it, itemId: p.id, name: p.name, hsn: p.hsn || it.hsn || '', unit: p.unit || it.unit || '',
+    description: p.description || '',
     rate: String(p.price ?? ''),
     taxRate: p.gst != null && p.gst !== '' ? String(Number(p.gst)) : it.taxRate,
   } : it)));
@@ -889,6 +890,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       ...it,
       itemId: product.id,
       name: product.name,
+      description: it.description || product.description || '',
       hsn: product.hsn || it.hsn || '',
       unit: product.unit || it.unit || '',
       taxRate: product.gst != null && product.gst !== '' ? String(Number(product.gst)) : it.taxRate,

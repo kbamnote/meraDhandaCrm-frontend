@@ -341,6 +341,7 @@ export const RESOURCES = {
     // with exactly one item master.
     fields: [
       { key: 'name', label: 'Item Name', type: 'text', required: true, table: true },
+      { key: 'description', label: 'Description (shown on invoice)', type: 'textarea' },
       { key: 'sku', label: 'Item Code', type: 'text', table: true },
       { key: 'stock', label: 'Stock QTY', type: 'number', table: true },
       { key: 'price', label: 'Selling Price (₹)', type: 'number', table: true },
