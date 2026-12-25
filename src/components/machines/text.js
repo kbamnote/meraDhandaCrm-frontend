@@ -79,6 +79,12 @@ export const MACHINE_TEXT = {
   thanks: { en: "Saved. The office can see it now.", hi: "सेव हो गया। ऑफ़िस में दिख रहा है।", hinglish: "Save ho gaya. Office mein dikh raha hai.", gu: "સેવ થયું. ઑફિસમાં દેખાય છે.", mr: "सेव्ह झाले. ऑफिसमध्ये दिसत आहे.", mwr: "सेव हुयग्यो। ऑफिस में दीख रह्यो है।" },
   another: { en: "Add another entry", hi: "एक और एंट्री करें", hinglish: "Ek aur entry karein", gu: "બીજી એન્ટ્રી કરો", mr: "आणखी एक नोंद करा", mwr: "एक और एंट्री करो" },
   staffSignIn: { en: "I work here: sign in", hi: "मैं यहाँ काम करता/करती हूँ: साइन इन", hinglish: "Main yahan kaam karta/karti hoon: sign in", gu: "હું અહીં કામ કરું છું: સાઇન ઇન", mr: "मी इथे काम करतो/करते: साइन इन", mwr: "म्हैं अठै काम करूं: साइन इन" },
+  printAll: { en: "Print all labels", hi: "सभी लेबल प्रिंट करें", hinglish: "Sabhi label print karein", gu: "બધા લેબલ પ્રિન્ટ કરો", mr: "सर्व लेबल प्रिंट करा", mwr: "सगळा लेबल प्रिंट करो" },
+  labelsNone: { en: "There are no machines to label yet.", hi: "अभी लेबल लगाने के लिए कोई मशीन नहीं है।", hinglish: "Abhi label lagane ke liye koi machine nahi hai.", gu: "હજી લેબલ લગાવવા માટે કોઈ મશીન નથી.", mr: "अजून लेबल लावण्यासाठी मशीन नाही.", mwr: "अबार लेबल लगावण खातर कोई मशीन कोनी।" },
+  labelsMade: { en: "New QR codes made", hi: "नए QR कोड बने", hinglish: "Naye QR code bane", gu: "નવા QR કોડ બન્યા", mr: "नवीन QR कोड बनले", mwr: "नवा QR कोड बण्या" },
+  labelsSheet: { en: "Machine QR labels", hi: "मशीन QR लेबल", hinglish: "Machine QR label", gu: "મશીન QR લેબલ", mr: "मशीन QR लेबल", mwr: "मशीन QR लेबल" },
+  labelsCut: { en: "Cut along the dotted line and stick one on each machine.", hi: "बिंदु वाली लाइन से काटें और हर मशीन पर एक चिपकाएँ।", hinglish: "Dotted line se kaatein aur har machine par ek chipkayein.", gu: "ટપકાંવાળી લીટીએ કાપો અને દરેક મશીન પર એક ચોંટાડો.", mr: "ठिपक्यांच्या रेषेवर कापा आणि प्रत्येक मशीनवर एक चिकटवा.", mwr: "बिंदु वाळी लाइन सूं काटो अर हर मशीन पै एक चिपकाओ।" },
+
   // ── The asset register ────────────────────────────────────────────────
   assetDetails: { en: "Asset details", hi: "मशीन की जानकारी", hinglish: "Machine ki jaankari", gu: "મશીનની માહિતી", mr: "मशीनची माहिती", mwr: "मशीन री जाणकारी" },
   editDetails: { en: "Edit details", hi: "जानकारी बदलें", hinglish: "Jaankari badlein", gu: "માહિતી બદલો", mr: "माहिती बदला", mwr: "जाणकारी बदलो" },

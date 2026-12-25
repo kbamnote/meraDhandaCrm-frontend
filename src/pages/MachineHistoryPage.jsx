@@ -62,6 +62,54 @@ function EngineerCodes() {
   );
 }
 
+/**
+ * Every sticker the shop needs, on one sheet.
+ *
+ * The server issues a token for any machine that has none and hands back
+ * the lot; it never rotates a token that already exists, because that would
+ * kill a sticker already glued to a machine. So this is safe to press twice
+ * — the second press reprints rather than invalidating the first print.
+ *
+ * Drawn into a new window rather than the page because that is what printing
+ * a sheet of labels means, and it matches how the single label already
+ * prints.
+ */
+async function printLabelSheet(t) {
+  const r = await machineAdminApi.qrSheet();
+  if (!r.labels?.length) { showToast(t('labelsNone'), 'error'); return; }
+
+  const svgs = await Promise.all(r.labels.map((l) => QRCode.toString(
+    `${window.location.origin}/service/${l.token}`,
+    { type: 'svg', margin: 1, width: 220 },
+  )));
+
+  const w = window.open('', '_blank');
+  if (!w) return;
+  const cells = r.labels.map((l, i) => `<div class="label">
+      <h2>${escapeHtml(l.name)}</h2>
+      <div class="num">${escapeHtml(l.number)}</div>
+      ${svgs[i]}
+      <p>${escapeHtml(t('qrScanLine'))}</p>
+    </div>`).join('');
+  w.document.write(`<html><head><title>${escapeHtml(t('labelsSheet'))}</title><style>
+      @page { margin: 10mm; }
+      body { font-family: system-ui, sans-serif; margin: 0; }
+      .note { font-size: 10pt; color: #444; margin: 0 0 6mm; }
+      .sheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8mm; }
+      .label { border: 1px dashed #999; padding: 6mm; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+      .label h2 { margin: 0 0 1mm; font-size: 13pt; }
+      .label .num { font-size: 10pt; color: #444; margin-bottom: 3mm; min-height: 12pt; }
+      .label svg { width: 42mm; height: 42mm; }
+      .label p { font-size: 9pt; margin: 3mm 0 0; }
+    </style></head><body>
+      <p class="note">${escapeHtml(t('labelsCut'))}</p>
+      <div class="sheet">${cells}</div>
+    </body></html>`);
+  w.document.close();
+  w.print();
+  if (r.issued) showToast(`${t('labelsMade')}: ${r.issued}`, 'success');
+}
+
 function MachineQr({ machine, onChanged }) {
   const t = useT(MACHINE_TEXT);
   const [svg, setSvg] = useState('');
@@ -121,6 +169,22 @@ function MachineQr({ machine, onChanged }) {
 }
 
 /** The asset form is tall; on a laptop it has to scroll inside the dialog. */
+function PrintAllLabels() {
+  const t = useT(MACHINE_TEXT);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { await printLabelSheet(t); } catch (e) {
+      showToast(e.response?.data?.error || t('saveFailed'), 'error');
+    } finally { setBusy(false); }
+  };
+  return (
+    <button className="btn btn-outline btn-sm" data-testid="print-all-labels" disabled={busy} onClick={go}>
+      <Icon name="Printer" /> {t('printAll')}
+    </button>
+  );
+}
+
 function AssetDialog({ title, machine, onClose, onSaved }) {
   return (
     <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 900, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflow: 'auto' }}>
@@ -280,6 +344,7 @@ function AllMachines({ onOpen }) {
       </div>
       <div className="flex" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input className="input" style={{ maxWidth: 320 }} type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {data?.canManageQr ? <PrintAllLabels /> : null}
         {data?.canManageQr ? <EngineerCodes /> : null}
       </div>
       {failed ? <Failed onRetry={load} /> : !data ? <div>{t('loading')}</div> : (

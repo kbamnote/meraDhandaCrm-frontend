@@ -359,6 +359,7 @@ export const machineAdminApi = {
   revokeQr: (id)   => api.delete(`/ops/machines/${id}/qr`).then(r => r.data),
   history:  (id)   => api.get(`/ops/machines/${id}/service-history`).then(r => r.data),
   otpOutbox:()     => api.get('/ops/machine-otp-outbox').then(r => r.data),
+  qrSheet:  ()     => api.post('/ops/machines/qr-sheet').then(r => r.data),
 };
 
 export const hrApi = {

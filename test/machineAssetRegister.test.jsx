@@ -163,3 +163,71 @@ describe('the retired generic editor', () => {
     expect('machines' in RESOURCES).toBe(false);
   });
 });
+
+describe('printing every label at once', () => {
+  /** A stand-in for the print window, so nothing actually opens. */
+  const fakeWindow = () => {
+    const w = { document: { write: vi.fn(), close: vi.fn() }, print: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(w);
+    return w;
+  };
+
+  const SHEET = {
+    ok: true,
+    issued: 2,
+    labels: [
+      { id: 'm1', name: 'Flex Printing Machine', number: 'FX-1', token: 'tok-a' },
+      { id: 'm2', name: 'CO2 Laser', number: null, token: 'tok-b' },
+    ],
+  };
+
+  it('offers the button only to someone who may issue a QR', async () => {
+    mock(FULL, true);
+    renderScreen(MachineHistoryPage, { auth: OWNER, route: '/machine-history' });
+    await waitFor(() => expect(screen.getByTestId('print-all-labels')).toBeTruthy());
+
+    mock(FULL, false);
+    renderScreen(MachineHistoryPage, { auth: STAFF, route: '/machine-history' });
+    await waitFor(() => expect(screen.getAllByTestId('machine-block').length).toBeTruthy());
+    expect(screen.queryAllByTestId('print-all-labels').length).toBe(1); // only the owner's render
+  });
+
+  it('asks the server once, not once per machine', async () => {
+    mock();
+    const sheet = vi.spyOn(machineAdminApi, 'qrSheet').mockResolvedValue(SHEET);
+    fakeWindow();
+    renderScreen(MachineHistoryPage, { auth: OWNER, route: '/machine-history' });
+    await waitFor(() => expect(screen.getByTestId('print-all-labels')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('print-all-labels'));
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+  });
+
+  it('puts every machine on the sheet and sends it to the printer', async () => {
+    mock();
+    vi.spyOn(machineAdminApi, 'qrSheet').mockResolvedValue(SHEET);
+    const w = fakeWindow();
+    renderScreen(MachineHistoryPage, { auth: OWNER, route: '/machine-history' });
+    await waitFor(() => expect(screen.getByTestId('print-all-labels')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('print-all-labels'));
+
+    await waitFor(() => expect(w.print).toHaveBeenCalled());
+    const html = w.document.write.mock.calls[0][0];
+    expect(html).toContain('Flex Printing Machine');
+    expect(html).toContain('CO2 Laser');
+    // One QR per label, from the mocked generator.
+    expect(html.split('data-qr="1"').length - 1).toBe(2);
+    // A machine with no number must not print the word "null" on its sticker.
+    expect(html).not.toContain('null');
+  });
+
+  it('says so plainly when there is nothing to label', async () => {
+    mock();
+    vi.spyOn(machineAdminApi, 'qrSheet').mockResolvedValue({ ok: true, issued: 0, labels: [] });
+    const w = fakeWindow();
+    renderScreen(MachineHistoryPage, { auth: OWNER, route: '/machine-history' });
+    await waitFor(() => expect(screen.getByTestId('print-all-labels')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('print-all-labels'));
+    await waitFor(() => expect(machineAdminApi.qrSheet).toHaveBeenCalled());
+    expect(w.print).not.toHaveBeenCalled();
+  });
+});
