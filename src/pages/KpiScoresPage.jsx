@@ -72,7 +72,7 @@ function RatingForm({ employee, onSaved }) {
   </form>;
 }
 
-function ScoreDetails({ employee, onClose, onRated }) {
+function ScoreDetails({ employee, onClose, onRated, onManage }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={`KPI details for ${employee.name}`} style={overlay} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="card" style={{ ...modal, maxWidth: 850 }}>
@@ -84,21 +84,29 @@ function ScoreDetails({ employee, onClose, onRated }) {
           <strong style={{ fontSize: 30 }}>{hasScore(employee) ? `${format(employee.total)} / ${employee.outOf || 100}${employee.automaticSop ? ' estimated' : ''}` : '—'}</strong><StatusBadge row={employee} />
         </div>
         {employee.reason && <p style={{ color: 'var(--text2)' }}>{employee.reason}</p>}
+        {onManage && employee.rows?.length > 0 && <div style={{ marginBottom: 12 }}>
+          <button className="btn btn-outline" onClick={() => onManage()}><Icon name="Pencil" size={16} /> Edit parameters</button>
+          <p style={{ fontSize: 13, color: 'var(--text2)' }}>Parameter changes apply to everyone using this designation's scorecard. You can review the draft before saving.</p>
+        </div>}
         {employee.automaticSop && <div className="card" style={{ marginBottom: 12 }}>
           <b>Automatic SOP score · {employee.sopDocumentId}</b>
-          <p>{employee.sopDesignation} · version {employee.sopVersion}. The role's original parameter weights are used automatically.</p>
+          <p>{employee.sopDesignation} · version {employee.sopVersion}. {employee.sopCustomized ? 'Management-customized parameter weights are used.' : "The role's original parameter weights are used automatically."}</p>
           <p>Evidence covers {format(employee.coveredWeight)} of 100 allocated marks; {format(employee.earnedMarks)} marks earned within that coverage. The score above is an estimate normalized from measured parameters. Missing evidence is pending, not a zero or a pass.</p>
           <p>Management approval, the initial 30-day baseline and verification of compound parameters are required before formal appraisal. This score does not change salary.</p>
         </div>}
         {employee.skipped?.length > 0 && <p style={{ color: 'var(--text2)', marginBottom: 12 }}>Some parameters have no verified measurement. The current score uses the measured parameters and is provisional.</p>}
         {employee.rows?.length > 0 && <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
           <table className="crm-table">
-            <thead><tr>{['Parameter', 'Weight', 'Target', 'Actual', 'Effective weight', 'Marks', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <thead><tr>{['Parameter', 'Weight', 'Target', 'Actual', 'Effective weight', 'Marks', 'Status', ...(onManage ? ['Actions'] : [])].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{employee.rows.map(row => <tr key={row.id}>
               <td><b>{row.label}</b><div style={{ color: 'var(--text3)', fontSize: 12 }}>{row.source === 'manual' ? 'Manual assessment' : 'CRM measurement'}{!employee.canRate && row.rating?.byName ? ` by ${row.rating.byName}` : ''}{!employee.canRate && row.rating?.note ? <div>{row.rating.note}</div> : null}{row.evidenceRule && <div>{row.evidenceRule}</div>}</div></td>
               <td>{format(row.weight)}</td><td>{format(row.target)}</td><td>{format(row.value)}</td>
               <td>{row.applied ? format(row.effectiveWeight) : '—'}</td><td>{row.applied ? format(row.marks) : '—'}</td>
               <td><span className={`badge ${row.applied ? 'badge-green' : 'badge-amber'}`}>{row.applied ? 'Measured' : 'Pending'}</span></td>
+              {onManage && <td><div className="flex gap-2">
+                <button className="btn btn-ghost btn-xs" aria-label={`Edit parameter ${row.label}`} onClick={() => onManage({ focusParameterId: row.id })}><Icon name="Pencil" size={14} /> Edit</button>
+                <button className="btn btn-ghost btn-xs" aria-label={`Delete parameter ${row.label}`} disabled={employee.rows.length === 1} title={employee.rows.length === 1 ? 'Keep at least one parameter' : 'Remove from a draft and review before saving'} onClick={() => onManage({ removeParameterId: row.id })}><Icon name="Trash2" size={14} /> Delete</button>
+              </div></td>}
             </tr>)}</tbody>
           </table>
         </div>}
@@ -113,7 +121,7 @@ const modal = { width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 20
 
 const blankParameter = () => ({ id: globalThis.crypto.randomUUID(), label: '', weight: '', source: 'auto', metric: '', direction: 'higher', target: '', zeroAt: '', ratingMax: 5 });
 
-function ScorecardEditor({ designations, initialDesignation, onClose, onSaved }) {
+function ScorecardEditor({ designations, initialDesignation, initialCard, focusParameterId, removeParameterId, onClose, onSaved }) {
   const [catalogue, setCatalogue] = useState(null);
   const [designation, setDesignation] = useState(initialDesignation || designations[0] || '');
   const [parameters, setParameters] = useState([]);
@@ -132,15 +140,16 @@ function ScorecardEditor({ designations, initialDesignation, onClose, onSaved })
 
   useEffect(() => {
     if (!catalogue) return;
-    const card = catalogue.cards.find(item => item.designation.toLowerCase() === designation.toLowerCase());
-    setParameters(card?.parameters?.map(param => ({ ...param, target: param.target ?? '', zeroAt: param.zeroAt ?? '', ratingMax: param.ratingMax ?? 5 })) || [blankParameter()]);
+    const card = initialCard?.designation?.toLowerCase() === designation.toLowerCase() ? initialCard : catalogue.cards.find(item => item.designation.toLowerCase() === designation.toLowerCase());
+    setParameters(card?.parameters?.filter(param => !(card === initialCard && param.id === removeParameterId))?.map(param => ({ ...param, target: param.target ?? '', zeroAt: param.zeroAt ?? '', ratingMax: param.ratingMax ?? 5 })) || [blankParameter()]);
     setNotes(card?.notes || '');
-    setDirty(false);
-  }, [catalogue, designation]);
+    setDirty(Boolean(removeParameterId && card === initialCard));
+  }, [catalogue, designation, initialCard, removeParameterId]);
 
   const choices = [...new Set([...designations, ...(catalogue?.cards || []).map(card => card.designation)])].sort((a, b) => a.localeCompare(b));
   const total = parameters.reduce((sum, param) => sum + (Number(param.weight) || 0), 0);
   const weightValid = Math.abs(total - 100) < 0.01;
+  const activeCard = initialCard?.designation?.toLowerCase() === designation.toLowerCase() ? initialCard : catalogue?.cards.find(item => item.designation.toLowerCase() === designation.toLowerCase());
   function update(index, fields) {
     setParameters(previous => previous.map((param, i) => i === index ? { ...param, ...fields } : param));
     setDirty(true);
@@ -154,7 +163,7 @@ function ScorecardEditor({ designations, initialDesignation, onClose, onSaved })
     setError('');
     setSaving(true);
     try {
-      await kpiApi.saveScorecard(designation, { parameters, notes });
+      await kpiApi.saveScorecard(designation, { parameters, notes, ...(activeCard?.sopDocumentId ? { sopDocumentId: activeCard.sopDocumentId } : {}) });
       onSaved();
     } catch (err) { setError(describeError(err, 'Could not save scorecard.')); }
     finally { setSaving(false); }
@@ -163,12 +172,13 @@ function ScorecardEditor({ designations, initialDesignation, onClose, onSaved })
   return <div role="dialog" aria-modal="true" aria-label="Configure KPI scorecard" style={overlay}>
     <form className="card" style={{ ...modal, maxWidth: 850 }} onSubmit={save}>
       <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <div><h3 style={{ margin: 0 }}>Configure designation scorecard</h3><p style={{ marginTop: 5, color: 'var(--text2)' }}>Enter the weights and targets approved by management. Scores are calculated from the saved card.</p></div>
+        <div><h3 style={{ margin: 0 }}>Configure designation scorecard</h3><p style={{ marginTop: 5, color: 'var(--text2)' }}>Edit or remove parameters, then save. Changes apply to all employees using this designation's scorecard. Weights must total 100.</p></div>
         <button type="button" className="btn btn-ghost" aria-label="Close scorecard editor" onClick={close} disabled={saving}><Icon name="X" size={20} /></button>
       </div>
       {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}
       {!catalogue && !error && <p role="status">Loading scorecards…</p>}
       {catalogue && <>
+        {removeParameterId && <p role="status">The selected parameter is removed from this draft. Adjust the remaining weights to total 100, then save to apply.</p>}
         <label className="form-group" style={{ display: 'block', margin: '14px 0' }}>Designation
           <select className="input" value={designation} disabled={saving} onChange={event => { if (canDiscard()) setDesignation(event.target.value); }} required>
             <option value="">Choose designation</option>{choices.map(name => <option key={name} value={name}>{name}</option>)}
@@ -176,14 +186,14 @@ function ScorecardEditor({ designations, initialDesignation, onClose, onSaved })
         </label>
         {designation && <>
           <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 8 }}><b>Performance parameters</b><span className={`badge ${weightValid ? 'badge-green' : 'badge-amber'}`}>{format(total)} / 100 marks</span></div>
-          {parameters.map((param, index) => <div key={param.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14, marginBottom: 10, background: 'var(--surface2)' }}>
+          {parameters.map((param, index) => <div key={param.id} role="group" aria-label={`Parameter ${index + 1}`} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14, marginBottom: 10, background: 'var(--surface2)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, alignItems: 'end' }}>
-              <label style={{ display: 'block' }}>Parameter name<input className="input" value={param.label} onChange={event => update(index, { label: event.target.value })} required disabled={saving} /></label>
+              <label style={{ display: 'block' }}>Parameter name<input className="input" value={param.label} autoFocus={param.id === focusParameterId} onChange={event => update(index, { label: event.target.value })} required disabled={saving} /></label>
               <label style={{ display: 'block' }}>Weight<input className="input" type="number" min="0.01" max="100" step="0.01" value={param.weight} onChange={event => update(index, { weight: event.target.value })} required disabled={saving} /></label>
-              <label style={{ display: 'block' }}>Source<select className="input" value={param.source} onChange={event => update(index, { source: event.target.value })} disabled={saving}><option value="auto">CRM measurement</option><option value="manual">Manual assessment</option></select></label>
-              <button type="button" className="btn btn-ghost" aria-label={`Remove parameter ${index + 1}`} disabled={saving || parameters.length === 1} onClick={() => { setParameters(previous => previous.filter((_, i) => i !== index)); setDirty(true); }}><Icon name="Trash2" size={16} /> Remove</button>
+              <label style={{ display: 'block' }}>Source<select className="input" value={param.source} onChange={event => update(index, { source: event.target.value, evidenceRule: '' })} disabled={saving}><option value="auto">CRM measurement</option><option value="manual">Manual assessment</option></select></label>
+              <button type="button" className="btn btn-ghost" aria-label={`Delete parameter ${index + 1}`} disabled={saving || parameters.length === 1} onClick={() => { setParameters(previous => previous.filter((_, i) => i !== index)); setDirty(true); }}><Icon name="Trash2" size={16} /> Delete</button>
               {param.source === 'auto' ? <>
-                <label>CRM metric<select className="input" value={param.metric || ''} required disabled={saving} onChange={event => { const metric = catalogue.metrics.find(m => m.key === event.target.value); update(index, { metric: event.target.value, direction: metric?.better || 'higher' }); }}><option value="">Choose metric</option>{catalogue.metrics.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}</select></label>
+                <label>CRM metric<select className="input" value={param.metric || ''} required disabled={saving} onChange={event => { const metric = catalogue.metrics.find(m => m.key === event.target.value); update(index, { metric: event.target.value, direction: metric?.better || 'higher', evidenceRule: '' }); }}><option value="">Choose metric</option>{catalogue.metrics.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}</select></label>
                 <label>Direction<select className="input" value={param.direction || 'higher'} disabled={saving} onChange={event => update(index, { direction: event.target.value })}><option value="higher">Higher is better</option><option value="lower">Lower is better</option></select></label>
                 <label>Target<input className="input" type="number" min={param.direction === 'lower' ? 0 : 0.01} step="any" value={param.target} onChange={event => update(index, { target: event.target.value })} required disabled={saving} /></label>
                 {param.direction === 'lower' && <label>Zero marks at<input className="input" type="number" step="any" min={Number(param.target || 0)} value={param.zeroAt} onChange={event => update(index, { zeroAt: event.target.value })} placeholder="Optional" disabled={saving} /></label>}
@@ -282,7 +292,7 @@ export default function KpiScoresPage() {
         {!filtered.length && <p style={{ padding: 18, color: 'var(--text2)' }}>No employees match the selected filters.</p>}
       </div>
     </>}
-    {selected && <ScoreDetails employee={selected} onClose={() => setSelectedId(null)} onRated={() => setRevision(value => value + 1)} />}
-    {editor && <ScorecardEditor designations={designations} initialDesignation={editor.designation} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setRevision(value => value + 1); }} />}
+    {selected && !editor && <ScoreDetails employee={selected} onClose={() => setSelectedId(null)} onRated={() => setRevision(value => value + 1)} onManage={canConfigure ? (action = {}) => setEditor({ designation: selected.configuration?.designation || selected.designation, initialCard: selected.configuration, ...action }) : undefined} />}
+    {editor && <ScorecardEditor designations={designations} initialDesignation={editor.designation} initialCard={editor.initialCard} focusParameterId={editor.focusParameterId} removeParameterId={editor.removeParameterId} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setRevision(value => value + 1); }} />}
   </div>;
 }

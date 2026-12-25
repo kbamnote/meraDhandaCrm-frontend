@@ -121,3 +121,63 @@ it('lets management configure an approved designation card and reload calculated
   await waitFor(() => expect(save).toHaveBeenCalledWith('IT Intern', expect.objectContaining({ parameters: [expect.objectContaining({ label: 'Completion', weight: '100', target: '100', metric: 'tasks.completionRate' })] })));
   await waitFor(() => expect(scores).toHaveBeenCalledTimes(2));
 });
+
+const editableEmployee = () => ({ ...employees[0], name: 'SOP Employee', designation: 'IT Development Intern', automaticSop: true,
+  sopDocumentId: 'MPW-SOP-013', coveredWeight: 60, earnedMarks: 60,
+  rows: [
+    { id: 'delivery', label: 'Delivery', source: 'auto', weight: 60, target: 95, value: 100, effectiveWeight: 100, marks: 100, applied: true },
+    { id: 'learning', label: 'Learning', source: 'manual', weight: 40, applied: false },
+  ],
+  configuration: { designation: 'IT Development Intern', sopDocumentId: 'MPW-SOP-013', notes: 'Original evidence rules', parameters: [
+    { id: 'delivery', label: 'Delivery', source: 'auto', weight: 60, metric: 'sop.taskDeadlineRate', target: 95, direction: 'higher' },
+    { id: 'learning', label: 'Learning', source: 'manual', weight: 40, ratingMax: 5 },
+  ] },
+});
+
+function mockParameterEditor() {
+  vi.spyOn(kpiApi, 'scores').mockResolvedValue({ scores: [editableEmployee()] });
+  vi.spyOn(kpiApi, 'metrics').mockResolvedValue({ metrics: [{ key: 'sop.taskDeadlineRate', label: 'SOP task deadline rate', better: 'higher' }] });
+  vi.spyOn(kpiApi, 'scorecards').mockResolvedValue({ scorecards: [] });
+  return vi.spyOn(kpiApi, 'saveScorecard').mockResolvedValue({ ok: true });
+}
+
+it('prefills the effective SOP parameters for editing and saves without dropping the automatic metric', async () => {
+  const save = mockParameterEditor();
+  renderScreen(KpiScoresPage);
+  fireEvent.click(await screen.findByLabelText('View KPI details for SOP Employee'));
+  fireEvent.click(screen.getByLabelText('Edit parameter Delivery'));
+  const editor = screen.getByRole('dialog', { name: 'Configure KPI scorecard' });
+  const first = await within(editor).findByRole('group', { name: 'Parameter 1' });
+  expect(within(first).getByLabelText('Parameter name').value).toBe('Delivery');
+  expect(within(first).getByLabelText('CRM metric').value).toBe('sop.taskDeadlineRate');
+  expect(within(editor).getByRole('button', { name: 'Save scorecard' }).disabled).toBe(true);
+  fireEvent.change(within(first).getByLabelText('Parameter name'), { target: { value: 'Updated delivery' } });
+  fireEvent.click(within(editor).getByRole('button', { name: 'Save scorecard' }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('IT Development Intern', expect.objectContaining({ sopDocumentId: 'MPW-SOP-013',
+    parameters: [expect.objectContaining({ id: 'delivery', label: 'Updated delivery', metric: 'sop.taskDeadlineRate' }), expect.objectContaining({ id: 'learning' })] })));
+});
+
+it('stages deletion and requires the remaining weights to total 100 before applying it', async () => {
+  const save = mockParameterEditor();
+  renderScreen(KpiScoresPage);
+  fireEvent.click(await screen.findByLabelText('View KPI details for SOP Employee'));
+  fireEvent.click(screen.getByLabelText('Delete parameter Learning'));
+  const editor = screen.getByRole('dialog', { name: 'Configure KPI scorecard' });
+  const first = await within(editor).findByRole('group', { name: 'Parameter 1' });
+  expect(within(editor).getAllByRole('group')).toHaveLength(1);
+  expect(within(editor).getByRole('button', { name: 'Save scorecard' }).disabled).toBe(true);
+  expect(save).not.toHaveBeenCalled();
+  expect(within(first).getByRole('button', { name: 'Delete parameter 1' }).disabled).toBe(true);
+  fireEvent.change(within(first).getByLabelText('Weight'), { target: { value: '100' } });
+  fireEvent.click(within(editor).getByRole('button', { name: 'Save scorecard' }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('IT Development Intern', expect.objectContaining({ parameters: [expect.objectContaining({ id: 'delivery', weight: '100' })] })));
+});
+
+it('keeps parameter editing and deletion out of an ordinary employee’s score details', async () => {
+  mockParameterEditor();
+  renderScreen(KpiScoresPage, { auth: STAFF });
+  fireEvent.click(await screen.findByLabelText('View KPI details for SOP Employee'));
+  expect(screen.queryByRole('button', { name: 'Edit parameters' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Edit parameter Delivery' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete parameter Learning' })).toBeNull();
+});
