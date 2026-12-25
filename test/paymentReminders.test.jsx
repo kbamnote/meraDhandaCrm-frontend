@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderScreen, OWNER, STAFF } from './renderScreen';
-import PaymentRemindersPage from '../src/pages/accounting/PaymentRemindersPage';
+import PaymentRemindersPage, { reminderPhone } from '../src/pages/accounting/PaymentRemindersPage';
 import PaymentReminderPopup from '../src/components/common/PaymentReminderPopup';
 import { paymentRemindersApi } from '../src/services/api';
 
@@ -26,6 +26,30 @@ const payload = (o = {}) => ({
 beforeEach(() => { vi.restoreAllMocks(); try { window.localStorage.clear(); } catch { /* jsdom may not expose it */ } });
 
 describe('the chase list', () => {
+  it('opens an editable reminder draft for only the selected bill without recording a send', async () => {
+    vi.spyOn(paymentRemindersApi, 'list').mockResolvedValue(payload());
+    vi.spyOn(paymentRemindersApi, 'settings').mockResolvedValue(payload().settings);
+    const record = vi.spyOn(paymentRemindersApi, 'followUp');
+    renderScreen(PaymentRemindersPage, { auth: OWNER });
+    fireEvent.click(await screen.findByTestId('message-reminder'));
+    expect(screen.getByRole('dialog', { name: 'Payment reminder message' })).toBeTruthy();
+    const draft = screen.getByLabelText('Reminder message');
+    expect(draft.value).toContain('₹10,000');
+    expect(draft.value).toContain('A-1');
+    fireEvent.change(draft, { target: { value: 'Please confirm payment.' } });
+    expect(screen.getByRole('link', { name: 'Open WhatsApp draft' }).href).toBe('https://wa.me/919999999999?text=Please%20confirm%20payment.');
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('does not offer a message for a missing or invalid phone number', async () => {
+    vi.spyOn(paymentRemindersApi, 'list').mockResolvedValue(payload({ rows: [row({ clientPhone: null })] }));
+    vi.spyOn(paymentRemindersApi, 'settings').mockResolvedValue(payload().settings);
+    renderScreen(PaymentRemindersPage, { auth: OWNER });
+    expect((await screen.findByTestId('message-reminder')).disabled).toBe(true);
+    expect(reminderPhone('123')).toBe('');
+    expect(reminderPhone('+44 7700 900123')).toBe('447700900123');
+  });
+
   it('keeps people without a collections role out', async () => {
     renderScreen(PaymentRemindersPage, { auth: STAFF });
     await waitFor(() => expect(screen.getByTestId('not-allowed')).toBeTruthy());

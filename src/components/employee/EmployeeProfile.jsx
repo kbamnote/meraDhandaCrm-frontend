@@ -3,7 +3,7 @@
  * can edit; everyone opens their own from My Profile. What is missing from the
  * answer (pay, attendance, leave) this person may not see, and gets no tab.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { employeesApi, sopApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLang, useT } from '../../i18n/LanguageContext';
@@ -11,6 +11,7 @@ import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
 import { downloadSlipPdf } from '../common/StaffSalarySlipModal';
 import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fill, money, thisMonth } from './text';
+const PermissionsPage = lazy(() => import('../../pages/PermissionsPage'));
 
 const ATT_TONE = { present: 'badge-green', late: 'badge-amber', 'half-day': 'badge-amber', leave: 'badge-blue', absent: 'badge-red' };
 const STATE_TONE = { approved: 'badge-green', completed: 'badge-green', closed: 'badge-gray', pending: 'badge-amber', rejected: 'badge-red', not_completed: 'badge-red', in_progress: 'badge-blue' };
@@ -283,6 +284,7 @@ function Tasks({ id }) {
 
 export default function EmployeeProfile({ id }) {
   const t = useT(EMPLOYEE_TEXT);
+  const { profile } = useAuth();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState('');
   const [tab, setTab] = useState('personal');
@@ -297,7 +299,7 @@ export default function EmployeeProfile({ id }) {
   if (!data) return <div>{t('loading')}</div>;
 
   const p = data.person;
-  const tabs = ['personal', 'employment', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit'].filter(Boolean);
+  const tabs = ['personal', 'employment', data.can.attendance && 'attendance', data.can.leaves && 'leaves', data.pay && 'pay', 'documents', 'sop', 'tasks', 'exit', ['owner', 'admin', 'superadmin'].includes(profile?.role) && 'permissions'].filter(Boolean);
   const time = p.workTiming ? `${p.workTiming.startTime} · ${t('a_late')} > ${p.workTiming.lateTime}` : '';
   return (
     <div className="crm-stack" data-testid="employee-profile">
@@ -310,7 +312,7 @@ export default function EmployeeProfile({ id }) {
         <span className={`badge ${p.active ? 'badge-green' : 'badge-gray'}`}>{t(p.active ? 'active' : 'left')}</span>
       </div>
       <div className="flex" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {tabs.map((k) => <button key={k} role="tab" aria-selected={k === tab} data-testid={`tab-${k}`} className={`btn btn-sm ${k === tab ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab(k)}>{t(`s_${k}`)}</button>)}
+        {tabs.map((k) => <button key={k} role="tab" aria-selected={k === tab} data-testid={`tab-${k}`} className={`btn btn-sm ${k === tab ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab(k)}>{k === 'permissions' ? 'Permissions & Access' : t(`s_${k}`)}</button>)}
       </div>
       {tab === 'personal' ? <Details data={data} section="personal" title={t('s_personal')} values={data.personal} extra={[[t('loginEmail'), p.email]]} onSaved={load} /> : null}
       {tab === 'employment' ? <Details data={data} section="employment" title={t('s_employment')} values={data.employment} onSaved={load}
@@ -321,6 +323,7 @@ export default function EmployeeProfile({ id }) {
       {tab === 'documents' ? <Documents data={data} onSaved={load} /> : null}
       {tab === 'sop' ? <Sops data={data} /> : null}
       {tab === 'tasks' ? <Tasks id={p.id} /> : null}
+      {tab === 'permissions' && ['owner', 'admin', 'superadmin'].includes(profile?.role) ? <Suspense fallback={<div className="card">Loading…</div>}><PermissionsPage employeeId={p.id} /></Suspense> : null}
       {tab === 'exit' ? <Details data={data} section="exit" title={t('s_exit')} values={data.exit} onSaved={load}
         extra={[[t('joiningDate'), data.employment.joiningDate], [t('status'), p.active ? t('stillHere') : t('left')]]} /> : null}
       {data.self && !data.can.edit ? <p style={{ fontSize: 13, color: 'var(--text2)' }}>{t('askHr')}</p> : null}

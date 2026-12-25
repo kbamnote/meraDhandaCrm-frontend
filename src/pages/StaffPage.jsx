@@ -1,11 +1,16 @@
 /** The staff, one block each. Opening one shows that person's whole profile. */
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { employeesApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 import Icon from '../components/common/Icon';
 import EmployeeProfile from '../components/employee/EmployeeProfile';
 import { EMPLOYEE_TEXT } from '../components/employee/text';
+import { useAuth } from '../context/AuthContext';
+import { ModuleTabs } from './ConsolidatedPages';
+import ResourcePage from '../components/common/ResourcePage';
+import { RESOURCES } from '../config/resources';
+const PermissionsPage = lazy(() => import('./PermissionsPage'));
 
 function StaffList({ onOpen }) {
   const t = useT(EMPLOYEE_TEXT);
@@ -66,9 +71,20 @@ function StaffList({ onOpen }) {
 
 export default function StaffPage() {
   const t = useT(EMPLOYEE_TEXT);
+  const { profile } = useAuth();
   const [params, setParams] = useSearchParams();
   const id = params.get('employee');
-  if (!id) return <StaffList onOpen={(employee) => setParams({ employee })} />;
+  const admin = ['owner', 'admin', 'superadmin'].includes(profile?.role);
+  const hr = admin || (profile?.permissions?.['hr.read'] !== false && (profile?.role === 'hr' || profile?.permissions?.['hr.read'] === true));
+  const options = [
+    ...(hr ? [{ key: 'staff', label: 'Staff Profiles' }] : []),
+    ...(['owner', 'admin', 'superadmin', 'hr', 'manager'].includes(profile?.role) ? [{ key: 'departments', label: 'Departments' }] : []),
+    ...(admin ? [{ key: 'management', label: 'Staff Access & Setup' }] : []),
+  ];
+  if (!id && !options.length) return <div className="card">Only authorized management and HR can open staff management.</div>;
+  if (!id) return <ModuleTabs options={options}>
+    {tab => tab === 'departments' ? <ResourcePage config={RESOURCES['dept-mgmt']} /> : tab === 'management' ? <PermissionsPage /> : <StaffList onOpen={(employee) => setParams({ employee })} />}
+  </ModuleTabs>;
   return (
     <div className="crm-stack">
       <div><button className="btn btn-ghost btn-sm" onClick={() => setParams({})}><Icon name="ArrowLeft" /> {t('back')}</button></div>

@@ -241,6 +241,7 @@ export function analyticsDepartments(profile, modules = null) {
     may('invoices') && 'accounts',
     on('hr') && (admin || (perms['hr.read'] !== false && (role === 'hr' || perms['hr.read'] === true))) && 'hr',
     company && 'teams',
+    admin && 'system',
   ].filter(Boolean);
 }
 

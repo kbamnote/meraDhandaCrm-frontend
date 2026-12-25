@@ -174,7 +174,7 @@ const ROLE_BADGE = {
   staff: 'badge-green', pending: 'badge-amber',
 };
 
-export default function PermissionsPage() {
+export default function PermissionsPage({ employeeId }) {
   const { hasRole, profile } = useAuth();
   const t = useT(S);
   const [users, setUsers] = useState({});
@@ -198,8 +198,8 @@ export default function PermissionsPage() {
   useEffect(() => { loadDesignations(); }, [users]);
 
   const rows = useMemo(
-    () => Object.entries(users).map(([id, u]) => ({ ...u, id })),
-    [users]
+    () => Object.entries(users).filter(([id]) => !employeeId || id === employeeId).map(([id, u]) => ({ ...u, id })),
+    [users, employeeId]
   );
 
   const counts = useMemo(() => {

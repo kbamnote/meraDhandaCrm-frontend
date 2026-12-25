@@ -315,7 +315,7 @@ export default function HierarchyPage() {
   const [rootOver, setRootOver] = useState(false);
 
   useEffect(() => {
-    const u = onValue(ref(db, 'mpw/users'), (snap) => setUsersObj(snap.val() || {}));
+    const u = onValue(ref(db, 'mpw/users'), (snap) => setUsersObj(Object.fromEntries(Object.entries(snap.val() || {}).filter(([, user]) => user.active !== false))));
     return () => u();
   }, []);
 
@@ -324,8 +324,8 @@ export default function HierarchyPage() {
 
   // Dropdown options for click-to-edit
   const managerOptions = useMemo(
-    () => Object.values(usersObj)
-      .map((u) => ({ id: u.id, name: u.name || u.email || u.id, reportsTo: u.reportsTo }))
+    () => Object.entries(usersObj)
+      .map(([id, u]) => ({ id, name: u.name || u.email || id, reportsTo: u.reportsTo }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     [usersObj]
   );

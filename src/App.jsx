@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppLayout from './components/layout/AppLayout';
@@ -36,7 +36,9 @@ const ChatPage               = lazy(() => import('./pages/ChatPage'));
 const CommunicationsPage     = lazy(() => import('./pages/CommunicationsPage'));
 const ProjectsPage           = lazy(() => import('./pages/ProjectsPage'));
 const SopPage                = lazy(() => import('./pages/SopPage'));
-const KpiScoresPage          = lazy(() => import('./pages/KpiScoresPage'));
+const KpiScoresPage          = lazy(() => import('./pages/ConsolidatedPages').then(module => ({ default: module.PerformanceWorkspace })));
+const MachinesWorkspace = lazy(() => import('./pages/ConsolidatedPages').then(module => ({ default: module.MachinesWorkspace })));
+const AttendanceWorkspace = lazy(() => import('./pages/ConsolidatedPages').then(module => ({ default: module.AttendanceWorkspace })));
 const CompanyEmailPage       = lazy(() => import('./pages/CompanyEmailPage'));
 const OfficialWhatsAppPage   = lazy(() => import('./pages/OfficialWhatsAppPage'));
 const WhatsAppWebPage        = lazy(() => import('./pages/WhatsAppWebPage'));
@@ -263,6 +265,25 @@ const CUSTOM_PAGES = {
 };
 
 // Routes that reuse another route's resource config.
+const CONSOLIDATED_ROUTES = {
+  'prod-steps': '/production',
+  'machine-history': '/machines?tab=history',
+  'machine-qr': '/machines?tab=history',
+  'hr-attendance': '/attendance?tab=team',
+  'productivity': '/kpi-scores?tab=productivity',
+  'permissions': '/hr-staff?tab=management',
+  'dept-mgmt': '/hr-staff?tab=departments',
+  'manage-depts': '/hr-staff?tab=departments',
+  'superadmin': '/analytics?department=system',
+};
+function ConsolidatedRedirect({ target }) {
+  const location = useLocation();
+  const [pathname, query] = target.split('?');
+  const params = new URLSearchParams(location.search);
+  for (const [key, value] of new URLSearchParams(query || '')) params.set(key, value);
+  return <Navigate to={{ pathname, search: params.toString() }} replace />;
+}
+
 const RESOURCE_ALIASES = { 'manage-depts': 'dept-mgmt' };
 
 import './components/common/toast';
@@ -469,7 +490,7 @@ export default function App() {
                 <Route path="/payments/:direction/new" element={<RecordPaymentRoute />} />
 
                 {STUB_ROUTES.map(([path, title, legacyId, dbPath]) => {
-                  const Comp = CUSTOM_PAGES[path];
+                  const Comp = path === 'machines' ? MachinesWorkspace : path === 'attendance' ? AttendanceWorkspace : CUSTOM_PAGES[path];
                   const cfg = RESOURCES[path] || RESOURCES[RESOURCE_ALIASES[path]];
                   return (
                     <Route
@@ -477,7 +498,7 @@ export default function App() {
                       path={`/${path}`}
                       element={(
                         <SectionGuard path={`/${path}`}>
-                          {Comp
+                          {CONSOLIDATED_ROUTES[path] ? <ConsolidatedRedirect target={CONSOLIDATED_ROUTES[path]} /> : Comp
                             ? <Comp />
                             : cfg
                               ? <ResourcePage config={cfg} />

@@ -33,6 +33,12 @@ const STATUS = [
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: 16, marginBottom: 14 };
 
+export function reminderPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  return /^[1-9]\d{9,14}$/.test(normalized) ? normalized : '';
+}
+
 export default function PaymentRemindersPage() {
   const { profile } = useAuth();
   const allowed = CHASE_ROLES.includes(profile?.role);
@@ -45,6 +51,8 @@ export default function PaymentRemindersPage() {
   const [open, setOpen] = useState(null);
   const [form, setForm] = useState({ status: 'promised', note: '', nextFollowUpDate: '' });
   const [cfg, setCfg] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [draft, setDraft] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -221,6 +229,11 @@ export default function PaymentRemindersPage() {
                     ) : <span style={{ color: 'var(--text3)' }}>Not chased yet</span>}
                   </td>
                   <td style={{ textAlign: 'right' }}>
+                    <button className="btn" data-testid="message-reminder" disabled={!reminderPhone(r.clientPhone)}
+                      title={reminderPhone(r.clientPhone) ? 'Review a payment reminder' : 'Add a valid customer phone number first'}
+                      onClick={() => { setMessage(r); setDraft(`Hello ${r.clientName}, this is a reminder that ${inr(r.due)} remains outstanding on bill ${r.invoiceNo || r.invoiceId}. Please share your expected payment date. Thank you.`); }}>
+                      Message
+                    </button>
                     <button className="btn" data-testid="record-followup"
                       onClick={() => { setOpen(r); setForm({ status: 'promised', note: '', nextFollowUpDate: '' }); }}>
                       Record a call
@@ -233,6 +246,25 @@ export default function PaymentRemindersPage() {
         </div>
       </div>
 
+      <div style={card}>
+        <strong>AI calling</strong>
+        <p style={{ marginBottom: 0 }}>Not connected. A company calling provider and caller number must be configured before automatic customer calls can be enabled.</p>
+      </div>
+      {message && (
+        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', zIndex: 60, padding: 16 }}>
+          <div className="modal-card" role="dialog" aria-modal="true" aria-label="Payment reminder message" style={{ ...card, width: 'min(520px, 100%)' }}>
+            <h3>Message {message.clientName}</h3>
+            <p>{message.invoiceNo} · {inr(message.due)} outstanding · +{reminderPhone(message.clientPhone)}</p>
+            <label htmlFor="reminder-message">Reminder message</label>
+            <textarea id="reminder-message" className="input" rows={5} value={draft} onChange={e => setDraft(e.target.value)} />
+            <p>You review and send this message in WhatsApp. Opening the draft does not mark it as sent. Use Auto Reminders for company reminder campaigns.</p>
+            <div className="flex" style={{ gap: 8, marginTop: 12 }}>
+              <button className="btn" onClick={() => setMessage(null)}>Close</button>
+              {draft.trim() && <a className="btn btn-primary" href={`https://wa.me/${reminderPhone(message.clientPhone)}?text=${encodeURIComponent(draft)}`} target="_blank" rel="noopener noreferrer">Open WhatsApp draft</a>}
+            </div>
+          </div>
+        </div>
+      )}
       {open && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)',

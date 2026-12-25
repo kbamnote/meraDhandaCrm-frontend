@@ -166,11 +166,9 @@ const SECTIONS = [
       { to: '/jobsetter',         label: '🛠  Job Setter',        legacy: 'page-jobsetter' },
       { to: '/assign-prod',       label: '📥 Assign Production', legacy: 'page-assign-prod' },
       { to: '/production',        label: '🏭 Production',        legacy: 'page-production' },
-      { to: '/prod-steps',        label: '📋 Prod Steps',        legacy: 'page-prod-steps' },
       { to: '/qc',                label: '🔍 QC',                legacy: 'page-qc' },
       { to: '/dispatch',          label: '🚚 Dispatch',          legacy: 'page-dispatch' },
-      { to: '/machines',          label: '⚙️  Machines',          legacy: 'page-machines' },
-      { to: '/machine-history',   label: '🕐 Machine History',   legacy: 'page-machine-history' },
+      { to: '/machines',          label: 'Machines & History',          legacy: 'page-machines' },
     ],
   },
   {
@@ -249,18 +247,15 @@ const SECTIONS = [
   {
     title: 'HR',
     items: [
-      { to: '/hr-staff',      label: '🧑‍💼 Staff',             legacy: 'page-hr-staff',     roles: ['admin','superadmin','owner','hr'] },
+      { to: '/hr-staff',      label: '🧑‍💼 Staff',             legacy: 'page-hr-staff',     roles: ['admin','superadmin','owner','hr','manager'] },
       { to: '/hr-leaves',     label: '🏖  Leaves',           legacy: 'page-hr-leaves',    roles: ['admin','superadmin','owner','hr'] },
       { to: '/hr-payroll',    label: '💵 Payroll',           legacy: 'page-hr-payroll',   roles: ['admin','superadmin','owner','hr'] },
-      { to: '/hr-attendance', label: '🕒 Team Attendance',   legacy: 'page-hr-attendance', roles: ['admin','superadmin','owner','hr'] },
       { to: '/attendance',    label: '🕒 Attendance',        legacy: 'page-attendance' },
-      { to: '/productivity',  label: '⚡ Productivity',      legacy: 'page-productivity', roles: ['admin','superadmin','owner','hr','manager'] },
-      { to: '/kpi-scores',    label: 'KPI Scores',           legacy: 'page-kpi-scores' },
+      { to: '/kpi-scores',    label: 'Productivity & KPI Scores',           legacy: 'page-kpi-scores' },
       { to: '/daily-reports', label: '📝 Daily Reports',      legacy: 'page-daily-reports' },
       { to: '/my-leaves',     label: '🌴 My Leaves',         legacy: 'page-my-leaves' },
       { to: '/my-attendance', label: '⏱  My Attendance',     legacy: 'page-my-attendance' },
       { to: '/my-salary',     label: '💸 My Salary',         legacy: 'page-my-salary' },
-      { to: '/dept-mgmt',     label: '🏢 Depts',             legacy: 'page-dept-mgmt',    roles: ['admin','superadmin','owner','hr','manager'] },
       { to: '/work-calendar', label: '🗓 Work Calendar',     legacy: 'page-work-calendar', roles: ['admin','superadmin','owner','hr','manager'] },
       // '/manage-depts' is an alias of '/dept-mgmt' (see RESOURCE_ALIASES in
       // App.jsx) — it rendered the identical Departments page, so it's no longer
@@ -271,18 +266,15 @@ const SECTIONS = [
     title: 'Customer',
     items: [
       { to: '/official-whatsapp', label: '📲 Official WhatsApp', legacy: 'page-official-whatsapp' },
-      { to: '/job-detail',     label: '📄 Job Detail',        legacy: 'page-job-detail' },
     ],
   },
   {
     title: 'Admin / Settings',
     items: [
       { to: '/send-notification', label: '🔔 Send Notification', legacy: 'page-send-notification', roles: ['admin','superadmin','owner'] },
-      { to: '/permissions',      label: '🔐 Permissions',     legacy: 'page-permissions', roles: ['admin','superadmin','owner'] },
       { to: '/production-types', label: '🏭 Production Types', legacy: 'page-production-types', roles: ['admin','superadmin','owner'] },
       { to: '/hierarchy',        label: '🌳 Hierarchy',       legacy: 'page-hierarchy',   roles: ['admin','superadmin','owner'] },
       { to: '/broadcast',        label: '📣 Broadcast',       legacy: 'page-broadcast',   roles: ['admin','superadmin','owner'] },
-      { to: '/superadmin',       label: '👑 Super Admin',     legacy: 'page-superadmin',  roles: ['superadmin'] },
       { to: '/company-settings', label: '⚙️  Company',         legacy: 'page-company-settings', roles: ['admin','superadmin','owner'] },
       { to: '/billing',          label: '💳 Billing & Plan',  legacy: 'page-billing',     roles: ['admin','superadmin','owner'] },
       { to: '/profile',          label: '👤 My Profile',      legacy: 'page-profile' },
@@ -363,6 +355,7 @@ function Sidebar({ open, onClose }) {
   const isAdmin = ['admin', 'superadmin', 'owner'].includes(role);
 
   const canSee = useCallback((item) => {
+    if (isAdmin && ['/my-attendance', '/my-leaves'].includes(item.to)) return false;
     if (item.platform) return isPlatformAdmin;
     if (['/company-email', '/sop', '/kpi-scores'].includes(item.to) && isSectionHidden(item.to, profile)) return false;
     // Hide a link only if its module was explicitly disabled in onboarding.

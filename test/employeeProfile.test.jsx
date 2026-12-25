@@ -28,6 +28,21 @@ beforeEach(() => {
 });
 
 describe('employee profile', () => {
+  it('keeps permissions with the employee profile for admins, without granting it to HR', async () => {
+    const { unmount } = renderScreen(StaffPage, { auth: OWNER, route: '/hr-staff?employee=u2' });
+    expect(await screen.findByTestId('tab-permissions')).toBeTruthy();
+    unmount();
+    renderScreen(StaffPage, { auth: { ...STAFF, profile: { ...STAFF.profile, role: 'hr' } }, route: '/hr-staff?employee=u2' });
+    await screen.findByTestId('tab-personal');
+    expect(screen.queryByTestId('tab-permissions')).toBeNull();
+  });
+
+  it('retains the manager department register without exposing private staff profiles or access setup', () => {
+    renderScreen(StaffPage, { auth: { ...STAFF, profile: { ...STAFF.profile, role: 'manager' } } });
+    expect(screen.getByRole('tab', { name: 'Departments' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Staff Profiles' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Staff Access & Setup' })).toBeNull();
+  });
   it('lists who works here, and those who left separately', async () => {
     renderScreen(StaffPage, { auth: OWNER, route: '/hr-staff' });
     expect(await screen.findAllByTestId('staff-block')).toHaveLength(1);

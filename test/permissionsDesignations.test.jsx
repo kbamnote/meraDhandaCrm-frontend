@@ -85,6 +85,12 @@ describe('matchDesignation', () => {
 });
 
 describe('the Permissions page', () => {
+  it('shows only the selected employee inside a staff profile', async () => {
+    renderScreen(PermissionsPage, { props: { employeeId: 'u2' } });
+    expect(await screen.findByText('Bilal')).toBeTruthy();
+    expect(screen.queryByText('Asha')).toBeNull();
+    expect(screen.getAllByTestId('designation-select')).toHaveLength(1);
+  });
   it('each teammate’s designation is a dropdown of the list, showing their current one', async () => {
     renderScreen(PermissionsPage);
     // The list loads after the rows; the dropdown then shows the stored value.
