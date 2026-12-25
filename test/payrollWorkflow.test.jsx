@@ -1,0 +1,122 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderScreen } from './renderScreen';
+
+const api = vi.hoisted(() => ({ workflowSettings: vi.fn(), workflowPreview: vi.fn(), workflowGenerate: vi.fn(), saveWorkflowSettings: vi.fn(), workflowCorrect: vi.fn(), workflowAction: vi.fn(), mePayroll: vi.fn(), pdf: vi.fn(), download: vi.fn() }));
+vi.mock('../src/services/api', async load => ({ ...(await load()), hrApi: { ...(await load()).hrApi, ...api }, meApi: { ...(await load()).meApi, payroll: api.mePayroll } }));
+vi.mock('../src/components/common/SalaryAdmin', () => ({ default: () => <div>Salary / Advance administration</div> }));
+vi.mock('../src/components/common/AdvanceApply', () => ({ default: () => null }));
+vi.mock('../src/components/common/pdfMakeLoader', () => ({ loadPdfMake: async () => ({ createPdf: api.pdf }) }));
+const { default: PayrollWorkspace } = await import('../src/components/common/PayrollWorkspace');
+const { default: MySalaryPage } = await import('../src/pages/MySalaryPage');
+const { downloadPayrollSlip, printPayrollSlip } = await import('../src/components/common/PayrollSlip');
+
+const SETTINGS = { cycleStartDay: 15, calculationDays: 26, dailyHours: 10, deductLateMinutes: false, components: [{ id: 'epf', label: 'Provident Fund (EPF)', kind: 'deduction', enabled: false, mode: 'fixed', value: 0 }] };
+const SLIP = { id: 'salary1', workflowVersion: 2, version: 1, status: 'draft', month: '2026-12', from: '2026-11-15', to: '2026-12-14', userId: 'u1', name: 'Sample Employee', employeeId: 'TEST-001', designation: 'Office Staff', joiningDate: '2025-09-01', company: { name: 'Test Company', address: 'Test Address' }, base: 20000, calculationDays: 26, dailyHours: 10, paidEligibleDays: 24, unpaidDays: 2, extraPaidDays: 1, lateMinutes: 30, incentive: 500, otherDeduction: 0, advanceDeduction: 2000, perDay: 769.23, perHour: 76.92, perMinute: 1.28, extraDayPay: 769.23, deduction: 1538.46, lateDeduction: 38.46, gross: 21269.23, totalDeductions: 3576.92, net: 17692.31, components: [] };
+const DATA = { period: { month: SLIP.month, from: SLIP.from, to: SLIP.to }, settings: SETTINGS, rows: [{ ...SLIP, persisted: SLIP }] };
+beforeEach(() => {
+  Object.values(api).forEach(mock => mock.mockReset());
+  api.workflowSettings.mockResolvedValue({ settings: SETTINGS, canWrite: true, canApprove: true });
+  api.workflowPreview.mockResolvedValue(DATA);
+  api.workflowGenerate.mockResolvedValue({ created: 0, retained: 1 });
+  api.saveWorkflowSettings.mockResolvedValue({ settings: SETTINGS });
+  api.pdf.mockReturnValue({ download: api.download });
+});
+
+it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', async () => {
+  renderScreen(PayrollWorkspace);
+  await screen.findByText('Sample Employee');
+  expect(screen.getByText(/2026-11-15 → 2026-12-14/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Payroll settings' }));
+  expect(screen.queryByRole('checkbox', { name: /Deduct late minutes/ })).toBeNull();
+  const toggle = screen.getByRole('checkbox', { name: 'Enable Provident Fund (EPF)' });
+  expect(toggle.checked).toBe(false);
+  expect(screen.getByLabelText('Provident Fund (EPF) value').disabled).toBe(true);
+  fireEvent.click(toggle);
+  fireEvent.change(screen.getByLabelText('Provident Fund (EPF) value'), { target: { value: '1200' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save payroll settings' }));
+  await waitFor(() => expect(api.saveWorkflowSettings).toHaveBeenCalled());
+  expect(api.saveWorkflowSettings.mock.calls[0][0].components[0]).toMatchObject({ enabled: true, value: '1200' });
+  fireEvent.click(screen.getByRole('button', { name: 'Generate salary drafts' }));
+  await waitFor(() => expect(api.workflowGenerate).toHaveBeenCalledTimes(1));
+});
+
+it('submits corrections with reason and version and resets for fresh review', async () => {
+  api.workflowCorrect.mockImplementation(async (_id, body) => ({ ...SLIP, ...body, version: 2, status: 'draft' }));
+  renderScreen(PayrollWorkspace); await screen.findByText('Sample Employee');
+  fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit salary' }));
+  expect(dialog.queryByLabelText('Late minutes')).toBeNull();
+  const reason = dialog.getByLabelText('Reason for correction (required)');
+  expect(reason.required).toBe(true);
+  fireEvent.change(reason, { target: { value: 'Verified additional work day' } });
+  fireEvent.change(dialog.getByLabelText('Extra paid days'), { target: { value: '2' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save correction' }));
+  await waitFor(() => expect(api.workflowCorrect).toHaveBeenCalledWith('salary1', expect.objectContaining({ version: 1, extraPaidDays: '2', reason: 'Verified additional work day' })));
+});
+
+it('locks approved salary and records payment before release', async () => {
+  const approved = { ...SLIP, status: 'approved', version: 3 };
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...approved, persisted: approved }] });
+  api.workflowAction.mockImplementation(async (_id, action, body) => ({ ...approved, status: action === 'payment' ? 'paid' : 'released', version: 4, payment: body }));
+  renderScreen(PayrollWorkspace); await screen.findByText('Sample Employee');
+  fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('button', { name: 'Edit salary' })).toBeNull();
+  fireEvent.change(dialog.getByLabelText('Transaction reference'), { target: { value: 'BANK-TEST-001' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Record payment' }));
+  await waitFor(() => expect(api.workflowAction).toHaveBeenCalledWith('salary1', 'payment', expect.objectContaining({ version: 3, mode: 'Bank Transfer', reference: 'BANK-TEST-001' })));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Release salary slip to employee' }));
+  await waitFor(() => expect(api.workflowAction).toHaveBeenCalledWith('salary1', 'release', { version: 4 }));
+});
+
+it('read-only payroll viewers have no write or settings controls', async () => {
+  api.workflowSettings.mockResolvedValue({ settings: SETTINGS, canWrite: false, canApprove: false });
+  renderScreen(PayrollWorkspace); await screen.findByText('Sample Employee');
+  expect(screen.queryByRole('button', { name: 'Generate salary drafts' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Payroll settings' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
+  expect(screen.queryByRole('button', { name: 'Edit salary' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
+});
+
+it('employees can view the released payslip with all deductions and payment details', async () => {
+  api.mePayroll.mockResolvedValue([{ ...SLIP, status: 'released', payment: { date: '2026-12-25', mode: 'Bank Transfer', reference: 'BANK-001' } }]);
+  renderScreen(MySalaryPage);
+  fireEvent.click(await screen.findByRole('button', { name: 'View / Download' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('Late Minutes Deduction')).toBeTruthy();
+  expect(dialog.getByText('₹38.46')).toBeTruthy();
+  expect(dialog.getByText('₹17,692.31')).toBeTruthy();
+  expect(dialog.getByText('BANK-001')).toBeTruthy();
+  expect(dialog.getByRole('button', { name: 'Print' })).toBeTruthy();
+  expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeTruthy();
+});
+
+it('PDF exports the full totals and print escapes employee data', async () => {
+  await downloadPayrollSlip(SLIP);
+  const doc = JSON.stringify(api.pdf.mock.calls[0][0]);
+  expect(doc).toContain('₹17,692.31'); expect(doc).toContain('₹3,576.92'); expect(doc).toContain('Late Minutes Deduction');
+  expect(api.download).toHaveBeenCalledWith('Salary_TEST-001_2026-12.pdf');
+  const popup = { document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() };
+  const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+  printPayrollSlip({ ...SLIP, name: '<script>alert(1)</script>' });
+  expect(popup.document.write.mock.calls[0][0]).toContain('&lt;script&gt;');
+  expect(popup.document.write.mock.calls[0][0]).not.toContain('<script>');
+  expect(popup.print).toHaveBeenCalledOnce(); open.mockRestore();
+});
+
+it('renders the payslip with real embedded PDF fonts', async () => {
+  await downloadPayrollSlip(SLIP);
+  const definition = api.pdf.mock.calls[0][0];
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const pdfMake = require('pdfmake/build/pdfmake');
+  pdfMake.vfs = require('pdfmake/build/vfs_fonts');
+  const buffer = await new Promise(resolve => pdfMake.createPdf(definition).getBuffer(resolve));
+  expect(buffer.subarray(0, 4).toString()).toBe('%PDF');
+  expect(buffer.length).toBeGreaterThan(5000);
+  // Optional local visual-QA artifact, containing sample data only.
+  if (process.env.PAYROLL_QA_PDF) (await import('node:fs')).writeFileSync(process.env.PAYROLL_QA_PDF, buffer);
+}, 15000);

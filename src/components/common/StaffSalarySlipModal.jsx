@@ -17,6 +17,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { amountInWords } from './amountInWords';
 import { hrApi, describeError } from '../../services/api';
 import { showToast } from './toast';
+import { PayrollSlipModal, downloadPayrollSlip, printPayrollSlip } from './PayrollSlip';
 
 const S = {
   title:        { en: 'Staff Salary Slip', hi: 'स्टाफ सैलरी स्लिप', hinglish: 'Staff Salary Slip', gu: 'સ્ટાફ પગાર સ્લિપ', mr: 'कर्मचारी पगार स्लिप', mwr: 'स्टाफ सैलरी स्लिप' },
@@ -62,6 +63,7 @@ function formatPeriodLabel(period) {
 }
 
 export function printSlip(record, period, companyName = 'MeraDhanda CRM') {
+  if (record.workflowVersion === 2) return printPayrollSlip(record, companyName);
   const w = window.open('', '_blank', 'width=800,height=700');
   if (!w) {
     window.print();
@@ -169,6 +171,7 @@ export function printSlip(record, period, companyName = 'MeraDhanda CRM') {
 }
 
 export async function downloadSlipPdf(record, period, companyName = 'MeraDhanda CRM') {
+  if (record.workflowVersion === 2) return downloadPayrollSlip(record, companyName);
   try {
     const { loadPdfMake } = await import('./pdfMakeLoader');
     const pdfMake = await loadPdfMake();
@@ -335,7 +338,7 @@ export async function downloadSlipPdf(record, period, companyName = 'MeraDhanda 
   }
 }
 
-export default function StaffSalarySlipModal({ open, onClose, record, period, company, canEdit = false, onSaved }) {
+function LegacyStaffSalarySlipModal({ open, onClose, record, period, company, canEdit = false, onSaved }) {
   const t = useT(S);
   const [historySlips, setHistorySlips] = useState([]);
   const [activeRecord, setActiveRecord] = useState(record);
@@ -425,6 +428,7 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
   };
 
   if (!open || !activeRecord) return null;
+  if (activeRecord.workflowVersion === 2) return <PayrollSlipModal record={activeRecord} onClose={onClose}><button className="btn btn-ghost" onClick={() => setActiveRecord(record)}>Back to selected historical slip</button></PayrollSlipModal>;
 
   const baseAmount = Number(activeRecord.gross || activeRecord.base || 0);
   const deduction = Number(activeRecord.deduction || 0);
@@ -721,4 +725,9 @@ export default function StaffSalarySlipModal({ open, onClose, record, period, co
     </div>,
     document.body
   );
+}
+
+export default function StaffSalarySlipModal(props) {
+  if (props.record?.workflowVersion === 2) return props.open ? <PayrollSlipModal record={props.record} onClose={props.onClose} /> : null;
+  return <LegacyStaffSalarySlipModal {...props} />;
 }

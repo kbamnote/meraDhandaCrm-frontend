@@ -167,8 +167,8 @@ function Pay({ data, onSaved }) {
       <Details data={data} section="pay" title={t('bank')} values={p.details} onSaved={onSaved} />
       <Panel title={t('slips')}>
         <Table empty={t('noSlips')} rows={p.slips} cols={[
-          [t('month'), (r) => r.month], [t('days'), (r) => (r.present == null ? '—' : `${r.present}/${r.workingDays || 26}`)],
-          [t('base'), (r) => money(r.gross || r.base), true], [t('cuts'), (r) => money(Number(r.deduction || 0) + Number(r.advanceDeduction || 0)), true],
+          [t('month'), (r) => r.month], [t('days'), (r) => (r.workflowVersion === 2 ? `${r.paidEligibleDays}/${r.calculationDays}` : r.present == null ? '—' : `${r.present}/${r.workingDays || 26}`)],
+          [t('base'), (r) => money(r.workflowVersion === 2 ? r.base : r.gross || r.base), true], [t('cuts'), (r) => money(r.workflowVersion === 2 ? r.totalDeductions : Number(r.deduction || 0) + Number(r.advanceDeduction || 0)), true],
           [t('net'), (r) => <b>{money(r.net)}</b>, true],
           ['', (r) => <button className="btn btn-outline btn-xs" data-testid="slip-download" onClick={() => downloadSlipPdf({ name: data.person.name, ...r }, { month: r.month }, tenant?.name)}><Icon name="Download" /> {t('download')}</button>, true],
         ]} />

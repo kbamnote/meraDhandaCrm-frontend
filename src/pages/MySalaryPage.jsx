@@ -8,6 +8,7 @@ import { meApi } from '../services/api';
 import { showToast } from '../components/common/toast';
 import AdvanceApply from '../components/common/AdvanceApply';
 import { useT } from '../i18n/LanguageContext';
+import StaffSalarySlipModal from '../components/common/StaffSalarySlipModal';
 
 const S = {
   mySalary: { en: 'My Salary', hi: 'मेरी सैलरी', hinglish: 'My Salary', gu: 'મારો પગાર', mr: 'माझा पगार', mwr: 'म्हारी सैलरी' },
@@ -37,6 +38,7 @@ export default function MySalaryPage() {
   const t = useT(S);
   const [slips, setSlips] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -100,6 +102,7 @@ export default function MySalaryPage() {
                 <th style={{ textAlign: 'right' }}>{t('absentCut')}</th>
                 <th style={{ textAlign: 'right' }}>{t('advanceCut')}</th>
                 <th style={{ textAlign: 'right' }}>{t('net')}</th>
+                <th>Salary slip</th>
               </tr>
             </thead>
             <tbody>
@@ -107,7 +110,7 @@ export default function MySalaryPage() {
                 <tr key={s.id || `${s.month || ''}-${i}`} data-testid="slip-row">
                   <td>{s.month || '—'}</td>
                   <td>
-                    {s.present != null ? `${s.present}/${s.workingDays || 26}` : '—'}
+                    {s.workflowVersion === 2 ? `${s.paidEligibleDays}/${s.calculationDays} paid eligible` : s.present != null ? `${s.present}/${s.workingDays || 26}` : '—'}
                     {s.perDay ? (
                       <div style={{ fontSize: 11, color: 'var(--text3)' }}>
                         {inr(s.perDay)} {t('perDayNote')}
@@ -122,12 +125,14 @@ export default function MySalaryPage() {
                     {s.advanceDeduction ? `− ${inr(s.advanceDeduction)}` : '—'}
                   </td>
                   <td style={{ textAlign: 'right', fontWeight: 600 }}>{inr(s.net)}</td>
+                  <td><button className="btn btn-sm btn-outline" onClick={() => setSelected(s)}>View / Download</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+      {selected && <StaffSalarySlipModal open record={selected} period={{ month: selected.month, from: selected.from, to: selected.to }} onClose={() => setSelected(null)} canEdit={false} />}
     </div>
   );
 }

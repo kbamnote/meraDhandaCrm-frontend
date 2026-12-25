@@ -383,6 +383,12 @@ export const checklistApi = {
 };
 
 export const hrApi = {
+  workflowSettings: () => api.get('/hr/payroll-v2/settings').then(r => r.data),
+  saveWorkflowSettings: settings => api.put('/hr/payroll-v2/settings', settings).then(r => r.data),
+  workflowPreview: month => api.get('/hr/payroll-v2/preview', { params: { month } }).then(r => r.data),
+  workflowGenerate: month => api.post('/hr/payroll-v2/generate', { month }).then(r => r.data),
+  workflowCorrect: (id, body) => api.patch(`/hr/payroll-v2/slips/${encodeURIComponent(id)}`, body).then(r => r.data),
+  workflowAction: (id, action, body) => api.post(`/hr/payroll-v2/slips/${encodeURIComponent(id)}/${action}`, body).then(r => r.data),
   leaveDecision:   (id, body) => api.post(`/hr/leaves/${id}/decision`, body).then(r => r.data),
   // The working calendar: which days the shop is shut, which festivals it
   // closes for, and how much paid leave each type carries.

@@ -17,6 +17,7 @@ import { showToast } from '../components/common/toast';
 import SalaryAdmin from '../components/common/SalaryAdmin';
 import StaffSalarySlipModal from '../components/common/StaffSalarySlipModal';
 import { useAuth } from '../context/AuthContext';
+import PayrollWorkspace from '../components/common/PayrollWorkspace';
 
 // The range defaults to this month so far, which is the most common thing
 // an admin wants to look at mid-cycle.
@@ -54,17 +55,17 @@ const S = {
   viewSlip: { en: 'View Slip', hi: 'स्लिप देखें', hinglish: 'Slip dekhein', gu: 'સ્લિપ જુઓ', mr: 'સ્લિપ પાહા', mwr: 'સ્લિપ દેખો' },
 };
 
-export default function HrPayrollPage() {
+export function LegacyPayrollPreview({ readOnly = false }) {
   const t = useT(S);
   const { tenant, profile } = useAuth();
   // Who may correct a slip. Mirrors hrAccess('payroll', 'write') on the
   // server: admins, HR, or an explicit grant — and an explicit revoke wins.
   const payRole = profile && profile.role;
   const payPerms = (profile && profile.permissions) || {};
-  const canEditSlip = ['superadmin', 'admin', 'owner'].includes(payRole)
+  const canEditSlip = !readOnly && (['superadmin', 'admin', 'owner'].includes(payRole)
     || (payPerms['payroll.write'] === true
-      || (payPerms['payroll.write'] !== false && payRole === 'hr'));
-  const [mode, setMode] = useState('month');   // 'month' | 'range'
+      || (payPerms['payroll.write'] !== false && payRole === 'hr')));
+  const [mode, setMode] = useState(readOnly ? 'range' : 'month');   // 'month' | 'range'
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
@@ -123,10 +124,10 @@ export default function HrPayrollPage() {
       {/* Pay and advances sit above the month's run: you set what people earn
           and settle their requests BEFORE generating the payslips that carry
           both. */}
-      <SalaryAdmin />
+      {!readOnly && <SalaryAdmin />}
 
       <div className="flex gap-2 mb-2" style={{ flexWrap: 'wrap' }}>
-        {[['month', t('byMonth')], ['range', t('byRange')]].map(([k, label]) => (
+        {(readOnly ? [['range', t('byRange')]] : [['month', t('byMonth')], ['range', t('byRange')]]).map(([k, label]) => (
           <button key={k} type="button" onClick={() => switchMode(k)}
             className={'btn btn-sm ' + (mode === k ? 'btn-primary' : 'btn-ghost')}>{label}</button>
         ))}
@@ -150,7 +151,7 @@ export default function HrPayrollPage() {
         <button className="btn btn-primary btn-sm" onClick={compute} disabled={busy}>{t('compute')}</button>
         {/* Slips are month-keyed, and so is the guard that stops an advance
             instalment being taken twice — so only a month can be generated. */}
-        {!custom && (
+        {!readOnly && !custom && (
           <button className="btn btn-success btn-sm" onClick={generate} disabled={busy || !data?.rows?.length}>{t('generate')}</button>
         )}
       </div>
@@ -163,7 +164,7 @@ export default function HrPayrollPage() {
 
       {/* A run labelled 'October' may not be the month of October. Say which
           dates it actually covers, next to the control that decides. */}
-      {!custom && data && !data.custom && (
+      {!readOnly && !custom && data && !data.custom && (
         <div className="flex items-center" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14, fontSize: 12 }}>
           <span style={{ color: 'var(--text2)' }}>
             <b>{t('cycle')}</b> — {t('covers')} <b data-testid="cycle-range">{data.from} → {data.to}</b>
@@ -251,4 +252,8 @@ export default function HrPayrollPage() {
       )}
     </div>
   );
+}
+
+export default function HrPayrollPage() {
+  return <PayrollWorkspace LegacyPreview={LegacyPayrollPreview} />;
 }
