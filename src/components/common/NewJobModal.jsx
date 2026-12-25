@@ -250,6 +250,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
     setItems((arr) => [...arr, {
       ...blankLine(),
       name,
+      description: (p && p.description) || '',
       qty: String(Math.max(0, Number(prodQty) || 1)),
       // Both names: the job's own screens read productId, an invoice reads
       // itemId, and it is the SAME catalog item. Carrying both is what lets

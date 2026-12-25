@@ -14,7 +14,7 @@ import { renderScreen, OWNER } from './renderScreen.jsx';
 const created = [];
 let PRODUCTS = [
   { id: 'p1', name: 'Visiting Cards' },
-  { id: 'p2', name: 'Wedding Card — Gold' },
+  { id: 'p2', name: 'Wedding Card — Gold', description: 'Gold foil finish\nWith envelopes' },
   { id: 'p3', name: 'Flex Banner' },
   { id: 'p4', name: 'Letterheads' },
 ];
@@ -89,6 +89,7 @@ describe('the product box', () => {
     // The line now lands in the bill-shaped table, not a bullet list.
     await waitFor(() => expect(screen.getAllByTestId('job-line')).toHaveLength(1));
     expect(screen.getByTestId('job-line-name').value).toBe('Wedding Card — Gold');
+    expect(screen.getByTestId('job-line-description').value).toContain('Gold foil finish');
     expect(screen.getByTestId('job-line-qty').value).toBe('250');
     // And the box is cleared, ready for the next line.
     expect(box().value).toBe('');
