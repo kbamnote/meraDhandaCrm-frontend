@@ -55,6 +55,7 @@ const CommandCentrePage      = lazy(() => import('./pages/CommandCentrePage'));
 const WorkCalendarPage       = lazy(() => import('./pages/WorkCalendarPage'));
 const StaffPage              = lazy(() => import('./pages/StaffPage'));
 const MachineHistoryPage     = lazy(() => import('./pages/MachineHistoryPage'));
+const MachineChecksPage      = lazy(() => import('./pages/MachineChecksPage'));
 // The old address, still in people's bookmarks.
 const MachineQrRedirect      = () => <Navigate to="/machine-history" replace />;
 const FollowUpsPage          = lazy(() => import('./pages/accounting/FollowUpsPage'));
@@ -177,6 +178,7 @@ const CUSTOM_PAGES = {
   'work-calendar': WorkCalendarPage,
   'hr-staff': StaffPage,
   'machine-history': MachineHistoryPage,
+  'machine-checks': MachineChecksPage,
   'machine-qr': MachineQrRedirect,
   'accounting/payment-reminders': FollowUpsPage,
   'location-privacy': LocationPrivacyPage,

@@ -169,6 +169,7 @@ const SECTIONS = [
       { to: '/qc',                label: '🔍 QC',                legacy: 'page-qc' },
       { to: '/dispatch',          label: '🚚 Dispatch',          legacy: 'page-dispatch' },
       { to: '/machines',          label: 'Machines & History',          legacy: 'page-machines' },
+      { to: '/machine-checks',    label: 'Machine Checks',       legacy: 'page-machine-checks' },
     ],
   },
   {

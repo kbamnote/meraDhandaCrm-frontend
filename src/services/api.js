@@ -362,6 +362,17 @@ export const machineAdminApi = {
   qrSheet:  ()     => api.post('/ops/machines/qr-sheet').then(r => r.data),
 };
 
+/** Maintenance checklists and the rounds filled in against them. */
+export const checklistApi = {
+  templates: ()        => api.get('/ops/checklists').then(r => r.data),
+  create:    (body)    => api.post('/ops/checklists', body).then(r => r.data),
+  update:    (id, body)=> api.patch(`/ops/checklists/${id}`, body).then(r => r.data),
+  due:       ()        => api.get('/ops/inspections/due').then(r => r.data),
+  forMachine:(id)      => api.get(`/ops/machines/${id}/checklist`).then(r => r.data),
+  file:      (id, body)=> api.post(`/ops/machines/${id}/inspections`, body).then(r => r.data),
+  history:   (id)      => api.get(`/ops/machines/${id}/inspections`).then(r => r.data),
+};
+
 export const hrApi = {
   leaveDecision:   (id, body) => api.post(`/hr/leaves/${id}/decision`, body).then(r => r.data),
   // The working calendar: which days the shop is shut, which festivals it
