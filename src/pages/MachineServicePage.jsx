@@ -35,11 +35,56 @@ const btn = (primary) => ({
 });
 
 /** Signed-in staff who scanned: which machine, what happened, saved. */
-function StaffUpdate({ machine: first, token, name }) {
+/**
+ * The last few jobs on this machine.
+ *
+ * Deliberately plain: the person reading it is holding a phone at a noisy
+ * machine, often with one hand, and wants to know what was tried recently
+ * before they start. Date, what was done, what was replaced, who did it.
+ *
+ * No costs. The shop's price from the last engineer is not the next
+ * engineer's business, and he may well be quoting against it.
+ */
+function PastJobs({ records }) {
+  const t = useT(MACHINE_TEXT);
+  if (!records) return null;
+  return (
+    <div style={card} data-testid="past-jobs">
+      <h3 style={{ fontSize: 15, marginTop: 0 }}>{t('pastJobs')}</h3>
+      {records.length === 0 ? (
+        <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }} data-testid="no-past-jobs">
+          {t('noPastJobs')}
+        </p>
+      ) : records.map((r) => (
+        <div key={r.id} data-testid="past-job"
+          style={{ borderTop: '1px solid #e5e7eb', padding: '10px 0', fontSize: 13 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <strong>{r.serviceDate}</strong>
+            <span style={{ color: '#6b7280' }}>
+              {r.byName || t('someone')}{r.byStaff ? '' : ` · ${t('engineer')}`}
+            </span>
+          </div>
+          {r.complaint && <div style={{ color: '#6b7280', marginTop: 2 }}>{r.complaint}</div>}
+          {r.workDone && <div style={{ marginTop: 2 }}>{r.workDone}</div>}
+          {r.partsReplaced && r.partsReplaced.length > 0 && (
+            <div style={{ color: '#6b7280', marginTop: 2 }} data-testid="past-parts">
+              {t('parts')}: {r.partsReplaced.map((p) => `${p.name}${p.qty > 1 ? ` ×${p.qty}` : ''}`).join(', ')}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StaffUpdate({ machine: first, records: firstRecords, token, name }) {
   const t = useT(MACHINE_TEXT);
   const [machine, setMachine] = useState(first);
+  const [records, setRecords] = useState(firstRecords || []);
   const [saved, setSaved] = useState(false);
-  const again = () => machineAdminApi.scan(token).then((r) => setMachine(r.machine)).catch(() => {}).finally(() => setSaved(false));
+  const again = () => machineAdminApi.scan(token)
+    .then((r) => { setMachine(r.machine); setRecords(r.records || []); })
+    .catch(() => {}).finally(() => setSaved(false));
   return (
     <div className="crm-stack" style={{ maxWidth: 560, margin: '0 auto', padding: 16 }} data-testid="staff-update">
       <div className="card">
@@ -55,6 +100,7 @@ function StaffUpdate({ machine: first, token, name }) {
           <button className="btn btn-outline" onClick={again}>{t('another')}</button>
         </div>
       ) : <div className="card"><MachineEntryForm machine={machine} viaQr onSaved={() => setSaved(true)} /></div>}
+      <PastJobs records={records} />
     </div>
   );
 }
@@ -62,10 +108,10 @@ function StaffUpdate({ machine: first, token, name }) {
 export default function MachineServicePage() {
   const { token } = useParams();
   const { user, profile, loading } = useAuth();
-  const { data: mine, done } = useStaffScan(token, user, loading);
+  const { data: mine, records, done } = useStaffScan(token, user, loading);
   if (loading || !done) return <div style={{ padding: 40, textAlign: 'center' }}>Loading…</div>;
   return mine
-    ? <StaffUpdate machine={mine} token={token} name={profile?.name || user.email} />
+    ? <StaffUpdate machine={mine} records={records} token={token} name={profile?.name || user.email} />
     : <EngineerService token={token} signedIn={!!user} />;
 }
 
@@ -78,7 +124,7 @@ function useStaffScan(token, user, loading) {
     if (!uid) { setState({ data: null, done: true }); return undefined; }
     let live = true;
     machineAdminApi.scan(token)
-      .then((r) => { if (live) setState({ data: r.machine, done: true }); })
+      .then((r) => { if (live) setState({ data: r.machine, records: r.records || [], done: true }); })
       .catch(() => { if (live) setState({ data: null, done: true }); });
     return () => { live = false; };
   }, [token, uid, loading]);
@@ -96,6 +142,7 @@ function EngineerService({ token, signedIn }) {
   const [engineer, setEngineer] = useState('');
   // Who the number turned out to be, and what they say they are.
   const [person, setPerson] = useState(null);
+  const [past, setPast] = useState(null);
   const [role, setRole] = useState('engineer');
   const [nameInput, setNameInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -142,6 +189,10 @@ function EngineerService({ token, signedIn }) {
       setEngineer(p.name || '');
       setMsg('');
       setStep('who');
+      // Loaded now, not on the bare scan: the code is what earns it.
+      machineQrApi.history(token, r.sessionToken)
+        .then((h) => setPast(h.records || []))
+        .catch(() => setPast([]));
     } catch (e) {
       setErr(e.response?.data?.error || 'That code was not accepted');
     } finally { setBusy(false); }
@@ -390,6 +441,8 @@ function EngineerService({ token, signedIn }) {
           </div>
         </>
       )}
+
+      {step === 'form' && <PastJobs records={past} />}
 
       {step === 'done' && (
         <div style={{ ...card, textAlign: 'center' }} data-testid="service-done">

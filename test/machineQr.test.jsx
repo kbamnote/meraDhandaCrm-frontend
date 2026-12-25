@@ -330,3 +330,107 @@ describe('saying who you are', () => {
     expect(body.role).toBe('staff');
   });
 });
+
+/**
+ * Seeing what was done last time.
+ *
+ * Not on the bare scan — a sticker hangs where people walk past — but once a
+ * number has answered the code, the person is at the machine with a reason to
+ * be there, and the last few jobs stop them repeating a repair.
+ */
+describe('the last few jobs', () => {
+  const JOBS = [
+    { id: 'r1', kind: 'service', serviceDate: '2026-12-01', complaint: 'Streaking', workDone: 'Cleaned the head', partsReplaced: [{ name: 'Belt', qty: 2 }], byName: 'Vipin Graphics', byStaff: false },
+    { id: 'r2', kind: 'maintenance', serviceDate: '2026-11-20', workDone: 'Oiled', partsReplaced: [], byName: 'Akshay Sahare', byStaff: true },
+  ];
+
+  it('are not shown by scanning alone', async () => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    const hist = vi.spyOn(machineQrApi, 'history').mockResolvedValue({ records: JOBS });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+    // The page is open and nobody has proved anything yet.
+    expect(screen.queryByTestId('past-jobs')).toBeNull();
+    expect(hist).not.toHaveBeenCalled();
+  });
+
+  it('appear on the report form once the code is accepted', async () => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({
+      ok: true, sessionToken: 's1', engineerName: 'Vipin', person: { kind: 'vendor', id: 'v1', name: 'Vipin' },
+    });
+    const hist = vi.spyOn(machineQrApi, 'history').mockResolvedValue({ records: JOBS });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+    fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
+    fireEvent.click(screen.getByTestId('request-otp'));
+    await waitFor(() => screen.getByTestId('code-input'));
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByTestId('verify-otp'));
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
+    await waitFor(() => screen.getByTestId('past-jobs'));
+
+    // The session token is what earns it, not the token in the URL.
+    expect(hist).toHaveBeenCalledWith('tok123', 's1');
+    expect(screen.getAllByTestId('past-job').length).toBe(2);
+    const block = screen.getByTestId('past-jobs');
+    expect(block.textContent).toContain('Cleaned the head');
+    expect(block.textContent).toContain('Belt');
+    expect(block.textContent).toContain('×2');
+    // Who filed it, and whether they work here.
+    expect(block.textContent).toContain('Akshay Sahare');
+  });
+
+  it('say so plainly when the machine has no history', async () => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({
+      ok: true, sessionToken: 's1', engineerName: 'Vipin', person: { kind: 'vendor', id: 'v1', name: 'Vipin' },
+    });
+    vi.spyOn(machineQrApi, 'history').mockResolvedValue({ records: [] });
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+    fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
+    fireEvent.click(screen.getByTestId('request-otp'));
+    await waitFor(() => screen.getByTestId('code-input'));
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByTestId('verify-otp'));
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
+    await waitFor(() => screen.getByTestId('no-past-jobs'));
+  });
+
+  it('a failed history load does not block the report', async () => {
+    vi.spyOn(machineQrApi, 'machine').mockResolvedValue({ valid: true, machine: MACHINE });
+    vi.spyOn(machineQrApi, 'requestOtp').mockResolvedValue({ ok: true, message: 'sent' });
+    vi.spyOn(machineQrApi, 'verifyOtp').mockResolvedValue({
+      ok: true, sessionToken: 's1', engineerName: 'Vipin', person: { kind: 'vendor', id: 'v1', name: 'Vipin' },
+    });
+    vi.spyOn(machineQrApi, 'history').mockRejectedValue(new Error('offline'));
+    renderScreen(ServiceAtToken, { auth: NOBODY, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('mobile-input'));
+    fireEvent.change(screen.getByTestId('mobile-input'), { target: { value: '7841840840' } });
+    fireEvent.click(screen.getByTestId('request-otp'));
+    await waitFor(() => screen.getByTestId('code-input'));
+    fireEvent.change(screen.getByTestId('code-input'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByTestId('verify-otp'));
+    await waitFor(() => screen.getByTestId('who-continue'));
+    fireEvent.click(screen.getByTestId('who-continue'));
+    // Filing the report is the point; history is a convenience on top of it.
+    await waitFor(() => screen.getByTestId('work-done'));
+    expect(screen.getByTestId('no-past-jobs')).toBeTruthy();
+  });
+
+  it('a signed-in staff member sees them straight away, no code', async () => {
+    vi.spyOn(machineAdminApi, 'scan').mockResolvedValue({
+      machine: { ...MACHINE, lastDate: '2026-12-01', nextDate: '2027-01-01' },
+      records: JOBS,
+    });
+    renderScreen(ServiceAtToken, { auth: STAFF, route: '/service/tok123' });
+    await waitFor(() => screen.getByTestId('staff-update'));
+    expect(screen.getByTestId('past-jobs')).toBeTruthy();
+    expect(screen.getAllByTestId('past-job').length).toBe(2);
+  });
+});

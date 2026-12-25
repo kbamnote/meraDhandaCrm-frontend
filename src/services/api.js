@@ -337,6 +337,11 @@ export const machineQrApi = {
   verifyOtp: (token, mobile, code) => api.post(`/public/machine/${token}/verify`, { mobile, code }).then(r => r.data),
   fileService: (token, body) => api.post(`/public/machine/${token}/service`, body).then(r => r.data),
   /*
+   * The last few jobs, once the code has been answered. POST so the session
+   * token stays out of the URL.
+   */
+  history: (token, sessionToken) => api.post(`/public/machine/${token}/history`, { sessionToken }).then(r => r.data),
+  /*
    * The engineer has no login, so the ordinary /upload route is closed to
    * them. This one takes its authority from the verified machine session.
    */
