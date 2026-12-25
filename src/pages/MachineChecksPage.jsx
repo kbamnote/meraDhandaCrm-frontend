@@ -15,6 +15,7 @@ import { showToast } from '../components/common/toast';
 import Icon from '../components/common/Icon';
 import RoundForm from '../components/checklists/RoundForm';
 import TemplateForm from '../components/checklists/TemplateForm';
+import TicketsTab from '../components/checklists/TicketsTab';
 import { CHECK_TEXT } from '../components/checklists/text';
 
 function Dialog({ title, onClose, children }) {
@@ -179,8 +180,18 @@ export default function MachineChecksPage() {
         <h1 className="crm-page-title">{t('title')}</h1>
         <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
       </div>
-      <ModuleTabs options={[{ key: 'due', label: t('tabDue') }, { key: 'lists', label: t('tabTemplates') }]}>
-        {(tab) => (tab === 'lists' ? <Checklists /> : <DueRounds />)}
+      <ModuleTabs options={[
+        { key: 'due', label: t('tabDue') },
+        { key: 'breakdowns', label: t('tabTickets') },
+        { key: 'lists', label: t('tabTemplates') },
+      ]}>
+        {(tab) => {
+          if (tab === 'lists') return <Checklists />;
+          // The dialog is passed down rather than imported, so every modal
+          // on this page opens and scrolls the same way.
+          if (tab === 'breakdowns') return <TicketsTab Dialog={Dialog} />;
+          return <DueRounds />;
+        }}
       </ModuleTabs>
     </div>
   );

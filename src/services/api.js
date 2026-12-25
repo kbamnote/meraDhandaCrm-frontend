@@ -362,6 +362,15 @@ export const machineAdminApi = {
   qrSheet:  ()     => api.post('/ops/machines/qr-sheet').then(r => r.data),
 };
 
+/** Breakdown tickets, and the downtime they measure. */
+export const ticketApi = {
+  list:   (params) => api.get('/ops/tickets', { params }).then(r => r.data),
+  raise:  (machineId, body) => api.post(`/ops/machines/${machineId}/tickets`, body).then(r => r.data),
+  update: (id, body) => api.patch(`/ops/tickets/${id}`, body).then(r => r.data),
+  close:  (id, body) => api.post(`/ops/tickets/${id}/close`, body).then(r => r.data),
+  downtime: (machineId) => api.get(`/ops/machines/${machineId}/downtime`).then(r => r.data),
+};
+
 /** Maintenance checklists and the rounds filled in against them. */
 export const checklistApi = {
   templates: ()        => api.get('/ops/checklists').then(r => r.data),
