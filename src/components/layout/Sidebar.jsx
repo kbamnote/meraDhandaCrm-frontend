@@ -8,6 +8,7 @@ import { prefetchRoute } from '../../utils/prefetch';
 import Icon, { IconLabel, plainIconLabel } from '../common/Icon';
 
 const SECTION_S = {
+  'Company Email': { en: 'Company Email', hi: 'कंपनी ईमेल', hinglish: 'Company Email', gu: 'કંપની ઈમેલ', mr: 'कंपनी ईमेल', mwr: 'कंपनी ईमेल' },
   Workspace: { en: 'Workspace', hi: 'वर्कस्पेस', hinglish: 'Workspace', gu: 'વર્કસ્પેસ', mr: 'वर्कस्पेस', mwr: 'वर्कस्पेस' },
   'Designers & Production': { en: 'Designers & Production', hi: 'डिज़ाइन और प्रोडक्शन', hinglish: 'Design & Production', gu: 'ડિઝાઇન અને પ્રોડક્શન', mr: 'डिझाइन व प्रोडक्शन', mwr: 'डिज़ाइन अर प्रोडक्शन' },
   'Sales & Leads': { en: 'Sales & Leads', hi: 'सेल्स और लीड्स', hinglish: 'Sales & Leads', gu: 'સેલ્સ અને લીડ્સ', mr: 'सेल्स व लीड्स', mwr: 'सेल्स अर लीड्स' },
@@ -151,8 +152,9 @@ const SECTIONS = [
       { to: '/sop',           label: 'SOP / KRA / KPI',       legacy: 'page-sop' },
       // { to: '/bug-reports',   label: '🐞 Bug Reports',        legacy: 'page-bug-reports' },
       { to: '/subscriptions', label: '💳 Subscriptions',      legacy: 'page-subscriptions', roles: ['admin','superadmin','owner','accountant','manager'] },
-      // Chat and Company Email are opened from the top bar, and WhatsApp Web
-      // from Communications. One way in to each, so none is listed here.
+      // Company Email is available in Workspace and through the top shortcut.
+      // Chat stays in the top bar; WhatsApp Web is under Communications.
+      { to: '/company-email', label: 'Company Email',         legacy: 'page-company-email' },
       { to: '/communications', label: 'Communications',      legacy: 'page-communications' },
       { to: '/analytics',     label: '📊 Analytics',          legacy: 'page-analytics' },
     ],
