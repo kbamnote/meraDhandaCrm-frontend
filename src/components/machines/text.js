@@ -18,6 +18,9 @@ export const MACHINE_TEXT = {
   status: { en: "Status", hi: "स्थिति", hinglish: "Status", gu: "સ્થિતિ", mr: "स्थिती", mwr: "हालत" },
   operational: { en: "Working", hi: "चालू", hinglish: "Chalu", gu: "ચાલુ", mr: "चालू", mwr: "चालू" },
   maintenanceStatus: { en: "Under maintenance", hi: "मेंटेनेंस में", hinglish: "Maintenance mein", gu: "મેન્ટેનન્સમાં", mr: "देखभालीत", mwr: "मेंटेनेंस में" },
+  partial: { en: "Partly working", hi: "आंशिक रूप से चालू", hinglish: "Thoda-bahut chalu", gu: "આંશિક રીતે ચાલુ", mr: "अंशतः चालू", mwr: "थोड़ो-घणो चालू" },
+  retired: { en: "Retired", hi: "हटाई गई", hinglish: "Hata di gayi", gu: "કાઢી નાખેલ", mr: "बाद केलेली", mwr: "हटा दी" },
+  unknownStatus: { en: "Status not clear", hi: "स्थिति साफ़ नहीं", hinglish: "Status saaf nahi", gu: "સ્થિતિ સ્પષ્ટ નથી", mr: "स्थिती स्पष्ट नाही", mwr: "हालत साफ कोनी" },
   idle: { en: "Idle", hi: "खाली", hinglish: "Khali", gu: "ખાલી", mr: "रिकामी", mwr: "खाली" },
   down: { en: "Not working", hi: "बंद", hinglish: "Band", gu: "બંધ", mr: "बंद", mwr: "बंद" },
   qrReady: { en: "QR ready", hi: "QR तैयार", hinglish: "QR ready", gu: "QR તૈયાર", mr: "QR तयार", mwr: "QR त्यार" },
@@ -86,6 +89,23 @@ export function howLong(min) {
   return `${Math.floor(min / 1440)} d${h ? ` ${h} h` : ''}`;
 }
 export const KINDS = ['maintenance', 'breakdown', 'repair', 'service'];
-export const statusKey = (s) => ({ maintenance: 'maintenanceStatus', idle: 'idle', down: 'down' }[s] || 'operational');
+/*
+ * Stored status -> the word shown.
+ *
+ * This used to fall through to 'operational' for anything it did not know,
+ * which meant a machine saved as 'partial' — one of the sixteen is — was
+ * shown as fully Working. Understating a fault is the one direction this
+ * must never fail in, so an unrecognised value now says so plainly instead
+ * of claiming the machine is fine.
+ */
+export const statusKey = (s) => ({
+  ok: 'operational',
+  operational: 'operational',
+  partial: 'partial',
+  maintenance: 'maintenanceStatus',
+  idle: 'idle',
+  down: 'down',
+  retired: 'retired',
+}[s] || (s ? 'unknownStatus' : 'operational'));
 /** The shop's own date: before 5:30 in the morning the UTC one is yesterday. */
 export const shopToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
