@@ -238,6 +238,8 @@ export const dailyTasksApi = {
   updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
   feedback:     (id, body) => api.post(`/daily-tasks/${id}/feedback`, body).then(r => r.data),
   remove:       (id, reason) => api.delete(`/daily-tasks/${id}`, { data: { reason } }).then(r => r.data),
+  duplicateCandidates: params => api.get('/daily-tasks/duplicate-candidates', { params }).then(r => r.data),
+  resolveDuplicate: body => api.post('/daily-tasks/resolve-duplicate', body).then(r => r.data),
   deletedHistory: () => api.get('/daily-tasks/deleted-history').then(r => r.data),
   carryForward: (body)     => api.post('/daily-tasks/carry-forward', body).then(r => r.data),
   addMine:      (body)     => api.post('/daily-tasks/mine', body).then(r => r.data),

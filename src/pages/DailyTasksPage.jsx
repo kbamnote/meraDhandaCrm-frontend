@@ -34,10 +34,11 @@ import { copyReport, shareReport, printReport, downloadReport } from '../compone
 import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
 import DailySopChecklist from '../components/tasks/DailySopChecklist';
+import TaskDuplicateReview from '../components/tasks/TaskDuplicateReview';
 import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
-import DailyReportCards from '../components/tasks/DailyReportCards';
+import DailyReportCards, { LedgerTotals, facts as ledgerFacts, pct } from '../components/tasks/DailyReportCards';
 import '../components/tasks/reportCards.css';
 import MyTodoList from '../components/tasks/MyTodoList';
 import FullTaskReport from '../components/tasks/FullTaskReport';
@@ -148,6 +149,8 @@ const STATUS_META = {
   in_progress:   { label: 'In Progress',   badge: 'badge-blue' },
   completed:     { label: 'Completed',     badge: 'badge-green' },
   pending:       { label: 'Pending',       badge: 'badge-amber' },
+  unknown: { label: 'Historical status unavailable', badge: '' },
+  on_hold: { label: 'On Hold', badge: 'badge-amber' },
   not_completed: { label: 'Not Completed', badge: 'badge-red' },
   // Called off by a manager. Grey rather than red: it is not a failure of
   // the person it was assigned to, and should not read like one.
@@ -157,12 +160,16 @@ const STATUS_META = {
 const TASK_LABELS = {
   scoreboard: { en: 'My Scoreboard', hi: 'मेरा स्कोरबोर्ड', hinglish: 'My Scoreboard', gu: 'મારું સ્કોરબોર્ડ', mr: 'माझा स्कोअरबोर्ड', mwr: 'म्हारो स्कोरबोर्ड' },
   v_all: { en: 'All Tasks', hi: 'सभी काम', hinglish: 'All Tasks', gu: 'બધાં કામ', mr: 'सर्व कामे', mwr: 'सगळा काम' },
-  v_carried: { en: 'Carry Forward', hi: 'आगे बढ़े काम', hinglish: 'Carry Forward', gu: 'આગળ ગયેલાં', mr: 'पुढे गेलेली', mwr: 'आगै गयोड़ा' },
+  v_carried: { en: 'Open Carry Forward', hi: 'आगे बढ़े काम', hinglish: 'Open Carry Forward', gu: 'આગળ ગયેલાં', mr: 'पुढे गेलेली', mwr: 'आगै गयोड़ा' },
   v_completed: { en: 'Completed', hi: 'पूरे हुए', hinglish: 'Completed', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरा' },
   v_balance: { en: 'Balance', hi: 'बाकी काम', hinglish: 'Balance', gu: 'બાકી', mr: 'बाकी', mwr: 'बाकी' },
   v_cancelled: { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled', gu: 'રદ', mr: 'रद्द', mwr: 'रद्द' },
   v_in_progress: { en: 'In Progress', hi: 'काम जारी', hinglish: 'In Progress' },
   e_in_progress: { en: 'No tasks in progress.', hi: 'कोई काम जारी नहीं।', hinglish: 'Koi task in progress nahi.' },
+  v_not_completed: { en: 'Not completed (legacy)', hi: 'पूरा नहीं हुआ', hinglish: 'Not completed (legacy)' },
+  e_not_completed: { en: 'No tasks marked not completed.', hi: 'कोई अधूरा काम नहीं।', hinglish: 'Koi task not completed nahi.' },
+  v_on_hold: { en: 'On Hold', hi: 'स्थगित', hinglish: 'On Hold' },
+  e_on_hold: { en: 'No tasks on hold.', hi: 'कोई काम स्थगित नहीं।', hinglish: 'Koi task hold par nahi.' },
   v_pending: { en: 'Pending', hi: 'रुके हुए', hinglish: 'Pending', gu: 'અટકેલાં', mr: 'अडलेली', mwr: 'अटक्योड़ा' },
   e_all: { en: 'No tasks for this day.', hi: 'इस दिन कोई काम नहीं।', hinglish: 'Is din koi task nahi.', gu: 'આ દિવસે કોઈ કામ નથી.', mr: 'या दिवशी काम नाही.', mwr: 'इण दिन कोई काम कोनी।' },
   e_carried: { en: 'Nothing carried over from earlier days.', hi: 'पिछले दिनों का कुछ बाकी नहीं।', hinglish: 'Pichhle dino ka kuch carry forward nahi hai.', gu: 'આગલા દિવસોનું કંઈ બાકી નથી.', mr: 'मागील दिवसांचे काही बाकी नाही.', mwr: 'पाछला दिनां रो कीं बाकी कोनी।' },
@@ -180,6 +187,8 @@ const TASK_LABELS = {
   in_progress: { en: 'In Progress', hi: 'काम जारी है', gu: 'કામ ચાલુ છે', mr: 'काम सुरू आहे', mwr: 'काम चालू है' },
   completed: { en: 'Completed', hi: 'पूरा', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरो' },
   pending: { en: 'Pending', hi: 'रुका हुआ', gu: 'અટકેલું', mr: 'अडलेले', mwr: 'अटक्यो' },
+  unknown: { en: 'Historical status unavailable', hi: 'पुरानी स्थिति उपलब्ध नहीं', hinglish: 'Historical status unavailable' },
+  on_hold: { en: 'On Hold', hi: 'स्थगित', hinglish: 'On Hold' },
   not_completed: { en: 'Not Completed', hi: 'पूरा नहीं हुआ', gu: 'પૂર્ણ થયું નથી', mr: 'पूर्ण झाले नाही', mwr: 'पूरो कोनी हुयो' },
   cancelled: { en: 'Cancelled', hi: 'रद्द', gu: 'રદ', mr: 'रद्द', mwr: 'रद्द' },
   start: { en: 'Start', hi: 'शुरू करें', gu: 'શરૂ કરો', mr: 'सुरू करा', mwr: 'शुरू करो' },
@@ -224,9 +233,9 @@ function daysRolling(x, today) {
 }
 
 /** The four the employee answers with, in the order they are offered. */
-const OUTCOMES = ['completed', 'in_progress', 'pending', 'not_completed'];
+const OUTCOMES = ['completed', 'in_progress', 'pending', 'on_hold', 'not_completed'];
 /** The two that mean the work did not happen, and must say why. */
-const NEEDS_REASON = ['pending', 'not_completed'];
+const NEEDS_REASON = ['pending', 'on_hold', 'not_completed'];
 
 function fmtTime(ts) {
   if (!ts) return '—';
@@ -369,6 +378,10 @@ export default function DailyTasksPage() {
 
   const [tasks, setTasks] = useState([]);
   const [previousPending, setPreviousPending] = useState([]);
+  const [dailyLedger, setDailyLedger] = useState(null);
+  const [routineRows, setRoutineRows] = useState([]);
+  // Work a senior passed to me. They answer for it, so it is on their count.
+  const [passedRows, setPassedRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [usersMap, setUsersMap] = useState({});
 
@@ -415,7 +428,7 @@ export default function DailyTasksPage() {
   const dashboardRequest = useRef(0);
   const loadTasks = useCallback(async (showLoading = false) => {
     const request = ++taskRequest.current;
-    if (showLoading) setLoading(true);
+    if (showLoading) { setLoading(true); setDailyLedger(null); setTasks([]); setPreviousPending([]); setRoutineRows([]); setPassedRows([]); }
     try {
       // No status here on purpose: the tabs split what comes back, and a
       // tab cannot show a count for work it never asked for.
@@ -429,7 +442,10 @@ export default function DailyTasksPage() {
       }
       const res = await dailyTasksApi.list(params);
       if (request !== taskRequest.current) return;
-      setTasks([...(res?.tasks || []), ...(res?.completedPrevious || [])]);
+      setTasks([...(res?.tasks || []), ...(res?.completedPrevious || [])].filter(task => !task.passedToMe));
+      setPassedRows([...(res?.tasks || []), ...(res?.routineTasks || [])].filter(task => task.passedToMe));
+      setDailyLedger(res?.ledger || null);
+      setRoutineRows((res?.routineTasks || []).filter(task => !task.passedToMe));
       setPreviousPending(res?.previousPending || []);
       setTeamMembers(res?.teamMembers || []);
     } catch (e) {
@@ -451,7 +467,7 @@ export default function DailyTasksPage() {
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (!isMgr) return;
     const request = ++dashboardRequest.current;
-    if (showLoading) setDashLoading(true);
+    if (showLoading) { setDashLoading(true); setDashData(null); }
     try {
       const params = { period, date };
       if (period === 'custom') {
@@ -547,6 +563,7 @@ export default function DailyTasksPage() {
     };
     setTasks(rows => rows.map(patch));
     setPreviousPending(rows => rows.map(patch));
+    setRoutineRows(rows => rows.map(patch));
   };
 
   const quickStart = async (tk) => {
@@ -849,7 +866,22 @@ export default function DailyTasksPage() {
       )}
 
       {/* TAB 1: DAILY TASKS LIST */}
+      {isTaskList && <LedgerTotals ledger={dailyLedger} />}
+      {isTaskList && routineRows.length > 0 && <details className="card"><summary>Regular SOP / KRA / KPI responsibilities — excluded from task counts ({routineRows.length})</summary>{routineRows.map(task => <p key={task.id}>{task.title} · {task.status} {date === todayStr() && !isTeamView && (task.assignedTo === myId || isMgr) && <button className="btn btn-ghost btn-sm" onClick={() => setUpdatingTask(task)}>Update responsibility progress</button>} {isMgr && <button className="btn btn-ghost btn-sm" onClick={() => setEditingTask(task)}>Edit responsibility type</button>}</p>)}</details>}
+      {isTaskList && passedRows.length > 0 && (
+        <section className="card" data-testid="passed-to-me">
+          <h3>Passed on to {isMgr && empFilter && empFilter !== myId ? 'this employee' : 'you'} ({passedRows.length})</h3>
+          <p style={{ fontSize: 12.5, color: 'var(--text2)' }}>This work is counted for the person who passed it on, so it is not in the totals above.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {passedRows.map(task => (
+              <TaskRow key={task.id} task={task} readOnly={!!dailyLedger && date < todayStr()} displayText={translation.display} now={now} isMgr={false} me={myId}
+                onStart={() => quickStart(task)} onUpdate={() => setUpdatingTask(task)} onToggleSubtask={(subId) => toggleSubtask(task, subId)} />
+            ))}
+          </div>
+        </section>
+      )}
       {isTaskList && <DailySopChecklist staff={isMgr ? staffList : []} />}
+      {isTaskList && isMgr && <TaskDuplicateReview date={date} assignedTo={empFilter} onResolved={() => { loadTasks(); loadDashboard(); }} />}
       {isTaskList && isMgr && <DeletedTaskHistory refresh={tasks} />}
       {isTaskList && (
         <div className="task-day" style={calendarCollapsed ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
@@ -1013,6 +1045,7 @@ export default function DailyTasksPage() {
                         <TaskRow
                           key={tk.id}
                           task={tk}
+                          readOnly={!!dailyLedger && date < todayStr()}
                           displayText={translation.display}
                           now={now}
                           isMgr={isMgr && !isTeamView}
@@ -1083,7 +1116,7 @@ export default function DailyTasksPage() {
       )}
 
       {tab === 'score' && <TaskScoreboard today={todayStr()} people={scorePeople} />}
-      {tab === 'report-cards' && <DailyReportCards initialDate={date} people={scorePeople} ownId={myId} management={isMgr} />}
+      {tab === 'report-cards' && <DailyReportCards initialDate={date} people={scorePeople} ownId={myId} management={isMgr} department={deptFilter} />}
 
       {tab === 'todo' && isAdmin && <MyTodoList today={todayStr()} />}
 
@@ -1316,7 +1349,8 @@ function DelegateModal({ task, onClose, onDone }) {
   );
 }
 
-function TaskRow({ task: tk, displayText, now, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
+function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onStart, onUpdate, onFeedback, onCarryForward, onCancel, onEdit, onReview, onDelegate, onDelete, onToggleSubtask, picked, onPick }) {
+  if (readOnly) { isMgr = false; onStart = onUpdate = onDelegate = onFeedback = onCarryForward = onCancel = onEdit = onReview = onDelete = onToggleSubtask = onPick = undefined; }
   const t = useT(S);
   const label = useT(TASK_LABELS);
   const st = STATUS_META[tk.status] || STATUS_META.todo;
@@ -1605,6 +1639,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
         tasks: validRows.map((r) => ({
           title: r.title,
           description: r.description,
+          responsibilityType: r.responsibilityType || 'actionable',
           priority: r.priority,
           deadlineTime: r.deadlineTime,
           subtasks: (r.subtasks || []).map((s) => s.trim()).filter(Boolean),
@@ -1725,12 +1760,12 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
             return (
               <div key={idx} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 8 }}>
                 <div className="assign-task-row">
-                  <input
+                  <div><input
                     className="input"
                     placeholder={`Task ${idx + 1} title *`}
                     value={r.title}
                     onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
-                  />
+                  /><select aria-label={`Responsibility type for row ${idx + 1}`} className="input" style={{ fontSize: 11, marginTop: 4 }} value={r.responsibilityType || 'actionable'} onChange={e => setRows(prev => prev.map((x, i) => i === idx ? { ...x, responsibilityType: e.target.value } : x))}><option value="actionable">Specific actionable task</option><option value="routine">Routine SOP / KRA / KPI responsibility</option></select></div>
                   <input
                     className="input"
                     placeholder="Notes / details (optional)"
@@ -2188,10 +2223,15 @@ function reportMetrics(row) {
     completed: reportCount(row.completed),
     inProgress: reportCount(row.inProgress),
     // Older dashboards used onHold for the current notCompleted bucket.
-    pendingHold: reportCount(row.pending) + reportCount(row.notCompleted ?? row.onHold),
+    pendingHold: reportCount(row.pending) + reportCount(row.onHold) + reportCount(row.notCompleted),
     overdue: reportCount(row.overdue),
-    completionPct: reportCount(row.completionPct),
+    completionPct: row.completionPct == null ? null : reportCount(row.completionPct),
   };
+}
+
+/** Today's work and old work are finished at different rates, so never one figure. */
+function CompletionSplit({ row }) {
+  return <span style={{ whiteSpace: 'nowrap' }}>New <b>{pct(row.newTaskCompletionPercentage)}</b> · Backlog <b>{pct(row.backlogClearancePercentage)}</b></span>;
 }
 
 function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, previousPending, onCarryForwardAll, onFeedback, onOverride, displayText }) {
@@ -2209,7 +2249,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
    * it is the first thing anyone does with a downloaded report. The unit
    * moves into the column heading instead.
    */
-  const empGrid = {
+  const empGrid = data?.ledger ? { headers: ['Employee', 'Department', ...ledgerFacts({}).slice(0, -1).map(([label]) => label)], rows: data.ledger.cards.map(card => [card.name, card.department, ...ledgerFacts(card).slice(0, -1).map(([, value]) => value ?? 0)]) } : {
     headers: ['Employee', 'Department', 'Assigned', 'Completed', 'Pending/Hold', 'Overdue',
       'Completion %', 'Time Spent (min)', 'Quality', 'Daily Report'],
     rows: employees.map((e) => [
@@ -2219,7 +2259,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
       e.reportSubmitted ? 'Submitted' : 'Pending',
     ]),
   };
-  const deptGrid = {
+  const deptGrid = data?.ledger ? { headers: ['Department', ...ledgerFacts({}).slice(0, -1).map(([label]) => label)], rows: (data.departments || []).map(card => [card.department, ...ledgerFacts(card).slice(0, -1).map(([, value]) => value ?? 0)]) } : {
     headers: ['Department', 'Assigned', 'Completed', 'Pending/Hold', 'Overdue', 'Completion %'],
     rows: departments.map((d) => [
       d.department || d.name || '', d.total, d.completed,
@@ -2249,6 +2289,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {loading && <div style={{ fontSize: 12.5, color: 'var(--text3)' }}>{t('refreshing')}</div>}
 
+      <LedgerTotals ledger={data?.ledger} />
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
         <KpiCard label="Total Assigned" value={s.total} />
@@ -2256,7 +2297,10 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
         <KpiCard label="In Progress" value={s.inProgress} color="var(--blue, #2563EB)" />
         <KpiCard label="Pending / Hold" value={s.pendingHold} color="var(--amber, #d97706)" />
         <KpiCard label="Overdue" value={s.overdue} color="var(--red, #dc2626)" />
-        <KpiCard label="Completion %" value={`${s.completionPct}%`} />
+        {data?.ledger ? <>
+          <KpiCard label="New task completion" value={pct(s.newTaskCompletionPercentage)} />
+          <KpiCard label="Backlog clearance" value={pct(s.backlogClearancePercentage)} />
+        </> : <KpiCard label="Completion %" value={s.completionPct == null ? 'Not available' : `${s.completionPct}%`} />}
       </div>
 
       <FullTaskReport from={s.from} to={s.to} filters={filters} />
@@ -2287,7 +2331,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
               <th style={thStyle}>{t('completed')}</th>
               <th style={thStyle}>{t('pendingHold')}</th>
               <th style={thStyle}>{t('overdue')}</th>
-              <th style={thStyle}>{t('completionPc')}</th>
+              <th style={thStyle}>{data?.ledger ? 'New / backlog completion' : t('completionPc')}</th>
             </tr>
           </thead>
           <tbody>
@@ -2301,9 +2345,11 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
                 <td style={tdStyle}>{d.pendingHold}</td>
                 <td style={{ ...tdStyle, color: d.overdue > 0 ? 'var(--red)' : 'inherit' }}>{d.overdue}</td>
                 <td style={tdStyle}>
+                  {data?.ledger ? <CompletionSplit row={d} /> : (
                   <span className={`badge ${d.completionPct >= 80 ? 'badge-green' : d.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
-                    {d.completionPct}%
+                    {d.completionPct == null ? 'Not available' : `${d.completionPct}%`}
                   </span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -2335,7 +2381,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
               <th style={thStyle}>{t('completed')}</th>
               <th style={thStyle}>{t('pendingHold2')}</th>
               <th style={thStyle}>{t('overdue')}</th>
-              <th style={thStyle}>{t('completion')}</th>
+              <th style={thStyle}>{data?.ledger ? 'New / backlog completion' : t('completion')}</th>
               <th style={thStyle}>{t('timeSpent')}</th>
               <th style={thStyle}>{t('quality')}</th>
               <th style={thStyle}>{t('dailyReport')}</th>
@@ -2352,9 +2398,11 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
                 <td style={tdStyle}>{e.pendingHold}</td>
                 <td style={{ ...tdStyle, color: e.overdue > 0 ? 'var(--red)' : 'inherit' }}>{e.overdue}</td>
                 <td style={tdStyle}>
+                  {data?.ledger ? <CompletionSplit row={e} /> : (
                   <span className={`badge ${e.completionPct >= 80 ? 'badge-green' : e.completionPct >= 40 ? 'badge-blue' : 'badge-amber'}`}>
-                    {e.completionPct}%
+                    {e.completionPct == null ? 'Not available' : `${e.completionPct}%`}
                   </span>
+                  )}
                 </td>
                 <td style={tdStyle}>{e.totalMinutes ? `${e.totalMinutes} min` : '—'}</td>
                 <td style={tdStyle}>{e.avgRating ? `⭐ ${e.avgRating}` : '—'}</td>
@@ -2573,6 +2621,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
   const control = useT(taskControls);
   const [status, setStatus] = useState(task.status || 'todo');
   const [reason, setReason] = useState(task.reason || '');
+  const [dependencyReason, setDependencyReason] = useState(task.dependencyReason || '');
   const [expectedDate, setExpectedDate] = useState(task.expectedDate || '');
   const [remarks, setRemarks] = useState(task.remarks || '');
   const [actualMinutes, setActualMinutes] = useState(task.actualMinutes != null ? String(task.actualMinutes) : '');
@@ -2609,6 +2658,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
     // tomorrow's carried copy says only that nobody did the work, which the
     // list already showed. The expected date stays optional — a blocked job
     // often has no honest date, and a forced one is worse than none.
+    if (needsReason && !dependencyReason) return showToast('Select a dependency reason.', 'error');
     if (needsReason && !reason.trim()) {
       return showToast(status === 'pending'
         ? 'Please say why this is pending.'
@@ -2619,6 +2669,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
       const saved = await dailyTasksApi.updateStatus(task.id, {
         status,
         reason: reason.trim(),
+        dependencyReason: needsReason ? dependencyReason : null,
         expectedDate: expectedDate || '',
         remarks: remarks.trim(),
         actualMinutes: actualMinutes !== '' ? Number(actualMinutes) : undefined,
@@ -2681,6 +2732,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
           <>
             <div className="form-group">
               <label>{control(status === 'pending' ? 'pendingReason' : 'incompleteReason')}</label>
+              <select aria-label="Dependency reason" className="input" required value={dependencyReason} onChange={e => setDependencyReason(e.target.value)}><option value="">Select dependency reason</option><option value="client">Client Dependency</option><option value="vendor">Vendor Dependency</option><option value="internal">Internal Dependency</option><option value="management_approval">Management Approval</option><option value="other">Other</option></select>
               <input className="input" data-testid="task-reason" value={reason} onChange={(e) => setReason(e.target.value)}
                 required />
             </div>
@@ -2869,6 +2921,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
   const [deadlineTime, setDeadlineTime] = useState(task.deadlineTime || '');
   const [assignedTo, setAssignedTo] = useState(task.assignedTo || '');
   const [proof, setProof] = useState(!!task.workProofRequired);
+  const [responsibilityType, setResponsibilityType] = useState(task.responsibilityType || 'actionable');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const onLeave = useLeaveOn(deadlineDate && deadlineDate > todayStr() ? deadlineDate : todayStr());
@@ -2886,6 +2939,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
       // so an unchanged form records nothing and the history stays
       // readable.
       const saved = await dailyTasksApi.edit(task.id, {
+        responsibilityType,
         title: title.trim(),
         description: description.trim(),
         priority,
@@ -2911,6 +2965,7 @@ function EditTaskModal({ task, staffList, onClose, onSaved }) {
     >
       <form className="card" onSubmit={submit} onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto' }}>
+        <label>Responsibility type<select className="input" value={responsibilityType} onChange={e => setResponsibilityType(e.target.value)}><option value="actionable">Specific actionable task</option><option value="routine">Regular SOP / KRA / KPI responsibility (excluded from task count)</option></select></label>
         <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}><IconLabel label="✎ Edit task" /></h3>
           <button aria-label="Close" type="button" className="btn btn-ghost btn-xs" onClick={onClose}><Icon name="X" size={14} /></button>

@@ -193,6 +193,28 @@ describe('Daily Tasks Module QA', () => {
     await waitFor(() => expect(people.getByText('Neha').closest('tr').textContent).toContain('Submitted'));
   });
 
+  it('shows new-task completion and backlog clearance apart on the daily dashboard', async () => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    const row = { total: 4, completed: 2, pending: 1, notCompleted: 0, overdue: 1, completionPct: 50, newTaskCompletionPercentage: 66.7, backlogClearancePercentage: null };
+    const daily = { ledger: { date: '2026-12-10', cards: [] }, summary: { ...row, period: 'daily', from: '2026-12-10', to: '2026-12-10' }, employees: [{ ...row, userId: 'u1', name: 'Ravi', department: 'Design' }], departments: [{ ...row, department: 'Design' }] };
+    dailyTasksApi.dashboard.mockResolvedValueOnce(daily).mockResolvedValueOnce(daily);
+    renderScreen(DailyTasksPage);
+    await goTo('balance');
+    fireEvent.click(screen.getByText(/Management Dashboard/));
+    await waitFor(() => expect(within(screen.getByText(/Employee-wise Performance/).closest('.card')).getByText('Ravi').closest('tr').textContent).toContain('New 66.7% · Backlog N/A'));
+    expect(screen.queryByText('Completion %')).toBeNull();
+  });
+
+  it('lists work passed on to the person without adding it to the day\'s counts', async () => {
+    const { dailyTasksApi } = await import('../src/services/api.js');
+    const usual = await dailyTasksApi.list({});
+    dailyTasksApi.list.mockResolvedValueOnce({ ...usual, tasks: [...usual.tasks, { ...usual.tasks[0], id: 'passed', title: 'Banner from senior', passedToMe: true }] });
+    renderScreen(DailyTasksPage);
+    const box = await screen.findByTestId('passed-to-me');
+    expect(within(box).getByText('Banner from senior')).toBeTruthy();
+    expect(screen.getByTestId('bucket-all').textContent).not.toContain(String(usual.tasks.length + usual.previousPending.length + 1));
+  });
+
   it('parses pasted task lines cleanly', () => {
     const out = parseTaskLines('1. Call client\n- Check vinyl stock\n* [ ] Print cards\n\n2) Dispatch order');
     expect(out).toEqual(['Call client', 'Check vinyl stock', 'Print cards', 'Dispatch order']);

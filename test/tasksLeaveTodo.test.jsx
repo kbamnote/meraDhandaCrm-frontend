@@ -32,6 +32,7 @@ vi.mock('../src/services/api.js', async () => {
     dailyTasksApi: {
       ...actual.dailyTasksApi,
       list: vi.fn(async () => ({ tasks: TASKS, previousPending: [] })),
+      reportCards: vi.fn(async () => ({ date: today, cards: [{ userId: 'u1', tasks: TASKS }] })),
       bulkAssign: vi.fn(async (b) => { h.bulk.push(b); return { created: 1, tasks: [] }; }),
       availability: vi.fn(async () => ({ date: today, people: h.people })),
       dashboard: vi.fn(async () => ({ from: today, to: today, summary: { from: today, to: today }, employees: [], departments: [] })),
@@ -142,7 +143,7 @@ describe('full report', () => {
     fireEvent.click(within(await screen.findByTestId('full-report')).getByText('Excel'));
     await waitFor(() => expect(h.sheets.length).toBe(1));
     expect(h.sheets[0].grid.rows.length).toBe(3);
-    expect(dailyTasksApi.list).toHaveBeenLastCalledWith({ from: today, to: today, report: 1 });
+    expect(dailyTasksApi.reportCards).toHaveBeenLastCalledWith({ date: today });
   });
 
   it('leaves out duplicates, and never lets typed text run as a formula', () => {

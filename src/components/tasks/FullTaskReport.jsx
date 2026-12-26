@@ -7,6 +7,7 @@ import { downloadExcel, printReport } from '../common/reportExport';
 import Icon from '../common/Icon';
 import { TASK_EXTRA_TEXT, put } from './extraText';
 import { gridCsv, reportGrid } from './taskReport';
+import { downloadDailyReportCards } from './DailyReportCards';
 import { niceDate } from './LeaveInfo';
 
 function saveCsv(name, grid) {
@@ -23,10 +24,12 @@ export default function FullTaskReport({ from, to, filters }) {
 
   const get = async (kind) => {
     // Opened before the wait: a browser blocks a window that appears later.
-    const page = kind === 'print' ? window.open('', '_blank', 'width=1100,height=700') : null;
+    const page = kind === 'print' && from !== to ? window.open('', '_blank', 'width=1100,height=700') : null;
     setBusy(kind);
     try {
-      const { tasks, truncated } = await dailyTasksApi.list({ from, to, report: 1, ...filters });
+      const ledger = from === to ? await dailyTasksApi.reportCards({ date: from, ...filters }) : null;
+      if (kind === 'print' && ledger) { await downloadDailyReportCards(ledger, 'pdf'); return; }
+      const { tasks, truncated } = ledger ? { tasks: ledger.cards.flatMap(card => card.tasks), truncated: false } : await dailyTasksApi.list({ from, to, report: 1, ...filters });
       const grid = reportGrid(tasks);
       if (!grid.rows.length) { page?.close(); showToast(t('reportEmpty'), 'error'); return; }
       if (truncated) showToast(t('reportCut'), 'error');

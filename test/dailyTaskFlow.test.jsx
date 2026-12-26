@@ -82,7 +82,7 @@ const openUpdate = (title) => {
 beforeEach(() => { statusCalls.length = 0; mineCalls.length = 0; });
 
 describe('answering a task', () => {
-  it('offers exactly the four answers', async () => {
+  it('offers separate pending and on-hold answers', async () => {
     renderScreen(DailyTasksPage);
     await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
@@ -91,7 +91,7 @@ describe('answering a task', () => {
     // 'todo' is shown only because this task is still at it; it is not an
     // answer anyone picks.
     expect(opts.filter((o) => o !== 'todo'))
-      .toEqual(['completed', 'in_progress', 'pending', 'not_completed']);
+      .toEqual(['completed', 'in_progress', 'pending', 'on_hold', 'not_completed']);
   });
 
   it('will not take Pending without a reason', async () => {
@@ -100,6 +100,7 @@ describe('answering a task', () => {
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
+    fireEvent.change(within(form).getByLabelText('Dependency reason'), { target: { value: 'vendor' } });
     fireEvent.submit(form);
     expect(statusCalls).toHaveLength(0);
   });
@@ -110,6 +111,7 @@ describe('answering a task', () => {
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'pending' } });
+    fireEvent.change(within(form).getByLabelText('Dependency reason'), { target: { value: 'vendor' } });
     fireEvent.change(within(form).getByTestId('task-reason'), { target: { value: 'Waiting on the vinyl' } });
     fireEvent.submit(form);
     // A blocked job often has no honest finish date; forcing one produces a
@@ -117,6 +119,7 @@ describe('answering a task', () => {
     await waitFor(() => expect(statusCalls).toHaveLength(1));
     expect(statusCalls[0].body.status).toBe('pending');
     expect(statusCalls[0].body.reason).toBe('Waiting on the vinyl');
+    expect(statusCalls[0].body.dependencyReason).toBe('vendor');
     expect(statusCalls[0].body.expectedDate).toBe('');
   });
 
@@ -126,6 +129,7 @@ describe('answering a task', () => {
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
     const form = openUpdate('Print flex banner');
     fireEvent.change(within(form).getByTestId('task-status'), { target: { value: 'not_completed' } });
+    fireEvent.change(within(form).getByLabelText('Dependency reason'), { target: { value: 'internal' } });
     fireEvent.submit(form);
     expect(statusCalls).toHaveLength(0);
     fireEvent.change(within(form).getByTestId('task-reason'), { target: { value: 'Machine down' } });

@@ -5,7 +5,7 @@
  * a stuck task is part of it. Keep in step with the server's
  * services/taskViews.js, which counts the same views for the calendar.
  */
-export const VIEWS = ['all', 'carried', 'in_progress', 'completed', 'balance', 'cancelled', 'pending'];
+export const VIEWS = ['all', 'carried', 'in_progress', 'on_hold', 'not_completed', 'completed', 'balance', 'cancelled', 'pending'];
 
 /** Finished or called off: either way nobody is waiting on it. */
 export const isClosed = (x) => x.status === 'completed' || x.status === 'cancelled';
@@ -24,11 +24,13 @@ export const isRealTask = (x) => !x.cancelledAsDuplicateOf;
 
 export function inView(x, view, day) {
   if (view === 'all') return true;
+  if (view === 'on_hold') return x.status === 'on_hold';
   if (view === 'in_progress') return x.status === 'in_progress';
   if (view === 'completed' || view === 'cancelled') return x.status === view;
   if (isClosed(x)) return false;
   if (view === 'carried') return isCarried(x, day);
-  if (view === 'pending') return x.status === 'pending' || x.status === 'not_completed';
+  if (view === 'not_completed') return x.status === 'not_completed';
+  if (view === 'pending') return x.status === 'pending';
   return true; // balance
 }
 

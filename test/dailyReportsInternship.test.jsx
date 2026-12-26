@@ -8,23 +8,24 @@ import { BulkAssignTab } from '../src/pages/DailyTasksPage';
 const api = vi.hoisted(() => ({ reportCards: vi.fn(), coverage: vi.fn(), bulkAssign: vi.fn(), performance: vi.fn(), certificate: vi.fn(), convert: vi.fn(), list: vi.fn(), pdf: vi.fn(), download: vi.fn() }));
 vi.mock('../src/services/api', async load => { const actual = await load(); return { ...actual, dailyTasksApi: { ...actual.dailyTasksApi, reportCards: api.reportCards, assignmentCoverage: api.coverage, bulkAssign: api.bulkAssign, projectRegister: async () => ({ entries: [] }), availability: async () => ({ people: {} }) }, employeesApi: { ...actual.employeesApi, list: api.list, internshipPerformance: api.performance, releaseInternshipCertificate: api.certificate, convertIntern: api.convert } }; });
 vi.mock('../src/components/common/pdfMakeLoader', () => ({ loadPdfMake: async () => ({ createPdf: api.pdf }) }));
-const report = { date: '2026-12-20', scoreRule: 'Daily task completion score; historical task evidence only.', cards: [{ userId: 'u1', name: 'Sample Staff', date: '2026-12-20', assigned: 10, completed: 3, todo: 7, balance: 7, newlyAssigned: 10, incomingCarry: 0, nextDayCarry: 7, olderThan3Days: 2, pending: 0, inProgress: 0, notCompleted: 0, cancelled: 0, unknown: 0, score: 30, tasks: [{ id: 't1', title: 'Sample unfinished task', status: 'todo', originDate: '2026-12-15', carriedDays: 5, reason: 'Waiting for details' }] }] };
+const report = { date: '2026-12-20', scoreRule: 'Daily task completion score; historical task evidence only.', cards: [{ userId: 'u1', name: 'Sample Staff', date: '2026-12-20', assigned: 10, completed: 3, todo: 7, balance: 7, newlyAssigned: 10, incomingCarry: 0, nextDayCarry: 7, olderThan3Days: 2, pending: 0, inProgress: 0, notCompleted: 0, cancelled: 0, unknown: 0, score: 30, newTaskCompletionPercentage: 30, backlogClearancePercentage: null, tasks: [{ id: 't1', title: 'Sample unfinished task', status: 'todo', originDate: '2026-12-15', carriedDays: 5, reason: 'Waiting for details' }] }] };
 const intern = { person: { id: 'intern', name: 'Sample Intern', employeeId: 'EMP-I', designation: 'IT Intern' }, recordVersion: 6, canReleaseInternship: true, internshipSummary: { isIntern: true, startDate: '2025-01-01', endDate: '2025-03-31', durationMonths: 3 }, internshipCertificates: [] };
 const performance = { from: '2025-01-01', to: '2025-03-31', assigned: 10, completed: 8, balance: 2, cancelled: 0, score: 80, averageQuality: 4, dailyReportsSubmitted: 20, attendance: { present: 20, late: 1 } };
 const released = { id: 'CERT-1', employeeName: 'Sample Intern', employeeId: 'EMP-I', startDate: '2025-01-01', endDate: '2025-03-31', company: { name: 'Sample Company' }, releasedAt: Date.parse('2025-04-01'), releasedByName: 'Admin', text: 'The intern completed the recorded internship.', performanceRemarks: 'Reviewed and approved by management.', performance };
 beforeEach(() => { Object.values(api).forEach(mock => mock.mockReset()); api.reportCards.mockResolvedValue(report); api.coverage.mockResolvedValue({ counts: {} }); api.performance.mockResolvedValue({ ...intern.internshipSummary, performance }); api.certificate.mockResolvedValue(released); api.convert.mockResolvedValue({ ok: true }); api.pdf.mockReturnValue({ download: api.download }); });
 
-it('shows a dated report card, daily score, ageing and details; changing date fetches that date', async () => {
+it('shows a dated report card, separate completion figures, ageing and details; changing date fetches that date', async () => {
   renderScreen(DailyReportCards, { props: { initialDate: '2026-12-20', ownId: 'u1', management: true, people: [] } });
-  expect(await screen.findByText('Daily task score: 30 / 100')).toBeTruthy();
-  expect(screen.getByText('Sample unfinished task')).toBeTruthy(); expect(screen.getByText('Waiting for details')).toBeTruthy();
+  expect(await screen.findByText('New tasks: 30% · Backlog: N/A')).toBeTruthy();
+  expect(screen.queryByText(/Daily task score/)).toBeNull();
+  expect(screen.getByText('Sample unfinished task')).toBeTruthy(); expect(screen.getAllByText('Waiting for details').length).toBeGreaterThan(0);
   fireEvent.change(screen.getByLabelText('Report date'), { target: { value: '2026-12-19' } });
   await waitFor(() => expect(api.reportCards).toHaveBeenLastCalledWith({ date: '2026-12-19' }));
 });
 
 it('exports a report PDF and a genuine Word DOCX document', async () => {
   await downloadDailyReportCards(report, 'pdf');
-  expect(JSON.stringify(api.pdf.mock.calls[0][0])).toContain('Carry-forward to next day');
+  expect(JSON.stringify(api.pdf.mock.calls[0][0])).toContain('Closing Balance');
   let blob; const objectUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation(value => { blob = value; return 'blob:report'; });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   await downloadDailyReportCards({ ...report, cards: [{ ...report.cards[0], name: '<script>alert(1)</script>' }] }, 'word');

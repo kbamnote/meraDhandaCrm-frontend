@@ -88,7 +88,8 @@ describe('the views', () => {
     expect(countOf('carried')).toBe(3);    // c1, c2 and the one still on its old date
     expect(countOf('completed')).toBe(1);
     expect(countOf('cancelled')).toBe(1);
-    expect(countOf('pending')).toBe(4);    // c1, t3, t4 and old1
+    expect(countOf('pending')).toBe(3);    // blocked tasks only; legacy not-completed is separate
+    expect(countOf('not_completed')).toBe(1);
     expect(countOf('balance')).toBe(8);
   });
 

@@ -6,7 +6,9 @@
  * via the shared DashboardCharts primitives.
  */
 import { useEffect, useState } from 'react';
-import { meApi } from '../../services/api';
+import { LedgerTotals } from '../../components/tasks/DailyReportCards';
+import { socket } from '../../services/realtime';
+import { meApi, dailyTasksApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import {
   DashHeader,
@@ -21,17 +23,28 @@ import {
 const asArray = (x) => (Array.isArray(x) ? x : x ? Object.values(x) : []);
 
 export default function StaffDashboard() {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const [attendance, setAttendance] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [payroll, setPayroll] = useState([]);
-  const [tasks, setTasks] = useState([]);
+  const [ledger, setLedger] = useState(null);
+  const [taskDate, setTaskDate] = useState(() => new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+  const [taskError, setTaskError] = useState('');
+  const taskTotal = key => ledger?.cards?.reduce((sum, card) => sum + (Number(card[key]) || 0), 0) || 0;
+  useEffect(() => {
+    let live = true; let request = 0;
+    const load = () => { const id = ++request; dailyTasksApi.reportCards({ date: taskDate, ...(user?.uid ? { assignedTo: user.uid } : {}) }).then(result => { if (live && id === request) { setLedger(result); setTaskError(''); } }).catch(() => { if (live && id === request) setTaskError('Daily task totals could not load.'); }); };
+    setLedger(null); load();
+    const change = ({ path } = {}) => { if (/dailyTasks/.test(path || '')) load(); };
+    socket.on('connect', load); socket.on('data:change', change);
+    return () => { live = false; socket.off('connect', load); socket.off('data:change', change); };
+  }, [taskDate, user?.uid]);
 
   useEffect(() => {
     meApi.attendance().then((d) => setAttendance(asArray(d))).catch(() => {});
     meApi.leaves().then((d) => setLeaves(asArray(d))).catch(() => {});
     meApi.payroll().then((d) => setPayroll(asArray(d))).catch(() => {});
-    meApi.tasks().then((d) => setTasks(asArray(d))).catch(() => {});
+
   }, []);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -49,12 +62,12 @@ export default function StaffDashboard() {
   ).length || 0;
 
   const pendingLeaves = leaves.filter((l) => l && l.status === 'pending').length || 0;
-  const openTasks = tasks.filter((t) => t && t.status !== 'done').length || 0;
+  const openTasks = taskTotal('closingBalance');
 
   // tasks grouped by status
-  const tasksPending = tasks.filter((t) => t && t.status === 'pending').length || 0;
-  const tasksInProgress = tasks.filter((t) => t && t.status === 'in-progress').length || 0;
-  const tasksDone = tasks.filter((t) => t && t.status === 'done').length || 0;
+  const tasksPending = taskTotal('pending');
+  const tasksInProgress = taskTotal('inProgress');
+  const tasksDone = taskTotal('completed');
 
   // latest salary slip by month/createdAt, guarding the amount field name
   const lastSlip = payroll.slice().sort((a, b) => {
@@ -83,7 +96,7 @@ export default function StaffDashboard() {
         />
         <Kpi label="Hours this month" value={Math.round(hoursThisMonth * 10) / 10} icon="⏱️" />
         <Kpi label="Pending leaves" value={pendingLeaves} color="var(--amber)" icon="📋" />
-        <Kpi label="Open tasks" value={openTasks} color="var(--blue)" icon="✅" />
+        <Kpi label="Open tasks" value={ledger ? openTasks : '—'} color="var(--blue)" icon="✅" />
         <Kpi
           label="Last salary"
           value={hasLastSalary ? inr(lastSalaryNum) : '—'}
@@ -93,6 +106,9 @@ export default function StaffDashboard() {
         />
       </KpiGrid>
 
+      <label>Daily task date<input className="input" type="date" value={taskDate} max={new Date(Date.now() + 19800000).toISOString().slice(0, 10)} onChange={e => setTaskDate(e.target.value)} /></label>
+      {taskError && <p role="alert">{taskError}</p>}
+      <LedgerTotals ledger={ledger} />
       <Section title="My tasks">
         <BarList
           items={[

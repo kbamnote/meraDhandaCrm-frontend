@@ -5,7 +5,7 @@
 const IST = 'Asia/Kolkata';
 const STATUS = {
   todo: 'To do', in_progress: 'In progress', completed: 'Completed',
-  pending: 'Pending', not_completed: 'Not completed', cancelled: 'Cancelled',
+  pending: 'Pending / Blocked', on_hold: 'On Hold', not_completed: 'Not completed', cancelled: 'Cancelled',
 };
 const when = (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', {
   timeZone: IST, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true,
@@ -13,6 +13,14 @@ const when = (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', {
 
 export const REPORT_COLUMNS = [
   ['Date', (x) => x.date],
+  ['Original task ID', x => x.originalTaskId || x.rootId || x.id],
+  ['Original assignment date', x => x.assignmentDate || x.originDate || x.originalDate || x.date],
+  ['Assigned at', x => when(x.assignmentAt || x.originalAssignedAt || x.assignedAt || x.createdAt)],
+  ['Age (days)', x => x.carriedDays ?? x.carryCount ?? 0],
+  ['Original deadline', x => [x.originalDeadlineDate || x.deadlineDate, x.originalDeadlineTime || x.deadlineTime].filter(Boolean).join(' ')],
+  ['Revised deadline', x => x.revisedDeadlineDate || ''],
+  ['Dependency category', x => x.dependencyReason || ''],
+  ['Status change history', x => (x.history || []).map(e => `${when(e.at)} ${e.byName || e.byId || 'System'} ${e.field}: ${e.from ?? ''} to ${e.to ?? ''} ${e.note || ''}`).join('\n')],
   ['Employee', (x) => x.assignedToName],
   ['Department', (x) => x.department],
   ['Task', (x) => x.title],

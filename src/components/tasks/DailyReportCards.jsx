@@ -1,21 +1,103 @@
 import { useEffect, useState } from 'react';
+import { prepareTaskReportDocument } from './taskReportFonts';
+import { socket } from '../../services/realtime';
 import { dailyTasksApi } from '../../services/api';
 import { loadPdfMake } from '../common/pdfMakeLoader';
 import { showToast } from '../common/toast';
-const labels = { todo: 'To do', completed: 'Completed', in_progress: 'In progress', pending: 'Pending / Blocked', not_completed: 'Not completed', cancelled: 'Cancelled', unknown: 'Historical status unavailable' };
-const facts = card => [['Assigned / day workload', card.assigned], ['Newly assigned', card.newlyAssigned], ['Completed', card.completed], ['To do', card.todo], ['Balance', card.balance], ['Incoming carry-forward', card.incomingCarry], ['Carry-forward to next day', card.nextDayCarry], ['Unfinished >3 days old', card.olderThan3Days], ['Pending / Blocked', card.pending], ['In progress', card.inProgress], ['Not completed', card.notCompleted], ['Cancelled', card.cancelled], ['Daily task score', card.score == null ? 'Not available' : `${card.score} / 100`]];
+export const labels = { todo: 'To do', completed: 'Completed', in_progress: 'In progress', pending: 'Pending / Blocked', on_hold: 'On Hold', not_completed: 'Not completed', cancelled: 'Cancelled', unknown: 'Historical status unavailable' };
+export const facts = card => [["Yesterday's Carry Forward", card.incomingCarry], ["Today's Newly Assigned Tasks", card.newlyAssigned], ['Total Workload', card.totalWorkload ?? card.assigned], ['Completed Tasks', card.completed], ['Completed — newly assigned', card.completedNew ?? 0], ['Completed — carry-forward', card.completedCarry ?? 0], ['To Do', card.todo], ['In Progress', card.inProgress], ['Pending / Blocked', card.pending], ['On Hold', card.onHold ?? 0], ['Cancelled', card.cancelled], ['Closing Balance', card.closingBalance ?? card.balance], ['Not completed (legacy)', card.notCompleted], ['History unavailable', card.unknown ?? 0], ['Routine responsibilities (excluded)', card.routineResponsibilities ?? 0], ['Unfinished >3 days old', card.olderThan3Days], ['New task completion', pct(card.newTaskCompletionPercentage)], ['Backlog clearance', pct(card.backlogClearancePercentage)], ['Overdue open tasks', card.overdueOpen ?? 0], ['Completed after deadline', card.overdueCompleted ?? 0], ['Client / vendor dependency', card.externallyDependent ?? 0], ['Internal dependency', card.internallyDependent ?? 0], ['Management approval', card.managementApproval ?? 0], ['SOP / KPI performance', 'Scored separately']];
+const stamp = value => value ? new Date(Number(value)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Not recorded';
+const dependency = value => ({ client: 'Client Dependency', vendor: 'Vendor Dependency', internal: 'Internal Dependency', management_approval: 'Management Approval', other: 'Other' }[value] || value || 'Not recorded');
+export const taskFields = task => [['Original task ID', task.originalIdentityVerified === false ? `Not recorded; earliest available record: ${task.rootId || task.id}` : task.originalTaskId || task.rootId || task.id], ['Current record ID', task.id], ['Assignment date / time', `${task.assignmentDate || task.originDate} · ${stamp(task.assignmentAt)}`], ['Assigned by', task.assignedByName || task.assignedBy || 'Not recorded'], ['Original deadline', `${task.originalDeadlineDate || 'Not recorded'} ${task.originalDeadlineTime || ''}`], ['Revised deadline', `${task.revisedDeadlineDate || 'No revision recorded'} ${task.revisedDeadlineDate ? task.deadlineTime || '' : ''}`], ['Completion date / time', stamp(task.completedAt)], ['Dependency', dependency(task.dependencyReason)], ['Reason', task.reason || '—'], ['Remarks', task.remarks || '—'], ['Description', task.description || '—'], ['Status history', (task.history || []).map(event => `${stamp(event.at)} · ${event.byName || event.byId || 'System'} · ${event.label || event.field}: ${labels[event.from] || event.from || '—'} to ${labels[event.to] || event.to || '—'}${event.note ? ` · ${event.note}` : ''}`).join('\n') || 'No recorded changes'], ['Linked duplicate history', (task.linkedDuplicates || []).map(row => `${row.id}: ${row.title}\n${row.remarks}\n${(row.history || []).map(event => `${stamp(event.at)} ${event.field}: ${event.from ?? ''} to ${event.to ?? ''} ${event.note || ''}`).join('\n')}`).join('\n') || 'None']];
 const details = task => [task.title, labels[task.status] || task.status, task.originDate, String(task.carriedDays), [task.description, task.reason, task.remarks, task.expectedDate && `Expected: ${task.expectedDate}`].filter(Boolean).join('\n') || '—'];
+const SUMMED = ['assigned', 'totalWorkload', 'incomingCarry', 'newlyAssigned', 'completed', 'completedNew', 'completedCarry', 'todo', 'inProgress', 'pending', 'onHold', 'cancelled', 'balance', 'closingBalance', 'notCompleted', 'unknown', 'routineResponsibilities', 'olderThan3Days', 'overdueOpen', 'overdueCompleted', 'externallyDependent', 'internallyDependent', 'managementApproval'];
+export const pct = value => (value == null ? 'N/A' : `${value}%`);
+/** Several people's cards as one, by the server's own rule: no percentage where any task behind it has no recorded status. */
+export function combineCards(cards) {
+  const sum = Object.fromEntries(SUMMED.map(key => [key, cards.reduce((total, card) => total + (Number(card[key]) || 0), 0)]));
+  const unknown = isNew => cards.some(card => (card.tasks || []).some(task => task.status === 'unknown' && !!task.isNewlyAssigned === isNew));
+  const share = (done, all, isNew) => (all && !unknown(isNew) ? Math.round(done / all * 1000) / 10 : null);
+  return { ...sum, newTaskCompletionPercentage: share(sum.completedNew, sum.newlyAssigned, true), backlogClearancePercentage: share(sum.completedCarry, sum.incomingCarry, false) };
+}
+export function LedgerTotals({ ledger }) {
+  if (!ledger?.cards) return null;
+  const summary = combineCards(ledger.cards);
+  return <section className="card"><h3>Daily workload · {ledger.date}</h3><small>Snapshot generated: {stamp(ledger.generatedAt)}</small><div className="daily-report-facts">{facts(summary).map(([label, value]) => <div key={label}><span>{label}</span><b>{value ?? 0}</b></div>)}</div><p>Carry-forward + newly assigned = total workload. Completed + cancelled + closing balance = total workload. Routine responsibilities and SOP/KPI performance are separate. These task percentages do not determine overall performance. Dependency categories identify blockers, not employee fault.</p><button className="btn btn-outline" onClick={() => downloadDailyReportCards(ledger, 'pdf').catch(() => showToast('Report export failed', 'error'))}>Download matching daily PDF</button></section>;
+}
+
+const INK = '#172b3a', MUTED = '#64748b', LINE = '#dbe3ea', ACCENT = '#0f766e';
+const niceDay = value => (/^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Not recorded');
+const ruled = { hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 0 : 0.5), vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 3, paddingBottom: () => 3 };
+const headed = { ...ruled, hLineWidth: i => (i === 1 ? 1 : 0.5), fillColor: i => (i === 0 ? '#eef4f6' : null) };
+const SUMMARY_GROUPS = [
+  [['Workload', ["Yesterday's Carry Forward", "Today's Newly Assigned Tasks", 'Total Workload', 'Completed Tasks', 'Cancelled', 'Closing Balance']],
+    ['Open work by status', ['To Do', 'In Progress', 'Pending / Blocked', 'On Hold', 'Not completed (legacy)', 'History unavailable']]],
+  [['Completion', ['Completed — newly assigned', 'New task completion', 'Completed — carry-forward', 'Backlog clearance']],
+    ['Overdue and delays', ['Overdue open tasks', 'Completed after deadline', 'Unfinished >3 days old', 'Client / vendor dependency', 'Internal dependency', 'Management approval']],
+    ['Kept separate', ['Routine responsibilities (excluded)', 'SOP / KPI performance']]],
+];
+// Rows only old records can fill. Printed when they hold something.
+const ONLY_IF_ANY = new Set(['Not completed (legacy)', 'History unavailable']);
+function summaryBlock(card) {
+  const values = new Map(facts(card));
+  const group = ([title, names]) => [{ text: title, bold: true, fontSize: 10, color: ACCENT, margin: [0, 8, 0, 3] },
+    { table: { widths: ['*', 'auto'], body: names.filter(name => !ONLY_IF_ANY.has(name) || Number(values.get(name))).map(name => [name, { text: String(values.get(name) ?? 0), alignment: 'right' }]) }, layout: ruled, fontSize: 9 }];
+  return { columnGap: 24, columns: SUMMARY_GROUPS.map(groups => ({ width: '*', stack: groups.flatMap(group) })) };
+}
+function filterText(data) {
+  const f = data.filters || {}, first = data.cards.flatMap(card => card.tasks)[0] || {};
+  return [f.assignedTo && `Employee: ${data.cards[0]?.name || 'Selected'}`, f.department && `Department: ${f.department}`, f.projectId && `Project: ${first.project || 'Selected'}`, f.brandId && `Brand: ${first.brandName || 'Selected'}`, f.status && `Status: ${labels[f.status] || f.status}`].filter(Boolean).join(' · ') || 'All tasks';
+}
+
+export function buildDailyReportPdf(data) {
+  const heading = (text, more = {}) => ({ text, fontSize: 12, bold: true, color: ACCENT, margin: [0, 12, 0, 5], headlineLevel: 1, ...more });
+  const title = (text, more = {}) => ({ text, fontSize: 15, bold: true, margin: [0, 0, 0, 2], headlineLevel: 1, ...more });
+  // Kept on one page while it is short enough to fit on one.
+  const together = (short, ...stack) => (short ? [{ unbreakable: true, stack: stack.map(({ headlineLevel, ...node }) => node) }] : stack);
+  const categories = [['completed', 'Completed Tasks'], ['todo', 'To Do'], ['in_progress', 'In Progress'], ['pending', 'Pending / Blocked'], ['on_hold', 'On Hold'], ['cancelled', 'Cancelled'], ['not_completed', 'Not completed (legacy)'], ['unknown', 'Historical status unavailable']];
+  const many = data.cards.length > 1;
+  const single = data.cards[0] || { name: 'No employee', department: '', tasks: [] };
+  const content = [{ text: 'Daily Task Report', fontSize: 20, bold: true },
+    { text: many || !data.cards.length ? `${data.cards.length} employees` : `${single.name} · ${single.department || 'Staff'}`, fontSize: 12, margin: [0, 3, 0, 0] },
+    { text: `Work date: ${niceDay(data.date)}   |   ${filterText(data)}   |   Generated: ${stamp(data.generatedAt)}`, fontSize: 8, color: MUTED, margin: [0, 3, 0, 4] },
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 535, y2: 0, lineWidth: 1, lineColor: ACCENT }] },
+    summaryBlock(many || !data.cards.length ? combineCards(data.cards) : single)];
+  if (many) content.push(heading('Employees'), { table: { headerRows: 1, widths: ['*', 85, 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'], body: [['Employee', 'Department', 'Workload', 'Completed', 'Closing', 'Overdue', 'New %', 'Backlog %'],
+    ...data.cards.map(card => [card.name, card.department || '—', card.totalWorkload ?? card.assigned, card.completed, card.closingBalance ?? card.balance, card.overdueOpen ?? 0, pct(card.newTaskCompletionPercentage), pct(card.backlogClearancePercentage)])] }, layout: headed, fontSize: 8 });
+  content.push({ stack: ['Total workload = carry forward + newly assigned. Closing balance = total workload − completed − cancelled.',
+    'New task completion = new tasks completed ÷ new tasks assigned. Backlog clearance = old tasks completed ÷ carry forward. N/A means there was nothing to measure, or its history was not recorded.',
+    'These figures do not make an overall employee rating. Work waiting on a client or vendor is shown apart from the employee’s own delay.',
+    ...(data.asOf ? [data.asOf] : [])], fontSize: 7.5, color: MUTED, margin: [0, 12, 0, 0] });
+  for (const card of data.cards) {
+    // Somebody with no work that day is already complete in the table above.
+    if (many && !card.tasks.length && !card.routineResponsibilities) continue;
+    content.push(title(many ? `${card.name} · ${card.department || 'Staff'}` : 'Tasks by category', { pageBreak: 'before' }));
+    if (many) content.push(summaryBlock(card));
+    for (const [key, name] of categories) {
+      const tasks = card.tasks.filter(task => task.status === key);
+      if (!tasks.length && ['not_completed', 'unknown'].includes(key)) continue;
+      if (!tasks.length) { content.push(...together(true, heading(`${name} (0)`), { text: 'No tasks in this category.', fontSize: 8, color: MUTED })); continue; }
+      content.push(...together(tasks.length <= 8, heading(`${name} (${tasks.length})`), { table: { headerRows: 1, dontBreakRows: true, widths: ['*', 78, 78, 135], body: [['Task', 'Assigned', 'Deadline', 'Reason / remarks'], ...tasks.map(task => [
+        task.title,
+        `${niceDay(task.originDate)}\n${task.isNewlyAssigned || !task.carriedDays ? 'New today' : `Carried ${task.carriedDays} day${task.carriedDays === 1 ? '' : 's'}`}`,
+        `${niceDay(task.revisedDeadlineDate || task.deadlineDate || task.originalDeadlineDate)}${task.overdue ? (task.status === 'completed' ? '\nCompleted late' : '\nOverdue') : ''}`,
+        [task.dependencyReason && dependency(task.dependencyReason), task.reason || task.remarks].filter(Boolean).join('\n') || '—'])] }, layout: headed, fontSize: 8 }));
+    }
+    if (card.routineTasks?.length) content.push(heading(`Routine responsibilities, not counted above (${card.routineTasks.length})`), { ul: card.routineTasks.map(task => `${task.title} · ${labels[task.status] || task.status}`), fontSize: 8 });
+    if (card.tasks.length) content.push(heading(many ? `${card.name}: complete task details` : 'Complete task details', { fontSize: 15, color: INK, margin: [0, 20, 0, 0] }));
+    for (const task of card.tasks) content.push(...together((task.history || []).length <= 12 && !task.linkedDuplicates?.length && `${task.description || ''}${task.remarks || ''}${task.reason || ''}`.length < 1500, heading(`${task.title} · ${labels[task.status] || task.status}`, { fontSize: 10 }), { table: { widths: [110, '*'], body: taskFields(task) }, layout: ruled, fontSize: 8 }));
+  }
+  return { pageSize: 'A4', pageMargins: [30, 30, 30, 38], defaultStyle: { fontSize: 9, color: INK },
+    // A heading at the very foot of a page moves over with what it heads.
+    pageBreakBefore: node => node.headlineLevel === 1 && node.startPosition?.verticalRatio > 0.86,
+    footer: (page, pages) => ({ columns: [{ text: `MeraDhanda · Daily Task Report · ${niceDay(data.date)}` }, { text: `Page ${page} of ${pages}`, alignment: 'right' }], color: MUTED, margin: [30, 10, 30, 0], fontSize: 8 }), content };
+}
 
 export async function downloadDailyReportCards(data, format) {
   if (format === 'pdf') {
     const pdf = await loadPdfMake();
-    pdf.createPdf({ pageSize: 'A4', pageMargins: [30, 30, 30, 30], defaultStyle: { fontSize: 9 }, content: data.cards.flatMap((card, i) => [
-      { text: `${card.name} · Daily Task Report`, fontSize: 16, bold: true, ...(i ? { pageBreak: 'before' } : {}) },
-      { text: `${card.date} · ${card.department || 'Staff'}`, margin: [0, 5, 0, 10] },
-      { table: { widths: ['*', 110], body: facts(card) }, layout: 'lightHorizontalLines' },
-      { text: data.scoreRule, fontSize: 8, margin: [0, 8, 0, 12] },
-      ...(card.tasks.length ? [{ table: { headerRows: 1, widths: ['*', 75, 58, 28, '*'], body: [['Task', 'Status', 'Original date', 'Age', 'Details / reason'], ...card.tasks.map(details)] }, layout: 'lightHorizontalLines' }] : [{ text: 'No tasks recorded for this date.' }]),
-    ]) }).download(`Daily_Task_Report_${data.date}.pdf`);
+    const definition = buildDailyReportPdf(data);
+    pdf.createPdf(await prepareTaskReportDocument(pdf, definition), undefined, pdf.fonts, pdf.vfs).download(`Daily_Task_Report_${data.date}.pdf`);
     return;
   }
   const { Document, Paragraph, Table, TableRow, TableCell, Packer } = await import('docx');
@@ -24,20 +106,27 @@ export async function downloadDailyReportCards(data, format) {
     new Paragraph('EMPLOYEE DAILY TASK REPORT'), new Paragraph(`${card.name} · ${card.date}`),
     table(facts(card)), new Paragraph(data.scoreRule),
     table([['Task', 'Status', 'Original date', 'Age (days)', 'Details / reason'], ...card.tasks.map(details)]),
+    ...card.tasks.flatMap(task => [new Paragraph(task.title), table(taskFields(task))]),
   ] })) });
   const url = URL.createObjectURL(await Packer.toBlob(document));
   const link = window.document.createElement('a'); link.href = url; link.download = `Daily_Task_Report_${data.date}.docx`; window.document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function DailyReportCards({ initialDate, people = [], ownId, management }) {
+export default function DailyReportCards({ initialDate, people = [], ownId, management, department = '' }) {
   const [date, setDate] = useState(initialDate), [who, setWho] = useState(management ? '' : ownId || ''), [data, setData] = useState(null), [error, setError] = useState(''), [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true; setError(''); setData(null);
-    dailyTasksApi.reportCards({ date, ...(who ? { assignedTo: who } : {}) }).then(result => { if (live) setData(result); }).catch(failure => { if (live) setError(failure.response?.data?.error || 'Could not load report cards.'); });
+    dailyTasksApi.reportCards({ date, ...(who ? { assignedTo: who } : {}), ...(department ? { department } : {}) }).then(result => { if (live) setData(result); }).catch(failure => { if (live) setError(failure.response?.data?.error || 'Could not load report cards.'); });
     return () => { live = false; };
-  }, [date, who, revision]);
+  }, [date, who, revision, department]);
+  useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    const change = ({ path } = {}) => { if (/dailyTasks/.test(path || '')) refresh(); };
+    socket.on('connect', refresh); socket.on('data:change', change);
+    return () => { socket.off('connect', refresh); socket.off('data:change', change); };
+  }, []);
   const download = async format => { try { await downloadDailyReportCards(data, format); } catch { showToast('Report export failed. Try again.', 'error'); } };
-  return <section className="crm-stack"><div className="card"><h3>Daily staff report cards</h3><div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'end' }}><label>Report date<input className="input" type="date" max={new Date(Date.now() + 19800000).toISOString().slice(0, 10)} value={date} onChange={event => setDate(event.target.value)} /></label><label>Employee<select className="input" value={who} onChange={event => setWho(event.target.value)}>{management && <option value="">All staff</option>}<option value={ownId}>My report card</option>{people.filter(person => person.id !== ownId).map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label><button className="btn btn-outline btn-sm" onClick={() => setRevision(value => value + 1)}>Refresh report cards</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('pdf')}>Download PDF</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('word')}>Download Word (.docx)</button></div></div>
-    {error ? <p role="alert">{error}</p> : !data ? <p>Loading report cards…</p> : <><p style={{ fontSize: 12 }}>{data.scoreRule} {data.asOf}</p>{!data.cards.length && <p>No staff report cards found.</p>}{data.cards.map(card => <article className="card" key={card.userId}><div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}><h3>{card.name} · {card.date}</h3><strong>Daily task score: {card.score == null ? 'Not available' : `${card.score} / 100`}</strong><button className="btn btn-ghost btn-sm" onClick={() => downloadDailyReportCards({ ...data, cards: [card] }, 'pdf').catch(() => showToast('Export failed', 'error'))}>Employee PDF</button></div><div className="daily-report-facts">{facts(card).slice(0, -1).map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>{card.unknown > 0 && <p role="status">Some historical changes have no complete timestamped evidence. A score is not invented for this date.</p>}<div style={{ overflowX: 'auto' }}><table className="crm-table"><thead><tr><th>Task</th><th>Status</th><th>Original date</th><th>Age / carry-forward</th><th>Details / reason</th></tr></thead><tbody>{card.tasks.map(task => <tr key={task.id}><td>{task.title}</td><td>{labels[task.status] || task.status}</td><td>{task.originDate}</td><td>{task.carriedDays} days{task.carriedDays > 3 && !['completed', 'cancelled'].includes(task.status) ? ' · >3 days' : ''}</td><td style={{ whiteSpace: 'pre-wrap' }}>{details(task)[4]}</td></tr>)}</tbody></table></div></article>)}</>}
+  return <section className="crm-stack"><div className="card"><h3>Daily staff report cards</h3><p>Department filter: {department || 'All departments'}</p><div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'end' }}><label>Report date<input className="input" type="date" max={new Date(Date.now() + 19800000).toISOString().slice(0, 10)} value={date} onChange={event => setDate(event.target.value)} /></label><label>Employee<select className="input" value={who} onChange={event => setWho(event.target.value)}>{management && <option value="">All staff</option>}<option value={ownId}>My report card</option>{people.filter(person => person.id !== ownId).map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label><button className="btn btn-outline btn-sm" onClick={() => setRevision(value => value + 1)}>Refresh report cards</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('pdf')}>Download PDF</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('word')}>Download Word (.docx)</button></div></div>
+    {error ? <p role="alert">{error}</p> : !data ? <p>Loading report cards…</p> : <><p style={{ fontSize: 12 }}>{data.scoreRule} {data.asOf}</p>{!data.cards.length && <p>No staff report cards found.</p>}{data.cards.map(card => <article className="card" key={card.userId}><div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}><h3>{card.name} · {card.date}</h3><strong>New tasks: {pct(card.newTaskCompletionPercentage)} · Backlog: {pct(card.backlogClearancePercentage)}</strong><button className="btn btn-ghost btn-sm" onClick={() => downloadDailyReportCards({ ...data, cards: [card] }, 'pdf').catch(() => showToast('Export failed', 'error'))}>Employee PDF</button></div><div className="daily-report-facts">{facts(card).map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>{card.unknown > 0 && <p role="status">Some historical changes have no complete timestamped evidence. A score is not invented for this date.</p>}<div style={{ overflowX: 'auto' }}><table className="crm-table"><thead><tr><th>Task</th><th>Status</th><th>Original date</th><th>Age / carry-forward</th><th>Details / reason</th></tr></thead><tbody>{card.tasks.map(task => <tr key={task.id}><td>{task.title}</td><td>{labels[task.status] || task.status}</td><td>{task.originDate}</td><td>{task.carriedDays} days{task.carriedDays > 3 && !['completed', 'cancelled'].includes(task.status) ? ' · >3 days' : ''}</td><td style={{ whiteSpace: 'pre-wrap' }}>{details(task)[4]}<details><summary>Complete task details / history</summary>{taskFields(task).map(([label, value]) => <p key={label}><b>{label}:</b> {value}</p>)}</details></td></tr>)}</tbody></table></div></article>)}</>}
   </section>;
 }
