@@ -12,13 +12,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ref, onValue, db } from '../services/realtime';
-import { authApi, uploadApi } from '../services/api';
+import { authApi, employeesApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT, useLang } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { PersonPhoto } from '../components/common/PhotoViewer';
 import SalaryHikeModal from '../components/common/SalaryHikeModal';
 import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 import { canViewModule, PERMISSION_CATALOG } from '../config/access';
+import SideMenuSwitches, { menuChoices } from '../components/common/SideMenuSwitches';
 
 const S = {
   permissionsTeam: { en: '🔐 Permissions & Team', hi: '🔐 परमिशन और टीम', hinglish: '🔐 Permissions & Team', gu: '🔐 પરમિશન અને ટીમ', mr: '🔐 परवानग्या आणि टीम', mwr: '🔐 परमिशन अर टीम' },
@@ -161,7 +163,7 @@ const MODULE_LABELS = {
 const CATALOG_FEATURES = PERMISSION_CATALOG.flatMap((g) => g.features);
 
 const BUILTIN_ROLES = [
-  'pending', 'staff', 'designer', 'jobsetter', 'sales', 'hr',
+  'pending', 'staff', 'intern', 'designer', 'jobsetter', 'sales', 'hr',
   'manager', 'floor_manager', 'admin', 'superadmin', 'owner',
   'accountant', 'cashier', 'inventory', 'viewer',
 ];
@@ -171,13 +173,14 @@ const ROLE_BADGE = {
   manager: 'badge-amber', floor_manager: 'badge-amber', hr: 'badge-amber',
   designer: 'badge-blue', jobsetter: 'badge-blue', sales: 'badge-blue',
   accountant: 'badge-blue', cashier: 'badge-blue', inventory: 'badge-blue', viewer: 'badge-green',
-  staff: 'badge-green', pending: 'badge-amber',
+  staff: 'badge-green', intern: 'badge-green', pending: 'badge-amber',
 };
 
 export default function PermissionsPage({ employeeId }) {
   const { hasRole, profile } = useAuth();
   const t = useT(S);
   const [users, setUsers] = useState({});
+  const [photos, setPhotos] = useState({});   // the photo HR keeps, by user id
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showAdd, setShowAdd] = useState(false);
@@ -186,6 +189,7 @@ export default function PermissionsPage({ employeeId }) {
   const canEdit = hasRole('admin', 'superadmin', 'owner');
 
   useEffect(() => {
+    employeesApi.list().then((rows) => setPhotos(Object.fromEntries((rows || []).map((r) => [r.id, r.avatar])))).catch(() => {});
     const u = onValue(ref(db, 'mpw/users'), (snap) => setUsers(snap.val() || {}));
     return () => u();
   }, []);
@@ -346,7 +350,7 @@ export default function PermissionsPage({ employeeId }) {
             </thead>
             <tbody>
               {filtered.map((u) => (
-                <RoleRow key={u.id} u={u} canEdit={canEdit} t={t} meId={profile?.id} designations={designations} />
+                <RoleRow key={u.id} u={u} photo={photos[u.id]} canEdit={canEdit} t={t} meId={profile?.id} designations={designations} />
               ))}
             </tbody>
           </table>
@@ -440,7 +444,7 @@ function DesignationsPanel({ t, designations, reload }) {
   );
 }
 
-function RoleRow({ u, canEdit, t, meId, designations = [] }) {
+function RoleRow({ u, photo, canEdit, t, meId, designations = [] }) {
   const [role, setRole] = useState(u.role || 'pending');
   // The stored designation in the list's spelling. It only changes when the
   // saved value does (the list loading, a rename, someone else's save) — not
@@ -473,6 +477,7 @@ function RoleRow({ u, canEdit, t, meId, designations = [] }) {
   return (
     <tr>
       <td>
+        <span style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: 8 }}><PersonPhoto zoom src={photo} other={u.avatar} name={u.name || u.email} /></span>
         <b style={{ color: 'var(--text)' }}>{u.name || '—'}</b>
         {/* An inactive teammate is invisible everywhere else in the system —
             they drop out of Team Attendance, payroll and every teammate list —
@@ -604,6 +609,7 @@ function PermissionsModal({ u, t, onClose }) {
     }
     return init;
   });
+  const [menu, setMenu] = useState(() => menuChoices(u.permissions));
   const [busy, setBusy] = useState(false);
 
   const adminLike = ['admin', 'superadmin', 'owner'].includes(u.role);
@@ -613,9 +619,11 @@ function PermissionsModal({ u, t, onClose }) {
     return { ...p, [k]: { view, edit: view ? p[k].edit : false } }; // can't manage what you can't view
   });
   const toggleEdit = (k) => setPerms((p) => (p[k].view ? { ...p, [k]: { ...p[k], edit: !p[k].edit } } : p));
-  const setAllView = (view) => setPerms((prev) => Object.fromEntries(
-    CATALOG_FEATURES.map((f) => [f.key, { view, edit: view ? prev[f.key].edit : false }])
-  ));
+  const setAllView = (view) => {
+    // All on lifts the page switches; all off drops extra pages but keeps a refusal.
+    setMenu((prev) => Object.fromEntries(Object.entries(prev).filter(([key, on]) => (view ? on || !key.startsWith('menu') : !on))));
+    setPerms((prev) => Object.fromEntries(CATALOG_FEATURES.map((f) => [f.key, { view, edit: view ? prev[f.key].edit : false }])));
+  };
 
   const save = async () => {
     setBusy(true);
@@ -625,7 +633,7 @@ function PermissionsModal({ u, t, onClose }) {
         permissions[`${f.key}.read`] = !!perms[f.key].view;
         if (f.manage) permissions[`${f.key}.write`] = !!(perms[f.key].view && perms[f.key].edit);
       }
-      await authApi.setRole(u.id, { permissions });
+      await authApi.setRole(u.id, { permissions: { ...permissions, ...menu } });
       showToast(t('accessSaved'), 'success');
       onClose();
     } catch (err) {
@@ -713,6 +721,7 @@ function PermissionsModal({ u, t, onClose }) {
               ))}
             </div>
           ))}
+          <SideMenuSwitches user={u} perms={perms} setPerms={setPerms} menu={menu} setMenu={setMenu} />
         </div>
 
         <div style={{ fontSize: 11, color: 'var(--text3)', margin: '10px 0' }}>{t('accessHint')}</div>

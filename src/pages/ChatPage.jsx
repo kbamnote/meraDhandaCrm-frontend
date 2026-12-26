@@ -20,7 +20,8 @@ import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../com
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
-import { currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
+import { ROUGH_M, currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
+import { forgetChat, lastChat, rememberChat, useChatScroll } from '../utils/lastChat';
 
 /**
  * Save a chat attachment under the name it was sent with.
@@ -408,10 +409,8 @@ export default function ChatPage() {
   // Jump to the newest message. Guarded on the METHOD, not just the ref: not
   // every environment that renders this page implements scrollIntoView, and a
   // throw here takes the whole thread down with it.
-  useEffect(() => {
-    const el = endRef.current;
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  useChatScroll({ me, convId: active?.convId, messages, endRef });
+  useEffect(() => { if (active?.convId && lastChat(me)?.convId !== active.convId) rememberChat(me, active.convId); }, [me, active?.convId]);
 
   // Searching past two characters also looks inside the messages themselves.
   useEffect(() => {
@@ -460,6 +459,17 @@ export default function ChatPage() {
       setSearchParams(next, { replace: true });
     }
   }, [initialConv, convs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Otherwise the chat opens on the conversation it was closed on. Only once,
+  // and never over one the person has already chosen.
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (reopened.current || !me || !convs.length) return;
+    reopened.current = true;
+    if (active || initialConv) return;
+    const hit = convs.find((c) => c.convId === lastChat(me)?.convId);
+    if (hit) openConv(hit);
+  }, [me, convs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openHit = (m) => {
     const c = convs.find((x) => x.convId === m.convId);
@@ -648,7 +658,7 @@ export default function ChatPage() {
           ) : (
             <>
               <div style={{ padding: 12, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button className="btn btn-ghost btn-xs chat-back" onClick={() => setActive(null)} style={{ display: 'none' }}>←</button>
+                <button className="btn btn-ghost btn-xs chat-back" onClick={() => { forgetChat(me); setActive(null); }} style={{ display: 'none' }}>←</button>
                 <ChatAvatar
                   src={active.type === 'group' ? activeGroup?.photo : mergedUsers[active.id]?.avatar}
                   name={active.name}
@@ -714,7 +724,7 @@ export default function ChatPage() {
               <div style={{ flex: 1, overflowY: 'auto', padding: '14px 14px 42px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {!messages.length && <div style={{ margin: 'auto', color: 'var(--text3)' }}>{t('noMessages')}</div>}
                 {messages.map((m, i) => (
-                  <div key={m.id}>
+                  <div key={m.id} data-message-id={m.id}>
                     {dayKey(m.timestamp) !== dayKey(messages[i - 1]?.timestamp) && (
                       <div style={{ textAlign: 'center', margin: '10px 0 6px' }}>
                         <span style={{ fontSize: 10.5, color: 'var(--text3)', background: 'var(--surface2)', padding: '2px 10px', borderRadius: 10 }}>
@@ -796,7 +806,7 @@ export default function ChatPage() {
             // Leaving closes the thread too: staying in a conversation
             // you have just left would only show an empty screen on the
             // next refresh.
-            if (left) setActive(null);
+            if (left) { forgetChat(me); setActive(null); }
           }}
         />
       )}
@@ -1017,7 +1027,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
           </>
         ) : isImg ? (
           <div>
-            <a href={m.media.url} target="_blank" rel="noreferrer">
+            <a href={m.media.url} target="_blank" rel="noreferrer" data-type={m.media.type} data-name={m.media.name}>
               <img src={m.media.url} alt={m.media.name || 'image'}
                 style={{
                   maxWidth: 240, maxHeight: 280, width: 'auto', height: 'auto',
@@ -1132,6 +1142,7 @@ const GPS_TEXT = {
   unavailable: { en: 'Could not find your location. Try again, or untick GPS to send without it.', hi: 'लोकेशन नहीं मिली। फिर कोशिश करें, या बिना लोकेशन भेजने के लिए GPS हटाएं।', hinglish: 'Location nahi mili. Phir try karein, ya bina location bhejne ke liye GPS untick karein.', gu: 'લોકેશન મળ્યું નહીં. ફરી પ્રયાસ કરો, અથવા લોકેશન વગર મોકલવા GPS કાઢી નાખો.', mr: 'लोकेशन मिळाले नाही. पुन्हा प्रयत्न करा, किंवा लोकेशनशिवाय पाठवण्यासाठी GPS काढा.', mwr: 'लोकेशन कोनी मिली। फेर कोशिश करो, या बिना लोकेशन भेजण खातर GPS हटाओ।' },
   oldPhoto: { en: 'This is an older photo, so your current location is not added to it.', hi: 'यह पुरानी फोटो है, इसलिए इस पर अभी की लोकेशन नहीं जोड़ी गई।', hinglish: 'Yeh purani photo hai, isliye is par abhi ki location nahi jodi gayi.', gu: 'આ જૂનો ફોટો છે, તેથી તેના પર હાલનું લોકેશન ઉમેર્યું નથી.', mr: 'हा जुना फोटो आहे, म्हणून यावर सध्याचे लोकेशन जोडलेले नाही.', mwr: 'आ पुराणी फोटो है, इण वास्ते इण माथे अबार री लोकेशन कोनी जोड़ी।' },
   retry: { en: 'Try again', hi: 'फिर कोशिश करें', hinglish: 'Phir try karein', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
+  rough: { en: 'This location is only approximate (±{m} m). Step outside or use a phone, then try again.', hi: 'यह लोकेशन सिर्फ़ अंदाज़न है (±{m} मी)। बाहर जाकर या फ़ोन से फिर कोशिश करें।', hinglish: 'Yeh location sirf andazan hai (±{m} m). Bahar jaakar ya phone se phir try karein.', gu: 'આ લોકેશન માત્ર અંદાજિત છે (±{m} મી). બહાર જઈને અથવા ફોનથી ફરી પ્રયાસ કરો.', mr: 'हे लोकेशन फक्त अंदाजे आहे (±{m} मी). बाहेर जाऊन किंवा फोनवरून पुन्हा प्रयत्न करा.', mwr: 'आ लोकेशन खाली अंदाजन है (±{m} मी)। बारै जा’र या फोन सूं फेर कोशिश करो।' },
 };
 
 /**
@@ -1153,6 +1164,7 @@ export function CameraCaptureModal({ onCapture, onClose }) {
   const [gpsState, setGpsState] = useState('');   // '' | finding | denied | unavailable | oldPhoto
   const [stamped, setStamped] = useState(null);    // { file, url }
   const [attempt, setAttempt] = useState(0);
+  const [roughBy, setRoughBy] = useState(0);
   const [gpsCheck, setGpsCheck] = useState(''), [gpsChecking, setGpsChecking] = useState(false);
   const checkGps = async () => {
     setGpsChecking(true); setGpsCheck('');
@@ -1184,7 +1196,8 @@ export function CameraCaptureModal({ onCapture, onClose }) {
         if (!live) return;
         url = URL.createObjectURL(file);
         setStamped({ file, url });
-        setGpsState('');
+        setGpsState(fix.coords.accuracy > ROUGH_M ? 'rough' : '');
+        setRoughBy(Math.round(fix.coords.accuracy) || 0);
       } catch (e) {
         if (live) setGpsState(e?.message === 'denied' ? 'denied' : 'unavailable');
       }
@@ -1334,8 +1347,8 @@ export function CameraCaptureModal({ onCapture, onClose }) {
         </div>
         {gpsState && (
           <div role="status" className="flex items-center gap-2" style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
-            <span className="flex-1">{gt(gpsState)}</span>
-            {(gpsState === 'denied' || gpsState === 'unavailable') && (
+            <span className="flex-1">{gt(gpsState).replace('{m}', roughBy)}</span>
+            {['denied', 'unavailable', 'rough'].includes(gpsState) && (
               <button type="button" className="btn btn-ghost btn-xs" onClick={() => setAttempt((n) => n + 1)}>{gt('retry')}</button>
             )}
           </div>
@@ -1973,7 +1986,7 @@ function MediaPanel({ convId, onClose, usersMap }) {
                 key={r.id} href={md.url} rel="noreferrer" data-testid="media-item"
                 // An image opens for viewing; anything else is saved, and has
                 // to carry its own name to be openable afterwards.
-                {...(img ? { target: '_blank' } : {
+                {...(img ? { target: '_blank', 'data-type': md.type, 'data-name': md.name } : {
                   download: md.name || undefined,
                   onClick: (e) => { e.preventDefault(); downloadMedia(md); },
                 })}

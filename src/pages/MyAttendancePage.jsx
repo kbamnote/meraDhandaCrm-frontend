@@ -8,6 +8,7 @@ import { meApi } from '../services/api';
 import { showToast } from '../components/common/toast';
 import { useT } from '../i18n/LanguageContext';
 import { currentShift, shopDate } from '../utils/attendanceShift';
+import { currentFix } from '../utils/photoStamp';
 
 const S = {
   myAttendance: { en: 'My Attendance', hi: 'मेरी उपस्थिति', hinglish: 'My Attendance', gu: 'મારી હાજરી', mr: 'माझी उपस्थिती', mwr: 'म्हारी हाजरी' },
@@ -31,12 +32,11 @@ const S = {
 
 const STATUS_BADGE = { present: 'badge-green', absent: 'badge-red', leave: 'badge-amber', 'half-day': 'badge-amber', late: 'badge-amber' };
 const fmt = (ms) => (ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—');
-const getLoc = () => new Promise((resolve) => {
-  if (!navigator.geolocation) return resolve(null);
-  navigator.geolocation.getCurrentPosition(
-    (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-    () => resolve(null), { timeout: 4000 });
-});
+// The punch keeps the time of its ticket, so looking a little longer for the
+// right place does not make anybody late.
+const getLoc = () => currentFix({ look: 7000, giveUp: 12000 })
+  .then(({ coords }) => ({ lat: coords.latitude, lng: coords.longitude }))
+  .catch(() => null);
 
 export default function MyAttendancePage() {
   const t = useT(S);

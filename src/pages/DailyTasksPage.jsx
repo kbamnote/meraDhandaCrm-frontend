@@ -42,6 +42,7 @@ import DailyReportCards, { LedgerTotals, facts as ledgerFacts, pct } from '../co
 import '../components/tasks/reportCards.css';
 import MyTodoList from '../components/tasks/MyTodoList';
 import FullTaskReport from '../components/tasks/FullTaskReport';
+import EmployeeMonthReport from '../components/tasks/EmployeeMonthReport';
 import { LeaveBadge, niceDate, useLeaveOn, useLeaveWords } from '../components/tasks/LeaveInfo';
 import { TASK_EXTRA_TEXT, put } from '../components/tasks/extraText';
 import { VIEWS, inView, isCarried, isClosed, isRealTask } from '../utils/taskViews';
@@ -825,6 +826,14 @@ export default function DailyTasksPage() {
                 <option value="">{t('allEmps')}</option>
                 {filteredStaff.map((u) => <option key={u.uid} value={u.uid}>{u.name || u.email}</option>)}
               </select>
+              {/* A manager sees the whole company, with their own work somewhere in it. */}
+              {myId && (
+                <button type="button" data-testid="only-mine" aria-pressed={empFilter === myId}
+                  className={`btn btn-sm ${empFilter === myId ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => { setDeptFilter(''); setEmpFilter(empFilter === myId ? '' : myId); }}>
+                  {extra('onlyMine')}
+                </button>
+              )}
             </>
           )}
           {(isTaskList || tab === 'dashboard') && (
@@ -1132,7 +1141,7 @@ export default function DailyTasksPage() {
       {/* TAB: WEEKLY / MONTHLY REPORT — everyone files their own, so
           unlike Assign and Dashboard this is not manager-only. */}
       {tab === 'reports' && (
-        <PeriodReportsTab isMgr={isMgr} tenantName={profile && profile.tenantName} />
+        <PeriodReportsTab isMgr={isMgr} people={staffList} tenantName={profile && profile.tenantName} />
       )}
 
       {/* TAB 3: MANAGEMENT DASHBOARD */}
@@ -1945,7 +1954,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
  * over the draft: somebody who rewrote their week in their own words must
  * not have it replaced by generated text.
  */
-function PeriodReportsTab({ isMgr, tenantName }) {
+function PeriodReportsTab({ isMgr, tenantName, people = [] }) {
   const t = useT(S);
   const [period, setPeriod] = useState('week');
   const [anchor, setAnchor] = useState(todayStr);
@@ -2052,6 +2061,7 @@ function PeriodReportsTab({ isMgr, tenantName }) {
 
   return (
     <div>
+      {isMgr && <EmployeeMonthReport people={people} />}
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="flex" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ margin: 0, flex: '0 0 150px' }}>

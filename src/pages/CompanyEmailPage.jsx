@@ -10,6 +10,15 @@ function addressLabel(address) {
   return address.name ? `${address.name} <${address.email}>` : address.email;
 }
 
+/*
+ * What this person has already loaded, kept while the CRM stays open so that
+ * going back to a list or an email shows it at once. Memory only, and emptied
+ * as soon as somebody else signs in on the same screen.
+ */
+const mail = { owner: '', pages: new Map(), messages: new Map() };
+const keep = (store, key, value, most) => { store.delete(key); store.set(key, value); if (store.size > most) store.delete(store.keys().next().value); };
+export function forgetMail(owner = '') { mail.owner = owner; mail.pages.clear(); mail.messages.clear(); }
+
 function EmailMessage({ message, canReply, uidValidity, accountId }) {
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
@@ -200,6 +209,9 @@ export default function CompanyEmailPage() {
   const account = accounts.find((item) => item.id === mailer) || accounts[0];
   const accountId = account?.id;
   const connected = !!account;
+  const [checking, setChecking] = useState(false);
+  const owner = `${profile?.tenantId || ''}:${profile?.id || ''}`;
+  if (mail.owner !== owner) forgetMail(owner);
 
   useEffect(() => {
     setLabels([]); setLabelsError(''); setLabelEditor(null); setFilterLabel(''); setStarredOnly(false); setSearch(''); setSearchText(''); setOffset(0);
@@ -225,26 +237,35 @@ export default function CompanyEmailPage() {
   }, [profile?.id, profile?.tenantId, statusRetry]);
 
   useEffect(() => {
-    setPage(null);
+    const key = JSON.stringify([owner, accountId, folder, offset, search, filterLabel, starredOnly]);
+    setPage((connected && mail.pages.get(key)) || null);
     setListError('');
     setSelected(null);
     setMessage(null);
     setMessageError('');
     if (!connected) return;
     let active = true;
+    setChecking(true);
     companyEmailApi.messages(folder, offset, accountId, { q: search, labelId: filterLabel, starred: starredOnly || undefined }).then((data) => {
-      if (active) setPage(data);
+      if (!active) return;
+      keep(mail.pages, key, data, 20);
+      setPage(data);
     }).catch((error) => {
       if (active) setListError(describeError(error, 'Could not load messages'));
-    });
+    }).finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, [connected, folder, offset, refresh, accountId, search, filterLabel, starredOnly]);
 
   useEffect(() => {
     if (!selected) return;
+    // An email never changes once it has arrived, so it is fetched once.
+    const key = JSON.stringify([owner, selected.accountId, selected.folder, selected.uidValidity, selected.uid]);
+    if (mail.messages.has(key)) { setMessage(mail.messages.get(key)); return; }
     let active = true;
     companyEmailApi.message(selected.uid, selected.folder, selected.uidValidity, selected.accountId).then((data) => {
-      if (active) setMessage(data);
+      if (!active) return;
+      keep(mail.messages, key, data, 50);
+      setMessage(data);
     }).catch((error) => {
       if (active) setMessageError(describeError(error, 'Could not open message'));
     });
@@ -270,6 +291,7 @@ export default function CompanyEmailPage() {
   }
 
   async function reloadAccounts() {
+    forgetMail(owner);
     const data = await companyEmailApi.status();
     setStatus(data);
     setMailer('');
@@ -293,6 +315,7 @@ export default function CompanyEmailPage() {
     setLabelBusy(true); setLabelsError('');
     try {
       await companyEmailApi.deleteLabel(accountId, label.id);
+      mail.pages.clear();
       setLabels(previous => previous.filter(item => item.id !== label.id));
       setPage(previous => previous && ({ ...previous, messages: previous.messages.map(item => ({ ...item, labelIds: (item.labelIds || []).filter(id => id !== label.id) })) }));
       if (filterLabel === label.id) { setFilterLabel(''); loadPage(folder, 0); }
@@ -304,6 +327,7 @@ export default function CompanyEmailPage() {
     setMetadataBusy(true);
     try {
       await companyEmailApi.messageMetadata({ accountId, folder, uid: item.uid, uidValidity: page.uidValidity, ...patch });
+      mail.pages.clear();
       const updated = { ...item, ...patch };
       const removed = (starredOnly && !updated.starred) || (filterLabel && !(updated.labelIds || []).includes(filterLabel));
       setPage(previous => previous && ({ ...previous, messages: previous.messages.map(row => row.uid === item.uid ? updated : row).filter(row => !removed || row.uid !== item.uid) }));
@@ -400,6 +424,7 @@ export default function CompanyEmailPage() {
               <div className="company-email-list-heading"><h3>{viewTitle}</h3>{page && <span>{page.messages.length} on this page</span>}</div>
               {listError && <p className="company-email-error" role="alert">{listError}</p>}
               {!page && !listError && <p role="status">Loading messages…</p>}
+              {page && checking && <p role="status" className="company-email-muted">Checking for new email…</p>}
               {page?.messages.length === 0 && <div className="company-email-empty"><Icon name="Inbox" size={30} /><p>No messages on this page.</p></div>}
               {page?.messages.map((item) => {
                 const contact = folder === 'sent' ? item.to : item.from;

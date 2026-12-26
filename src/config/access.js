@@ -1,3 +1,5 @@
+import { MENU } from './menu';
+
 /**
  * Section visibility map (single source of truth, shared by the Sidebar nav and
  * the route-level guard in App.jsx).
@@ -118,6 +120,57 @@ export const PERM_OF = {
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'owner'];
 
+/*
+ * One switch per side-menu entry, on top of the modules above.
+ *
+ * Several pages share a module (every sales document is `invoices`), and many
+ * have none, so modules alone cannot take one page away from one person. The
+ * switch is stored as `menu<Page>.read`: false hides the page and blocks its
+ * address; true shows a page the role would not get. It never opens data: that
+ * still takes the module, and pages only an admin may use stay with admins.
+ */
+export const menuKey = (to) => `menu${to.split(/[^a-zA-Z]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('')}`;
+const MENU_ITEMS = [...new Map(MENU.flatMap((s) => s.items).map((item) => [item.to, item])).values()];
+/** Home and one's own profile: without them a person has nowhere to land. */
+export const MENU_ALWAYS = new Set(['/admin', '/profile']);
+export const MENU_ADMIN_ONLY = new Set(['/hr-payroll', '/send-notification', '/production-types', '/hierarchy', '/broadcast', '/company-settings', '/billing', '/audit-log', '/api-keys', '/webhooks', '/custom-domain', '/referrals']);
+/** The module that opens a page the menu otherwise shows by role alone. */
+const MENU_MODULE = { '/hr-staff': 'hr', '/work-calendar': 'attendance' };
+export const menuModule = (to) => {
+  const mod = PERM_OF[to] || MENU_MODULE[to];
+  return Array.isArray(mod) ? mod[0] : mod || null;
+};
+
+/** The menu entry a page belongs to: the longest address that contains it. */
+const menuItemOf = (path) => {
+  for (let at = path; at && at !== '/'; at = at.slice(0, at.lastIndexOf('/'))) {
+    const item = MENU_ITEMS.find((x) => x.to === at);
+    if (item) return item;
+  }
+  return null;
+};
+export function menuHidden(path, profile) {
+  if (!profile || ADMIN_ROLES.includes(profile.role)) return false;
+  const item = menuItemOf(path);
+  return !!item && !MENU_ALWAYS.has(item.to) && profile.permissions?.[`${menuKey(item.to)}.read`] === false;
+}
+
+/** Whether this person gets this menu entry. */
+export function menuAllowed(item, profile) {
+  const { role, customRole, permissions: perms = {} } = profile || {};
+  if (ADMIN_ROLES.includes(role)) return true;
+  if (menuHidden(item.to, profile)) return false;
+  if (['/company-email', '/sop', '/kpi-scores', '/analytics'].includes(item.to)) return !isSectionHidden(item.to, profile);
+  // Permissions are ADDITIVE to role access: a page under both a module and a
+  // role list shows if either opens it.
+  const roleOk = !item.roles || item.roles.includes(role) || item.roles.includes(customRole);
+  const mod = PERM_OF[item.to];
+  if (mod) return canViewModule(role, mod, perms) || (!!item.roles && roleOk);
+  if (roleOk) return true;
+  if (MENU_ADMIN_ONLY.has(item.to)) return false;
+  return MENU_MODULE[item.to] ? perms[`${MENU_MODULE[item.to]}.read`] === true : perms[`${menuKey(item.to)}.read`] === true;
+}
+
 // Gated modules (allow-list) — must stay in sync with the backend
 // (src/config/visibility.js) and the app (src/config/nav.js).
 export const CORE_MODULES = [
@@ -149,6 +202,8 @@ export const ROLE_READ_DEFAULTS = {
   cashier: ['clients', 'invoices', 'payments', 'parties', 'cashbank'], // no reports/gst — payments + cash only
   inventory: ['products', 'stock', 'vendors', 'purchases', 'inventory', 'parties'],
   viewer: ['invoices', 'parties', 'gst', 'reports'],
+  // Starts with the basics, like staff; an admin adds what they are to learn.
+  intern: [],
   staff: [],
   pending: [],
 };
@@ -253,6 +308,7 @@ export const homeIsAnalytics = (profile) => ADMIN_ROLES.includes(profile?.role);
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
   if (!profile) return false;
+  if (menuHidden(path, profile)) return true;
   if (path === '/kpi-scores') return profile.active === false || !profile.role || ['pending', 'customer'].includes(profile.role);
   if (['/company-email', '/sop'].includes(path)) return profile.active === false || ['pending', 'customer'].includes(profile.role);
   if (path === '/analytics') return !analyticsDepartments(profile).length;

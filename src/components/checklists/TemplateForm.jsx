@@ -16,9 +16,9 @@ import { checklistApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import Icon from '../common/Icon';
 import { CHECK_TEXT } from './text';
+import { CategoryPick } from '../machines/Category';
 
 const FREQ = [['daily', 'freqDaily'], ['weekly', 'freqWeekly'], ['monthly', 'freqMonthly'], ['quarterly', 'freqQuarterly'], ['custom', 'freqCustom']];
-const CATS = [['machine', 'catMachine'], ['computer', 'catComputer'], ['other', 'catOther']];
 const TYPES = [['ok_issue', 'typeOkIssue'], ['numeric', 'typeNumeric'], ['text', 'typeText']];
 const EVID = [['none', 'evNone'], ['optional', 'evOptional'], ['required', 'evRequired']];
 
@@ -27,7 +27,7 @@ const blankItem = (n) => ({
   unit: '', min: '', max: '', mandatory: true, critical: false, evidence: 'none',
 });
 
-export default function TemplateForm({ template = null, machines = [], onCancel, onSaved }) {
+export default function TemplateForm({ template = null, machines = [], categories = [], onCancel, onSaved }) {
   const t = useT(CHECK_TEXT);
   const creating = !template;
   const [f, setF] = useState(() => ({
@@ -106,9 +106,7 @@ export default function TemplateForm({ template = null, machines = [], onCancel,
         {f.appliesTo === 'category' ? (
           <div className="form-group">
             <label htmlFor="tpl-cat">{t('fCategory')}</label>
-            <select id="tpl-cat" data-testid="tpl-cat" className="input" value={f.category} onChange={set('category')}>
-              {CATS.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
-            </select>
+            <CategoryPick id="tpl-cat" value={f.category} known={categories} onChange={(category) => setF((x) => ({ ...x, category }))} />
           </div>
         ) : (
           <div className="form-group">

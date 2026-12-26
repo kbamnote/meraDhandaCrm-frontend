@@ -17,6 +17,7 @@ import RoundForm from '../components/checklists/RoundForm';
 import TemplateForm from '../components/checklists/TemplateForm';
 import TicketsTab from '../components/checklists/TicketsTab';
 import { CHECK_TEXT } from '../components/checklists/text';
+import { CategoryFilter, inCategory, useCategoryName } from '../components/machines/Category';
 
 function Dialog({ title, onClose, children }) {
   return (
@@ -36,6 +37,8 @@ function DueRounds() {
   const t = useT(CHECK_TEXT);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [category, setCategory] = useState('');
+  const categoryName = useCategoryName();
   const [open, setOpen] = useState(null); // { machineId, machineName, template }
   const load = useCallback(() => {
     setFailed(false);
@@ -66,12 +69,13 @@ function DueRounds() {
 
   return (
     <>
+      <CategoryFilter rows={data.due} value={category} onChange={setCategory} />
       <div className="crm-box-grid" style={{ '--box-min': '270px' }}>
-        {data.due.map((row) => (
+        {inCategory(data.due, category).map((row) => (
           <div key={row.machineId} className="card" data-testid="due-row">
             <div style={{ fontSize: 16, fontWeight: 700 }}>{row.machineName}</div>
             <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 8 }}>
-              {row.templateName} · {row.itemCount} {t('items')}
+              {row.category ? `${categoryName(row.category)} · ` : ''}{row.templateName} · {row.itemCount} {t('items')}
             </div>
             <div style={{ fontSize: 13, marginBottom: 4 }}>
               {row.daysLate > 0
@@ -103,6 +107,7 @@ function Checklists() {
   const [machines, setMachines] = useState([]);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(null); // template | 'new'
+  const categoryName = useCategoryName();
   const load = useCallback(() => {
     setFailed(false);
     checklistApi.templates().then(setData).catch(() => setFailed(true));
@@ -140,7 +145,7 @@ function Checklists() {
               <div style={{ color: 'var(--text2)', fontSize: 13, margin: '4px 0 8px' }}>
                 {tpl.appliesTo === 'machine'
                   ? (machines.find((m) => m.id === tpl.machineId)?.name || t('appliesMachine'))
-                  : t({ machine: 'catMachine', computer: 'catComputer', other: 'catOther' }[tpl.category] || 'catMachine')}
+                  : categoryName(tpl.category)}
                 {' · '}{t(`freq${tpl.frequency[0].toUpperCase()}${tpl.frequency.slice(1)}`)}
               </div>
               <div style={{ fontSize: 13 }}>
@@ -164,7 +169,7 @@ function Checklists() {
 
       {editing ? (
         <Dialog title={editing === 'new' ? t('newChecklist') : editing.name} onClose={() => setEditing(null)}>
-          <TemplateForm template={editing === 'new' ? null : editing} machines={machines}
+          <TemplateForm template={editing === 'new' ? null : editing} machines={machines} categories={data.categories}
             onCancel={() => setEditing(null)} onSaved={saved} />
         </Dialog>
       ) : null}

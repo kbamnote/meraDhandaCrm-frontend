@@ -11,6 +11,7 @@ import { accountingApi, dbApi, tenantApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { ROUGH_M, currentFix } from '../utils/photoStamp';
 
 const EMPTY = {
   name: '', tagline: '', phone: '', email: '', address: '', gstNo: '', website: '',
@@ -143,14 +144,17 @@ function GeofenceSection({ canEdit, tenant, refreshTenant }) {
   const [locating, setLocating] = useState(false);
   const set = (k, v) => setG((s) => ({ ...s, [k]: v }));
 
-  const useCurrent = () => {
-    if (!navigator.geolocation) return showToast('Geolocation not supported in this browser', 'error');
+  const useCurrent = async () => {
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { set('lat', pos.coords.latitude.toFixed(6)); set('lng', pos.coords.longitude.toFixed(6)); setLocating(false); showToast('Location captured — Save to apply', 'success'); },
-      (err) => { setLocating(false); showToast(err.message || 'Could not get location', 'error'); },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    try {
+      const { coords } = await currentFix();
+      const metres = Math.round(coords.accuracy);
+      set('lat', coords.latitude.toFixed(6)); set('lng', coords.longitude.toFixed(6));
+      if (coords.accuracy > ROUGH_M) showToast(`This location is only approximate (±${metres} m). Use a phone at the office for the exact place.`, 'error');
+      else showToast('Location captured — Save to apply', 'success');
+    } catch (err) {
+      showToast(err.message === 'denied' ? 'Allow location for this website, then try again.' : 'Could not get location', 'error');
+    } finally { setLocating(false); }
   };
 
   const save = async () => {

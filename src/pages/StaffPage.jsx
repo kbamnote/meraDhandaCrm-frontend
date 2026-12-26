@@ -1,9 +1,11 @@
 /** The staff, one block each. Opening one shows that person's whole profile. */
 import { lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { employeesApi } from '../services/api';
+import { dailyTasksApi, employeesApi } from '../services/api';
 import { useT } from '../i18n/LanguageContext';
 import Icon from '../components/common/Icon';
+import { PersonPhoto } from '../components/common/PhotoViewer';
+import { shopDate } from '../utils/attendanceShift';
 import EmployeeProfile from '../components/employee/EmployeeProfile';
 import { EMPLOYEE_TEXT } from '../components/employee/text';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +27,16 @@ function StaffList({ onOpen }) {
     employeesApi.list().then(setStaff).catch((e) => setFailed(e.response?.data?.error || 'x'));
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Today's work beside each name. The list does not wait for it, and somebody
+  // who may not see the company's tasks simply gets the list without it.
+  const [today, setToday] = useState({});
+  useEffect(() => {
+    let live = true;
+    dailyTasksApi.reportCards({ date: shopDate() })
+      .then((data) => { if (live) setToday(Object.fromEntries((data?.cards || []).map((c) => [c.userId, c]))); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   const depts = [...new Set((staff || []).map((s) => s.department).filter(Boolean))].sort();
   const find = q.trim().toLowerCase();
   const kind = s => s.internship?.isIntern ? 'intern' : s.staffCategory || (s.active === false ? 'inactive' : 'working');
@@ -52,7 +64,7 @@ function StaffList({ onOpen }) {
               {shown.map((s) => (
                 <button key={s.id} type="button" className="card machine-block" data-testid="staff-block" onClick={() => onOpen(s.id)}>
                   <span className="flex" style={{ gap: 12, alignItems: 'center' }}>
-                    {s.avatar ? <img src={s.avatar} alt="" className="emp-photo emp-small" /> : <span className="emp-photo emp-small" aria-hidden="true">{(s.name || '?').charAt(0).toUpperCase()}</span>}
+                    <PersonPhoto src={s.avatar} other={s.otherPhoto} name={s.name || s.email} />
                     <span style={{ minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>{s.name || s.email}</span>
                       <span style={{ color: 'var(--text2)', fontSize: 13 }}>{s.customRole || String(s.role || '').replace(/_/g, ' ')}</span>
@@ -64,6 +76,7 @@ function StaffList({ onOpen }) {
                     <span><span>{t(['working', 'intern'].includes(kind(s)) ? 'joiningDate' : 'lastDay')}</span><b>{(['working', 'intern'].includes(kind(s)) ? s.internship?.startDate || s.joiningDate : s.lastDay) || '—'}</b></span>
                     {kind(s) === 'intern' && <span><span>Internship duration</span><b>{s.internship.durationMonths ? `${s.internship.durationMonths} month(s)` : 'Not configured'}</b></span>}
                     <span><span>{t('s_documents')}</span><b>{s.documents}</b></span>
+                    {today[s.id] && <span data-testid="staff-today"><span>{t('todayTasks')}</span><b>{today[s.id].assigned ? `${today[s.id].completed}/${today[s.id].assigned} ${t('t_done').toLowerCase()}` : '—'}</b></span>}
                   </span>
                 </button>
               ))}

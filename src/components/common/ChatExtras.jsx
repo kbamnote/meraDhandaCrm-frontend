@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n/LanguageContext';
-import { currentFix } from '../../utils/photoStamp';
+import { ROUGH_M, currentFix } from '../../utils/photoStamp';
 import Icon from './Icon';
 
 const row = (en, hi, hinglish, gu, mr, mwr) => ({ en, hi, hinglish, gu, mr, mwr });
@@ -102,7 +102,7 @@ function LocationSheet({ t, onSend, onClose }) {
             <>
               <a href={mapsUrl(place)} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>{t('open')}</a>
               {place.accuracy ? <> · {t('within').replace('{d}', distance(place.accuracy))}</> : null}
-              {place.accuracy > 500 && <div style={{ color: 'var(--text2)', marginTop: 6 }}>{t('rough')}</div>}
+              {place.accuracy > ROUGH_M && <div style={{ color: 'var(--text2)', marginTop: 6 }}>{t('rough')} <button type="button" className="btn btn-ghost btn-xs" onClick={() => setAttempt((n) => n + 1)}>{t('retry')}</button></div>}
             </>
           )}
         </div>

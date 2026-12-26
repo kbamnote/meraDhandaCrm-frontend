@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { machineAdminApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { MACHINE_TEXT } from './text';
+import { CategoryPick } from './Category';
 
 // [field, label key, input type, extras]
 const GROUPS = [
@@ -62,7 +63,6 @@ const GROUPS = [
   ]],
 ];
 
-const CATEGORIES = [['machine', 'catMachine'], ['computer', 'catComputer'], ['other', 'catOther']];
 const STATUSES = [['ok', 'operational'], ['partial', 'partial'], ['down', 'down'], ['retired', 'retired']];
 
 const ALL_FIELDS = GROUPS.flatMap(([, fs]) => fs.map(([k]) => k));
@@ -75,7 +75,7 @@ function initial(machine) {
   return f;
 }
 
-export default function MachineAssetForm({ machine = null, onSaved, onCancel }) {
+export default function MachineAssetForm({ machine = null, categories = [], onSaved, onCancel }) {
   const t = useT(MACHINE_TEXT);
   const creating = !machine;
   const [f, setF] = useState(() => initial(machine));
@@ -115,13 +115,20 @@ export default function MachineAssetForm({ machine = null, onSaved, onCancel }) 
     const id = `asset-${key}`;
     const required = extra.required || (creating && extra.newRequired);
     const label = <label htmlFor={id}>{t(labelKey)}{required ? ' *' : ''}</label>;
-    if (type === 'category' || type === 'status') {
-      const opts = type === 'category' ? CATEGORIES : STATUSES;
+    if (type === 'category') {
+      return (
+        <div className="form-group" key={key}>
+          {label}
+          <CategoryPick id={id} value={f.category} known={categories} onChange={(category) => setF((x) => ({ ...x, category }))} />
+        </div>
+      );
+    }
+    if (type === 'status') {
       return (
         <div className="form-group" key={key}>
           {label}
           <select id={id} className="input" value={f[key]} onChange={set(key)} data-testid={id}>
-            {opts.map(([v, lk]) => <option key={v} value={v}>{t(lk)}</option>)}
+            {STATUSES.map(([v, lk]) => <option key={v} value={v}>{t(lk)}</option>)}
           </select>
         </div>
       );

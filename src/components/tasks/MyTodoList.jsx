@@ -20,6 +20,7 @@ export default function MyTodoList({ today }) {
   const [dueDate, setDueDate] = useState('');
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null);   // { id, title, dueDate, urgent }
 
   const load = useCallback(() => todosApi.list().then((r) => setTodos(r.todos))
     .catch((e) => { setTodos((prev) => prev || []); showToast(describeError(e, t('failed')), 'error'); }), [t]);
@@ -51,7 +52,28 @@ export default function MyTodoList({ today }) {
     .sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueDate || '9').localeCompare(b.dueDate || '9'));
   const done = (todos || []).filter((x) => x.done).sort((a, b) => b.doneAt - a.doneAt);
 
-  const row = (x) => (
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    const { id, title, dueDate: due, urgent: rush } = editing;
+    if (!title.trim()) return;
+    if (await run(() => todosApi.update(id, { title: title.trim(), dueDate: due || null, urgent: rush }))) setEditing(null);
+  };
+
+  const row = (x) => (editing?.id === x.id ? (
+    <li key={x.id} data-testid="todo-edit" style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
+      <form className="flex items-center" style={{ gap: 10, flexWrap: 'wrap' }} onSubmit={saveEdit}>
+        <input className="input" style={{ flex: '1 1 240px' }} autoFocus maxLength={300} aria-label={t('todoWrite')} value={editing.title}
+          onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+        <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('dueDate')} value={editing.dueDate}
+          onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })} />
+        <label className="flex items-center" style={{ gap: 6, margin: 0, fontSize: 13, cursor: 'pointer' }}>
+          <input type="checkbox" checked={editing.urgent} onChange={(e) => setEditing({ ...editing, urgent: e.target.checked })} /> {t('urgent')}
+        </label>
+        <button type="submit" className="btn btn-primary btn-xs" disabled={busy || !editing.title.trim()}>{t('save')}</button>
+        <button type="button" className="btn btn-ghost btn-xs" disabled={busy} onClick={() => setEditing(null)}>{t('cancel')}</button>
+      </form>
+    </li>
+  ) : (
     <li key={x.id} className="flex items-center" data-testid="todo-row"
       style={{ gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
       <label className="flex items-center" style={{ gap: 10, flex: 1, minWidth: 0, margin: 0, cursor: 'pointer' }}>
@@ -61,11 +83,14 @@ export default function MyTodoList({ today }) {
       </label>
       {x.urgent && !x.done && <span className="badge badge-red">{t('urgent')}</span>}
       {x.dueDate && !x.done && <span className={`badge ${x.dueDate < today ? 'badge-red' : 'badge-blue'}`}>{x.dueDate}</span>}
+      {!x.done && <button type="button" className="btn btn-xs btn-ghost" disabled={busy}
+        aria-label={`${t('edit')}: ${x.title}`} title={t('edit')}
+        onClick={() => setEditing({ id: x.id, title: x.title, dueDate: x.dueDate || '', urgent: !!x.urgent })}><Icon name="Pencil" size={14} /></button>}
       <button type="button" className="btn btn-xs btn-ghost" disabled={busy}
         aria-label={`${t('remove')}: ${x.title}`} title={t('remove')}
         onClick={() => run(() => todosApi.remove(x.id))}><Icon name="X" size={14} /></button>
     </li>
-  );
+  ));
 
   return (
     <div data-testid="my-todo" style={{ maxWidth: 760 }}>

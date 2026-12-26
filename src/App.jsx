@@ -8,6 +8,7 @@ import PageStub from './components/common/PageStub';
 import ResourcePage from './components/common/ResourcePage';
 import { RESOURCES } from './config/resources';
 import { isSectionHidden } from './config/access';
+import AccessDenied from './components/common/AccessDenied';
 
 // ── Eagerly-loaded pages ───────────────────────────────────────────────────
 // These are either part of the initial render path (Login, Signup, the
@@ -416,18 +417,6 @@ const STUB_ROUTES = [
   ['referrals',       '🎁 Referrals',         'page-referrals',       null],
   ['send-notification','🔔 Send Notification','page-send-notification', null],
 ];
-
-function AccessDenied() {
-  return (
-    <div className="card" style={{ maxWidth: 480, margin: '40px auto', textAlign: 'center' }}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>🔒</div>
-      <h3 style={{ marginBottom: 6 }}>No access</h3>
-      <div style={{ color: 'var(--text2)', fontSize: 14 }}>
-        You don’t have permission to view this section. Ask an admin if you need access.
-      </div>
-    </div>
-  );
-}
 
 // Blocks a route when the section is hidden for this teammate (deep-link safe),
 // independent of which collection the page reads. Admins/owners bypass.

@@ -23,19 +23,57 @@ export function takenJustNow(file, now = Date.now()) {
   return Number.isFinite(file?.lastModified) && Math.abs(now - file.lastModified) <= FRESH_MS;
 }
 
+/** Close enough to stop looking, and too far out to call a place. In metres. */
+const EXACT_M = 20;
+export const ROUGH_M = 100;
+const LOOK_MS = 12000;
+const GIVE_UP_MS = 25000;
+
 /**
  * Where this device is at this moment. `maximumAge: 0` because a remembered
  * position belongs to wherever the person was before.
+ *
+ * The first answer a phone gives is a guess from nearby towers, often hundreds
+ * of metres out; the GPS itself takes some seconds more. So it keeps listening
+ * and hands back the closest answer: at once when that is within EXACT_M, else
+ * the best one there was after `look` ms.
  * Rejects with 'denied' or 'unavailable'.
  */
-export function currentFix() {
+export function currentFix({ look = LOOK_MS, giveUp = GIVE_UP_MS } = {}) {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('unavailable'));
-    navigator.geolocation.getCurrentPosition(
-      resolve,
-      (e) => reject(new Error(e?.code === 1 ? 'denied' : 'unavailable')),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-    );
+    const geo = navigator.geolocation;
+    if (!geo) return reject(new Error('unavailable'));
+    const options = { enableHighAccuracy: true, timeout: giveUp, maximumAge: 0 };
+    const why = (e) => new Error(e?.code === 1 ? 'denied' : 'unavailable');
+    if (typeof geo.watchPosition !== 'function') {
+      geo.getCurrentPosition(resolve, (e) => reject(why(e)), options);
+      return undefined;
+    }
+    let best = null;
+    let watch = null;
+    let over = false;
+    const timers = [];
+    const finish = (settle) => {
+      if (over) return;
+      over = true;
+      timers.forEach(clearTimeout);
+      if (watch !== null) geo.clearWatch(watch);
+      settle();
+    };
+    const metres = (fix) => (Number.isFinite(fix.coords?.accuracy) ? fix.coords.accuracy : Infinity);
+    let lookedLongEnough = false;
+    timers.push(setTimeout(() => { lookedLongEnough = true; if (best) finish(() => resolve(best)); }, look));
+    timers.push(setTimeout(() => finish(() => reject(new Error('unavailable'))), giveUp));
+    watch = geo.watchPosition((fix) => {
+      if (!best || metres(fix) <= metres(best)) best = fix;
+      if (lookedLongEnough || metres(best) <= EXACT_M) finish(() => resolve(best));
+    }, (e) => {
+      // A dropped signal is not the end while there is still time to look.
+      if (e?.code === 1) finish(() => reject(why(e)));
+      else if (e?.code !== 3 && !best) finish(() => reject(why(e)));
+    }, options);
+    if (over) geo.clearWatch(watch);
+    return undefined;
   });
 }
 
@@ -46,7 +84,7 @@ export function stampLines(takenAt, fix) {
   return [
     'MeraDhanda · Camera photo',
     photoTime(takenAt),
-    `${latitude.toFixed(6)}, ${longitude.toFixed(6)}${Number.isFinite(accuracy) ? ` · ±${Math.round(accuracy)} m` : ''}`,
+    `${latitude.toFixed(6)}, ${longitude.toFixed(6)}${Number.isFinite(accuracy) ? ` · ±${Math.round(accuracy)} m` : ''}${accuracy > ROUGH_M ? ' (approximate)' : ''}`,
     // The position can arrive after the shutter, so it carries its own time.
     `GPS: ${photoTime(fix.timestamp)}`,
   ];

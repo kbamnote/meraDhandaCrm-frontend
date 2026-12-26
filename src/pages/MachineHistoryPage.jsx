@@ -17,6 +17,7 @@ import MachineEntryForm from '../components/machines/MachineEntryForm';
 import MachineRecord from '../components/machines/MachineRecord';
 import { KINDS, MACHINE_TEXT, statusKey } from '../components/machines/text';
 import MachineAssetForm from '../components/machines/MachineAssetForm';
+import { CategoryFilter, inCategory, useCategoryName } from '../components/machines/Category';
 
 const STATUS_TONE = { down: 'badge-red', maintenance: 'badge-amber', idle: 'badge-gray' };
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -212,12 +213,12 @@ function PrintAllLabels() {
   );
 }
 
-function AssetDialog({ title, machine, onClose, onSaved }) {
+function AssetDialog({ title, machine, categories, onClose, onSaved }) {
   return (
     <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 900, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflow: 'auto' }}>
       <div className="card" role="dialog" aria-label={title} style={{ width: '100%', maxWidth: 760, margin: 'auto' }}>
         <h3 style={{ marginBottom: 14 }}>{title}</h3>
-        <MachineAssetForm machine={machine} onCancel={onClose} onSaved={onSaved} />
+        <MachineAssetForm machine={machine} categories={categories} onCancel={onClose} onSaved={onSaved} />
       </div>
     </div>
   );
@@ -231,8 +232,9 @@ function AssetDialog({ title, machine, onClose, onSaved }) {
  * date sitting quietly in a list of twenty fields does not do that.
  */
 function AssetDetails({ m, t, onEdit }) {
+  const categoryName = useCategoryName();
   const rows = [
-    ['fCategory', m.category ? t({ machine: 'catMachine', computer: 'catComputer', other: 'catOther' }[m.category] || 'catOther') : null],
+    ['fCategory', m.category ? categoryName(m.category) : null],
     ['fBrand', m.brand], ['fModel', m.model], ['fSerial', m.serial], ['fManufacturer', m.manufacturer],
     ['fNumber', m.number], ['fDept', m.dept], ['fLocation', m.location],
     ['fResponsible', m.responsibleStaff], ['fBackup', m.backupStaff],
@@ -325,7 +327,7 @@ function OneMachine({ id, onBack }) {
         {shown.length ? shown.map((r) => <MachineRecord key={r.id} r={r} />) : <p style={{ color: 'var(--text2)', marginTop: 12 }}>{t('emptyKind')}</p>}
       </div>
       {editing ? (
-        <AssetDialog title={m.name} machine={m} onClose={() => setEditing(false)}
+        <AssetDialog title={m.name} machine={m} categories={data.categories} onClose={() => setEditing(false)}
           onSaved={(r) => {
             setEditing(false);
             showToast(r?.duplicateSerial ? `${t('dupSerial')}: ${r.duplicateSerial}` : t('saved'), r?.duplicateSerial ? 'error' : 'success');
@@ -352,6 +354,8 @@ function AllMachines({ onOpen }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
+  const categoryName = useCategoryName();
   const [creating, setCreating] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
@@ -359,7 +363,8 @@ function AllMachines({ onOpen }) {
   }, []);
   useEffect(() => { load(); }, [load]);
   const find = q.trim().toLowerCase();
-  const machines = (data?.machines || []).filter((m) => !find || `${m.name} ${detailLine(m)}`.toLowerCase().includes(find));
+  const found = (data?.machines || []).filter((m) => !find || `${m.name} ${detailLine(m)} ${categoryName(m.category)}`.toLowerCase().includes(find));
+  const machines = inCategory(found, category);
   return (
     <div className="crm-stack">
       <div className="flex" style={{ justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -376,6 +381,7 @@ function AllMachines({ onOpen }) {
       </div>
       {failed ? <Failed onRetry={load} /> : !data ? <div>{t('loading')}</div> : (
         <>
+          <CategoryFilter rows={found} value={category} onChange={setCategory} />
           {machines.length ? (
             <div className="crm-box-grid" style={{ '--box-min': '270px' }}>
               {machines.map((m) => (
@@ -383,7 +389,7 @@ function AllMachines({ onOpen }) {
                   <span className="flex" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                     <span style={{ fontSize: 16, fontWeight: 700 }}>{m.name}</span><Status value={m.status} />
                   </span>
-                  <span style={{ color: 'var(--text2)', fontSize: 13, minHeight: 18 }}>{detailLine(m)}</span>
+                  <span style={{ color: 'var(--text2)', fontSize: 13, minHeight: 18 }}>{[categoryName(m.category), detailLine(m)].filter(Boolean).join(' · ')}</span>
                   <span className="machine-facts">
                     <span><span>{t('last')}</span><b>{m.lastDate || '—'}</b></span>
                     <span><span>{t('next')}</span><b style={m.overdue ? { color: 'var(--red)' } : undefined}>{m.nextDate || '—'}{m.overdue ? ` · ${t('overdue')}` : ''}</b></span>
@@ -396,7 +402,7 @@ function AllMachines({ onOpen }) {
             </div>
           ) : <div className="card">{t(find ? 'noMatch' : 'none')}</div>}
           {creating ? (
-            <AssetDialog title={t('newMachine')} machine={null} onClose={() => setCreating(false)}
+            <AssetDialog title={t('newMachine')} machine={null} categories={data.categories} onClose={() => setCreating(false)}
               onSaved={(r) => {
                 setCreating(false);
                 showToast(r?.duplicateSerial ? `${t('dupSerial')}: ${r.duplicateSerial}` : t('saved'), r?.duplicateSerial ? 'error' : 'success');

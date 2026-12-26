@@ -22,6 +22,7 @@ import { showToast } from '../common/toast';
 import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
 import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
+import { forgetChat, lastChat, rememberChat, useChatScroll } from '../../utils/lastChat';
 import { CHAT_WIDGET_RESTORE, dismissWidget, widgetDismissed } from '../../utils/chatWidgetVisibility';
 
 const MAX_CHAT_BATCH = 10;
@@ -168,10 +169,8 @@ export default function ChatWidget() {
     };
   }, [hidden, open, active?.convId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const el = endRef.current;
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  useChatScroll({ me, convId: open ? active?.convId : null, messages, endRef });
+  useEffect(() => { if (active?.convId && lastChat(me)?.convId !== active.convId) rememberChat(me, active.convId); }, [me, active?.convId]);
 
   const unreadTotal = useMemo(() => convs.reduce((s, c) => s + (c.unread || 0), 0), [convs]);
 
@@ -195,6 +194,18 @@ export default function ChatWidget() {
       : { type: 'dm', id: c.otherId, convId: c.convId, name: userLabel(mergedUsers[c.otherId]) },
   );
   const openDm = (u) => setActive({ type: 'dm', id: u.id, convId: dmId(me, u.id), name: userLabel(u) });
+
+  // Opens on the conversation it was closed on, whether that was here or on
+  // the full chat page.
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (!open || hidden) { reopened.current = false; return; }
+    if (reopened.current || !convs.length) return;
+    reopened.current = true;
+    const saved = lastChat(me)?.convId;
+    const hit = saved !== active?.convId && convs.find((c) => c.convId === saved);
+    if (hit) openConv(hit);
+  }, [open, hidden, me, convs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openProfile = (userOrId) => {
     if (!userOrId) return;
@@ -395,7 +406,7 @@ export default function ChatWidget() {
             <>
               <button
                 type="button"
-                onClick={() => { setActive(null); cancelEdit(); }}
+                onClick={() => { forgetChat(me); setActive(null); cancelEdit(); }}
                 aria-label="Back to chats"
                 style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px 4px', fontSize: 15, lineHeight: 1 }}
               >
@@ -608,6 +619,7 @@ export default function ChatWidget() {
                 return (
                   <div
                     key={m.id}
+                    data-message-id={m.id}
                     style={{
                       alignSelf: mine ? 'flex-end' : 'flex-start',
                       maxWidth: '86%',
@@ -621,7 +633,7 @@ export default function ChatWidget() {
                     <div style={{ minWidth: 0 }}>
                       {!m.deleted && m.media && isImageMedia(m.media) ? (
                         <div>
-                          <a href={m.media.url} target="_blank" rel="noreferrer">
+                          <a href={m.media.url} target="_blank" rel="noreferrer" data-type={m.media.type} data-name={m.media.name}>
                             <img
                               src={m.media.url}
                               alt={m.media.name || 'image'}

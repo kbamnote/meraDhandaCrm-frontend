@@ -20,7 +20,7 @@ import {
   Store, Tag, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingDown,
   TrendingUp, TriangleAlert, Trophy, Truck, Upload, UserRound,
   Users, UsersRound, Volume2, VolumeX, Wallet, WandSparkles,
-  Webhook, Wrench, X, Zap,
+  Webhook, Wrench, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react';
 
 // The machine service mark uses the same 24px canvas and stroke as Lucide.
@@ -33,7 +33,7 @@ function MachineService(props) {
   );
 }
 
-const components = { AlarmClock, Archive, ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ArrowUpRight, Banknote, Bell, BookOpen, Bookmark, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarOff, Camera, ChartNoAxesCombined, Check, ChevronDown, ChevronUp, Circle, CircleCheck, CircleDot, CircleHelp, CircleUserRound, CircleX, Clapperboard, ClipboardList, Clock, Compass, Construction, ContactRound, CornerUpLeft, CornerUpRight, CreditCard, Download, Eraser, Eye, Factory, FileDown, FilePenLine, FileText, Files, Flag, FlaskConical, FolderOpen, Gift, Globe, Hand, Handshake, Hourglass, Image, Inbox, IndianRupee, KeyRound, Landmark, Laptop, LayoutDashboard, Library, Lightbulb, Link2, ListChecks, ListTodo, LockKeyhole, LockKeyholeOpen, LogOut, Mail, MapPin, Maximize2, Megaphone, Menu, MessageSquare, Mic, Minimize2, Monitor, Network, NotepadText, OctagonAlert, Package, Paintbrush, Palette, PanelTop, Paperclip, PartyPopper, PauseCircle, Pencil, Phone, Pin, Play, Plus, Printer, Puzzle, ReceiptText, RefreshCw, Repeat, Route, Save, ScrollText, Search, Send, Settings, Shield, ShieldCheck, ShoppingBag, ShoppingCart, Signal, SkipBack, SkipForward, Smartphone, Sparkles, Star, Store, Tag, Target, Timer, Trash2, TrendingDown, TrendingUp, TriangleAlert, Trophy, Truck, Upload, UserRound, Users, UsersRound, Volume2, VolumeX, Wallet, WandSparkles, Webhook, Wrench, X, Zap, MachineService };
+const components = { AlarmClock, Archive, ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ArrowUpRight, Banknote, Bell, BookOpen, Bookmark, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarOff, Camera, ChartNoAxesCombined, Check, ChevronDown, ChevronUp, Circle, CircleCheck, CircleDot, CircleHelp, CircleUserRound, CircleX, Clapperboard, ClipboardList, Clock, Compass, Construction, ContactRound, CornerUpLeft, CornerUpRight, CreditCard, Download, Eraser, Eye, Factory, FileDown, FilePenLine, FileText, Files, Flag, FlaskConical, FolderOpen, Gift, Globe, Hand, Handshake, Hourglass, Image, Inbox, IndianRupee, KeyRound, Landmark, Laptop, LayoutDashboard, Library, Lightbulb, Link2, ListChecks, ListTodo, LockKeyhole, LockKeyholeOpen, LogOut, Mail, MapPin, Maximize2, Megaphone, Menu, MessageSquare, Mic, Minimize2, Monitor, Network, NotepadText, OctagonAlert, Package, Paintbrush, Palette, PanelTop, Paperclip, PartyPopper, PauseCircle, Pencil, Phone, Pin, Play, Plus, Printer, Puzzle, ReceiptText, RefreshCw, Repeat, Route, Save, ScrollText, Search, Send, Settings, Shield, ShieldCheck, ShoppingBag, ShoppingCart, Signal, SkipBack, SkipForward, Smartphone, Sparkles, Star, Store, Tag, Target, Timer, Trash2, TrendingDown, TrendingUp, TriangleAlert, Trophy, Truck, Upload, UserRound, Users, UsersRound, Volume2, VolumeX, Wallet, WandSparkles, Webhook, Wrench, X, Zap, ZoomIn, ZoomOut, MachineService };
 
 // Existing localized labels carry a decorative prefix. Keep their lookup keys
 // intact while rendering the prefix as an icon.

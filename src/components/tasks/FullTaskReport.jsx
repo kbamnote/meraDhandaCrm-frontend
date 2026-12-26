@@ -24,11 +24,14 @@ export default function FullTaskReport({ from, to, filters }) {
 
   const get = async (kind) => {
     // Opened before the wait: a browser blocks a window that appears later.
-    const page = kind === 'print' && from !== to ? window.open('', '_blank', 'width=1100,height=700') : null;
+    const page = kind === 'print' ? window.open('', '_blank', 'width=1100,height=700') : null;
     setBusy(kind);
     try {
       const ledger = from === to ? await dailyTasksApi.reportCards({ date: from, ...filters }) : null;
-      if (kind === 'print' && ledger) { await downloadDailyReportCards(ledger, 'pdf'); return; }
+      if (kind === 'print' && ledger) {
+        if (page) await downloadDailyReportCards(ledger, 'print', page); else showToast(t('allowPopup'), 'error');
+        return;
+      }
       const { tasks, truncated } = ledger ? { tasks: ledger.cards.flatMap(card => card.tasks), truncated: false } : await dailyTasksApi.list({ from, to, report: 1, ...filters });
       const grid = reportGrid(tasks);
       if (!grid.rows.length) { page?.close(); showToast(t('reportEmpty'), 'error'); return; }

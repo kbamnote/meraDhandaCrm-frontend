@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ChatWidget from './ChatWidget';
+import PhotoViewer from '../common/PhotoViewer';
 import JobAlertPopup from '../common/JobAlertPopup';
 import PaymentReminderPopup from '../common/PaymentReminderPopup';
 import LeaveReturnBanner from '../common/LeaveReturnBanner';
 import { useAuth } from '../../context/AuthContext';
+import { menuHidden } from '../../config/access';
+import AccessDenied from '../common/AccessDenied';
 import { prefetchCoreRoutes } from '../../utils/prefetch';
 
 // Apply the tenant's saved branding (theme class + accent colour + font size) to
@@ -25,6 +28,8 @@ function useBranding() {
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
+  const { profile } = useAuth();
+  const { pathname } = useLocation();
   useBranding();
 
   // Idle-prefetch most-used pages in the background after initial render.
@@ -42,7 +47,8 @@ export default function AppLayout() {
         <Topbar onMenu={handleMenu} />
         <main className="page-content">
           <LeaveReturnBanner />
-          <Outlet />
+          {/* A page switched off for this person stays shut to a typed address too. */}
+          {menuHidden(pathname, profile) ? <AccessDenied /> : <Outlet />}
         </main>
       </div>
       <div id="toast-container" />
@@ -53,6 +59,7 @@ export default function AppLayout() {
           it on, there is something to chase, and they have not seen it today. */}
       <PaymentReminderPopup />
       <ChatWidget />
+      <PhotoViewer />
     </div>
   );
 }

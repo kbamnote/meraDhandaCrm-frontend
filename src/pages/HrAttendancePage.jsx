@@ -13,6 +13,7 @@ import { hrApi, describeError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { openPhoto } from '../components/common/PhotoViewer';
 import { downloadAttendanceAccessPdf } from '../components/common/attendanceAccessPdf';
 
 const S = {
@@ -363,8 +364,8 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
                            </div>
                          </td>
                          <td>{fmt(record.checkOut)}</td>
-                         <td className="selfie-col"><Thumb uri={record.inSelfie} onOpen={() => window.open(record.inSelfie, '_blank')} /></td>
-                         <td className="selfie-col"><Thumb uri={record.outSelfie} onOpen={() => window.open(record.outSelfie, '_blank')} /></td>
+                         <td className="selfie-col"><Thumb uri={record.inSelfie} onOpen={() => openPhoto(record.inSelfie, 'In selfie')} /></td>
+                         <td className="selfie-col"><Thumb uri={record.outSelfie} onOpen={() => openPhoto(record.outSelfie, 'Out selfie')} /></td>
                        </tr>
                      );
                    }

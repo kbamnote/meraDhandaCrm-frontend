@@ -4,11 +4,14 @@
  * answer (pay, attendance, leave) this person may not see, and gets no tab.
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { employeesApi, sopApi, uploadApi } from '../../services/api';
+import { dailyTasksApi, employeesApi, sopApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLang, useT } from '../../i18n/LanguageContext';
 import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
+import { PersonPhoto } from '../common/PhotoViewer';
+import { shopDate } from '../../utils/attendanceShift';
+import { MonthReportButtons } from '../tasks/EmployeeMonthReport';
 import { downloadSlipPdf } from '../common/StaffSalarySlipModal';
 import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fill, money, thisMonth } from './text';
 import EmployeeExtras, { EmployeePhotoInput } from './EmployeeExtras';
@@ -91,7 +94,7 @@ function Details({ data, section, title, values, extra = [], onSaved }) {
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy || photoBusy} onClick={() => setForm(null)}>{t('cancel')}</button>
           </div>
         </form>
-      ) : <>{section === 'personal' && values.photoUrl && <img className="emp-photo" src={values.photoUrl} alt="Profile photograph" />}<Facts rows={[...extra, ...fields.filter(k => k !== 'photoUrl').map((k) => [t(k), values[k]])]} /></>}
+      ) : <>{section === 'personal' && (values.photoUrl || data.person.avatar) && <PersonPhoto zoom className="emp-photo" src={values.photoUrl} other={data.person.avatar} name={data.person.name} />}<Facts rows={[...extra, ...fields.filter(k => k !== 'photoUrl').map((k) => [t(k), values[k]])]} /></>}
     </Panel>
   );
 }
@@ -265,6 +268,38 @@ function Sops({ data }) {
   );
 }
 
+/** The day's list: the same work, with the same status, as their Daily Tasks. */
+function DayTasks({ id }) {
+  const t = useT(EMPLOYEE_TEXT);
+  const [date, setDate] = useState(shopDate());
+  const [state, setState] = useState({});
+  useEffect(() => {
+    let live = true;
+    dailyTasksApi.reportCards({ date, assignedTo: id })
+      .then((data) => { if (live) setState({ date, card: data?.cards?.[0] || {} }); })
+      .catch((e) => { if (live) setState({ date, failed: e.response?.data?.error || t('failed') }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, date]);
+  const card = state.date === date ? state.card : null;
+  const rows = card ? [...(card.tasks || []), ...(card.routineTasks || [])] : [];
+  return (
+    <Panel title={t('dayTasks')} action={<input type="date" className="input" style={{ width: 160 }} aria-label={t('date')} max={shopDate()} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />}>
+      {state.date === date && state.failed ? <p role="alert">{state.failed}</p> : !card ? <p>{t('loading')}</p> : (
+        <div data-testid="day-tasks">
+          {card.assigned ? <p style={{ marginBottom: 10 }}><b>{card.completed}/{card.assigned}</b> {t('t_done').toLowerCase()}</p> : null}
+          <Table empty={t('noDayTasks')} rows={rows} cols={[
+            [t('t_all'), (r) => <><b style={{ fontWeight: 600 }}>{r.title}</b>{r.reason || r.remarks ? <div style={{ fontSize: 12, color: 'var(--text2)' }}>{r.reason || r.remarks}</div> : null}</>],
+            [t('status'), (r) => <span className={`badge ${STATE_TONE[r.status] || 'badge-gray'}`}>{said(r.status)}</span>],
+            [t('due'), (r) => r.deadlineDate || '—'],
+            [t('t_carried'), (r) => (r.carriedDays ? r.carriedDays : '—'), true],
+          ]} />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 function Tasks({ id }) {
   const t = useT(EMPLOYEE_TEXT);
   const m = useMonth(id);
@@ -272,7 +307,8 @@ function Tasks({ id }) {
   const pct = (n) => (n == null ? '—' : `${n}%`);
   return (
     <>
-      <MonthPicker m={m} />
+      <DayTasks id={id} />
+      <div className="flex items-center" style={{ gap: 12, flexWrap: 'wrap' }}><MonthPicker m={m} /><MonthReportButtons userId={id} month={m.month} /></div>
       {s ? (
         <>
           <div className="crm-box-grid" style={{ '--box-min': '140px' }}>
@@ -311,7 +347,7 @@ export default function EmployeeProfile({ id }) {
   return (
     <div className="crm-stack employee-workspace" data-testid="employee-profile">
       <div className="card emp-top">
-        {data.personal?.photoUrl || p.avatar ? <img src={data.personal?.photoUrl || p.avatar} alt="" className="emp-photo" /> : <span className="emp-photo" aria-hidden="true">{(p.name || '?').charAt(0).toUpperCase()}</span>}
+        <PersonPhoto zoom className="emp-photo" src={data.personal?.photoUrl} other={p.avatar} name={p.name} />
         <div style={{ flex: 1, minWidth: 200 }}>
           <h1 className="crm-page-title">{p.name}</h1>
           <div style={{ color: 'var(--text2)', marginTop: 4 }}>{[p.designation || said(p.role), p.department, p.employeeId].filter(Boolean).join(' · ')}</div>
