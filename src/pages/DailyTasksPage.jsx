@@ -537,7 +537,14 @@ export default function DailyTasksPage() {
   const applyStatus = (task) => {
     if (!task?.id || !task.status) return;
     taskRequest.current += 1; // discard an older in-flight list response
-    const patch = row => row.id === task.id ? { ...row, ...task } : row;
+    const closedCopies = new Set(task.alsoClosed || []);
+    const sharedCopies = new Set(task.alsoUpdated || []);
+    const patch = row => {
+      if (row.id === task.id) return { ...row, ...task };
+      if (closedCopies.has(row.id)) return { ...row, status: 'cancelled', cancelledAsDuplicateOf: task.id };
+      if (sharedCopies.has(row.id)) return { ...row, status: task.status, completedAt: task.completedAt || null, reason: task.reason || null };
+      return row;
+    };
     setTasks(rows => rows.map(patch));
     setPreviousPending(rows => rows.map(patch));
   };

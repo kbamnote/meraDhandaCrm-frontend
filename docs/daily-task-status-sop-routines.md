@@ -24,3 +24,11 @@ Templates and ticks are tenant-scoped, version checked, and audited. No accounti
 ## Verification
 
 In-memory backend tests cover completion visibility, deletion reasons/archives/access, routine approval, staff-only ticks, conflicting saves, tenant isolation and historical snapshots. Frontend tests cover calendar minimisation/restoration, status views, routine ticking/approval, read-only staff inspection and deletion evidence. Actual browser/device checks remain separate from automated tests.
+
+## Completion/carry-forward follow-up
+
+- Task lists resolve linked carry ancestors before splitting views, so an older recorded completion supersedes a stale pending copy. A later explicit reopening/status event still wins. No title-based or cross-employee matching is introduced.
+- Completion cleanup no longer depends on an already-written carry-forward stamp and traverses the full descendant chain with cycle protection.
+- Both automatic and manual carry-forward recheck inserted copies against ancestor state, closing copies created concurrently with a completion.
+- The initiating screen immediately removes `alsoClosed` carry duplicates and applies the returned shared-status IDs, then refreshes from the server.
+- Historical records are not bulk rewritten. Existing stale carry chains are resolved while reading the task list.
