@@ -343,7 +343,7 @@ describe('Daily Tasks Module QA', () => {
 
   it('allows manager to delete a daily task after confirmation', async () => {
     deleteCalls.length = 0;
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(window, 'prompt').mockReturnValue('Duplicate assigned by mistake');
     try {
       renderScreen(DailyTasksPage);
       await goTo('balance');

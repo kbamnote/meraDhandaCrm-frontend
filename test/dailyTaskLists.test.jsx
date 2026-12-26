@@ -14,6 +14,7 @@ const { bulkCalls } = vi.hoisted(() => ({ bulkCalls: [] }));
 
 // Deliberately out of order, and one task with no listOrder at all, to pin
 // down that the employee reads them as the manager wrote them.
+let completedPrevious = [];
 const TASKS = [
   { id: 'b', date: '2026-12-11', title: 'Prepare flex print layout', assignedTo: 'u1', status: 'todo', listId: 'L1', listTitle: "Today's Tasks — IT & Development", listOrder: 1, deadlineDate: '2026-12-11', deadlineTime: '18:00' },
   { id: 'self', date: '2026-12-11', title: 'Fixed the plotter feed roller', assignedTo: 'u1', status: 'completed', selfAdded: true, deadlineDate: '2026-12-11', deadlineTime: '18:00' },
@@ -42,7 +43,7 @@ vi.mock('../src/services/api.js', async () => {
     usersApi: { ...a.usersApi, list: vi.fn(async () => ({ users: [{ id: 'u1', name: 'Ravi', department: 'Production', active: true }] })) },
     dailyTasksApi: {
       ...a.dailyTasksApi,
-      list: vi.fn(async () => ({ tasks: TASKS, previousPending: [] })),
+      list: vi.fn(async () => ({ tasks: TASKS, previousPending: [], completedPrevious })),
       bulkAssign: vi.fn(async (body) => { bulkCalls.push(body); return { createdCount: body.tasks.length, tasks: [] }; }),
       dashboard: vi.fn(async () => ({ summary: {}, employees: [], departments: [] })),
     },
@@ -51,7 +52,7 @@ vi.mock('../src/services/api.js', async () => {
 
 const { default: DailyTasksPage, groupTasksByList } = await import('../src/pages/DailyTasksPage.jsx');
 
-beforeEach(() => { bulkCalls.length = 0; });
+beforeEach(() => { bulkCalls.length = 0; completedPrevious = []; });
 
 describe('grouping a day', () => {
   it('reads the tasks back in the order the manager typed them', () => {
@@ -136,4 +137,27 @@ describe('what the manager fills in', () => {
       'Follow up with ABC client', 'Prepare flex print layout', 'Check stock for vinyl roll',
     ]);
   });
+});
+
+
+describe('compact task calendar', () => {
+  it('can minimise and restore the calendar without hiding the task list', async () => {
+    renderScreen(DailyTasksPage);
+    await screen.findByTestId('task-calendar');
+    fireEvent.click(screen.getByRole('button', { name: 'Minimise calendar' }));
+    expect(screen.queryByTestId('task-calendar')).toBeNull();
+    expect(screen.getByTestId('bucket-tabs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show calendar' }));
+    expect(screen.getByTestId('task-calendar')).toBeTruthy();
+  });
+});
+
+it('shows a carried task completed today in Completed instead of losing it', async () => {
+  completedPrevious = [{ id: 'old-finished', date: '2026-12-10', assignedTo: 'u1', title: 'Carried work just completed', status: 'completed' }];
+  renderScreen(DailyTasksPage);
+  await screen.findByText('Carried work just completed');
+  fireEvent.click(screen.getByTestId('bucket-completed'));
+  expect(screen.getByText('Carried work just completed')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('bucket-carried'));
+  expect(screen.queryByText('Carried work just completed')).toBeNull();
 });

@@ -237,7 +237,8 @@ export const dailyTasksApi = {
   bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
   updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
   feedback:     (id, body) => api.post(`/daily-tasks/${id}/feedback`, body).then(r => r.data),
-  remove:       (id)       => api.delete(`/daily-tasks/${id}`).then(r => r.data),
+  remove:       (id, reason) => api.delete(`/daily-tasks/${id}`, { data: { reason } }).then(r => r.data),
+  deletedHistory: () => api.get('/daily-tasks/deleted-history').then(r => r.data),
   carryForward: (body)     => api.post('/daily-tasks/carry-forward', body).then(r => r.data),
   addMine:      (body)     => api.post('/daily-tasks/mine', body).then(r => r.data),
   submitReport: (body)     => api.post('/daily-tasks/submit-report', body).then(r => r.data),
@@ -256,7 +257,7 @@ export const dailyTasksApi = {
   // The previous-day reporting gate: am I held, and the manager override.
   // Ids go in the body: a query string long enough for a day of tasks
   // gets truncated somewhere and deletes a different set than intended.
-  bulkDelete:       (ids)      => api.post('/daily-tasks/bulk-delete', { ids }).then(r => r.data),
+  bulkDelete:       (ids, reason) => api.post('/daily-tasks/bulk-delete', { ids, reason }).then(r => r.data),
   reportingGate:    ()          => api.get('/daily-tasks/reporting-gate').then(r => r.data),
   gateOverride:     (userId, note) => api.post('/daily-tasks/reporting-gate/override', { userId, note }).then(r => r.data),
   delegate:     (id, body) => api.post(`/daily-tasks/${id}/delegate`, body).then(r => r.data),
@@ -476,6 +477,9 @@ export const uploadApi = {
 };
 
 export const sopApi = {
+  routines: params => api.get('/sop/routine', { params }).then(r => r.data),
+  saveRoutine: (id, body) => api.put(`/sop/routine/templates/${encodeURIComponent(id)}`, body).then(r => r.data),
+  tickRoutine: (id, body) => api.post(`/sop/routine/days/${encodeURIComponent(id)}`, body).then(r => r.data),
   list: () => api.get('/sop').then(r => r.data),
   pdf: (id, lang) => api.get(`/sop/documents/${encodeURIComponent(id)}/${encodeURIComponent(lang)}`, { responseType: 'blob' }).then(r => r.data),
   upload: (id, lang, file) => {

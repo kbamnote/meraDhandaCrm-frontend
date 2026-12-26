@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n/LanguageContext';
 import { describeError, sopApi } from '../services/api';
+import DailySopChecklist from '../components/tasks/DailySopChecklist';
 import Icon from '../components/common/Icon';
 
 const languageOptions = [['en', 'English'], ['hinglish', 'Hinglish'], ['mr', 'मराठी']];
@@ -169,6 +170,7 @@ export default function SopPage() {
 
   return (
     <div>
+      <DailySopChecklist />
       <div className="flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
         <div><h2 className="crm-page-title"><Icon name="BookOpen" size={23} /> SOP / KRA / KPI</h2>
           <div style={{ color: 'var(--text2)', marginTop: 5 }}>{[library?.designation, library?.department].filter(Boolean).join(' · ') || 'Employee document library'}</div></div>

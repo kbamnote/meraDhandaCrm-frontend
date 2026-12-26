@@ -33,6 +33,8 @@ import { copyReport, shareReport, printReport, downloadReport } from '../compone
 // so a downloaded dashboard looks like every other download in the app.
 import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
+import DailySopChecklist from '../components/tasks/DailySopChecklist';
+import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
 import DailyReportCards from '../components/tasks/DailyReportCards';
@@ -159,6 +161,8 @@ const TASK_LABELS = {
   v_completed: { en: 'Completed', hi: 'पूरे हुए', hinglish: 'Completed', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरा' },
   v_balance: { en: 'Balance', hi: 'बाकी काम', hinglish: 'Balance', gu: 'બાકી', mr: 'बाकी', mwr: 'बाकी' },
   v_cancelled: { en: 'Cancelled', hi: 'रद्द', hinglish: 'Cancelled', gu: 'રદ', mr: 'रद्द', mwr: 'रद्द' },
+  v_in_progress: { en: 'In Progress', hi: 'काम जारी', hinglish: 'In Progress' },
+  e_in_progress: { en: 'No tasks in progress.', hi: 'कोई काम जारी नहीं।', hinglish: 'Koi task in progress nahi.' },
   v_pending: { en: 'Pending', hi: 'रुके हुए', hinglish: 'Pending', gu: 'અટકેલાં', mr: 'अडलेली', mwr: 'अटक्योड़ा' },
   e_all: { en: 'No tasks for this day.', hi: 'इस दिन कोई काम नहीं।', hinglish: 'Is din koi task nahi.', gu: 'આ દિવસે કોઈ કામ નથી.', mr: 'या दिवशी काम नाही.', mwr: 'इण दिन कोई काम कोनी।' },
   e_carried: { en: 'Nothing carried over from earlier days.', hi: 'पिछले दिनों का कुछ बाकी नहीं।', hinglish: 'Pichhle dino ka kuch carry forward nahi hai.', gu: 'આગલા દિવસોનું કંઈ બાકી નથી.', mr: 'मागील दिवसांचे काही बाकी नाही.', mwr: 'पाछला दिनां रो कीं बाकी कोनी।' },
@@ -300,6 +304,7 @@ export default function DailyTasksPage() {
    * and split here, which makes the counts on the tabs possible.
    */
   const [bucket, setBucket] = useState('all');
+  const [calendarCollapsed, setCalendarCollapsed] = useState(false);
   /*
    * My completed work from earlier days.
    *
@@ -424,7 +429,7 @@ export default function DailyTasksPage() {
       }
       const res = await dailyTasksApi.list(params);
       if (request !== taskRequest.current) return;
-      setTasks(res?.tasks || []);
+      setTasks([...(res?.tasks || []), ...(res?.completedPrevious || [])]);
       setPreviousPending(res?.previousPending || []);
       setTeamMembers(res?.teamMembers || []);
     } catch (e) {
@@ -529,9 +534,18 @@ export default function DailyTasksPage() {
     }
   };
 
+  const applyStatus = (task) => {
+    if (!task?.id || !task.status) return;
+    taskRequest.current += 1; // discard an older in-flight list response
+    const patch = row => row.id === task.id ? { ...row, ...task } : row;
+    setTasks(rows => rows.map(patch));
+    setPreviousPending(rows => rows.map(patch));
+  };
+
   const quickStart = async (tk) => {
     try {
-      await dailyTasksApi.updateStatus(tk.id, { status: 'in_progress' });
+      const saved = await dailyTasksApi.updateStatus(tk.id, { status: 'in_progress' });
+      applyStatus({ ...tk, ...saved, status: 'in_progress' });
       showToast('Task started', 'success');
       loadTasks();
     } catch (e) {
@@ -551,9 +565,11 @@ export default function DailyTasksPage() {
   };
 
   const deleteTask = async (tk) => {
-    if (!window.confirm(`Delete daily task "${tk.title}"?`)) return;
+    const reason = window.prompt(`Delete daily task "${tk.title}"? Enter the reason:`);
+    if (reason === null) return;
+    if (!reason.trim()) return showToast('Deletion reason is required', 'error');
     try {
-      await dailyTasksApi.remove(tk.id);
+      await dailyTasksApi.remove(tk.id, reason.trim());
       showToast('Daily task deleted', 'success');
       loadTasks();
       if (isMgr) loadDashboard();
@@ -595,7 +611,7 @@ export default function DailyTasksPage() {
   const dayTasks = useMemo(() => {
     const seen = new Set();
     const rows = visibleTasks
-      .concat(previousPending.filter((x) => !isClosed(x) && (!isTeamView || teamIds.has(x.assignedTo))))
+      .concat(previousPending.filter((x) => (!isTeamView || teamIds.has(x.assignedTo))))
       .filter((x) => isRealTask(x) && !seen.has(x.id) && seen.add(x.id));
     const age = (x) => (isCarried(x, date) ? String(x.originalDate || x.date || '') : '9999');
     return rows.sort((a, b) => age(a).localeCompare(age(b)));
@@ -673,8 +689,11 @@ export default function DailyTasksPage() {
       'This cannot be undone. It is recorded against your name.',
     );
     if (!ok) return;
+    const reason = window.prompt('Why are these tasks being deleted?');
+    if (reason === null) return;
+    if (!reason.trim()) return showToast('Deletion reason is required', 'error');
     try {
-      const r = await dailyTasksApi.bulkDelete(pickedIds);
+      const r = await dailyTasksApi.bulkDelete(pickedIds, reason.trim());
       showToast(`Deleted ${r.deleted}`, 'success');
       setPickedIds([]);
       loadTasks();
@@ -823,12 +842,19 @@ export default function DailyTasksPage() {
       )}
 
       {/* TAB 1: DAILY TASKS LIST */}
+      {isTaskList && <DailySopChecklist staff={isMgr ? staffList : []} />}
+      {isTaskList && isMgr && <DeletedTaskHistory refresh={tasks} />}
       {isTaskList && (
-        <div className="task-day">
+        <div className="task-day" style={calendarCollapsed ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
+          <div style={calendarCollapsed ? { gridColumn: '1 / -1' } : undefined}>
+          <button type="button" className="btn btn-outline btn-sm" aria-expanded={!calendarCollapsed} onClick={() => setCalendarCollapsed(v => !v)}>{calendarCollapsed ? 'Show calendar' : 'Minimise calendar'}</button>
+          {!calendarCollapsed && <>
           <TaskCalendar
             date={date} today={todayStr()} view={bucket} viewLabel={taskLabel(`v_${bucket}`)}
             params={calendarParams} refresh={tasks} onPick={setDate}
           />
+          </>}
+          </div>
           <div style={{ minWidth: 0 }}>
           {/* The counts are the point: how much is stuck or carried over is
               readable on the way in, without opening anything. */}
@@ -1079,8 +1105,8 @@ export default function DailyTasksPage() {
           data={dashData}
           loading={dashLoading}
           tasks={tasks}
-          previousPending={previousPending}
-          onCarryForwardAll={() => carryForwardAll(previousPending.map((p) => p.id))}
+          previousPending={previousPending.filter(task => !isClosed(task))}
+          onCarryForwardAll={() => carryForwardAll(previousPending.filter(task => !isClosed(task)).map((p) => p.id))}
           onFeedback={(tk) => setFeedbackTask(tk)}
         />
       )}
@@ -1097,7 +1123,7 @@ export default function DailyTasksPage() {
         <UpdateProgressModal
           task={updatingTask}
           onClose={() => setUpdatingTask(null)}
-          onSaved={() => { setUpdatingTask(null); loadTasks(); }}
+          onSaved={(saved) => { applyStatus(saved); setUpdatingTask(null); loadTasks(); }}
         />
       )}
 
@@ -2583,7 +2609,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
     }
     setSaving(true);
     try {
-      await dailyTasksApi.updateStatus(task.id, {
+      const saved = await dailyTasksApi.updateStatus(task.id, {
         status,
         reason: reason.trim(),
         expectedDate: expectedDate || '',
@@ -2593,7 +2619,7 @@ function UpdateProgressModal({ task, onClose, onSaved }) {
         ...(subtasks.length > 0 ? { subtasks } : {}),
       });
       showToast('Task progress updated', 'success');
-      onSaved();
+      onSaved({ ...task, ...saved, status });
     } catch (err) {
       showToast(err?.response?.data?.error || 'Failed to update task', 'error');
     } finally {
