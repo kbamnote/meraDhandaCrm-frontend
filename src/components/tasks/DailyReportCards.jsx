@@ -89,7 +89,7 @@ export function buildDailyReportPdf(data) {
     content.push(...top(`${card.name} · Daily Task Report`, `${card.department || 'Staff'}   |   ${many ? niceDay(data.date) : day}`, many ? { pageBreak: 'before' } : {}), ...counts(card));
     content.push(card.tasks.length ? { margin: [0, 12, 0, 0], table: { headerRows: 1, dontBreakRows: true, widths: ['*', 62, 62, 62, 150], body: [['Task', 'Status', 'Assigned', 'Deadline', 'Reason / remarks'], ...byStatus(card.tasks).map(task => [
       task.title, labels[task.status] || task.status, `${niceDay(task.originDate)}\n${age(task)}`,
-      [niceDay(task.revisedDeadlineDate || task.deadlineDate || task.originalDeadlineDate), late(task)].filter(Boolean).join('\n'), why(task)])] }, layout: headed, fontSize: 8.5 }
+      [niceDay(task.dueDate || task.revisedDeadlineDate || task.deadlineDate || task.originalDeadlineDate), late(task)].filter(Boolean).join('\n'), why(task)])] }, layout: headed, fontSize: 8.5 }
       : { text: 'No tasks for this day.', color: MUTED, margin: [0, 12, 0, 0] });
     if (card.routineTasks?.length) content.push({ text: `Regular duties, not counted above: ${card.routineTasks.map(task => `${task.title} (${labels[task.status] || task.status})`).join(', ')}`, fontSize: 8, color: MUTED, margin: [0, 8, 0, 0] });
   }
@@ -130,7 +130,7 @@ export function buildDetailedReportPdf(data) {
       content.push(...together(tasks.length <= 8, heading(`${name} (${tasks.length})`), { table: { headerRows: 1, dontBreakRows: true, widths: ['*', 78, 78, 135], body: [['Task', 'Assigned', 'Deadline', 'Reason / remarks'], ...tasks.map(task => [
         task.title,
         `${niceDay(task.originDate)}\n${task.isNewlyAssigned || !task.carriedDays ? 'New today' : `Carried ${task.carriedDays} day${task.carriedDays === 1 ? '' : 's'}`}`,
-        `${niceDay(task.revisedDeadlineDate || task.deadlineDate || task.originalDeadlineDate)}${task.overdue ? (task.status === 'completed' ? '\nCompleted late' : '\nOverdue') : ''}`,
+        `${niceDay(task.dueDate || task.revisedDeadlineDate || task.deadlineDate || task.originalDeadlineDate)}${task.overdue ? (task.status === 'completed' ? '\nCompleted late' : '\nOverdue') : ''}`,
         [task.dependencyReason && dependency(task.dependencyReason), task.reason || task.remarks].filter(Boolean).join('\n') || '—'])] }, layout: headed, fontSize: 8 }));
     }
     if (card.routineTasks?.length) content.push(heading(`Routine responsibilities, not counted above (${card.routineTasks.length})`), { ul: card.routineTasks.map(task => `${task.title} · ${labels[task.status] || task.status}`), fontSize: 8 });
