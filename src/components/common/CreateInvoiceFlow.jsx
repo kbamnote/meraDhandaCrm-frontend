@@ -20,6 +20,7 @@ import { accountingApi, ordersApi, uploadApi, dbApi, describeError } from '../..
 import { useAuth } from '../../context/AuthContext';
 import { useT } from '../../i18n/LanguageContext';
 import { showToast } from './toast';
+import { partyContact } from './previousBalance';
 import BranchSelect from './BranchSelect';
 import BankAccountSelect from './BankAccountSelect';
 import NewItemDialog from './NewItemDialog';
@@ -512,6 +513,23 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
       ? forParty.shippingAddresses.filter((a) => a && a.address) : [],
   });
   const setP = (k, v) => setParty((p) => ({ ...p, [k]: v }));
+  // A name typed here rather than picked: its box has to stay while it is typed.
+  const [typingParty, setTypingParty] = useState(false);
+
+  // A quotation carries the customer's address and phone number, and so does
+  // the bill made from it. Older ones were saved without them, so whatever is
+  // missing is read from the party. A bill already issued is left as it was.
+  useEffect(() => {
+    const id = party.clientId;
+    const wanted = type === 'quotation' || (!isEdit && !!prefill?.quotationId);
+    if (!id || !wanted || (party.clientAddress && party.clientPhone)) return undefined;
+    let live = true;
+    accountingApi.party(id, 'client').then((data) => {
+      if (live) setParty((p) => (p.clientId === id ? { ...p, ...partyContact(p, data?.party) } : p));
+    }).catch(() => {}); // the boxes stay empty and can be typed in
+    return () => { live = false; };
+    // Once for each customer, so a box cleared on purpose stays cleared.
+  }, [party.clientId, type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [form, setForm] = useState({
     jobNo: seed?.jobNo || job?.jobNo || '',
@@ -777,6 +795,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   }, [clientQ]);
 
   const pickClient = (c) => {
+    setTypingParty(false);
     // Merge onto the existing party so fields the picker doesn't supply
     // (clientPan, shipTo*) keep their values instead of vanishing.
     const options = Array.isArray(c.shippingAddresses) ? c.shippingAddresses.filter((a) => a && a.address) : [];
@@ -1346,14 +1365,14 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 6 }}>
               {isPurchaseSide ? 'Supplier Name' : isReturnOrCredit ? 'Party Name' : 'Bill To'}
             </div>
-            {party.clientName ? (
+            {party.clientName && !typingParty ? (
               <div className="card" style={{ background: 'var(--surface2)', marginBottom: 8, padding: 12 }}>
                 <div className="flex items-center justify-between">
                   <b>{party.clientName}</b>
                   <button className="btn btn-ghost btn-xs" onClick={() => setParty({ ...EMPTY_PARTY })}>Change</button>
                 </div>
-                {party.clientPhone && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📞 {party.clientPhone}</div>}
-                {party.clientAddress && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📍 {party.clientAddress}</div>}
+                {type !== 'quotation' && party.clientPhone && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📞 {party.clientPhone}</div>}
+                {type !== 'quotation' && party.clientAddress && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📍 {party.clientAddress}</div>}
                 {party.gstNo && <div style={{ fontSize: 12, color: 'var(--text3)' }}>GSTIN: {party.gstNo}</div>}
               </div>
             ) : null}
@@ -1370,10 +1389,22 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 </div>
               )}
             </div>
-            {!party.clientName && (
+            {(!party.clientName || typingParty) && (
               <div className="flex gap-2" style={{ marginBottom: 10 }}>
-                <input className="input" style={{ flex: 1 }} placeholder="Or type a new party name" value={party.clientName} onChange={(e) => setP('clientName', e.target.value)} />
-                <input className="input" style={{ flex: 1 }} placeholder="Mobile" value={party.clientPhone} onChange={(e) => setP('clientPhone', e.target.value)} />
+                <input className="input" style={{ flex: 1 }} placeholder="Or type a new party name" value={party.clientName} onChange={(e) => { setTypingParty(true); setP('clientName', e.target.value); }} />
+                {type !== 'quotation' && <input className="input" style={{ flex: 1 }} placeholder="Mobile" value={party.clientPhone} onChange={(e) => setP('clientPhone', e.target.value)} />}
+              </div>
+            )}
+            {type === 'quotation' && (
+              <div className="flex gap-2">
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label>Phone No.</label>
+                  <input className="input" data-testid="quote-phone" type="tel" value={party.clientPhone} onChange={(e) => setP('clientPhone', e.target.value)} />
+                </div>
+                <div className="form-group" style={{ flex: 2 }}>
+                  <label>Address</label>
+                  <textarea className="input" data-testid="quote-address" rows={2} value={party.clientAddress} onChange={(e) => setP('clientAddress', e.target.value)} />
+                </div>
               </div>
             )}
 

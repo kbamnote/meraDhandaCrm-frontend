@@ -53,6 +53,9 @@ export const S = {
   sendReminder: { en: 'Send Reminder', hi: 'रिमाइंडर भेजें', hinglish: 'Send Reminder' },
   createInvoice:{ en: 'Create Sales Invoice', hi: 'सेल्स इनवॉइस बनाएं', hinglish: 'Create Sales Invoice' },
   createQuotation:{ en: 'Create Quotation', hi: 'कोटेशन बनाएं', hinglish: 'Create Quotation' },
+  convertInvoice: { en: 'Convert to Invoice', hi: 'इनवॉइस बनाएं', hinglish: 'Convert to Invoice' },
+  convertCash:    { en: 'Convert to Non-GST Bill', hi: 'नॉन-जीएसटी बिल बनाएं', hinglish: 'Convert to Non-GST Bill' },
+  convertProforma:{ en: 'Convert to Proforma', hi: 'प्रोफॉर्मा बनाएं', hinglish: 'Convert to Proforma' },
   salesReturn:  { en: 'Sales Return', hi: 'सेल्स रिटर्न', hinglish: 'Sales Return' },
   creditNote:   { en: 'Credit Note', hi: 'क्रेडिट नोट', hinglish: 'Credit Note' },
   createPurchase:{ en: 'Create Purchase', hi: 'खरीद दर्ज करें', hinglish: 'Purchase banayein' },
@@ -1435,39 +1438,6 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                 <div className="flex items-center" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {/* The row itself opens the document, so these have to stop
                       the click before it gets there. */}
-                  {canConvert(r) && (
-                    <>
-                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-convert"
-                        title="Convert to GST Tax Invoice"
-                        disabled={busyId === r.id}
-                        onClick={(e) => { e.stopPropagation(); convertTxn(r, 'invoice'); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        style={{ padding: '2px 7px', color: 'var(--green, #16A34A)', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
-                        {busyId === r.id ? '…' : '🧾 GST Bill'}
-                      </button>
-                      {/* Not every customer is registered. The cash bill
-                          charges no GST and stays out of the returns, but
-                          it is still a real sale that can be paid. */}
-                      <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-cash"
-                        title="Convert to Non-GST / Cash Bill"
-                        disabled={busyId === r.id}
-                        onClick={(e) => { e.stopPropagation(); convertTxn(r, 'cash'); }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        style={{ padding: '2px 7px', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
-                        {busyId === r.id ? '…' : '💵 Non-GST'}
-                      </button>
-                      {r.docType === 'quotation' && (
-                        <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-to-proforma"
-                          title="Convert to Proforma Invoice"
-                          disabled={busyId === r.id}
-                          onClick={(e) => { e.stopPropagation(); convertTxn(r, 'proforma'); }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          style={{ padding: '2px 7px', color: 'var(--blue, #2563EB)', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
-                          {busyId === r.id ? '…' : '📄 Proforma'}
-                        </button>
-                      )}
-                    </>
-                  )}
                   {canBillPo(r) && (
                     <>
                       <button type="button" className="btn btn-xs btn-ghost" data-testid="txn-po-to-gst"
@@ -1524,6 +1494,26 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                     </button>
                   )}
                 </div>
+                {/* On a line of its own across the row: in the last column these
+                    were tiny, and off the edge of the screen on a laptop. */}
+                {canConvert(r) && (
+                  <div className="flex items-center" data-testid="txn-convert-line" style={{ gridColumn: '1 / -1', gap: 6, flexWrap: 'wrap' }}>
+                    {[
+                      ['invoice', 'txn-convert', 'btn-primary', 'ReceiptText', t('convertInvoice')],
+                      // Not every customer is registered. The cash bill charges
+                      // no GST and stays out of the returns, but it is still a
+                      // real sale that can be paid.
+                      ['cash', 'txn-to-cash', 'btn-ghost', 'Banknote', t('convertCash')],
+                      ...(r.docType === 'quotation' ? [['proforma', 'txn-to-proforma', 'btn-ghost', 'FileText', t('convertProforma')]] : []),
+                    ].map(([to, id, look, icon, label]) => (
+                      <button key={to} type="button" className={`btn btn-sm ${look}`} data-testid={id} disabled={busyId === r.id}
+                        onClick={(e) => { e.stopPropagation(); convertTxn(r, to); }}
+                        onKeyDown={(e) => e.stopPropagation()}>
+                        <Icon name={icon} /> {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

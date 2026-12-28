@@ -72,6 +72,37 @@ function itemColumns({ isCash, hasWeight, hasJob, showGstCol, showQuantity }) {
   return columns;
 }
 
+/**
+ * A quotation is read by a customer, so it leaves out the columns that no line
+ * on it fills in, and writes the unit beside the quantity: "2,000 PCS".
+ */
+function quoteColumns(columns, items, lineDisc) {
+  const filled = {
+    category: (it) => String(it.jobCategory || '').trim(),
+    length: (it) => Number(it.length) > 0,
+    width: (it) => Number(it.width) > 0,
+    area: (it) => Number(it.area) > 0,
+    disc: (it) => lineDisc(it) > 0,
+  };
+  // The room those columns gave up: an 8-digit HSN code then fits on one line.
+  const wide = { sno: 26, qty: 52, hsn: 48, rate: 38, amount: 50 };
+  const hasQty = columns.some(({ key }) => key === 'qty');
+  return columns
+    .filter(({ key }) => !(key === 'unit' && hasQty) && (!filled[key] || items.some((it) => it && filled[key](it))))
+    .map((column) => (wide[column.key] ? { ...column, width: wide[column.key] } : column));
+}
+
+/** The box at the top right of a quotation: rows of [label, value, columns it spans]. */
+function quoteMetaRows(inv) {
+  const rows = [
+    [['Quotation No.', inv.invoiceNo, 2], ['Quotation Date', fmtDate(inv.date), 1]],
+    [['Approved By', inv.approvedBy, 1], ['Sales Person', inv.salesPerson, 1], ['Delivery Type', inv.deliveryType, 1]],
+  ];
+  if (inv.eventType || inv.dueDate) rows.push([['Event Type', inv.eventType, 2], ['Due Date', fmtDate(inv.dueDate), 1]]);
+  if (inv.ewayBillNo || inv.poNumber) rows.push([['E-Way Bill No.', inv.ewayBillNo, 2], ['P.O. No.', inv.poNumber, 1]]);
+  return rows.map((row) => row.map(([label, value, span]) => [label, value || '—', span]));
+}
+
 export function itemValue(v, key, it, index) {
   switch (key) {
     case 'sno': return String(index + 1);
@@ -81,7 +112,7 @@ export function itemValue(v, key, it, index) {
     case 'width':
     case 'weight':
     case 'area': return Number(it[key]) > 0 ? plain(it[key]) : '—';
-    case 'qty': return plain(it.qty);
+    case 'qty': return v.isQuote && it.unit ? `${plain(it.qty)} ${it.unit}` : plain(it.qty);
     case 'unit': return it.unit || '—';
     case 'rate': return plain(it.rate);
     case 'amount': return plain(v.lineNet(it));
@@ -154,6 +185,10 @@ export function copyLabels(inv, copiesWanted) {
 export function deriveInvoiceView(invoice, copiesWanted) {
   const inv = invoice || {};
   const isCash = isNonGstDoc(inv);
+  const isQuote = inv.type === 'quotation';
+  // Ruled boxes with Bill To beside Ship To. A quotation is always drawn this
+  // way, with or without GST; any other non-GST document is the open sheet.
+  const boxed = isQuote || !isCash;
   // A cancelled invoice still prints (it is part of the series) but must not
   // be mistakable for a live bill.
   const cancelled = inv.status === 'void' || inv.voided === true;
@@ -163,8 +198,10 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   // list printed in one place would make the bill fail to add up for a reader
   // checking the tax against the rate.
   const allCharges = Array.isArray(inv.additionalCharges) ? inv.additionalCharges : [];
-  const taxedCharges = allCharges.filter((ch) => (Number(ch.taxRate) || 0) > 0);
-  const plainCharges = allCharges.filter((ch) => !((Number(ch.taxRate) || 0) > 0));
+  // With no GST on the document there are no tax rows for a charge to sit above.
+  const chargeTaxed = (ch) => !isCash && (Number(ch.taxRate) || 0) > 0;
+  const taxedCharges = allCharges.filter(chargeTaxed);
+  const plainCharges = allCharges.filter((ch) => !chargeTaxed(ch));
 
   // What a line is taxed at. An invoice billed at one rate carries it at the
   // top (`gstRate`) and its lines have none; a bill that mixes rates carries
@@ -272,13 +309,14 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   const showGstCol = mixedRates || hasJob;
 
   const showQuantity = inv.showQuantity !== false;
-  const columns = itemColumns({ isCash, hasWeight, hasJob, showGstCol, showQuantity });
+  const allColumns = itemColumns({ isCash, hasWeight, hasJob, showGstCol, showQuantity });
+  const columns = isQuote ? quoteColumns(allColumns, items, lineDisc) : allColumns;
   const amountKey = !isCash && hasJob ? 'gtotal' : 'amount';
   const amountIndex = columns.findIndex((column) => column.key === amountKey);
   const totalLineDiscount = round2(items.reduce((sum, item) => sum + lineDisc(item), 0));
   const totals = {
     ...(showQuantity && { qty: plain(items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0)) }),
-    [amountKey]: money(isCash ? round2(items.reduce((sum, item) => sum + lineNet(item), 0)) : inv.total),
+    [amountKey]: money(!boxed ? round2(items.reduce((sum, item) => sum + lineNet(item), 0)) : inv.total),
     ...(isCash && { disc: totalLineDiscount > 0 ? money(totalLineDiscount) : '—' }),
   };
   const totalStart = columns.findIndex(({ key }) => Object.hasOwn(totals, key));
@@ -316,6 +354,9 @@ export function deriveInvoiceView(invoice, copiesWanted) {
   return {
     inv,
     isCash,
+    isQuote,
+    boxed,
+    quoteMeta: isQuote ? quoteMetaRows(inv) : null,
     cancelled,
     items,
     allCharges,

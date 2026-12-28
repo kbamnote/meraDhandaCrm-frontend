@@ -20,7 +20,7 @@ import { defaultCopyCount, MAX_COPIES } from '../components/common/invoiceView';
 import { showToast } from '../components/common/toast';
 import PayLinkModal from '../components/common/PayLinkModal';
 import { isOffer } from './accounting/SalesInvoicesPage';
-import { withPreviousBalance, wantsPreviousBalance } from '../components/common/previousBalance';
+import { withPreviousBalance, wantsPreviousBalance, lacksPartyContact } from '../components/common/previousBalance';
 
 const S = {
   invoiceView: { en: 'Invoice View', hi: 'इनवॉइस व्यू', hinglish: 'Invoice View', gu: 'ઇન્વોઇસ વ્યૂ', mr: 'इनव्हॉइस व्ह्यू', mwr: 'इनवॉइस व्यू' },
@@ -56,6 +56,10 @@ const STATUS_BADGE = {
   pending: 'badge-amber',
   partial: 'badge-amber',
   draft: 'badge-blue',
+  open: 'badge-amber',
+  accepted: 'badge-green',
+  converted: 'badge-green',
+  rejected: 'badge-red',
 };
 
 // Fields we render with a friendly label / dedicated row. Anything else on the
@@ -81,7 +85,12 @@ export function pdfName(inv) {
 // A cancelled (void) invoice is listed at ₹0 — it no longer charges anything.
 const isCancelled = (inv) => !!inv && (inv.status === 'void' || inv.voided === true);
 const shownTotal = (inv) => (isCancelled(inv) ? 0 : (inv.total ?? inv.amount));
-const statusLabel = (inv, fallback) => (isCancelled(inv) ? 'cancelled' : (inv.status || fallback));
+// Nobody pays a quotation, so "unpaid" says nothing about one: it is open,
+// accepted, rejected, or already made into a bill.
+const statusOf = (inv) => (inv.type === 'quotation'
+  ? (inv.convertedToInvoiceId ? 'converted' : inv.quotationStatus || 'open')
+  : inv.status);
+const statusLabel = (inv, fallback) => (isCancelled(inv) ? 'cancelled' : (statusOf(inv) || fallback));
 
 function money(v) {
   const n = Number(v);
@@ -169,7 +178,7 @@ export default function InvoiceViewPage() {
 
   useEffect(() => {
     const doc = list.find((inv) => inv.id === openId);
-    if (!doc || !wantsPreviousBalance(doc)) { setWithBalance(null); return undefined; }
+    if (!doc || !(wantsPreviousBalance(doc) || lacksPartyContact(doc))) { setWithBalance(null); return undefined; }
     let cancelled = false;
     withPreviousBalance(doc).then((withIt) => { if (!cancelled) setWithBalance(withIt); });
     return () => { cancelled = true; };
@@ -219,6 +228,9 @@ export default function InvoiceViewPage() {
 
     const hasPayment = Number(doc.paidAmount) > 0;
     const cancelled = isCancelled(doc);
+    // Converting twice would bill the same work twice. The server refuses it
+    // too; this only keeps the button from being offered.
+    const canConvert = isOffer(doc.type) && !cancelled && !doc.convertedToInvoiceId;
 
     const clearReceiptsForDoc = async (why, warnReenter) => {
       let rows = [];
@@ -317,8 +329,23 @@ export default function InvoiceViewPage() {
             onClick={() => (deepLinked ? backFromDocument() : setOpenId(null))}>
             {deepLinked ? t('back') : '← Back to list'}
           </button>
-          <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className={`badge ${STATUS_BADGE[doc.status] || 'badge-blue'}`} style={{ alignSelf: 'center' }}>
+          {/* The next step, at the top right and apart from the other buttons. */}
+          {canConvert && (
+            <div className="flex gap-2" data-testid="inv-convert" style={{ flexWrap: 'wrap', marginLeft: 'auto' }}>
+              <button className="btn btn-ghost" data-testid="inv-to-cash"
+                title="Raise a non-GST bill from this document"
+                onClick={() => handleConvert('cash')} disabled={actionBusy}>
+                <Icon name="Banknote" /> Convert to Non-GST Bill
+              </button>
+              <button className="btn btn-primary" data-testid="inv-to-gst"
+                title="Raise the GST tax invoice from this document"
+                onClick={() => handleConvert('invoice')} disabled={actionBusy}>
+                <Icon name="ReceiptText" /> Convert to Invoice
+              </button>
+            </div>
+          )}
+          <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center', ...(canConvert && { width: '100%' }) }}>
+            <span className={`badge ${STATUS_BADGE[statusOf(doc)] || 'badge-blue'}`} style={{ alignSelf: 'center' }}>
               {statusLabel(doc, t('draft'))}
             </span>
             {/* How many sheets. Three designated copies is what a tax invoice
@@ -334,24 +361,6 @@ export default function InvoiceViewPage() {
                 onChange={(e) => setQuantityPreview({ id: doc.id, show: e.target.checked })} />
               {t('showQuantity')}
             </label>
-            {/* An offer that has not already become something. Converting
-                twice would bill the same work twice, so the server refuses
-                it too — this only keeps the button from being offered. */}
-            {isOffer(doc.type) && !cancelled && !doc.convertedToInvoiceId && (
-              <>
-                <button className="btn btn-sm" data-testid="inv-to-gst"
-                  title="Raise the GST tax invoice from this quotation"
-                  style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none' }}
-                  onClick={() => handleConvert('invoice')} disabled={actionBusy}>
-                 <Icon name="ReceiptText" />  To GST Bill
-                </button>
-                <button className="btn btn-sm btn-ghost" data-testid="inv-to-cash"
-                  title="Raise a non-GST bill from this quotation"
-                  onClick={() => handleConvert('cash')} disabled={actionBusy}>
-                 <Icon name="Banknote" />  To Non-GST
-                </button>
-              </>
-            )}
             {!cancelled && (
               <button className="btn btn-sm btn-ghost" data-testid="inv-edit" onClick={handleEdit} disabled={actionBusy}>
                <Icon name="Pencil" />  Edit
@@ -519,7 +528,7 @@ export default function InvoiceViewPage() {
                   <h3 style={{ fontSize: 18, fontWeight: 600 }}>
                     {selected.invoiceNo || `${t('invoiceWord')} #${selected.id}`}
                   </h3>
-                  <span className={`badge ${STATUS_BADGE[selected.status] || 'badge-blue'}`}>
+                  <span className={`badge ${STATUS_BADGE[statusOf(selected)] || 'badge-blue'}`}>
                     {statusLabel(selected, t('draft'))}
                   </span>
                 </div>

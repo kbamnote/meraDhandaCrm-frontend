@@ -126,7 +126,12 @@ function metaTable(v) {
   const isReturnOrCredit = inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return' || inv.type === 'debit_note';
   const noLbl = inv.type === 'credit_note' ? 'Credit Note No.' : inv.type === 'debit_note' ? 'Debit Note No.' : 'Return No.';
   const dtLbl = inv.type === 'credit_note' ? 'Credit Note Date' : inv.type === 'debit_note' ? 'Debit Note Date' : 'Return Date';
-  const body = isReturnOrCredit
+  const body = v.quoteMeta
+    ? v.quoteMeta.flatMap((row) => [
+      row.flatMap(([label, , span]) => [th(label, { colSpan: span }), ...spanned(span - 1)]),
+      row.flatMap(([, value, span]) => [c(value, { colSpan: span }), ...spanned(span - 1)]),
+    ])
+    : isReturnOrCredit
     ? [
       [th(noLbl, { colSpan: 2 }), {}, th(dtLbl)],
       [{ ...c(inv.invoiceNo || DASH), colSpan: 2 }, {}, c(fmtDate(inv.date))],
@@ -139,7 +144,7 @@ function metaTable(v) {
       [th('Approved By'), th('Event Type'), th('Sales Person')],
       [c(inv.approvedBy || DASH), c(inv.eventType || DASH), c(inv.salesPerson || DASH)],
     ];
-  if (!isReturnOrCredit && (inv.ewayBillNo || inv.poNumber)) {
+  if (!v.isQuote && !isReturnOrCredit && (inv.ewayBillNo || inv.poNumber)) {
     body.push([th('E-Way Bill No.'), th('P.O. No.', { colSpan: 2 }), {}]);
     body.push([
       c(inv.ewayBillNo || DASH),
@@ -147,8 +152,10 @@ function metaTable(v) {
       {},
     ]);
   }
-  body.push([th('Delivery Type', { colSpan: 3, alignment: 'left' }), {}, {}]);
-  body.push([{ text: inv.deliveryType || DASH, colSpan: 3 }, {}, {}]);
+  if (!v.isQuote) {
+    body.push([th('Delivery Type', { colSpan: 3, alignment: 'left' }), {}, {}]);
+    body.push([{ text: inv.deliveryType || DASH, colSpan: 3 }, {}, {}]);
+  }
   return {
     table: { widths: ['34%', '33%', '33%'], body },
     layout: grid,
@@ -184,7 +191,7 @@ function partyTable(v) {
   if (contact.length) billTo.push({ text: contact });
 
   const shipTo = [{ text: inv.shipToName || inv.clientName || DASH, bold: true }];
-  if (inv.shipToAddress || inv.clientAddress) shipTo.push({ text: inv.shipToAddress || inv.clientAddress });
+  if (inv.shipToAddress || inv.clientAddress) shipTo.push({ text: [...(v.isQuote ? [{ text: 'Address: ', bold: true }] : []), { text: inv.shipToAddress || inv.clientAddress }] });
   if (ids.length) shipTo.push({ text: ids });
 
   return {
@@ -220,7 +227,7 @@ function itemCell(v, column, item, index) {
   if (column.key === 'rate' && item.rateOn === 'area') {
     return { stack: [r(text), r('per area', { fontSize: 5.5, color: '#555555' })] };
   }
-  return { text, alignment, bold: v.isCash && column.key === 'amount' };
+  return { text, alignment, bold: !v.boxed && column.key === 'amount' };
 }
 
 const cashItemsLayout = {
@@ -235,14 +242,14 @@ const cashItemsLayout = {
 const taxItemsLayout = { ...grid, paddingLeft: () => 2, paddingRight: () => 2 };
 
 function itemsTable(v) {
-  const fillColor = v.isCash ? '#e5e7eb' : HEAD_FILL;
+  const fillColor = v.boxed ? HEAD_FILL : '#e5e7eb';
   const body = [v.columns.map(({ head, align }) => th(head, { alignment: align || 'center', fillColor }))];
   v.items.forEach((item, index) => body.push(v.columns.map((column) => itemCell(v, column, item, index))));
 
-  if (!v.isCash) appendTaxRows(v, body);
+  if (v.boxed) appendTaxRows(v, body);
 
   body.push([
-    { text: v.isCash ? 'SUBTOTAL' : 'TOTAL', colSpan: v.totalStart, alignment: 'right', bold: true, fillColor },
+    { text: v.boxed ? 'TOTAL' : 'SUBTOTAL', colSpan: v.totalStart, alignment: 'right', bold: true, fillColor },
     ...spanned(v.totalStart - 1),
     ...v.columns.slice(v.totalStart).map(({ key, align }) => ({
       text: v.totals[key] || '', alignment: align || 'center', bold: true, fillColor,
@@ -250,9 +257,9 @@ function itemsTable(v) {
   ]);
   return {
     table: { widths: v.columns.map(({ width }) => width), headerRows: 1, body },
-    layout: v.isCash ? cashItemsLayout : taxItemsLayout,
+    layout: v.boxed ? taxItemsLayout : cashItemsLayout,
     fontSize: 7,
-    margin: [0, v.isCash ? 12 : 5, 0, 0],
+    margin: [0, v.boxed ? 5 : 12, 0, 0],
   };
 }
 
@@ -269,7 +276,9 @@ function appendTaxRows(v, body) {
     body.push(spanRow(v, label, plain(ch.amount)));
   });
 
-  if (v.inv.interState) {
+  if (v.isCash) {
+    // No GST on this one, so no tax rows.
+  } else if (v.inv.interState) {
     body.push(spanRow(v, `IGST${v.mixedRates ? '' : `@${v.inv.gstRate || 0}%`}`, money(v.inv.igst)));
   } else {
     body.push(spanRow(v, `CGST${v.mixedRates ? '' : `@${v.halfRate}%`}`, money(v.inv.cgst)));
@@ -581,7 +590,7 @@ function oneCashPage(v, images, copy, first) {
 
 /** One sheet of the bill. */
 function onePage(v, images, copy, first) {
-  if (v.isCash) return oneCashPage(v, images, copy, first);
+  if (!v.boxed) return oneCashPage(v, images, copy, first);
   const head = [{ text: v.title, bold: true, fontSize: 10 }];
   if (copy) head.push({ text: copy, fontSize: 6.5, color: '#444444', margin: [8, 2, 0, 0] });
 

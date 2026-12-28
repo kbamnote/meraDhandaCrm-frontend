@@ -30,6 +30,19 @@ export function wantsPreviousBalance(inv) {
   return !!inv && ['invoice', 'cash'].includes(inv.type || 'invoice') && !!inv.clientId;
 }
 
+/** A quotation saved without the customer's address or phone number. */
+export function lacksPartyContact(inv) {
+  return !!inv && inv.type === 'quotation' && !!inv.clientId && !(inv.clientAddress && inv.clientPhone);
+}
+
+/** The address and phone to show: what was typed first, then what the party has saved. */
+export function partyContact(doc, party) {
+  return {
+    clientAddress: doc?.clientAddress || party?.address || party?.billingAddress || '',
+    clientPhone: doc?.clientPhone || party?.phone || party?.altPhone || '',
+  };
+}
+
 /**
  * `current` is the party's outstanding as it stands now, which already
  * includes this bill. `previous` is therefore that minus what is still
@@ -54,9 +67,10 @@ export function splitBalance(outstanding, inv) {
  * the running total on it, so the balance rows are simply left off.
  */
 export async function withPreviousBalance(inv) {
-  if (!wantsPreviousBalance(inv)) return inv;
+  if (!wantsPreviousBalance(inv) && !lacksPartyContact(inv)) return inv;
   try {
     const data = await accountingApi.party(inv.clientId, 'client');
+    if (lacksPartyContact(inv)) return { ...inv, ...partyContact(inv, data?.party) };
     const outstanding = data?.summary?.statementClosing ?? data?.summary?.outstanding;
     if (outstanding == null) return inv;
     return { ...inv, ...splitBalance(outstanding, inv) };

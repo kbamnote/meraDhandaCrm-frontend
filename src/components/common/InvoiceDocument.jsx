@@ -10,13 +10,13 @@
  * inv.bank, inv.terms, …) rather than current company settings, so reprinting an
  * old invoice shows the business exactly as it was when the invoice was issued.
  */
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { deriveInvoiceView, itemValue, money, plain, fmtDate, round2 } from './invoiceView';
 
 function LineItemsTable({ v, children }) {
-  const { columns, isCash, items, totalStart, totals } = v;
+  const { columns, boxed, items, totalStart, totals } = v;
   return (
-    <table className={`inv-t inv-items${isCash ? ' inv-items-cash' : ''}`}>
+    <table className={`inv-t inv-items${boxed ? '' : ' inv-items-cash'}`}>
       <colgroup>
         {columns.map(({ key, width }) => <col key={key} style={width === '*' ? undefined : { width: `${width / 5.3}%` }} />)}
       </colgroup>
@@ -54,7 +54,7 @@ function LineItemsTable({ v, children }) {
         ))}
         {children}
         <tr className="inv-items-total">
-          <td colSpan={totalStart} className="inv-r">{isCash ? 'SUBTOTAL' : 'TOTAL'}</td>
+          <td colSpan={totalStart} className="inv-r">{boxed ? 'TOTAL' : 'SUBTOTAL'}</td>
           {columns.slice(totalStart).map(({ key, align }) => (
             <td key={key} style={{ textAlign: align || 'center' }}>{totals[key] || ''}</td>
           ))}
@@ -356,7 +356,7 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
 
       <div className="inv-doc">
         {copies.map((copy, ci) => (
-          isCash
+          !v.boxed
             ? <NonGstBillPage key={ci} v={v} copy={copy} />
             : (
           <section className="inv-page" key={ci}>
@@ -397,7 +397,12 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                   <td style={{ padding: 0 }}>
                     <table className="inv-t" style={{ border: 'none' }}>
                       <tbody>
-                        {(inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return' || inv.type === 'debit_note') ? (
+                        {v.quoteMeta ? v.quoteMeta.map((row) => (
+                          <Fragment key={row[0][0]}>
+                            <tr>{row.map(([label, , span]) => <th key={label} colSpan={span}>{label}</th>)}</tr>
+                            <tr className="inv-c">{row.map(([label, value, span]) => <td key={label} colSpan={span}>{value}</td>)}</tr>
+                          </Fragment>
+                        )) : (inv.type === 'sales_return' || inv.type === 'credit_note' || inv.type === 'purchase_return' || inv.type === 'debit_note') ? (
                           <>
                             <tr>
                               <th colSpan={2}>{inv.type === 'credit_note' ? 'Credit Note No.' : inv.type === 'debit_note' ? 'Debit Note No.' : 'Return No.'}</th>
@@ -445,8 +450,12 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                             )}
                           </>
                         )}
-                        <tr><th colSpan={3} style={{ textAlign: 'left' }}>Delivery Type</th></tr>
-                        <tr><td colSpan={3}>{inv.deliveryType || '—'}</td></tr>
+                        {!v.isQuote && (
+                          <>
+                            <tr><th colSpan={3} style={{ textAlign: 'left' }}>Delivery Type</th></tr>
+                            <tr><td colSpan={3}>{inv.deliveryType || '—'}</td></tr>
+                          </>
+                        )}
                       </tbody>
                     </table>
                   </td>
@@ -483,7 +492,7 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                   </td>
                   <td>
                     <div style={{ fontWeight: 700 }}>{inv.shipToName || inv.clientName || '—'}</div>
-                    {(inv.shipToAddress || inv.clientAddress) && <div>{inv.shipToAddress || inv.clientAddress}</div>}
+                    {(inv.shipToAddress || inv.clientAddress) && <div>{v.isQuote && <b>Address: </b>}{inv.shipToAddress || inv.clientAddress}</div>}
                     {/* Same identity details on the consignee side — a shipment
                         to a different state is what decides IGST, so the state
                         has to be readable here too. */}
@@ -505,7 +514,7 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                 <InvoiceAmountRow key={`tch${i}`} v={v}
                   label={`${ch.label || 'Charge'}${mixedRates ? '' : ` (GST @${ch.taxRate}%)`}`} value={plain(ch.amount)} />
               ))}
-              {inv.interState ? (
+              {isCash ? null : inv.interState ? (
                 <InvoiceAmountRow v={v} label={`IGST${mixedRates ? '' : `@${inv.gstRate || 0}%`}`} value={money(inv.igst)} />
               ) : (
                 <>
