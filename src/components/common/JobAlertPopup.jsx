@@ -28,6 +28,13 @@ const POPUP_TYPES = ['job'];
 // The socket event the deadline sweep pushes on.
 const OVERDUE_EVENT = 'job:overdue';
 
+// How many more late jobs are named under the first one.
+const LISTED = 4;
+
+// Late jobs are told in one go, so dismissing one dismisses them all: a pop-up
+// per job meant pressing Dismiss once for each. Anything else goes one by one.
+const dismissFirst = (q) => (q[0]?.kind === 'overdue' ? q.filter((x) => x.kind !== 'overdue') : q.slice(1));
+
 // One dismissal per job per level, remembered for the session: a late job is
 // still late after a refresh, but being asked about it on every page change
 // is how an alert becomes something people click away without reading.
@@ -166,17 +173,20 @@ export default function JobAlertPopup() {
 
   useEffect(() => {
     if (!current) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setQueue((q) => q.slice(1)); };
+    const onKey = (e) => { if (e.key === 'Escape') setQueue(dismissFirst); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [current]);
 
   if (!current) return null;
 
-  const close = () => setQueue((q) => q.slice(1));
+  const close = () => setQueue(dismissFirst);
 
   const isLate = current.kind === 'overdue';
   const job = current.job || {};
+  const late = isLate ? queue.filter((x) => x.kind === 'overdue') : [];
+  const veryLate = late.some((x) => x.job.level === 2);
+  const waiting = isLate ? Math.max(0, late.length - 1 - LISTED) : queue.length - 1;
   const row = current.row || {};
 
   const open = async () => {
@@ -212,10 +222,10 @@ export default function JobAlertPopup() {
           boxShadow: '0 18px 50px rgba(0,0,0,0.35)',
         }}
       >
-        <div style={{ fontSize: 40, lineHeight: 1 }}>{isLate ? (job.level === 2 ? '🚨' : '⏰') : '🎨'}</div>
+        <div style={{ fontSize: 40, lineHeight: 1 }}>{isLate ? (veryLate ? '🚨' : '⏰') : '🎨'}</div>
         <h3 style={{ margin: '10px 0 4px', fontSize: 18, color: isLate ? 'var(--red)' : undefined }}>
           {isLate
-            ? (job.level === 2 ? 'Over an hour late' : 'Delivery time has passed')
+            ? late.length > 1 ? `${late.length} jobs are late` : (veryLate ? 'Over an hour late' : 'Delivery time has passed')
             : (row.title || 'New job')}
         </h3>
         {isLate ? (
@@ -230,13 +240,18 @@ export default function JobAlertPopup() {
             <div style={{ color: 'var(--red)', fontWeight: 700 }}>
               {lateText(job.lateMs)}{job.stage ? ` · still at ${job.stage}` : ''}
             </div>
+            {late.slice(1, 1 + LISTED).map(({ key, job: j }) => (
+              <div key={key} style={{ marginTop: 4 }}>
+                {j.jobNo || ''}{j.clientName ? ` · ${j.clientName}` : ''} · {lateText(j.lateMs)}
+              </div>
+            ))}
           </div>
         ) : row.body ? (
           <div style={{ color: 'var(--text2)', fontSize: 14, lineHeight: 1.5 }}>{row.body}</div>
         ) : null}
-        {queue.length > 1 && (
+        {waiting > 0 && (
           <div style={{ color: 'var(--text3)', fontSize: 11, marginTop: 6 }}>
-            +{queue.length - 1} more waiting
+            +{waiting} more waiting
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

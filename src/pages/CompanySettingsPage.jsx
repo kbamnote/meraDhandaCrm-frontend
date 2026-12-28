@@ -54,6 +54,7 @@ const S = {
   save: { en: 'Save settings', hi: 'सेटिंग्स सेव करें', hinglish: 'Settings save karein', gu: 'સેટિંગ્સ સેવ કરો', mr: 'सेटिंग्ज सेव करा', mwr: 'सेटिंग्स सेव करो' },
   saved: { en: 'Company settings saved', hi: 'कंपनी सेटिंग्स सेव हो गईं', hinglish: 'Company settings save ho gayi', gu: 'કંપની સેટિંગ્સ સેવ થઈ', mr: 'कंपनी सेटिंग्ज सेव झाली', mwr: 'कंपनी सेटिंग्स सेव हो गी' },
   saveFailed: { en: 'Failed to save', hi: 'सेव नहीं हुआ', hinglish: 'Save nahi hua', gu: 'સેવ નિષ્ફળ', mr: 'सेव अयशस्वी', mwr: 'सेव कोनी हुयो' },
+  tryAgain: { en: 'Try again', hi: 'फिर कोशिश करें', hinglish: 'Phir koshish karein', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
   loadFailed: { en: 'Failed to load settings', hi: 'सेटिंग्स लोड नहीं हुईं', hinglish: 'Settings load nahi hui', gu: 'સેટિંગ્સ લોડ નિષ્ફળ', mr: 'सेटिंग्ज लोड अयशस्वी', mwr: 'सेटिंग्स लोड कोनी हुई' },
 };
 
@@ -218,6 +219,8 @@ export default function CompanySettingsPage() {
   const t = useT(S);
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [signBusy, setSignBusy] = useState(false);
   const [bankAccounts, setBankAccounts] = useState([]);
@@ -267,19 +270,22 @@ export default function CompanySettingsPage() {
     let active = true;
     (async () => {
       try {
+        setLoading(true); setLoadError('');
         const doc = await dbApi.get('companySettings', 'main');
         if (active && doc) setForm({ ...EMPTY, ...doc });
       } catch (err) {
         // 404 (not created yet) or 403 (no access) → start from empty.
-        if (err.response?.status && err.response.status !== 404 && err.response.status !== 403) {
-          showToast(err.response?.data?.error || t('loadFailed'), 'error');
+        // Anything else must NOT show the form: saving a blank one over details
+        // that merely failed to load wiped the whole company profile.
+        if (active && err.response?.status !== 404 && err.response?.status !== 403) {
+          setLoadError(err.response?.data?.error || t('loadFailed'));
         }
       } finally {
         if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setField = (key, val) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -301,6 +307,15 @@ export default function CompanySettingsPage() {
     return (
       <div className="center-screen" data-legacy-id="page-company-settings">
         <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="card" data-legacy-id="page-company-settings" style={{ textAlign: 'center' }}>
+        <p role="alert" style={{ color: 'var(--red)' }}>{loadError}</p>
+        <button type="button" className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)}>{t('tryAgain')}</button>
       </div>
     );
   }

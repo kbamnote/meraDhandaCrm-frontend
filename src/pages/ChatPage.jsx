@@ -17,6 +17,7 @@ import { inr } from '../components/common/DashboardCharts';
 import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
 import { useTaskScope } from '../hooks/useTaskScope';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
+import LinkedText from '../components/common/LinkedText';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../components/common/ChatExtras';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
@@ -1015,7 +1016,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
             <DocCard doc={m.doc} mine={mine} />
             {/* The sharer's own words sit under the card, not instead of it. */}
             {m.text && (
-              <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}>{m.text}</div>
+              <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6 }}><LinkedText text={m.text} /></div>
             )}
           </>
         ) : m.location ? (
@@ -1025,7 +1026,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
         ) : isVideoMedia(m.media) ? (
           <>
             <VideoBubble media={m.media} onDownload={downloadMedia} />
-            {m.text && <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 4 }}>{m.text}</div>}
+            {m.text && <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 4 }}><LinkedText text={m.text} /></div>}
           </>
         ) : isImg ? (
           <div>
@@ -1047,7 +1048,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
                 wordBreak: 'break-word',
                 fontSize: 13,
               }}>
-                {m.text}
+                <LinkedText text={m.text} />
               </div>
             )}
           </div>
@@ -1059,7 +1060,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
             style={{ color: mine ? '#fff' : 'var(--blue)' }}
           >📎 {m.media.name || 'file'}</a>
         ) : (
-          <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.text}</span>
+          <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}><LinkedText text={m.text} /></span>
         )}
       </div>
 

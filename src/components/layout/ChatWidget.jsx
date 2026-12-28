@@ -21,6 +21,7 @@ import useDragPosition from '../../hooks/useDragPosition';
 import { TASK_EXTRA_TEXT } from '../tasks/extraText';
 import { showToast } from '../common/toast';
 import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
+import LinkedText from '../common/LinkedText';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
 import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
 import { forgetChat, lastChat, rememberChat, useChatScroll } from '../../utils/lastChat';
@@ -672,7 +673,7 @@ export default function ChatWidget() {
                               wordBreak: 'break-word',
                               whiteSpace: 'pre-wrap',
                             }}>
-                              {m.text}
+                              <LinkedText text={m.text} />
                             </div>
                           )}
                         </div>
@@ -698,7 +699,7 @@ export default function ChatWidget() {
                                       📎 {m.media.name || 'Attachment'}
                                     </a>
                                   ))}
-                              {m.media && m.text ? <div>{m.text}</div> : (m.text || (!m.media && m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : ''))}
+                              {m.media && m.text ? <div><LinkedText text={m.text} /></div> : m.text ? <LinkedText text={m.text} /> : ((!m.media && m.doc ? `${m.doc.label || 'Document'} ${m.doc.number || ''}` : ''))}
                             </>
                           )}
                         </div>

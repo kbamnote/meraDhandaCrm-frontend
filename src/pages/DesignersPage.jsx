@@ -7,6 +7,7 @@ import { IconLabel } from '../components/common/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { ref, onValue, db } from '../services/realtime';
 import { ordersApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 
@@ -27,6 +28,9 @@ const S = {
 export default function DesignersPage() {
   const t = useT(S);
   const [users, setUsers] = useState({});
+  // The server takes these two changes from owners and admins only.
+  const { hasRole } = useAuth();
+  const canManage = hasRole('admin', 'owner', 'superadmin');
 
   useEffect(() => {
     const u = onValue(ref(db, 'mpw/users'), (snap) => setUsers(snap.val() || {}));
@@ -66,13 +70,13 @@ export default function DesignersPage() {
                 {t('dept')}: {u.department || '—'}
               </div>
             </div>
-            <div className="flex gap-2">
+            {canManage && <div className="flex gap-2">
               <button className="btn btn-ghost btn-sm" onClick={() => shift(u)}>{t('shift')}</button>
               <button className="btn btn-sm" onClick={() => manage(u.id, { onLeave: !u.onLeave })}
                 style={{ background: u.onLeave ? 'var(--surface2)' : 'var(--amber)', color: u.onLeave ? 'var(--text2)' : '#fff', border: 'none' }}>
                 {u.onLeave ? t('setActive') : t('setLeave')}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       ))}
