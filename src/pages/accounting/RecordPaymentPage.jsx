@@ -374,7 +374,7 @@ export function PaymentForm({
   return (
     <div data-legacy-id={`page-record-payment-${direction}`}>
       {!embedded && (
-        <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+        <div className="flex items-center justify-between page-head-sticky">
           <div className="flex items-center" style={{ gap: 10 }}>
             <button className="btn btn-ghost btn-sm" onClick={onCancel}>←</button>
             <h2 style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>

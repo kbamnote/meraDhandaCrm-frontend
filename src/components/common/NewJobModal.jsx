@@ -421,7 +421,7 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
       // Deliberately NOT closed by a click on the backdrop. This card holds a
       // customer, a line table and a delivery promise — a mis-aimed click
       // while reaching for a field used to throw all of it away with no
-      // warning and no undo. The ✕ is the way out, and it is always on screen.
+      // warning and no undo. Cancel is the way out, and it is always on screen.
     >
       <form
         className="card"
@@ -434,18 +434,12 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
         // kind of screen.
         style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}
       >
-        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+        <div className="flex items-center justify-between form-head-sticky">
           <h3 style={{ margin: 0 }}><Icon name="ClipboardList" className="crm-icon-inline" /> {isEdit ? t('editJob') : t('newJob')}</h3>
           <div className="flex items-center gap-2">
             {preview ? <span className="badge badge-green" style={{ fontFamily: 'monospace' }}>{preview}</span> : null}
-            <button aria-label="Close"
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={onClose}
-              style={{ fontSize: 16, lineHeight: 1, padding: '4px 8px' }}
-            >
-              <Icon name="X" size={14} />
-            </button>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '…' : (isEdit ? 'Save changes' : '✅ Create')}</button>
           </div>
         </div>
 
@@ -940,11 +934,6 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
             )}
           </div>
         </JobSection>
-
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-ghost flex-1" onClick={onClose}>{t('cancel')}</button>
-          <button type="submit" className="btn btn-primary flex-1" disabled={busy}>{busy ? '…' : `✅ ${t('create')}`}</button>
-        </div>
       </form>
     </div>,
     document.body

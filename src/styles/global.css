@@ -369,6 +369,32 @@ div[style*="position:fixed"][style*="top:0px"][style*="flex"] > form.card,
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.35), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
 }
 
+/* Save and Cancel stay in reach however long the form is. The negative margins
+   cover the card's own 20px padding, so fields do not show above the bar; the
+   z-index keeps it over the forms' open pick-lists (5 and 6). */
+.form-head-sticky {
+  position: sticky;
+  top: -20px;
+  z-index: 10;
+  margin: -20px -20px 14px;
+  padding: 14px 20px;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+/* The same on a full page, where it sits under the 56px top bar. */
+.page-head-sticky {
+  position: sticky;
+  top: 56px;
+  z-index: 10;
+  margin-bottom: 14px;
+  padding: 10px 0;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg);
+}
+
 /* ── Print ────────────────────────────────────────────────────────────────
    Strip the app chrome so Ctrl+P / "Save as PDF" yields the document alone.
    Without this the sidebar, topbar and page padding all land on the paper.

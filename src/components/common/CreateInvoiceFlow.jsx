@@ -1271,7 +1271,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}>
       {/* Leave room for the full-width item grid on desktop. */}
       <div className="card" style={{ maxWidth: FORM_MODAL_WIDTH, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
-        <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
+        <div className="flex items-center justify-between form-head-sticky">
           <h3 style={{ margin: 0 }}>
             {isEdit
               ? `${isSalesReturn ? 'Edit Sales Return' : isPurchaseReturn ? 'Edit Purchase Return' : isCreditNote ? 'Edit Credit Note' : isDebitNote ? 'Edit Debit Note' : 'Edit Invoice'} ${invoice.invoiceNo || ''}`
