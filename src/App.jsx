@@ -314,6 +314,7 @@ const STUB_ROUTES = [
   ['dispatch',        '🚚 Dispatch',          'page-dispatch',        'mpw/dispatch'],
   ['machines',        '⚙️  Machines',          'page-machines',        'mpw/machines'],
   ['machine-history', '🕐 Machine History',   'page-machine-history', 'mpw/machineHistory'],
+  ['machine-checks',  'Machine Checks',       'page-machine-checks',  null],
   ['machine-qr',      '🕐 Machine History',   'page-machine-qr',      'mpw/machines'],
   ['accounting/payment-reminders', '📞 Follow-ups & Reminders', 'page-payment-reminders', 'mpw/invoices'],
   // Deliberately ungated: every tracked employee may read their own notice
