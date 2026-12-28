@@ -19,6 +19,17 @@ const mail = { owner: '', pages: new Map(), messages: new Map() };
 const keep = (store, key, value, most) => { store.delete(key); store.set(key, value); if (store.size > most) store.delete(store.keys().next().value); };
 export function forgetMail(owner = '') { mail.owner = owner; mail.pages.clear(); mail.messages.clear(); }
 
+function Avatar({ contact }) {
+  return <span className="mail-avatar" aria-hidden="true">{(contact?.name || contact?.email || '?').trim().slice(0, 1).toUpperCase()}</span>;
+}
+
+/** Today by the clock, other days by date, as people expect of a mail list. */
+function listTime(value) {
+  const date = new Date(value), now = new Date();
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() && { year: '2-digit' }) });
+}
+
 function EmailMessage({ message, canReply, uidValidity, accountId }) {
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
@@ -42,20 +53,24 @@ function EmailMessage({ message, canReply, uidValidity, accountId }) {
 
   return (
     <>
-      <div className="company-email-message-heading"><span className="company-email-icon"><Icon name="Mail" size={20} /></span><h3>{message.subject || '(No subject)'}</h3></div>
-      <dl className="company-email-envelope">
-        <dt>From</dt><dd>{addressLabel(message.from)}</dd>
-        <dt>To</dt><dd>{addressLabel(message.to)}</dd>
-        {message.date && <><dt>Date</dt><dd>{new Date(message.date).toLocaleString()}</dd></>}
-      </dl>
+      <h3 className="mail-subject">{message.subject || '(No subject)'}</h3>
+      <div className="mail-sender">
+        <Avatar contact={message.from} />
+        <div><b>{message.from?.name || message.from?.email || '—'}</b>
+          <span>{[message.from?.name && message.from.email, `to ${addressLabel(message.to)}`].filter(Boolean).join(' · ')}</span></div>
+        {message.date && <time dateTime={message.date}>{new Date(message.date).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>}
+      </div>
       <div className="company-email-body">{message.text || 'No readable text in this email.'}</div>
       {(message.attachments || []).length > 0 && (
-        <p className="company-email-muted">Attachments in webmail · {message.attachments.map((item) => item.name).join(', ')}</p>
+        <div className="mail-attachments">
+          {message.attachments.map((item, index) => <span key={`${item.name}-${index}`}><Icon name="Paperclip" size={14} /> {item.name}</span>)}
+          <small>Open your webmail to download attachments.</small>
+        </div>
       )}
       {canReply && message.replyTo?.email && (
         <form className="company-email-reply" onSubmit={reply}>
           <label htmlFor="company-email-reply"><Icon name="CornerUpLeft" size={16} /> Reply to {addressLabel(message.replyTo)}</label>
-          <textarea id="company-email-reply" className="input" rows={4} maxLength={50000}
+          <textarea id="company-email-reply" className="input" rows={3} maxLength={50000}
             placeholder="Write your reply…" value={replyText} onChange={(event) => setReplyText(event.target.value)} disabled={sending} required />
           {error && <p className="company-email-error" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary" disabled={sending || !replyText.trim()}>
@@ -95,7 +110,7 @@ function NewEmail({ account, onClose, onSent }) {
 
   return (
     <form className="card company-email-compose" aria-label="New email" onSubmit={send}>
-      <h3>New email</h3>
+      <header><h3>New email</h3><button type="button" className="btn btn-ghost btn-xs" aria-label="Close new email" onClick={cancel} disabled={sending}><Icon name="X" size={16} /></button></header>
       <p className="company-email-muted">From {account.address}</p>
       <label>To
         <input type="email" className="input" placeholder="name@example.com" value={draft.to} maxLength={254} disabled={sending} required autoFocus onChange={change('to')} />
@@ -153,7 +168,6 @@ function MailboxSetup({ personal, canConnect, onChanged }) {
   return (
     <section className="card company-email-setup" aria-label="Your work mailbox">
       <div className="company-email-setup-heading">
-        <span className="company-email-icon"><Icon name="Mail" size={26} /></span>
         <h3>Your work mailbox</h3>
         <p>Connect your work email to read and reply from Mera Dhanda.</p>
       </div>
@@ -289,6 +303,7 @@ export default function CompanyEmailPage() {
     setMessageError('');
     setSelected({ uid, folder, uidValidity: page.uidValidity, accountId });
   }
+  function closeMessage() { setSelected(null); setMessage(null); setMessageError(''); }
 
   async function reloadAccounts() {
     forgetMail(owner);
@@ -342,35 +357,28 @@ export default function CompanyEmailPage() {
   return (
     <div className="company-email">
       <header className="company-email-header">
-        <div>
-          <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
-          <p className="company-email-muted">{account?.address || 'Your work conversations, in one place.'}</p>
-        </div>
+        <h2><Icon name="Mail" className="crm-icon-inline" /> Company Email</h2>
         {connected && <div className="company-email-header-actions">
+          {accounts.length > 1 ? (
+            <select className="input" aria-label="Mailbox" value={accountId} disabled={labelBusy || metadataBusy} onChange={(event) => {
+              setMailer(event.target.value);
+              loadPage('inbox', 0);
+            }}>
+              {accounts.map((item) => <option key={item.id} value={item.id}>{item.address}{item.kind === 'shared' ? ' (Shared)' : ''}</option>)}
+            </select>
+          ) : <span className="company-email-muted">{account.address}</span>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadPage(folder, 0)} disabled={!page && !listError}>
-            <Icon name="RefreshCw" /> Refresh
+            <Icon name="RefreshCw" size={16} /> Refresh
           </button>
+          {(status.canConnect || personal) && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showSetup} onClick={() => setShowSetup(!showSetup)}>
+            <Icon name="Settings" size={16} /> {personal ? 'My mailbox' : 'Add my email'}
+          </button>}
         </div>}
       </header>
       {statusError && <p className="company-email-error" role="alert">{statusError} <button className="btn btn-ghost btn-sm" onClick={() => setStatusRetry(value => value + 1)}>Retry</button></p>}
       {!status && !statusError && <p role="status">Loading company email…</p>}
-      {connected && (status.canConnect || personal) && (
-        <button type="button" className="btn btn-ghost btn-sm company-email-manage" aria-expanded={showSetup} onClick={() => setShowSetup(!showSetup)}>
-          <Icon name="Settings" size={16} />{personal ? 'Manage my mailbox' : 'Add my work email'}
-        </button>
-      )}
       {status && (showSetup || !connected) && (
         <MailboxSetup key={personal?.id || 'new'} personal={personal} canConnect={status.canConnect} onChanged={reloadAccounts} />
-      )}
-      {accounts.length > 1 && (
-        <label className="company-email-account">Mailbox
-          <select className="input" value={accountId} disabled={labelBusy || metadataBusy} onChange={(event) => {
-            setMailer(event.target.value);
-            loadPage('inbox', 0);
-          }}>
-            {accounts.map((item) => <option key={item.id} value={item.id}>{item.address}{item.kind === 'shared' ? ' (Shared)' : ''}</option>)}
-          </select>
-        </label>
       )}
       {connected && account && account.canSend === false && (
         // The mailbox opened but this server cannot reach its outgoing mail
@@ -393,70 +401,77 @@ export default function CompanyEmailPage() {
         <div className="flex gap-2"><button type="button" className="btn" disabled={labelBusy} onClick={() => setLabelEditor(null)}>Cancel</button><button className="btn btn-primary" disabled={labelBusy || !labelEditor.name.trim()}>{labelBusy ? 'Saving…' : 'Save label'}</button></div>
       </form></div>}
       {connected && (
-        <div className="mail-app">
-        <aside className="mail-navigation" aria-label="Mailbox navigation">
-          {account.canSend && <button className="mail-compose-button" disabled={composing} onClick={() => setComposing(true)}><Icon name="Pencil" size={20} /> Compose</button>}
-          <nav aria-label="Email folders" className="company-email-folders">
-            {['inbox', 'sent'].map((item) => (
-              <button type="button" key={item} className={`mail-nav-item ${item === folder && !filterLabel && !starredOnly ? 'is-active' : ''}`}
-                aria-pressed={item === folder && !filterLabel && !starredOnly} onClick={() => { setFilterLabel(''); setStarredOnly(false); setSearch(''); setSearchText(''); loadPage(item, 0); }}>
-                <Icon name={item === 'inbox' ? 'Inbox' : 'Send'} /> {item === 'inbox' ? 'Inbox' : 'Sent'}
-              </button>
-            ))}
-          </nav>
-          <button className={`mail-nav-item ${starredOnly ? 'is-active' : ''}`} aria-pressed={starredOnly} onClick={() => { setFilterLabel(''); setStarredOnly(true); loadPage(folder, 0); }}><Icon name="Star" size={17} /> Starred</button>
-          <div className="mail-label-heading"><b>Labels</b><button className="btn btn-ghost btn-xs" aria-label="Create label" disabled={labelBusy} onClick={() => setLabelEditor({ name: '', color: '#3b82f6' })}><Icon name="Plus" size={17} /></button></div>
-          {labels.map(label => <div className="mail-label-entry" key={label.id}>
-            <button className={`mail-nav-item ${filterLabel === label.id ? 'is-active' : ''}`} aria-pressed={filterLabel === label.id} onClick={() => { setFilterLabel(label.id); setStarredOnly(false); loadPage(folder, 0); }}><Icon name="Tag" size={16} style={{ color: label.color }} /><span>{label.name}</span></button>
-            <button className="btn btn-ghost btn-xs" aria-label={`Edit label ${label.name}`} disabled={labelBusy} onClick={() => setLabelEditor({ ...label })}><Icon name="Pencil" size={13} /></button>
-            <button className="btn btn-ghost btn-xs" aria-label={`Delete label ${label.name}`} disabled={labelBusy} onClick={() => removeLabel(label)}><Icon name="Trash2" size={13} /></button>
-          </div>)}
-          <p className="mail-label-note">Labels and stars are personal to this mailbox in MeraDhanda. Filters search the selected Inbox or Sent folder.</p>
-        </aside>
-        <main className="mail-main">
-          <form className="mail-search" role="search" onSubmit={event => { event.preventDefault(); setSearch(searchText.trim()); loadPage(folder, 0); }}>
-            <Icon name="Search" size={21} /><input aria-label="Search email" placeholder={`Search in ${folderTitle}`} maxLength={200} value={searchText} onChange={event => setSearchText(event.target.value)} /><button className="btn btn-ghost btn-sm" type="submit">Search</button>
-            {search && <button className="btn btn-ghost btn-sm" aria-label="Clear email search" type="button" onClick={() => { setSearch(''); setSearchText(''); loadPage(folder, 0); }}><Icon name="X" size={16} /></button>}
-          </form>
-          <div className="mail-toolbar"><b>{viewTitle}</b>{(filterLabel || starredOnly) && <select className="input" aria-label="Folder for filtered mail" value={folder} onChange={event => loadPage(event.target.value, 0)}><option value="inbox">Inbox</option><option value="sent">Sent</option></select>}<span>{page?.total != null ? `${page.total} messages` : ''}</span></div>
-          <div className={`company-email-workspace ${selected ? 'has-selection' : ''}`}>
-            <section className="card company-email-list" aria-label="Messages">
-              <div className="company-email-list-heading"><h3>{viewTitle}</h3>{page && <span>{page.messages.length} on this page</span>}</div>
+        <div className={`mail-app ${selected ? 'is-reading' : ''}`}>
+          <aside className="mail-navigation" aria-label="Mailbox navigation">
+            {account.canSend && <button type="button" className="btn btn-primary mail-compose-button" disabled={composing} onClick={() => setComposing(true)}><Icon name="Pencil" size={17} /> Compose</button>}
+            <nav aria-label="Email folders">
+              {['inbox', 'sent'].map((item) => (
+                <button type="button" key={item} className="mail-nav-item" aria-pressed={item === folder && !filterLabel && !starredOnly}
+                  onClick={() => { setFilterLabel(''); setStarredOnly(false); setSearch(''); setSearchText(''); loadPage(item, 0); }}>
+                  <Icon name={item === 'inbox' ? 'Inbox' : 'Send'} size={17} /> {item === 'inbox' ? 'Inbox' : 'Sent'}
+                </button>
+              ))}
+              <button type="button" className="mail-nav-item" aria-pressed={starredOnly} onClick={() => { setFilterLabel(''); setStarredOnly(true); loadPage(folder, 0); }}><Icon name="Star" size={17} /> Starred</button>
+            </nav>
+            <div className="mail-label-heading"><b>Labels</b><button type="button" className="btn btn-ghost btn-xs" aria-label="Create label" title="Create label" disabled={labelBusy} onClick={() => setLabelEditor({ name: '', color: '#3b82f6' })}><Icon name="Plus" size={16} /></button></div>
+            {labels.map(label => <div className="mail-label-entry" key={label.id}>
+              <button type="button" className="mail-nav-item" aria-pressed={filterLabel === label.id} onClick={() => { setFilterLabel(label.id); setStarredOnly(false); loadPage(folder, 0); }}><i className="mail-label-dot" style={{ background: label.color }} /><span>{label.name}</span></button>
+              <button type="button" className="btn btn-ghost btn-xs" aria-label={`Edit label ${label.name}`} disabled={labelBusy} onClick={() => setLabelEditor({ ...label })}><Icon name="Pencil" size={13} /></button>
+              <button type="button" className="btn btn-ghost btn-xs" aria-label={`Delete label ${label.name}`} disabled={labelBusy} onClick={() => removeLabel(label)}><Icon name="Trash2" size={13} /></button>
+            </div>)}
+          </aside>
+
+          <section className="mail-list" aria-label="Messages">
+            <form className="mail-search" role="search" onSubmit={event => { event.preventDefault(); setSearch(searchText.trim()); loadPage(folder, 0); }}>
+              <Icon name="Search" size={17} />
+              <input type="search" enterKeyHint="search" aria-label="Search email" placeholder={`Search ${folderTitle}`} maxLength={200} value={searchText} onChange={event => setSearchText(event.target.value)} />
+              {search && <button className="btn btn-ghost btn-xs" aria-label="Clear email search" type="button" onClick={() => { setSearch(''); setSearchText(''); loadPage(folder, 0); }}><Icon name="X" size={15} /></button>}
+            </form>
+            <div className="mail-list-heading"><h3>{search ? `Results for “${search}”` : viewTitle}</h3>
+              {(filterLabel || starredOnly) && <select className="input" aria-label="Folder for filtered mail" value={folder} onChange={event => loadPage(event.target.value, 0)}><option value="inbox">Inbox</option><option value="sent">Sent</option></select>}
+              <span role={page && checking ? 'status' : undefined}>{page && checking ? 'Checking for new email…' : page?.total != null ? `${page.total} messages` : ''}</span></div>
+            <div className="mail-rows">
               {listError && <p className="company-email-error" role="alert">{listError}</p>}
               {!page && !listError && <p role="status">Loading messages…</p>}
-              {page && checking && <p role="status" className="company-email-muted">Checking for new email…</p>}
-              {page?.messages.length === 0 && <div className="company-email-empty"><Icon name="Inbox" size={30} /><p>No messages on this page.</p></div>}
+              {page?.messages.length === 0 && <div className="company-email-empty"><Icon name="Inbox" size={30} /><p>{search ? 'No email matches this search.' : 'No messages here.'}</p></div>}
               {page?.messages.map((item) => {
                 const contact = folder === 'sent' ? item.to : item.from;
+                // Opened here counts as read here; the mailbox itself is not changed.
+                const unread = !item.seen && !mail.messages.has(JSON.stringify([owner, accountId, folder, page.uidValidity, item.uid]));
+                const tags = (item.labelIds || []).map(id => labels.find(label => label.id === id)).filter(Boolean);
                 return (
-                  <div key={item.uid} className={`company-email-row ${!item.seen ? 'is-unread' : ''}`} data-selected={item.uid === selected?.uid}>
-                    <button className="mail-star-button" disabled={metadataBusy} aria-label={`${item.starred ? 'Unstar' : 'Star'} email ${item.subject || '(No subject)'}`} aria-pressed={!!item.starred} onClick={() => updateMetadata(item, { starred: !item.starred })}><Icon name="Star" size={17} style={{ color: item.starred ? '#e5a000' : 'var(--text3)', fill: item.starred ? '#fbbc04' : 'none' }} /></button>
+                  <div key={item.uid} className={`mail-row ${unread ? 'is-unread' : ''}`} data-selected={item.uid === selected?.uid}>
                     <button type="button" className="mail-open-message" aria-pressed={item.uid === selected?.uid} onClick={() => openMessage(item.uid)}>
-                    <span className="company-email-avatar" aria-hidden="true">{(contact?.name || contact?.email || '?').trim().slice(0, 1).toUpperCase()}</span>
-                    <span className="company-email-row-content"><span className="company-email-row-meta"><span>{contact?.name || contact?.email || '—'}</span>{item.date && <time dateTime={item.date}>{new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>}</span><strong>{item.subject || '(No subject)'}</strong><span className="mail-message-tags">{(item.labelIds || []).map(id => labels.find(label => label.id === id)).filter(Boolean).map(label => <span key={label.id} style={{ color: label.color }}>{label.name}</span>)}</span></span>
+                      <Avatar contact={contact} />
+                      <span className="mail-row-text">
+                        <span className="mail-row-top"><span>{contact?.name || contact?.email || '—'}</span>{item.date && <time dateTime={item.date}>{listTime(item.date)}</time>}</span>
+                        <span className="mail-row-subject">{item.subject || '(No subject)'}</span>
+                        {tags.length > 0 && <span className="mail-row-tags">{tags.map(label => <span key={label.id}><i className="mail-label-dot" style={{ background: label.color }} />{label.name}</span>)}</span>}
+                      </span>
                     </button>
+                    <button type="button" className="mail-star-button" disabled={metadataBusy} aria-label={`${item.starred ? 'Unstar' : 'Star'} email ${item.subject || '(No subject)'}`} aria-pressed={!!item.starred} onClick={() => updateMetadata(item, { starred: !item.starred })}><Icon name="Star" size={17} /></button>
                   </div>
                 );
               })}
-              {page && (page.previousOffset != null || page.nextOffset != null) && (
-                <footer className="company-email-pager">
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={page.previousOffset == null}
-                    onClick={() => loadPage(folder, page.previousOffset)}>Newer</button>
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={page.nextOffset == null}
-                    onClick={() => loadPage(folder, page.nextOffset)}>Older</button>
-                </footer>
-              )}
-            </section>
-            <section className="card company-email-detail" aria-label="Open message">
-              {selectedItem && <div className="mail-message-actions"><button className="btn btn-ghost btn-sm" onClick={() => { setSelected(null); setMessage(null); }}><Icon name="ArrowLeft" size={16} /> Inbox list</button><details><summary><Icon name="Tag" size={16} /> Labels</summary><div className="mail-label-picker">{labels.length ? labels.map(label => <label key={label.id}><input type="checkbox" disabled={metadataBusy} checked={(selectedItem.labelIds || []).includes(label.id)} onChange={event => updateMetadata(selectedItem, { labelIds: event.target.checked ? [...(selectedItem.labelIds || []), label.id] : (selectedItem.labelIds || []).filter(id => id !== label.id) })} />{label.name}</label>) : <span>Create a label from the left menu first.</span>}</div></details></div>}
-              {!selected && <div className="company-email-empty company-email-empty-reader"><span className="company-email-icon"><Icon name="Mail" size={30} /></span><h3>Select a conversation</h3><p>Select an email to read it.</p></div>}
-              {selected && !message && !messageError && <p role="status">Opening message…</p>}
-              {messageError && <p className="company-email-error" role="alert">{messageError}</p>}
-              {message && <EmailMessage key={message.uid} message={message} canReply={folder === 'inbox' && account.canSend}
-                uidValidity={selected.uidValidity} accountId={selected.accountId} />}
-            </section>
-          </div>
-        </main>
+            </div>
+            {page && (page.previousOffset != null || page.nextOffset != null) && (
+              <footer className="company-email-pager">
+                <button type="button" className="btn btn-ghost btn-sm" disabled={page.previousOffset == null}
+                  onClick={() => loadPage(folder, page.previousOffset)}>Newer</button>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={page.nextOffset == null}
+                  onClick={() => loadPage(folder, page.nextOffset)}>Older</button>
+              </footer>
+            )}
+          </section>
+
+          <section className="mail-reader" aria-label="Open message">
+            {selectedItem && <div className="mail-message-actions"><button type="button" className="btn btn-ghost btn-sm mail-back" onClick={closeMessage}><Icon name="ArrowLeft" size={16} /> Back</button><details><summary className="btn btn-ghost btn-sm"><Icon name="Tag" size={15} /> Labels</summary><div className="mail-label-picker">{labels.length ? labels.map(label => <label key={label.id}><input type="checkbox" disabled={metadataBusy} checked={(selectedItem.labelIds || []).includes(label.id)} onChange={event => updateMetadata(selectedItem, { labelIds: event.target.checked ? [...(selectedItem.labelIds || []), label.id] : (selectedItem.labelIds || []).filter(id => id !== label.id) })} />{label.name}</label>) : <span>Create a label from the left menu first.</span>}</div></details></div>}
+            {!selected && <div className="company-email-empty"><Icon name="Mail" size={34} /><p>Choose an email to read it here.</p></div>}
+            {selected && !message && !messageError && <p role="status">Opening message…</p>}
+            {messageError && <p className="company-email-error" role="alert">{messageError}</p>}
+            {message && <EmailMessage key={message.uid} message={message} canReply={folder === 'inbox' && account.canSend}
+              uidValidity={selected.uidValidity} accountId={selected.accountId} />}
+          </section>
         </div>
       )}
     </div>

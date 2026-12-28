@@ -17,7 +17,7 @@ import RoundForm from '../components/checklists/RoundForm';
 import TemplateForm from '../components/checklists/TemplateForm';
 import TicketsTab from '../components/checklists/TicketsTab';
 import { CHECK_TEXT } from '../components/checklists/text';
-import { CategoryFilter, inCategory, useCategoryName } from '../components/machines/Category';
+import { CategoryFilter, MaintenanceTabs, inCategory, maintenanceOf, useCategoryName, useMaintenanceTab } from '../components/machines/Category';
 
 function Dialog({ title, onClose, children }) {
   return (
@@ -33,7 +33,7 @@ function Dialog({ title, onClose, children }) {
   );
 }
 
-function DueRounds() {
+function DueRounds({ kind }) {
   const t = useT(CHECK_TEXT);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -65,13 +65,14 @@ function DueRounds() {
 
   if (failed) return <div className="card">{t('failed')} <button className="btn btn-sm btn-outline" onClick={load}>{t('retry')}</button></div>;
   if (!data) return <div className="card">{t('loading')}</div>;
-  if (!data.due.length) return <div className="card" data-testid="none-due">{t('noneDue')}</div>;
+  const due = data.due.filter((row) => maintenanceOf(row.category) === kind);
+  if (!due.length) return <div className="card" data-testid="none-due">{t(`noneDue_${kind}`)}</div>;
 
   return (
     <>
-      <CategoryFilter rows={data.due} value={category} onChange={setCategory} />
+      <CategoryFilter rows={due} value={category} onChange={setCategory} />
       <div className="crm-box-grid" style={{ '--box-min': '270px' }}>
-        {inCategory(data.due, category).map((row) => (
+        {inCategory(due, category).map((row) => (
           <div key={row.machineId} className="card" data-testid="due-row">
             <div style={{ fontSize: 16, fontWeight: 700 }}>{row.machineName}</div>
             <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 8 }}>
@@ -101,7 +102,7 @@ function DueRounds() {
   );
 }
 
-function Checklists() {
+function Checklists({ kind }) {
   const t = useT(CHECK_TEXT);
   const [data, setData] = useState(null);
   const [machines, setMachines] = useState([]);
@@ -125,6 +126,8 @@ function Checklists() {
   if (failed) return <div className="card">{t('failed')} <button className="btn btn-sm btn-outline" onClick={load}>{t('retry')}</button></div>;
   if (!data) return <div className="card">{t('loading')}</div>;
 
+  const kindOf = (tpl) => maintenanceOf(tpl.appliesTo === 'machine' ? machines.find((m) => m.id === tpl.machineId)?.category : tpl.category);
+  const templates = data.templates.filter((tpl) => kindOf(tpl) === kind);
   return (
     <>
       {data.canManage ? (
@@ -134,9 +137,9 @@ function Checklists() {
           </button>
         </div>
       ) : null}
-      {data.templates.length ? (
+      {templates.length ? (
         <div className="crm-box-grid" style={{ '--box-min': '270px' }}>
-          {data.templates.map((tpl) => (
+          {templates.map((tpl) => (
             <div key={tpl.id} className="card" data-testid="template-row">
               <div className="flex" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{tpl.name}</div>
@@ -169,7 +172,7 @@ function Checklists() {
 
       {editing ? (
         <Dialog title={editing === 'new' ? t('newChecklist') : editing.name} onClose={() => setEditing(null)}>
-          <TemplateForm template={editing === 'new' ? null : editing} machines={machines} categories={data.categories}
+          <TemplateForm template={editing === 'new' ? null : editing} machines={machines} category={kind} categories={data.categories}
             onCancel={() => setEditing(null)} onSaved={saved} />
         </Dialog>
       ) : null}
@@ -179,23 +182,25 @@ function Checklists() {
 
 export default function MachineChecksPage() {
   const t = useT(CHECK_TEXT);
+  const [kind, setKind] = useMaintenanceTab();
   return (
     <div className="crm-stack">
       <div>
         <h1 className="crm-page-title">{t('title')}</h1>
         <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
       </div>
+      <MaintenanceTabs value={kind} onChange={setKind} />
       <ModuleTabs options={[
         { key: 'due', label: t('tabDue') },
         { key: 'breakdowns', label: t('tabTickets') },
         { key: 'lists', label: t('tabTemplates') },
       ]}>
         {(tab) => {
-          if (tab === 'lists') return <Checklists />;
+          if (tab === 'lists') return <Checklists key={kind} kind={kind} />;
           // The dialog is passed down rather than imported, so every modal
           // on this page opens and scrolls the same way.
-          if (tab === 'breakdowns') return <TicketsTab Dialog={Dialog} />;
-          return <DueRounds />;
+          if (tab === 'breakdowns') return <TicketsTab key={kind} kind={kind} Dialog={Dialog} />;
+          return <DueRounds key={kind} kind={kind} />;
         }}
       </ModuleTabs>
     </div>

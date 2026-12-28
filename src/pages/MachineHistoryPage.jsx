@@ -17,7 +17,7 @@ import MachineEntryForm from '../components/machines/MachineEntryForm';
 import MachineRecord from '../components/machines/MachineRecord';
 import { KINDS, MACHINE_TEXT, statusKey } from '../components/machines/text';
 import MachineAssetForm from '../components/machines/MachineAssetForm';
-import { CategoryFilter, inCategory, useCategoryName } from '../components/machines/Category';
+import { CategoryFilter, MaintenanceTabs, inCategory, maintenanceOf, useCategoryName, useMaintenanceTab } from '../components/machines/Category';
 
 const STATUS_TONE = { down: 'badge-red', maintenance: 'badge-amber', idle: 'badge-gray' };
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -213,12 +213,12 @@ function PrintAllLabels() {
   );
 }
 
-function AssetDialog({ title, machine, categories, onClose, onSaved }) {
+function AssetDialog({ title, machine, category, categories, onClose, onSaved }) {
   return (
     <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 900, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 16, overflow: 'auto' }}>
       <div className="card" role="dialog" aria-label={title} style={{ width: '100%', maxWidth: 760, margin: 'auto' }}>
         <h3 style={{ marginBottom: 14 }}>{title}</h3>
-        <MachineAssetForm machine={machine} categories={categories} onCancel={onClose} onSaved={onSaved} />
+        <MachineAssetForm machine={machine} category={category} categories={categories} onCancel={onClose} onSaved={onSaved} />
       </div>
     </div>
   );
@@ -354,6 +354,7 @@ function AllMachines({ onOpen }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
+  const [kind, setKind] = useMaintenanceTab();
   const [category, setCategory] = useState('');
   const categoryName = useCategoryName();
   const [creating, setCreating] = useState(false);
@@ -363,7 +364,8 @@ function AllMachines({ onOpen }) {
   }, []);
   useEffect(() => { load(); }, [load]);
   const find = q.trim().toLowerCase();
-  const found = (data?.machines || []).filter((m) => !find || `${m.name} ${detailLine(m)} ${categoryName(m.category)}`.toLowerCase().includes(find));
+  const matching = (data?.machines || []).filter((m) => !find || `${m.name} ${detailLine(m)} ${categoryName(m.category)}`.toLowerCase().includes(find));
+  const found = matching.filter((m) => maintenanceOf(m.category) === kind);
   const machines = inCategory(found, category);
   return (
     <div className="crm-stack">
@@ -372,8 +374,9 @@ function AllMachines({ onOpen }) {
           <h1 className="crm-page-title">{t('title')}</h1>
           <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
         </div>
-        {canEdit ? <button className="btn btn-primary" data-testid="add-machine" onClick={() => setCreating(true)}><Icon name="Plus" /> {t('addMachine')}</button> : null}
+        {canEdit ? <button className="btn btn-primary" data-testid="add-machine" onClick={() => setCreating(true)}><Icon name="Plus" /> {t(`add_${kind}`)}</button> : null}
       </div>
+      <MaintenanceTabs value={kind} rows={data ? matching : null} onChange={(k) => { setKind(k); setCategory(''); }} />
       <div className="flex" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input className="input" style={{ maxWidth: 320 }} type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
         {data?.canManageQr ? <PrintAllLabels /> : null}
@@ -400,16 +403,16 @@ function AllMachines({ onOpen }) {
                 </button>
               ))}
             </div>
-          ) : <div className="card">{t(find ? 'noMatch' : 'none')}</div>}
+          ) : <div className="card">{t(find ? 'noMatch' : `none_${kind}`)}</div>}
           {creating ? (
-            <AssetDialog title={t('newMachine')} machine={null} categories={data.categories} onClose={() => setCreating(false)}
+            <AssetDialog title={t(`new_${kind}`)} machine={null} category={kind} categories={data.categories} onClose={() => setCreating(false)}
               onSaved={(r) => {
                 setCreating(false);
                 showToast(r?.duplicateSerial ? `${t('dupSerial')}: ${r.duplicateSerial}` : t('saved'), r?.duplicateSerial ? 'error' : 'success');
                 load();
               }} />
           ) : null}
-          {data.older?.length && !find ? (
+          {data.older?.length && !find && kind === 'machine' ? (
             <details className="card" data-testid="older">
               <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('older')} ({data.older.length})</summary>
               {data.older.map((r) => <MachineRecord key={r.id} r={r} showMachine />)}
@@ -425,6 +428,6 @@ export default function MachineHistoryPage() {
   const [params, setParams] = useSearchParams();
   const id = params.get('machine');
   return id
-    ? <OneMachine key={id} id={id} onBack={() => setParams({})} />
-    : <AllMachines onOpen={(m) => setParams({ machine: m })} />;
+    ? <OneMachine key={id} id={id} onBack={() => setParams((p) => { const next = new URLSearchParams(p); next.delete('machine'); return next; })} />
+    : <AllMachines onOpen={(m) => setParams((p) => { const next = new URLSearchParams(p); next.set('machine', m); return next; })} />;
 }

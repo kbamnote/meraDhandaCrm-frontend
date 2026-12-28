@@ -27,13 +27,13 @@ const blankItem = (n) => ({
   unit: '', min: '', max: '', mandatory: true, critical: false, evidence: 'none',
 });
 
-export default function TemplateForm({ template = null, machines = [], categories = [], onCancel, onSaved }) {
+export default function TemplateForm({ template = null, machines = [], category = 'machine', categories = [], onCancel, onSaved }) {
   const t = useT(CHECK_TEXT);
   const creating = !template;
   const [f, setF] = useState(() => ({
     name: template?.name || '',
     appliesTo: template?.appliesTo || 'category',
-    category: template?.category || 'machine',
+    category: template?.category || category,
     machineId: template?.machineId || (machines[0]?.id || ''),
     frequency: template?.frequency || 'monthly',
     everyDays: String(template?.everyDays || 30),

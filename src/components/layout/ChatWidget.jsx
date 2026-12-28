@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { chatApi, uploadApi } from '../../services/api';
+import { pastedFiles } from '../../utils/pastedFiles';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
 import { useT } from '../../i18n/LanguageContext';
@@ -237,6 +238,17 @@ export default function ChatWidget() {
   const attach = (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
+    stage(files);
+  };
+
+  const paste = (e) => {
+    const files = editing ? [] : pastedFiles(e);
+    if (!files.length) return;
+    e.preventDefault();
+    stage(files);
+  };
+
+  const stage = (files) => {
     if (!files.length) return;
     setPendingFiles((prev) => {
       const room = MAX_CHAT_BATCH - prev.length;
@@ -836,7 +848,9 @@ export default function ChatWidget() {
               <textarea
                 ref={inputRef}
                 className="input"
+                data-testid="chat-widget-input"
                 rows={1}
+                onPaste={paste}
                 placeholder={pendingFiles.length ? 'Add a caption…' : 'Type a message…'}
                 value={text}
                 onChange={(e) => setText(e.target.value)}

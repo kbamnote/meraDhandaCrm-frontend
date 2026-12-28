@@ -18,12 +18,12 @@ describe('shared task ledger UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download matching daily PDF' }));
     await waitFor(() => expect(mocks.pdf).toHaveBeenCalled());
     const content = JSON.stringify(mocks.pdf.mock.calls[0][0]);
-    expect(content).toContain('["Total Workload",{"text":"10",'); expect(content).toContain('["Closing Balance",{"text":"4",'); expect(content).toContain('Original task ID'); expect(content).toContain('original'); expect(content).toContain('Original deadline'); expect(content).toContain('Status history');
+    expect(content).toContain('"Total Workload",{"text":"10",'); expect(content).toContain('"Closing Balance",{"text":"4",'); expect(content).not.toContain('Original task ID'); expect(content).not.toContain('Status history');
   });
   it('exposes original identity, dependency and recorded history in task details', async () => {
     renderScreen(DailyReportCards, { props: { initialDate: card.date, ownId: 'a', management: false } });
     await screen.findByText('Prepare artwork');
-    fireEvent.click(screen.getByText('Complete task details / history'));
+    fireEvent.click(screen.getByText('Full details'));
     expect(screen.getByText(/Original task ID:/)).toBeTruthy(); expect(screen.getByText(/Client Dependency/)).toBeTruthy(); expect(screen.getByText(/Awaiting approval/)).toBeTruthy();
   });
   it('requires explicit verification and sends canonical/duplicate IDs without deleting history', async () => {
@@ -44,24 +44,38 @@ describe('shared task ledger UI', () => {
   });
 });
 
-it('renders a complete ledger PDF with ten matching task detail records', async () => {
+it.each(['pdf', 'detailed'])('renders the %s report with ten tasks', async (format) => {
   const statuses = ['completed', 'completed', 'completed', 'pending', 'on_hold', 'in_progress', 'cancelled', 'completed', 'completed', 'todo'];
   const sample = { ...ledger, cards: [{ ...card, tasks: statuses.map((status, i) => ({ ...card.tasks[0], id: `task-${i}`, originalTaskId: `original-${i}`, title: `Sample task ${i+1}: verify and document the assigned work`, status, originDate: i < 7 ? '2026-12-19' : card.date, carriedDays: i < 7 ? 1 : 0, completedAt: status === 'completed' ? 1797780000000 : null })) }] };
   const { downloadDailyReportCards } = await import('../src/components/tasks/DailyReportCards');
-  await downloadDailyReportCards(sample, 'pdf');
+  await downloadDailyReportCards(sample, format);
   const { createRequire } = await import('node:module'); const require = createRequire(import.meta.url);
   const pdf = require('pdfmake/build/pdfmake'); pdf.vfs = require('pdfmake/build/vfs_fonts');
   const document = mocks.pdf.mock.calls.at(-1)[0];
   const buffer = await new Promise(resolve => pdf.createPdf(document).getBuffer(resolve));
   expect(buffer.subarray(0, 4).toString()).toBe('%PDF');
-  if (process.env.FEATURE_REPORT_QA_PDF) (await import('node:fs')).writeFileSync(`${process.env.FEATURE_REPORT_QA_PDF}-ledger.pdf`, buffer);
+  // The daily report is one page for an ordinary day's work.
+  if (format === 'pdf') expect(buffer.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
+  if (process.env.FEATURE_REPORT_QA_PDF) (await import('node:fs')).writeFileSync(`${process.env.FEATURE_REPORT_QA_PDF}-${format}.pdf`, buffer);
 }, 15000);
 
 describe('daily report PDF', () => {
   const texts = node => (typeof node === 'string' ? [node] : Array.isArray(node) ? node.flatMap(texts) : node && typeof node === 'object' ? Object.values(node).flatMap(texts) : []);
-  it('keeps the summary on page one, prints filters in words and leaves out empty old-record rows', async () => {
+  it('is the simple format: one table of counts and one of tasks, with extra figures only when there are any', async () => {
     const { buildDailyReportPdf } = await import('../src/components/tasks/DailyReportCards');
-    const pdf = buildDailyReportPdf({ ...ledger, filters: { assignedTo: 'a', department: 'IT', projectId: '', brandId: '', status: '' } });
+    const pdf = buildDailyReportPdf({ ...ledger, filters: { assignedTo: 'a' } });
+    expect(pdf.content.filter(node => node.table)).toHaveLength(2);
+    expect(pdf.content.some(node => node.pageBreak)).toBe(false);
+    const all = texts(pdf.content);
+    for (const label of ["Yesterday's Carry Forward", 'Closing Balance', 'New task completion', 'Backlog clearance', 'Prepare artwork', 'Assigned', 'Deadline']) expect(all).toContain(label);
+    expect(all.join(' ')).not.toMatch(/legacy|Original task ID|Status history/);
+    const two = buildDailyReportPdf({ ...ledger, cards: [card, { ...card, userId: 'b', name: 'Second' }, { ...card, userId: 'c', name: 'Nobody', tasks: [] }] });
+    expect(texts(two.content)).toContain('Nobody');
+    expect(two.content.filter(node => node.pageBreak)).toHaveLength(2);
+  });
+  it('the detailed one keeps the summary on page one and leaves out empty old-record rows', async () => {
+    const { buildDetailedReportPdf } = await import('../src/components/tasks/DailyReportCards');
+    const pdf = buildDetailedReportPdf({ ...ledger, filters: { assignedTo: 'a', department: 'IT', projectId: '', brandId: '', status: '' } });
     const firstBreak = pdf.content.findIndex(node => node.pageBreak === 'before');
     const pageOne = texts(pdf.content.slice(0, firstBreak));
     for (const label of ["Yesterday's Carry Forward", 'Closing Balance', 'New task completion', 'Backlog clearance', 'Overdue open tasks', 'Client / vendor dependency']) expect(pageOne).toContain(label);

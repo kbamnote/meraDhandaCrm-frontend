@@ -9,7 +9,7 @@ import './payrollWorkflow.css';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const currentMonth = () => today().slice(0, 7);
 const statusLabel = value => ({ draft: 'Draft', reviewed: 'Reviewed', approved: 'Approved · Locked', settling: 'Payment recovery pending', paid: 'Paid · Awaiting release', released: 'Released' }[value] || 'Preview');
-const fields = [['base', 'Monthly salary'], ['calculationDays', 'Salary calculation days'], ['dailyHours', 'Daily working hours'], ['unpaidDays', 'Unpaid days (half day = 0.5)'], ['extraPaidDays', 'Extra paid days'], ['lateMinutes', 'Late minutes'], ['overtimeHours', 'Overtime hours'], ['incentive', 'Incentive / Other income'], ['advanceDeduction', 'Advance recovery'], ['otherDeduction', 'Other deductions']];
+const fields = [['base', 'Monthly salary'], ['calculationDays', 'Salary calculation days'], ['dailyHours', 'Daily working hours'], ['unpaidDays', 'Unpaid days (half day = 0.5)'], ['extraPaidDays', 'Extra paid days'], ['lateMinutes', 'Late minutes'], ['overtimeHours', 'Overtime hours'], ['incentive', 'Incentive'], ['otherIncome', 'Other income'], ['advanceDeduction', 'Advance recovery'], ['otherDeduction', 'Other deductions']];
 
 function PayrollSettings({ initial, busy, onSave, onCancel }) {
   const [draft, setDraft] = useState(initial);

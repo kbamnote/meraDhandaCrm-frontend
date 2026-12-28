@@ -15,12 +15,14 @@ import { ref, onValue, db, socket } from '../services/realtime';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { inr } from '../components/common/DashboardCharts';
 import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
+import { useTaskScope } from '../hooks/useTaskScope';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
 import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../components/common/ChatExtras';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import { ROUGH_M, currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
+import { pastedFiles } from '../utils/pastedFiles';
 import { forgetChat, lastChat, rememberChat, useChatScroll } from '../utils/lastChat';
 
 /**
@@ -1524,6 +1526,17 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
   const attach = (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
+    stage(files);
+  };
+
+  const paste = (e) => {
+    const files = editing ? [] : pastedFiles(e);
+    if (!files.length) return;
+    e.preventDefault();
+    stage(files);
+  };
+
+  const stage = (files) => {
     if (!files.length) return;
     setPendingFiles((prev) => {
       const room = MAX_CHAT_BATCH - prev.length;
@@ -1703,6 +1716,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
           placeholder={pendingFiles.length ? 'Add a caption (optional)…' : `${t('typeMessage')} (Shift+Enter for new line)`}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={paste}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
             if (e.key === 'Escape' && editing) { e.preventDefault(); onCancelEdit(); }
@@ -1842,6 +1856,7 @@ function MakeTaskModal({ message, people, usersMap, me, isMgr, onClose, onDone }
     firstLine.length > 90 ? `${firstLine.slice(0, 87)}…` : (firstLine || 'Task from chat'),
   );
   const [who, setWho] = useState(me);
+  const maySee = useTaskScope(isMgr);
   const [when, setWhen] = useState(() => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
   const [time, setTime] = useState('19:00');
   const [urgent, setUrgent] = useState(false);
@@ -1899,7 +1914,7 @@ function MakeTaskModal({ message, people, usersMap, me, isMgr, onClose, onDone }
           {isMgr ? (
             <select className="input" data-testid="mt-who" value={who} onChange={(e) => setWho(e.target.value)}>
               <option value={me}>Myself</option>
-              {people.filter((p) => p.id !== me).map((p) => (
+              {people.filter((p) => p.id !== me && maySee(p.id)).map((p) => (
                 <option key={p.id} value={p.id}>{userLabel(p)}</option>
               ))}
             </select>

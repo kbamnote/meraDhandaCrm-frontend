@@ -21,6 +21,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { showToast } from '../common/toast';
 import Icon from '../common/Icon';
 import { CHECK_TEXT } from './text';
+import { maintenanceOf } from '../machines/Category';
 
 const SEVERITIES = [['low', 'sevLow'], ['normal', 'sevNormal'], ['high', 'sevHigh'], ['critical', 'sevCritical']];
 // Mirrors the server's own table. The server is the authority; this is so
@@ -170,7 +171,7 @@ function CloseForm({ ticket, canSupervise, onCancel, onClosed }) {
   );
 }
 
-export default function TicketsTab({ Dialog }) {
+export default function TicketsTab({ Dialog, kind }) {
   const t = useT(CHECK_TEXT);
   const [data, setData] = useState(null);
   const [machines, setMachines] = useState([]);
@@ -197,6 +198,9 @@ export default function TicketsTab({ Dialog }) {
   if (failed) return <div className="card">{t('failed')} <button className="btn btn-sm btn-outline" onClick={load}>{t('retry')}</button></div>;
   if (!data) return <div className="card">{t('loading')}</div>;
 
+  const own = kind ? machines.filter((m) => maintenanceOf(m.category) === kind) : machines;
+  const kindOf = (tk) => maintenanceOf(machines.find((m) => m.id === tk.machineId)?.category);
+  const tickets = kind ? data.tickets.filter((tk) => kindOf(tk) === kind) : data.tickets;
   return (
     <>
       <div className="flex" style={{ gap: 10, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
@@ -209,9 +213,9 @@ export default function TicketsTab({ Dialog }) {
         </label>
       </div>
 
-      {data.tickets.length ? (
+      {tickets.length ? (
         <div className="crm-box-grid" style={{ '--box-min': '300px' }}>
-          {data.tickets.map((tk) => (
+          {tickets.map((tk) => (
             <div key={tk.id} className="card" data-testid="ticket-row">
               <div className="flex" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{tk.title}</div>
@@ -250,7 +254,7 @@ export default function TicketsTab({ Dialog }) {
 
       {raising ? (
         <Dialog title={t('raiseTicket')} onClose={() => setRaising(false)}>
-          <RaiseForm machines={machines} onCancel={() => setRaising(false)}
+          <RaiseForm machines={own} onCancel={() => setRaising(false)}
             onRaised={() => { setRaising(false); showToast(t('saved'), 'success'); load(); }} />
         </Dialog>
       ) : null}

@@ -68,17 +68,17 @@ const STATUSES = [['ok', 'operational'], ['partial', 'partial'], ['down', 'down'
 const ALL_FIELDS = GROUPS.flatMap(([, fs]) => fs.map(([k]) => k));
 
 /** Blank rather than undefined, so every input stays controlled from the start. */
-function initial(machine) {
+function initial(machine, category = 'machine') {
   const f = {};
   for (const k of ALL_FIELDS) f[k] = machine && machine[k] != null ? String(machine[k]) : '';
-  if (!machine) { f.category = 'machine'; f.status = 'ok'; }
+  if (!machine) { f.category = category; f.status = 'ok'; }
   return f;
 }
 
-export default function MachineAssetForm({ machine = null, categories = [], onSaved, onCancel }) {
+export default function MachineAssetForm({ machine = null, category, categories = [], onSaved, onCancel }) {
   const t = useT(MACHINE_TEXT);
   const creating = !machine;
-  const [f, setF] = useState(() => initial(machine));
+  const [f, setF] = useState(() => initial(machine, category));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));

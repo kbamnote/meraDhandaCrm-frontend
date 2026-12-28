@@ -187,6 +187,7 @@ export const tenantApi = {
 
 // Platform super-admin — manage ALL tenants (gated server-side to platformAdmin).
 export const platformApi = {
+  backup:       ()         => api.get('/platform/backup').then(r => r.data),
   stats:        ()         => api.get('/platform/stats').then(r => r.data),
   tenants:      ()         => api.get('/platform/tenants').then(r => r.data),
   updateTenant: (id, body) => api.patch(`/platform/tenants/${id}`, body).then(r => r.data),
@@ -480,6 +481,7 @@ export const uploadApi = {
 
 export const sopApi = {
   routines: params => api.get('/sop/routine', { params }).then(r => r.data),
+  routineSummary: params => api.get('/sop/routine/summary', { params }).then(r => r.data),
   saveRoutine: (id, body) => api.put(`/sop/routine/templates/${encodeURIComponent(id)}`, body).then(r => r.data),
   tickRoutine: (id, body) => api.post(`/sop/routine/days/${encodeURIComponent(id)}`, body).then(r => r.data),
   list: () => api.get('/sop').then(r => r.data),

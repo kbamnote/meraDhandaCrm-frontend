@@ -3,20 +3,64 @@
  * the rest are the shop's own names, offered again wherever a kind is chosen.
  */
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useT } from '../../i18n/LanguageContext';
 
 const S = {
   machine: { en: 'Machine', hi: 'मशीन', hinglish: 'Machine', gu: 'મશીન', mr: 'मशीन', mwr: 'मशीन' },
   computer: { en: 'Computer', hi: 'कंप्यूटर', hinglish: 'Computer', gu: 'કમ્પ્યુટર', mr: 'संगणक', mwr: 'कंप्यूटर' },
+  tool: { en: 'Tool', hi: 'औज़ार', hinglish: 'Tool', gu: 'ઓજાર', mr: 'साधन', mwr: 'औजार' },
   other: { en: 'Something else', hi: 'और कुछ', hinglish: 'Aur kuch', gu: 'બીજું કંઈક', mr: 'दुसरे काही', mwr: 'और कीं' },
   all: { en: 'All', hi: 'सब', hinglish: 'Sab', gu: 'બધા', mr: 'सर्व', mwr: 'सगळा' },
   add: { en: '＋ Add new category', hi: '＋ नई कैटेगरी जोड़ें', hinglish: '＋ Nayi category jodein', gu: '＋ નવી કેટેગરી ઉમેરો', mr: '＋ नवीन वर्ग जोडा', mwr: '＋ नई कैटेगरी जोड़ो' },
   name: { en: 'New category name', hi: 'नई कैटेगरी का नाम', hinglish: 'Nayi category ka naam', gu: 'નવી કેટેગરીનું નામ', mr: 'नवीन वर्गाचे नाव', mwr: 'नई कैटेगरी रो नाम' },
+  tabs: { en: 'Maintenance', hi: 'मेंटेनेंस', hinglish: 'Maintenance', gu: 'મેન્ટેનન્સ', mr: 'मेंटेनन्स', mwr: 'मेंटेनेंस' },
+  tab_machine: { en: 'Machine Maintenance', hi: 'मशीन मेंटेनेंस', hinglish: 'Machine Maintenance', gu: 'મશીન મેન્ટેનન્સ', mr: 'मशीन मेंटेनन्स', mwr: 'मशीन मेंटेनेंस' },
+  tab_computer: { en: 'Computer Maintenance', hi: 'कंप्यूटर मेंटेनेंस', hinglish: 'Computer Maintenance', gu: 'કમ્પ્યુટર મેન્ટેનન્સ', mr: 'संगणक मेंटेनन्स', mwr: 'कंप्यूटर मेंटेनेंस' },
+  tab_tool: { en: 'Tools Maintenance', hi: 'टूल्स मेंटेनेंस', hinglish: 'Tools Maintenance', gu: 'ટૂલ્સ મેન્ટેનન્સ', mr: 'टूल्स मेंटेनन्स', mwr: 'टूल्स मेंटेनेंस' },
   filter: { en: 'Category', hi: 'कैटेगरी', hinglish: 'Category', gu: 'કેટેગરી', mr: 'वर्ग', mwr: 'कैटेगरी' },
 };
-const BUILT_IN = ['machine', 'computer', 'other'];
+const BUILT_IN = ['machine', 'computer', 'tool', 'other'];
 const NEW = '__new__';
-export const categoryKey = (v) => String(v || 'machine').trim().toLowerCase();
+// "Tools" typed by hand is the same kind as "Tool"; the server agrees.
+const SAME_AS = { machines: 'machine', computers: 'computer', tools: 'tool' };
+export const categoryKey = (v) => {
+  const key = String(v || 'machine').trim().toLowerCase();
+  return SAME_AS[key] || key;
+};
+
+/**
+ * Which of the three maintenance tabs a kind belongs to. The shop's own names
+ * go by what they say ("Hand tools", "Laptops"); anything else stays with the
+ * machines, so nothing can fall between the tabs and disappear.
+ */
+export const MAINTENANCE = ['machine', 'computer', 'tool'];
+export function maintenanceOf(category) {
+  const key = categoryKey(category);
+  if (/\btools?\b/.test(key)) return 'tool';
+  if (/computer|laptop|desktop|\bpcs?\b/.test(key)) return 'computer';
+  return 'machine';
+}
+
+/** The tab on screen, kept in the address so going back lands on the same one. */
+export function useMaintenanceTab() {
+  const [params, setParams] = useSearchParams();
+  const kind = MAINTENANCE.includes(params.get('kind')) ? params.get('kind') : 'machine';
+  return [kind, (next) => setParams((old) => { const p = new URLSearchParams(old); p.set('kind', next); return p; })];
+}
+
+export function MaintenanceTabs({ value, onChange, rows }) {
+  const t = useT(S);
+  return (
+    <nav role="tablist" aria-label={t('tabs')} className="flex" data-testid="maintenance-tabs" style={{ gap: 8, flexWrap: 'wrap' }}>
+      {MAINTENANCE.map((k) => (
+        <button key={k} type="button" role="tab" aria-selected={k === value} className={`btn ${k === value ? 'btn-primary' : 'btn-outline'}`} onClick={() => onChange(k)}>
+          {t(`tab_${k}`)}{rows ? ` (${rows.filter((r) => maintenanceOf(r.category) === k).length})` : ''}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 export function useCategoryName() {
   const t = useT(S);

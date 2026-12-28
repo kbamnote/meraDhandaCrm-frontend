@@ -2,14 +2,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen';
 
-const api = vi.hoisted(() => ({ workflowSettings: vi.fn(), workflowPreview: vi.fn(), workflowGenerate: vi.fn(), saveWorkflowSettings: vi.fn(), workflowCorrect: vi.fn(), workflowAction: vi.fn(), mePayroll: vi.fn(), pdf: vi.fn(), download: vi.fn() }));
+const api = vi.hoisted(() => ({ workflowSettings: vi.fn(), workflowPreview: vi.fn(), workflowGenerate: vi.fn(), saveWorkflowSettings: vi.fn(), workflowCorrect: vi.fn(), workflowAction: vi.fn(), mePayroll: vi.fn(), pdf: vi.fn(), download: vi.fn(), print: vi.fn() }));
 vi.mock('../src/services/api', async load => ({ ...(await load()), hrApi: { ...(await load()).hrApi, ...api }, meApi: { ...(await load()).meApi, payroll: api.mePayroll } }));
 vi.mock('../src/components/common/SalaryAdmin', () => ({ default: () => <div>Salary / Advance administration</div> }));
 vi.mock('../src/components/common/AdvanceApply', () => ({ default: () => null }));
 vi.mock('../src/components/common/pdfMakeLoader', () => ({ loadPdfMake: async () => ({ createPdf: api.pdf }) }));
 const { default: PayrollWorkspace } = await import('../src/components/common/PayrollWorkspace');
 const { default: MySalaryPage } = await import('../src/pages/MySalaryPage');
-const { downloadPayrollSlip, printPayrollSlip } = await import('../src/components/common/PayrollSlip');
+const { downloadPayrollSlip, printPayrollSlip, slipLines } = await import('../src/components/common/PayrollSlip');
 
 const SETTINGS = { cycleStartDay: 15, calculationDays: 26, dailyHours: 10, deductLateMinutes: false, components: [{ id: 'epf', label: 'Provident Fund (EPF)', kind: 'deduction', enabled: false, mode: 'fixed', value: 0 }] };
 const SLIP = { id: 'salary1', workflowVersion: 2, version: 1, status: 'draft', month: '2026-12', from: '2026-11-15', to: '2026-12-14', userId: 'u1', name: 'Sample Employee', employeeId: 'TEST-001', designation: 'Office Staff', joiningDate: '2025-09-01', company: { name: 'Test Company', address: 'Test Address' }, base: 20000, calculationDays: 26, dailyHours: 10, paidEligibleDays: 24, unpaidDays: 2, extraPaidDays: 1, lateMinutes: 30, incentive: 500, otherDeduction: 0, advanceDeduction: 2000, perDay: 769.23, perHour: 76.92, perMinute: 1.28, extraDayPay: 769.23, deduction: 1538.46, lateDeduction: 38.46, gross: 21269.23, totalDeductions: 3576.92, net: 17692.31, components: [] };
@@ -20,7 +20,7 @@ beforeEach(() => {
   api.workflowPreview.mockResolvedValue(DATA);
   api.workflowGenerate.mockResolvedValue({ created: 0, retained: 1 });
   api.saveWorkflowSettings.mockResolvedValue({ settings: SETTINGS });
-  api.pdf.mockReturnValue({ download: api.download });
+  api.pdf.mockReturnValue({ download: api.download, print: api.print });
 });
 
 it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', async () => {
@@ -112,18 +112,39 @@ it('employees can view the released payslip with all deductions and payment deta
   expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeTruthy();
 });
 
-it('PDF exports the full totals and print escapes employee data', async () => {
+it('PDF exports the full totals and print uses the very same page', async () => {
   await downloadPayrollSlip(SLIP);
   const doc = JSON.stringify(api.pdf.mock.calls[0][0]);
   expect(doc).toContain('₹17,692.31'); expect(doc).toContain('₹3,576.92'); expect(doc).toContain('Late Minutes Deduction');
   expect(api.download).toHaveBeenCalledWith('Salary_TEST-001_2026-12.pdf');
-  const popup = { document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() };
+  const popup = { close: vi.fn() };
   const open = vi.spyOn(window, 'open').mockReturnValue(popup);
-  printPayrollSlip({ ...SLIP, name: '<script>alert(1)</script>' });
-  expect(popup.document.write.mock.calls[0][0]).toContain('&lt;script&gt;');
-  expect(popup.document.write.mock.calls[0][0]).not.toContain('<script>');
-  expect(popup.print).toHaveBeenCalledOnce(); open.mockRestore();
+  const printing = printPayrollSlip(SLIP);
+  expect(open).toHaveBeenCalledOnce(); // on the click, or the browser blocks it
+  await printing;
+  expect(JSON.stringify(api.pdf.mock.calls[1][0])).toBe(doc);
+  expect(api.print).toHaveBeenCalledWith({}, popup); open.mockRestore();
 });
+
+it('keeps other income on its own line, and an older slip as it was saved', () => {
+  expect(slipLines({ ...SLIP, otherIncome: 750 }).earnings).toEqual(expect.arrayContaining([['Incentive', 500], ['Other Income', 750]]));
+  expect(slipLines(SLIP).earnings).toContainEqual(['Incentive / Other Income', 500]);
+});
+
+it('always fits one page, with every allowance and provision switched on', async () => {
+  const part = (kind, n) => Array.from({ length: n }, (_, i) => ({ kind, label: `Employee State Insurance (ESIC) ${kind} ${i}`, amount: 1234.56 }));
+  await downloadPayrollSlip({ ...SLIP, otherIncome: 750, name: 'Venkatanarasimharajuvaripeta Subramaniam Iyer', designation: 'Senior Production and Quality Control Manager', perHour: 76.9, perMinute: 1.28,
+    company: { name: 'Sample Printing and Packaging Private Limited', address: 'Shop 12, Ground Floor, Sample Industrial Estate, Opposite Railway Station Road, Andheri East, Mumbai, Maharashtra 400069, India' },
+    payment: { date: '2026-12-25', mode: 'Bank Transfer', reference: 'BANKTRANSFERREFERENCE000123456789' }, components: [...part('earning', 5), ...part('deduction', 5), ...part('employer', 3)] });
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const pdfMake = require('pdfmake/build/pdfmake');
+  pdfMake.vfs = require('pdfmake/build/vfs_fonts');
+  let pages = 0;
+  const buffer = await new Promise(resolve => pdfMake.createPdf({ ...api.pdf.mock.calls[0][0], footer: (_, all) => { pages = all; return ''; } }).getBuffer(resolve));
+  expect(pages).toBe(1);
+  if (process.env.PAYROLL_QA_PDF) (await import('node:fs')).writeFileSync(process.env.PAYROLL_QA_PDF.replace('.pdf', '-full.pdf'), buffer);
+}, 15000);
 
 it('renders the payslip with real embedded PDF fonts', async () => {
   await downloadPayrollSlip(SLIP);

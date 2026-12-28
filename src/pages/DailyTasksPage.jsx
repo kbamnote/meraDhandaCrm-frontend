@@ -38,6 +38,7 @@ import TaskDuplicateReview from '../components/tasks/TaskDuplicateReview';
 import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
+import { useTaskScope } from '../hooks/useTaskScope';
 import DailyReportCards, { LedgerTotals, facts as ledgerFacts, pct } from '../components/tasks/DailyReportCards';
 import '../components/tasks/reportCards.css';
 import MyTodoList from '../components/tasks/MyTodoList';
@@ -410,12 +411,13 @@ export default function DailyTasksPage() {
     return () => unsub();
   }, []);
 
+  const maySee = useTaskScope(isMgr);
   const staffList = useMemo(() => (
     Object.entries(usersMap || {})
       .map(([uid, u]) => ({ uid, ...u }))
-      .filter((u) => u.active !== false && u.role !== 'pending' && u.role !== 'customer')
+      .filter((u) => u.active !== false && u.role !== 'pending' && u.role !== 'customer' && maySee(u.uid))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
-  ), [usersMap]);
+  ), [usersMap, maySee]);
 
   const departments = useMemo(() => (
     Array.from(new Set(staffList.map((u) => u.department).filter(Boolean))).sort()

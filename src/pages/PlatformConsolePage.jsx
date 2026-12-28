@@ -25,6 +25,10 @@ const S = {
   statPaid: { en: 'Paid', hi: 'पेड', hinglish: 'Paid', gu: 'પેઇડ', mr: 'पेड', mwr: 'पेड' },
   billingPlans: { en: '💳 CRMs by billing plan', hi: '💳 बिलिंग प्लान के अनुसार CRM', hinglish: '💳 Billing plan ke hisaab se CRMs', gu: '💳 બિલિંગ પ્લાન મુજબ CRM', mr: '💳 बिलिंग प्लॅननुसार CRM', mwr: '💳 बिलिंग प्लान मुजब CRM' },
   newBusiness: { en: '+ New Business', hi: '+ नया बिज़नेस', hinglish: '+ New Business' },
+  backupTitle: { en: 'Daily backup', hi: 'रोज़ का बैकअप', hinglish: 'Roz ka backup', gu: 'રોજનું બેકઅપ', mr: 'रोजचा बॅकअप', mwr: 'रोज रो बैकअप' },
+  backupOff: { en: 'Not set up yet. No copy is being kept.', hi: 'अभी सेट नहीं है। कोई कॉपी नहीं रखी जा रही।', hinglish: 'Abhi set nahi hai. Koi copy nahi rakhi ja rahi.', gu: 'હજી સેટ નથી. કોઈ કૉપી રાખવામાં આવતી નથી.', mr: 'अजून सेट नाही. कोणतीही कॉपी ठेवली जात नाही.', mwr: 'अजे सेट कोनी। कोई कॉपी कोनी राखी जावै।' },
+  backupWaiting: { en: 'On. The first copy is not finished yet.', hi: 'चालू है। पहली कॉपी अभी पूरी नहीं हुई।', hinglish: 'Chalu hai. Pehli copy abhi poori nahi hui.', gu: 'ચાલુ છે. પહેલી કૉપી હજી પૂરી થઈ નથી.', mr: 'चालू आहे. पहिली कॉपी अजून पूर्ण झाली नाही.', mwr: 'चालू है। पैली कॉपी अजे पूरी कोनी हुई।' },
+  backupGood: { en: 'Last good copy: {when} · {n} records checked · {files} files', hi: 'पिछली सही कॉपी: {when} · {n} रिकॉर्ड जांचे · {files} फाइलें', hinglish: 'Last sahi copy: {when} · {n} records check hue · {files} files', gu: 'છેલ્લી સાચી કૉપી: {when} · {n} રેકોર્ડ તપાસ્યા · {files} ફાઇલો', mr: 'शेवटची चांगली कॉपी: {when} · {n} नोंदी तपासल्या · {files} फाइल्स', mwr: 'पाछली सही कॉपी: {when} · {n} रिकॉर्ड जांच्या · {files} फाइलां' },
   broadcastBtn: { en: '📢 Broadcast', hi: '📢 ब्रॉडकास्ट', hinglish: '📢 Broadcast' },
   broadcastTitle: { en: 'Broadcast to all companies', hi: 'सभी कंपनियों को ब्रॉडकास्ट करें', hinglish: 'Saari companies ko broadcast karein' },
   fldBroadcastTitle: { en: 'Title *', hi: 'शीर्षक *', hinglish: 'Title *' },
@@ -80,6 +84,7 @@ export default function PlatformConsolePage() {
   const t = useT(S);
   const [stats, setStats] = useState(null);
   const [tenants, setTenants] = useState([]);
+  const [backup, setBackup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
   const [showBroadcast, setShowBroadcast] = useState(false);
@@ -99,6 +104,7 @@ export default function PlatformConsolePage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (isPlatformAdmin) platformApi.backup().then(setBackup).catch(() => {}); }, [isPlatformAdmin]);
 
   const act = async (id, body, msg) => {
     try {
@@ -148,6 +154,18 @@ export default function PlatformConsolePage() {
           </div>
         ))}
       </div>
+
+      {backup && (
+        <div className="card mb-4" data-testid="backup-status">
+          <b>{t('backupTitle')}</b>
+          <div style={{ fontSize: 13, marginTop: 4, color: backup.lastGood ? 'var(--text2)' : 'var(--red)' }}>
+            {!backup.configured ? t('backupOff') : !backup.lastGood ? t('backupWaiting') : t('backupGood')
+              .replace('{when}', new Date(backup.lastGood).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))
+              .replace('{n}', backup.database?.records ?? 0).replace('{files}', backup.filesCopied)}
+          </div>
+          {backup.configured && backup.problems.map(problem => <div key={problem} role="alert" style={{ fontSize: 13, color: 'var(--red)' }}>{problem}</div>)}
+        </div>
+      )}
 
       {stats?.byPlan && Object.keys(stats.byPlan).length > 0 && (
         <div className="card mb-4">

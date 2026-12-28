@@ -122,3 +122,26 @@ describe('voice note in the small window', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+describe('pasting a photo', () => {
+  const paste = (types, files, box = 'chat-input') => fireEvent.paste(screen.getByTestId(box), { clipboardData: { types, files, getData: () => '' } });
+  const shot = () => new File(['x'], 'image.png', { type: 'image/png' });
+  beforeEach(() => { URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn(); });
+
+  it.each([['full page', openPage, 'chat'], ['small window', openWidget, 'chat-widget']])('shows it first and sends it on Send (%s)', async (_name, open, box) => {
+    await open();
+    paste(['Files'], [shot()], `${box}-input`);
+    expect(await screen.findByTestId(`${box}-attachment-preview`)).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /^(Send|Bhejein|Bhejo)$/ }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].media.name).toMatch(/^Pasted-photo-[\d-]+\.png$/);
+  });
+
+  it('leaves copied text and Excel cells as text', async () => {
+    await openPage();
+    paste(['text/plain'], []);
+    paste(['text/plain', 'text/html', 'Files'], [shot()]);
+    expect(screen.queryByTestId('chat-attachment-preview')).toBeNull();
+  });
+});

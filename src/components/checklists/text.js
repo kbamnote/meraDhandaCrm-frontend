@@ -12,7 +12,9 @@ export const CHECK_TEXT = {
   cancel: { en: "Cancel", hi: "रहने दें", hinglish: "Rehne dein", gu: "રહેવા દો", mr: "राहू द्या", mwr: "रैवण दो" },
   save: { en: "Save", hi: "सेव करें", hinglish: "Save karein", gu: "સેવ કરો", mr: "सेव्ह करा", mwr: "सेव करो" },
 
-  noneDue: { en: "No machine checks are due today.", hi: "आज कोई मशीन चेक बाकी नहीं है।", hinglish: "Aaj koi machine check baaki nahi hai.", gu: "આજે કોઈ મશીન ચેક બાકી નથી.", mr: "आज कोणतीही मशीन तपासणी बाकी नाही.", mwr: "आज कोई मशीन चेक बाकी कोनी।" },
+  noneDue_machine: { en: "No machine checks are due today.", hi: "आज कोई मशीन चेक बाकी नहीं है।", hinglish: "Aaj koi machine check baaki nahi hai.", gu: "આજે કોઈ મશીન ચેક બાકી નથી.", mr: "आज कोणतीही मशीन तपासणी बाकी नाही.", mwr: "आज कोई मशीन चेक बाकी कोनी।" },
+  noneDue_computer: { en: "No computer checks are due today.", hi: "आज कोई कंप्यूटर चेक बाकी नहीं है।", hinglish: "Aaj koi computer check baaki nahi hai.", gu: "આજે કોઈ કમ્પ્યુટર ચેક બાકી નથી.", mr: "आज कोणतीही संगणक तपासणी बाकी नाही.", mwr: "आज कोई कंप्यूटर चेक बाकी कोनी।" },
+  noneDue_tool: { en: "No tool checks are due today.", hi: "आज कोई टूल चेक बाकी नहीं है।", hinglish: "Aaj koi tool check baaki nahi hai.", gu: "આજે કોઈ ઓજાર ચેક બાકી નથી.", mr: "आज कोणतीही साधन तपासणी बाकी नाही.", mwr: "आज कोई औजार चेक बाकी कोनी।" },
   dueOn: { en: "Due", hi: "कब तक", hinglish: "Kab tak", gu: "ક્યાં સુધી", mr: "कधीपर्यंत", mwr: "कद ताईं" },
   late: { en: "days late", hi: "दिन देर", hinglish: "din der", gu: "દિવસ મોડું", mr: "दिवस उशीर", mwr: "दिन देर" },
   dueToday: { en: "Due today", hi: "आज करना है", hinglish: "Aaj karna hai", gu: "આજે કરવાનું", mr: "आज करायचे", mwr: "आज करणो है" },
