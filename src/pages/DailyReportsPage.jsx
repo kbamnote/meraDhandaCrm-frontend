@@ -456,7 +456,7 @@ export default function DailyReportsPage() {
 
                       {/* Blockers / Issues if any */}
                       {r.blockers && (
-                        <div style={{ marginBottom: 10, background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '8px 12px', borderRadius: 4, fontSize: 12, color: 'var(--red)' }}>
+                        <div style={{ marginBottom: 10, background: 'var(--red-light)', border: '1px solid var(--border)', padding: '8px 12px', borderRadius: 4, fontSize: 12, color: 'var(--red)' }}>
                           <b>⚠️ Challenge / Blocker: </b>{r.blockers}
                         </div>
                       )}

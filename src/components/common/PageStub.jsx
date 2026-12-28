@@ -38,7 +38,7 @@ export default function PageStub({ title, legacyId, dbPath, hint }) {
     <div data-legacy-id={legacyId}>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}><IconLabel label={title} /></h2>
+          <h2 className="crm-page-title" style={{ margin: 0 }}><IconLabel label={title} /></h2>
           <div style={{ fontSize: 12, color: 'var(--text3)' }}>
             Legacy id: <code>{legacyId}</code>
             {dbPath && <> · DB: <code>{dbPath}</code> · {count} records</>}

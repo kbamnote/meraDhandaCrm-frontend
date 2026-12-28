@@ -76,8 +76,10 @@ export default function ProductionPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
-      <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>{prodJobs.length} active</div>
+      <div className="ui-head">
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+        <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>{prodJobs.length} active</div>
+      </div>
 
       {!selDept ? (
         <>

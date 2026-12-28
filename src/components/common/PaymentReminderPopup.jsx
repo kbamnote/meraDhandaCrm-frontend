@@ -80,7 +80,7 @@ export default function PaymentReminderPopup() {
           {data.todayCount} {data.todayCount === 1 ? 'bill needs' : 'bills need'} chasing
         </h3>
         <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
-          <strong style={{ color: '#b91c1c' }}>{inr(data.summary.overdueDue)}</strong> is overdue
+          <strong style={{ color: 'var(--red)' }}>{inr(data.summary.overdueDue)}</strong> is overdue
           across {data.summary.overdueCount} bills.
         </p>
 
@@ -91,7 +91,7 @@ export default function PaymentReminderPopup() {
           }} data-testid="pr-popup-worst">
             Oldest: <strong>{worst.clientName}</strong> — {inr(worst.due)}, {worst.daysOverdue} days late
             {worst.dueDateSource === 'assumed' && (
-              <div style={{ color: '#92400e', fontSize: 11, marginTop: 3 }}>
+              <div style={{ color: 'var(--amber)', fontSize: 11, marginTop: 3 }}>
                 No agreed due date on this bill — the date is our assumption.
               </div>
             )}

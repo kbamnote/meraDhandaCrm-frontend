@@ -57,7 +57,7 @@ export default function PurchaseViewPage() {
           <button className="btn btn-sm btn-ghost" onClick={goBack}>
             ← {fromParty ? 'Back to party' : asOrder ? 'Purchase Orders' : 'Purchases'}
           </button>
-          <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
+          <h2 className="crm-page-title" style={{ margin: 0 }}>
             {purchase ? `${asOrder ? 'Purchase Order' : 'Purchase'} ${purchase.poNo || ''}` : (asOrder ? 'Purchase Order' : 'Purchase')}
           </h2>
         </div>
@@ -90,7 +90,7 @@ export default function PurchaseViewPage() {
       {purchase && !purchase.editable && purchase.editBlockedReason && (
         <div
           className="no-print"
-          style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}
+          style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}
         >
           {purchase.editBlockedReason}
         </div>

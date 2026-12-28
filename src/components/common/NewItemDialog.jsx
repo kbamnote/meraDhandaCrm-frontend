@@ -188,7 +188,7 @@ export default function NewItemDialog({
               <div
                 style={{
                   padding: '9px 12px', borderRadius: 8, fontSize: 12.5, marginBottom: 12,
-                  background: short ? 'rgba(239,68,68,.10)' : 'rgba(37,99,235,.10)',
+                  background: short ? 'var(--red-light)' : 'var(--blue-light)',
                   color: short ? 'var(--red, #DC2626)' : 'var(--text2)',
                 }}
               >

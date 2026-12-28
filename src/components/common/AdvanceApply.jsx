@@ -47,11 +47,11 @@ const S = {
 
 const inr = (v) => '₹' + Number(v || 0).toLocaleString('en-IN');
 const STATUS = {
-  pending:   { label: 'Awaiting approval', color: '#D97706' },
-  approved:  { label: 'Approved',          color: '#10B981' },
-  rejected:  { label: 'Not approved',      color: '#EF4444' },
-  closed:    { label: 'Fully repaid',      color: '#6B7280' },
-  cancelled: { label: 'Withdrawn',         color: '#9CA3AF' },
+  pending:   { label: 'Awaiting approval', color: 'var(--amber)' },
+  approved:  { label: 'Approved',          color: 'var(--green)' },
+  rejected:  { label: 'Not approved',      color: 'var(--red)' },
+  closed:    { label: 'Fully repaid',      color: 'var(--text3)' },
+  cancelled: { label: 'Withdrawn',         color: 'var(--text3)' },
 };
 const MODE_LABEL = { next_salary: 'From next salary', emi: 'Instalments', other: 'Other arrangement' };
 const EMPTY_FORM = { advanceType: 'regular', amount: '', repayMode: 'next_salary', emiMonths: 3, reason: '', otherTerms: '' };

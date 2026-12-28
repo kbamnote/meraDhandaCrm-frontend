@@ -470,7 +470,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
         </div>
 
         {isEdit && (
-          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
             Saving replaces this bill&apos;s ledger entry and its stock receipt — the old
             quantities come back out before the corrected ones go in. The previous
             version is kept in its revision history.

@@ -107,10 +107,12 @@ export default function PaymentRemindersPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-      <h1 className="crm-page-title" style={{ marginBottom: 2 }}><Icon name="Phone" className="crm-icon-inline" /> Payment Follow-ups</h1>
-      <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
-        Oldest money first. Recording what was said keeps the next call from starting over.
-      </p>
+      <div className="ui-head">
+        <h1 className="crm-page-title"><Icon name="Phone" className="crm-icon-inline" /> Payment Follow-ups</h1>
+        <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
+          Oldest money first. Recording what was said keeps the next call from starting over.
+        </p>
+      </div>
 
       <KpiGrid>
         <Kpi label="Outstanding" value={inr(data.summary.totalDue)} testId="stat-total" />
@@ -123,7 +125,7 @@ export default function PaymentRemindersPage() {
         * assumed, the accountant should know before they start ringing.
         */}
       {data.summary.assumedCount > 0 && (
-        <div data-testid="assumed-warning" style={{ ...card, background: '#fffbeb', borderColor: '#fde68a', fontSize: 13, color: '#92400e' }}>
+        <div data-testid="assumed-warning" style={{ ...card, background: 'var(--amber-light)', borderColor: 'var(--border)', fontSize: 13, color: 'var(--amber)' }}>
           <strong>{data.summary.assumedCount} of {data.summary.count} bills have no agreed due date.</strong>{' '}
           For those, the due date is the bill date plus {data.settings.defaultCreditDays} days — our assumption, not something
           the customer signed up to. They are marked <em>Assumed</em> below. Setting real due dates on invoices would
@@ -203,7 +205,7 @@ export default function PaymentRemindersPage() {
                   </td>
                   <td>
                     {r.dueDate || '—'}
-                    <div style={{ fontSize: 11, color: r.dueDateSource === 'assumed' ? '#92400e' : 'var(--text3)' }}>
+                    <div style={{ fontSize: 11, color: r.dueDateSource === 'assumed' ? 'var(--amber)' : 'var(--text3)' }}>
                       {r.dueDateSource === 'assumed'
                         ? <span data-testid="assumed-tag">Assumed · {r.assumedFrom}</span>
                         : r.dueDateSource === 'agreed' ? 'Agreed' : 'No date'}
@@ -212,7 +214,7 @@ export default function PaymentRemindersPage() {
                   <td style={{ textAlign: 'right', fontWeight: 600 }}>
                     {inr(r.due)}
                     {r.daysOverdue > 0 && (
-                      <div style={{ fontSize: 11, color: '#b91c1c' }}>{r.daysOverdue} days late</div>
+                      <div style={{ fontSize: 11, color: 'var(--red)' }}>{r.daysOverdue} days late</div>
                     )}
                   </td>
                   <td>
@@ -221,7 +223,7 @@ export default function PaymentRemindersPage() {
                         <div>{(STATUS.find((s) => s.key === r.followUp.status) || {}).label || r.followUp.status}</div>
                         {r.followUp.note && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{r.followUp.note}</div>}
                         {r.followUp.nextFollowUpDate && (
-                          <div style={{ fontSize: 11, color: '#065f46' }} data-testid="next-date">
+                          <div style={{ fontSize: 11, color: 'var(--green)' }} data-testid="next-date">
                             Try again {r.followUp.nextFollowUpDate}
                           </div>
                         )}

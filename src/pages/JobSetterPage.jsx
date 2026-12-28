@@ -52,16 +52,12 @@ export default function JobSetterPage() {
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{pending.length} {t('pendingCount')}</div>
       </div>
 
-      <div className="flex gap-4 mb-4" style={{ borderBottom: '1px solid var(--border)' }}>
+      <div className="ui-tabs">
         {['pending', 'completed'].map((k) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px',
-              borderBottom: tab === k ? '2px solid var(--blue)' : '2px solid transparent',
-              color: tab === k ? 'var(--blue)' : 'var(--text2)', fontWeight: tab === k ? 700 : 500, fontSize: 15,
-            }}
+            className={`ui-pill${tab === k ? ' is-on' : ''}`}
           >
             {k === 'pending' ? t('pending') : t('completed')}
           </button>
@@ -83,7 +79,7 @@ export default function JobSetterPage() {
                   <div style={{ whiteSpace: 'pre-wrap', color: 'var(--text2)', marginTop: 6, lineHeight: 1.4 }}>{job.work}</div>
                 ) : null}
                 {job.designerName ? (
-                  <span className="badge" style={{ marginTop: 10, display: 'inline-block', background: '#EDE9FE', color: '#6D28D9' }}>
+                  <span className="badge" style={{ marginTop: 10, display: 'inline-block', background: 'var(--purple-light)', color: 'var(--purple)' }}>
                     {t('designBy')} {job.designerName}
                   </span>
                 ) : null}

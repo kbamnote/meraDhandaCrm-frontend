@@ -61,11 +61,11 @@ const S = {
 const inr = (v) => '₹' + Number(v || 0).toLocaleString('en-IN');
 const MODE = { next_salary: 'From next salary', emi: 'Instalments', other: 'Other arrangement' };
 const STATUS = {
-  pending: { label: 'Awaiting', color: '#D97706' },
-  approved: { label: 'Running', color: '#10B981' },
-  rejected: { label: 'Rejected', color: '#EF4444' },
-  closed: { label: 'Repaid', color: '#6B7280' },
-  cancelled: { label: 'Withdrawn', color: '#9CA3AF' },
+  pending: { label: 'Awaiting', color: 'var(--amber)' },
+  approved: { label: 'Running', color: 'var(--green)' },
+  rejected: { label: 'Rejected', color: 'var(--red)' },
+  closed: { label: 'Repaid', color: 'var(--text3)' },
+  cancelled: { label: 'Withdrawn', color: 'var(--text3)' },
 };
 
 export default function SalaryAdmin() {

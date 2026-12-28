@@ -172,8 +172,7 @@ export default function CashBillsPage() {
 
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {[['all', t('all')], ['unpaid', t('unpaid')], ['partial', t('partial')], ['paid', t('paid')], ['void', t('void')]].map(([k, label]) => (
-          <button key={k} className="btn btn-xs" data-testid={`cb-chip-${k}`} onClick={() => setFilter(k)}
-            style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          <button key={k} className={`ui-pill${filter === k ? ' is-on' : ''}`} data-testid={`cb-chip-${k}`} onClick={() => setFilter(k)}>
             {label}
           </button>
         ))}

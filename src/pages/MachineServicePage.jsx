@@ -30,7 +30,7 @@ const input = {
 const btn = (primary) => ({
   padding: '11px 18px', fontSize: 15, fontWeight: 600, borderRadius: 8, cursor: 'pointer',
   border: primary ? 'none' : '1px solid #d1d5db',
-  background: primary ? '#C05621' : '#fff',
+  background: primary ? '#A64429' : '#fff',
   color: primary ? '#fff' : '#374151',
 });
 
@@ -52,7 +52,7 @@ function PastJobs({ records }) {
     <div style={card} data-testid="past-jobs">
       <h3 style={{ fontSize: 15, marginTop: 0 }}>{t('pastJobs')}</h3>
       {records.length === 0 ? (
-        <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }} data-testid="no-past-jobs">
+        <p style={{ fontSize: 13, color: 'var(--text3)', margin: 0 }} data-testid="no-past-jobs">
           {t('noPastJobs')}
         </p>
       ) : records.map((r) => (
@@ -60,14 +60,14 @@ function PastJobs({ records }) {
           style={{ borderTop: '1px solid #e5e7eb', padding: '10px 0', fontSize: 13 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
             <strong>{r.serviceDate}</strong>
-            <span style={{ color: '#6b7280' }}>
+            <span style={{ color: 'var(--text3)' }}>
               {r.byName || t('someone')}{r.byStaff ? '' : ` · ${t('engineer')}`}
             </span>
           </div>
-          {r.complaint && <div style={{ color: '#6b7280', marginTop: 2 }}>{r.complaint}</div>}
+          {r.complaint && <div style={{ color: 'var(--text3)', marginTop: 2 }}>{r.complaint}</div>}
           {r.workDone && <div style={{ marginTop: 2 }}>{r.workDone}</div>}
           {r.partsReplaced && r.partsReplaced.length > 0 && (
-            <div style={{ color: '#6b7280', marginTop: 2 }} data-testid="past-parts">
+            <div style={{ color: 'var(--text3)', marginTop: 2 }} data-testid="past-parts">
               {t('parts')}: {r.partsReplaced.map((p) => `${p.name}${p.qty > 1 ? ` ×${p.qty}` : ''}`).join(', ')}
             </div>
           )}
@@ -235,7 +235,7 @@ function EngineerService({ token, signedIn }) {
         <div style={{ ...card, textAlign: 'center' }} data-testid="qr-invalid">
           <div style={{ fontSize: 40 }}>🚫</div>
           <h2 style={{ fontSize: 18 }}>{loadError}</h2>
-          <p style={{ fontSize: 13, color: '#6b7280' }}>
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>
             Ask the office for a current code. A sticker stops working once it has been replaced.
           </p>
         </div>
@@ -243,11 +243,11 @@ function EngineerService({ token, signedIn }) {
     );
   }
 
-  if (!machine) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading…</div>;
+  if (!machine) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)' }}>Loading…</div>;
 
   return (
     <div style={{ maxWidth: 520, margin: '0 auto', padding: 16, background: '#f8fafc', minHeight: '100vh' }}>
-      <div style={{ ...card, background: '#C05621', color: '#fff', border: 'none' }}>
+      <div style={{ ...card, background: '#A64429', color: '#fff', border: 'none' }}>
         <div style={{ fontSize: 11, opacity: 0.85, letterSpacing: 0.5 }}>MACHINE SERVICE REPORT</div>
         <h1 style={{ fontSize: 20, margin: '4px 0 2px' }} data-testid="machine-name">{machine.name}</h1>
         <div style={{ fontSize: 13, opacity: 0.9 }}>
@@ -262,7 +262,7 @@ function EngineerService({ token, signedIn }) {
       </div>
 
       {err && (
-        <div data-testid="error" style={{ ...card, background: '#fef2f2', borderColor: '#fecaca', color: '#991b1b', fontSize: 14 }}>
+        <div data-testid="error" style={{ ...card, background: 'var(--red-light)', borderColor: 'var(--border)', color: 'var(--red)', fontSize: 14 }}>
           {err}
         </div>
       )}
@@ -270,7 +270,7 @@ function EngineerService({ token, signedIn }) {
       {step === 'mobile' && (
         <div style={card}>
           <h3 style={{ fontSize: 15, marginTop: 0 }}>Confirm who you are</h3>
-          <p style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>
+          <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
             Enter the mobile number the shop has registered for you. We will send a six-digit code to it.
           </p>
           <label style={label}>Mobile number</label>
@@ -284,7 +284,7 @@ function EngineerService({ token, signedIn }) {
             </button>
           </div>
           {signedIn ? null : (
-            <Link to={`/login?next=/service/${token}`} data-testid="staff-sign-in" style={{ display: 'inline-block', marginTop: 16, color: '#C05621', fontWeight: 600 }}>
+            <Link to={`/login?next=/service/${token}`} data-testid="staff-sign-in" style={{ display: 'inline-block', marginTop: 16, color: '#A64429', fontWeight: 600 }}>
               {t('staffSignIn')}
             </Link>
           )}
@@ -294,7 +294,7 @@ function EngineerService({ token, signedIn }) {
       {step === 'code' && (
         <div style={card}>
           <h3 style={{ fontSize: 15, marginTop: 0 }}>Enter the code</h3>
-          {msg && <p data-testid="otp-message" style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>{msg}</p>}
+          {msg && <p data-testid="otp-message" style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>{msg}</p>}
           <label style={label}>Six-digit code</label>
           <input style={{ ...input, letterSpacing: 6, fontSize: 20, textAlign: 'center' }}
             type="tel" inputMode="numeric" maxLength={6} data-testid="code-input"
@@ -316,11 +316,11 @@ function EngineerService({ token, signedIn }) {
         <div style={card}>
           <h3 style={{ fontSize: 15, marginTop: 0 }}>Who are you?</h3>
           {person && person.kind !== 'unknown' ? (
-            <p data-testid="recognised" style={{ fontSize: 13, color: '#065f46', marginTop: 0 }}>
+            <p data-testid="recognised" style={{ fontSize: 13, color: 'var(--green)', marginTop: 0 }}>
               ✓ This number is on file as <strong>{person.name}</strong>
             </p>
           ) : (
-            <p data-testid="not-recognised" style={{ fontSize: 13, color: '#6b7280', marginTop: 0 }}>
+            <p data-testid="not-recognised" style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
               This number is not on file, so please tell us who you are. It goes on the machine's record.
             </p>
           )}
@@ -355,8 +355,8 @@ function EngineerService({ token, signedIn }) {
 
       {step === 'form' && (
         <>
-          <div style={{ ...card, background: '#ecfdf5', borderColor: '#a7f3d0' }}>
-            <div style={{ fontSize: 13, color: '#065f46' }} data-testid="verified-as">
+          <div style={{ ...card, background: 'var(--green-light)', borderColor: 'var(--border)' }}>
+            <div style={{ fontSize: 13, color: 'var(--green)' }} data-testid="verified-as">
               ✓ <strong>{engineer}</strong> — {role === 'staff' ? 'works here' : 'outside engineer'}
             </div>
           </div>
@@ -426,7 +426,7 @@ function EngineerService({ token, signedIn }) {
               <label style={label}>Recommended next service</label>
               <input style={input} type="date" data-testid="next-service" value={form.nextServiceDate}
                 onChange={(e) => setForm({ ...form, nextServiceDate: e.target.value })} />
-              <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
                 This updates the machine&apos;s next-service date.
               </div>
             </div>
@@ -436,7 +436,7 @@ function EngineerService({ token, signedIn }) {
             onClick={submit} disabled={busy}>
             {busy ? 'Filing…' : 'File the service report'}
           </button>
-          <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'center', margin: '10px 0 30px' }}>
+          <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center', margin: '10px 0 30px' }}>
             Filed against your verified number. It cannot be edited afterwards.
           </div>
         </>
@@ -448,7 +448,7 @@ function EngineerService({ token, signedIn }) {
         <div style={{ ...card, textAlign: 'center' }} data-testid="service-done">
           <div style={{ fontSize: 44 }}>✅</div>
           <h2 style={{ fontSize: 18, margin: '6px 0' }}>Report filed</h2>
-          <p style={{ fontSize: 13, color: '#6b7280' }}>
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>
             Thank you. {machine.name} has been updated and the office can see your report.
           </p>
         </div>

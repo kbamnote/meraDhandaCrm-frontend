@@ -128,8 +128,8 @@ export default function JobProfitPage() {
         </select>
       </div>
 
-      <div className="card" style={{ padding: '9px 12px', marginBottom: 12, background: 'rgba(245,158,11,.10)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
-        ⚠️ {t('labourWarn')}
+      <div className="card" style={{ padding: '9px 12px', marginBottom: 12, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+        ⚠ {t('labourWarn')}
       </div>
 
       {!data && <div className="card" style={{ padding: 30, textAlign: 'center', color: 'var(--text3)' }}>{t('loading')}</div>}

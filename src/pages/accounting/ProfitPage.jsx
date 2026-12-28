@@ -119,20 +119,15 @@ export default function ProfitPage() {
             <Kpi label={t('coverage')} value={pct(sum.coveragePct)} sub={t('ofSales')} />
           </KpiGrid>
             {uncostedShare > 0 && (
-              <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
-                ⚠️ <b>{inr(sum.uncostedSales)}</b> ({uncostedShare}%) {t('uncostedWarn')}
+              <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+                ⚠ <b>{inr(sum.uncostedSales)}</b> ({uncostedShare}%) {t('uncostedWarn')}
               </div>
             )}
 
-          <div className="flex" style={{ gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 12 }}>
+          <div className="ui-tabs">
             {[['invoice', t('byInvoice')], ['item', t('byItem')]].map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)}
-                style={{
-                  background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', fontSize: 13,
-                  fontWeight: tab === k ? 700 : 500,
-                  color: tab === k ? 'var(--blue, #C05621)' : 'var(--text2)',
-                  borderBottom: tab === k ? '2px solid var(--blue, #C05621)' : '2px solid transparent',
-                }}>{label}</button>
+                className={`ui-pill${tab === k ? ' is-on' : ''}`}>{label}</button>
             ))}
           </div>
 

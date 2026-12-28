@@ -21,8 +21,8 @@ import { showToast } from '../components/common/toast';
 const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 const SEVERITY = {
-  high:   { bg: 'rgba(239,68,68,.10)',  border: 'rgba(239,68,68,.40)',  dot: '#dc2626' },
-  medium: { bg: 'rgba(245,158,11,.10)', border: 'rgba(245,158,11,.40)', dot: '#d97706' },
+  high:   { bg: 'var(--red-light)',  border: 'var(--red-light)',  dot: 'var(--red)' },
+  medium: { bg: 'var(--amber-light)', border: 'var(--amber-light)', dot: 'var(--amber)' },
   low:    { bg: 'var(--surface2)',      border: 'var(--border)',        dot: 'var(--text3)' },
 };
 
@@ -95,7 +95,7 @@ export default function CommandCentrePage() {
     <div style={{ padding: 16, maxWidth: 1100 }}>
       <div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 20 }}>
+          <h2 className="crm-page-title" style={{ margin: 0 }}>
            <Icon name="Compass" className="crm-icon-inline" />  {profile?.tenantName || 'Shop'} — today
           </h2>
           <div style={{ fontSize: 12, color: 'var(--text3)' }}>
@@ -157,7 +157,7 @@ export default function CommandCentrePage() {
           <Tile label="On leave" value={att.onLeave} sub={att.onLeaveNames.map((p) => p.name).join(', ') || '—'} />
           <Tile
             label="Not in" value={att.absent}
-            tone={att.absent ? '#dc2626' : undefined}
+            tone={att.absent ? 'var(--red)' : undefined}
             sub={att.absent ? 'no leave applied' : 'all accounted for'}
           />
           <Tile label="Never punched out" value={att.notPunchedOut} sub="from today" />
@@ -172,8 +172,8 @@ export default function CommandCentrePage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
           <Tile label="Given out" value={tasks.total} sub={tasks.cancelled ? `${tasks.cancelled} called off` : null} />
           <Tile label="Done" value={tasks.completed} sub={`${tasks.completionPct}% of what counts`} />
-          <Tile label="Still open" value={tasks.open} tone={tasks.open ? '#d97706' : undefined} />
-          <Tile label="Past deadline" value={tasks.overdue} tone={tasks.overdue ? '#dc2626' : undefined} />
+          <Tile label="Still open" value={tasks.open} tone={tasks.open ? 'var(--amber)' : undefined} />
+          <Tile label="Past deadline" value={tasks.overdue} tone={tasks.overdue ? 'var(--red)' : undefined} />
           <Tile label="To sign off" value={tasks.needsReview} sub={tasks.delegated ? `${tasks.delegated} passed down` : null} />
           <Tile label="Reports filed" value={`${reports.filed}`} sub={reports.owed ? `${reports.owed} still owed` : 'all in'} />
         </div>
@@ -187,8 +187,8 @@ export default function CommandCentrePage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
           <Tile label="Open" value={jobs.open} />
           <Tile label="Due today" value={jobs.dueToday} />
-          <Tile label="Past the date" value={jobs.late} tone={jobs.late ? '#dc2626' : undefined} />
-          <Tile label="On hold" value={jobs.onHold} tone={jobs.onHold ? '#d97706' : undefined} />
+          <Tile label="Past the date" value={jobs.late} tone={jobs.late ? 'var(--red)' : undefined} />
+          <Tile label="On hold" value={jobs.onHold} tone={jobs.onHold ? 'var(--amber)' : undefined} />
           {/* Surfaced rather than hidden: a job whose delivery date cannot
               be read is exactly the kind that slips quietly. */}
           {jobs.undated ? (
@@ -205,7 +205,7 @@ export default function CommandCentrePage() {
               <tbody>
                 {jobs.list.map((j) => (
                   <tr key={j.id} data-testid="cc-job">
-                    <td style={{ whiteSpace: 'nowrap', color: j.deliveryDate < date ? '#dc2626' : 'var(--text2)' }}>
+                    <td style={{ whiteSpace: 'nowrap', color: j.deliveryDate < date ? 'var(--red)' : 'var(--text2)' }}>
                       {j.deliveryDate.split('-').reverse().join('/')}
                     </td>
                     <td>{j.label}{j.jobNo ? <span style={{ color: 'var(--text3)' }}> · {j.jobNo}</span> : null}</td>
@@ -229,7 +229,7 @@ export default function CommandCentrePage() {
           <Tile label="Received" value={money(m.monthCollected)} />
           <Tile
             label="Outstanding" value={money(m.monthOutstanding)}
-            tone={m.monthOutstanding > 0 ? '#d97706' : undefined}
+            tone={m.monthOutstanding > 0 ? 'var(--amber)' : undefined}
           />
           <Tile label="Billed today" value={money(m.todayRevenue)} sub={`${m.todayInvoices} bill${m.todayInvoices === 1 ? '' : 's'}`} />
         </div>

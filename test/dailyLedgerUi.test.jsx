@@ -14,8 +14,8 @@ beforeEach(() => { vi.clearAllMocks(); mocks.report.mockResolvedValue(ledger); m
 describe('shared task ledger UI', () => {
   it('prints exactly the displayed workload categories into the PDF', async () => {
     renderScreen(LedgerTotals, { props: { ledger } });
-    for (const label of ["Yesterday's Carry Forward", "Today's Newly Assigned Tasks", 'Total Workload', 'Completed Tasks', 'To Do', 'In Progress', 'Pending / Blocked', 'On Hold', 'Cancelled', 'Closing Balance']) expect(screen.getByText(label)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Download matching daily PDF' }));
+    for (const [label, value] of [['Carry forward', 7], ['New today', 3], ['Total workload', 10], ['Completed', 5], ['To do', 1], ['In progress', 1], ['Pending', 1], ['Balance', 4], ['On Hold:', 1], ['Cancelled:', 1]]) expect(screen.getByText(label, { selector: 'span' }).parentElement.textContent).toContain(String(value));
+    fireEvent.click(screen.getByRole('button', { name: 'Download daily PDF' }));
     await waitFor(() => expect(mocks.pdf).toHaveBeenCalled());
     const content = JSON.stringify(mocks.pdf.mock.calls[0][0]);
     expect(content).toContain('"Total Workload",{"text":"10",'); expect(content).toContain('"Closing Balance",{"text":"4",'); expect(content).not.toContain('Original task ID'); expect(content).not.toContain('Status history');
@@ -28,7 +28,7 @@ describe('shared task ledger UI', () => {
   });
   it('requires explicit verification and sends canonical/duplicate IDs without deleting history', async () => {
     renderScreen(TaskDuplicateReview, { props: { date: card.date } });
-    fireEvent.click(screen.getByRole('button', { name: 'Review possible duplicate tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review duplicates' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Verify these tasks' }));
     fireEvent.change(screen.getByLabelText('Keep task'), { target: { value: 'first' } });
     fireEvent.change(screen.getByLabelText('Duplicate task'), { target: { value: 'second' } });

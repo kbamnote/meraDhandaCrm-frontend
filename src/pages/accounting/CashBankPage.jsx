@@ -321,11 +321,11 @@ export default function CashBankPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 180 }}>
                 {selected.type === 'bank' && (
                   <>
-                    <button className="btn btn-sm btn-ghost" onClick={() => { setEditing(selected); setDialog('account'); }}>Update Bank Details ✏️</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => { setEditing(selected); setDialog('account'); }}>Update Bank Details ✏</button>
                     <button className="btn btn-sm btn-ghost" onClick={copyDetails}>Share Bank Details 🔗</button>
                   </>
                 )}
-                <button className="btn btn-sm btn-ghost" onClick={downloadStatement}>Download Statement ⬇️</button>
+                <button className="btn btn-sm btn-ghost" onClick={downloadStatement}>Download Statement ⬇</button>
                 {selected.type === 'unlinked' && statement && statement.rows.length > 0 && (
                   <button className="btn btn-sm btn-primary" onClick={() => setDialog('moveAll')}>
                     Move all to an account
@@ -1174,7 +1174,7 @@ function EntryDialog({ entryId, accounts, onClose, onMoved }) {
               </div>
             </div>
           ) : (
-            <div style={{ marginTop: 14, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+            <div style={{ marginTop: 14, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
               {entry.reassignBlockedReason || 'This transaction cannot be moved.'}
             </div>
           )}

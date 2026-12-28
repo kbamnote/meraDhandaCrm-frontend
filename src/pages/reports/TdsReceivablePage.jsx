@@ -105,7 +105,7 @@ export default function TdsReceivablePage() {
         ) : filtered.length === 0 ? (
           <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>No TDS Receivable records found.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="crm-table">
             <thead>
               <tr>
                 <th style={thStyle}>Date</th>

@@ -197,7 +197,7 @@ export default function OfficialWhatsAppPage() {
   return (
     <div>
       <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 8 }}>
-        <h2 style={{ margin: 0 }}><Icon name="MessageSquare" className="crm-icon-inline" /> Official WhatsApp</h2>
+        <h2 className="crm-page-title" style={{ margin: 0 }}><Icon name="MessageSquare" className="crm-icon-inline" /> Official WhatsApp</h2>
         {connected && <button className="btn btn-ghost btn-sm" onClick={refresh}><Icon name="RefreshCw" /> Refresh</button>}
       </div>
       {error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}

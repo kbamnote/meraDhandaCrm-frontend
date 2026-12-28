@@ -361,7 +361,7 @@ export default function HierarchyPage() {
   return (
     <div data-legacy-id="page-hierarchy" style={{ minHeight: '60vh' }}>
       {/* header */}
-      <div style={{ marginBottom: 20 }}>
+      <div className="ui-head">
         <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('orgHierarchy')} /></h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13, color: 'var(--text2)' }}>

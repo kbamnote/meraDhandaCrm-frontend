@@ -169,12 +169,7 @@ export default function PartyOutstandingPage() {
     >
       <div className="flex" style={{ gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
         {KINDS.map(([k, label]) => (
-          <button key={k} className="btn btn-xs" data-testid={`po-kind-${k}`} onClick={() => setKind(k)}
-            style={{
-              background: kind === k ? 'var(--text2, #475569)' : 'transparent',
-              color: kind === k ? '#fff' : 'var(--text3)',
-              border: '1px solid var(--border, #e2e8f0)', borderRadius: 14,
-            }}>
+          <button key={k} className={`ui-pill${kind === k ? ' is-on' : ''}`} data-testid={`po-kind-${k}`} onClick={() => setKind(k)}>
             {label}
           </button>
         ))}
@@ -187,11 +182,7 @@ export default function PartyOutstandingPage() {
 
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {TABS.map(([k, label]) => (
-          <button key={k} className="btn btn-xs" data-testid={`po-tab-${k}`} onClick={() => setTab(k)}
-            style={{
-              background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)',
-              color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14,
-            }}>
+          <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} data-testid={`po-tab-${k}`} onClick={() => setTab(k)}>
             {label}
           </button>
         ))}

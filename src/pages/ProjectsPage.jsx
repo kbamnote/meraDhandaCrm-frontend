@@ -137,9 +137,9 @@ export default function ProjectsPage() {
   const departmentChoices = new Set([...(register?.departments || []), entry.department].filter(Boolean));
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
       <header className="flex items-center justify-between" style={{ gap: 12 }}>
-        <h2 style={{ margin: 0 }}>Brands &amp; Projects</h2>
+        <h2 className="crm-page-title" style={{ margin: 0 }}>Brands &amp; Projects</h2>
         <Link className="btn btn-ghost btn-sm" to="/daily-tasks">Daily Tasks</Link>
       </header>
       {error && <p role="alert">{error}</p>}

@@ -66,7 +66,9 @@ export default function ApiKeysPage() {
   if (!isAdmin) {
     return (
       <div>
-        <h2 className="crm-page-title" style={{ marginBottom: 12 }}><IconLabel label={t('title')} /></h2>
+        <div className="ui-head">
+          <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+        </div>
         <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('adminOnly')}</div>
       </div>
     );

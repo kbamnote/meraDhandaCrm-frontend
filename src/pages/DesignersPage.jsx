@@ -56,7 +56,9 @@ export default function DesignersPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 12 }}><IconLabel label={t('title')} /> ({designers.length})</h2>
+      <div className="ui-head">
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /> ({designers.length})</h2>
+      </div>
       {!designers.length && <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('none')}</div>}
       {designers.map((u) => (
         <div key={u.id} className="card" style={{ marginBottom: 8 }}>

@@ -24,13 +24,13 @@ const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
 
 const STATUS_META = {
-  draft:              { label: 'Draft',              bg: 'rgba(100,116,139,.14)', color: '#475569' },
-  pending_approval:   { label: 'Pending Approval',   bg: 'rgba(245,158,11,.14)',  color: '#b45309' },
-  approved:           { label: 'Approved',           bg: 'rgba(59,130,246,.14)',  color: '#1d4ed8' },
-  confirmed:          { label: 'Confirmed',          bg: 'rgba(22,163,74,.14)',   color: '#15803d' },
-  partially_refunded: { label: 'Partially Refunded', bg: 'rgba(139,92,246,.14)',  color: '#6d28d9' },
-  refunded:           { label: 'Refunded',           bg: 'rgba(16,185,129,.16)',  color: '#047857' },
-  cancelled:          { label: 'Cancelled',          bg: 'rgba(220,38,38,.12)',   color: '#b91c1c' },
+  draft:              { label: 'Draft',              bg: 'var(--surface2)', color: 'var(--text3)' },
+  pending_approval:   { label: 'Pending Approval',   bg: 'var(--amber-light)',  color: 'var(--amber)' },
+  approved:           { label: 'Approved',           bg: 'var(--blue-light)',  color: 'var(--blue)' },
+  confirmed:          { label: 'Confirmed',          bg: 'var(--green-light)',   color: 'var(--green)' },
+  partially_refunded: { label: 'Partially Refunded', bg: 'var(--purple-light)',  color: 'var(--purple)' },
+  refunded:           { label: 'Refunded',           bg: 'var(--green-light)',  color: 'var(--green)' },
+  cancelled:          { label: 'Cancelled',          bg: 'var(--red-light)',   color: 'var(--red)' },
 };
 
 function StatusBadge({ status }) {
@@ -491,7 +491,7 @@ export default function SalesReturnPage() {
             <StatusBadge status={viewingDoc.status} />
             {viewingDoc.status !== 'cancelled' && (
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
-                ✏️ Edit
+                ✏ Edit
               </button>
             )}
             <button type="button" className="btn btn-sm" onClick={downloadReturnPdf} disabled={pdfBusy}>
@@ -519,7 +519,7 @@ export default function SalesReturnPage() {
     <div>
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 className="crm-page-title">↩️ Sales Return Register</h2>
+          <h2 className="crm-page-title">↩ Sales Return Register</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Manage item-wise returns, inventory restocking, GST reversals &amp; customer refunds
           </div>
@@ -532,7 +532,7 @@ export default function SalesReturnPage() {
       </div>
 
       <KpiGrid>
-        <Kpi label="Confirmed Returns" value={activeFiltered.length} icon="↩️" color="var(--blue)" />
+        <Kpi label="Confirmed Returns" value={activeFiltered.length} icon="↩" color="var(--blue)" />
         <Kpi label="Total Return Value" value={inr(totalReturned)} icon="₹" color="var(--amber)" />
         <Kpi label="Taxable Returned" value={inr(totalTaxable)} icon="📊" />
         <Kpi label="GST Reversed" value={inr(totalTax)} icon="🧮" color="var(--red)" />
@@ -572,7 +572,7 @@ export default function SalesReturnPage() {
         {filtered.length === 0 ? (
           <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>No sales returns match the selected filters.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="crm-table">
             <thead>
               <tr>
                 <th style={thStyle}>Return No</th>
@@ -623,26 +623,26 @@ export default function SalesReturnPage() {
                       </button>
                       {st !== 'cancelled' && (
                         <button type="button" className="btn btn-xs btn-ghost" onClick={() => openEditReturn(sr)} style={{ marginRight: 4 }}>
-                          ✏️ Edit
+                          ✏ Edit
                         </button>
                       )}
                       {(st === 'draft' || st === 'pending_approval') && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'approved')} style={{ color: '#1d4ed8', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'approved')} style={{ color: 'var(--blue)', marginRight: 4 }}>
                           ✓ Approve
                         </button>
                       )}
                       {['draft', 'pending_approval', 'approved'].includes(st) && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'confirmed')} style={{ color: '#15803d', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'confirmed')} style={{ color: 'var(--green)', marginRight: 4 }}>
                           ✔ Confirm
                         </button>
                       )}
                       {canRefund && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => openRefundModal(sr)} style={{ color: '#6d28d9', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => openRefundModal(sr)} style={{ color: 'var(--purple)', marginRight: 4 }}>
                           💸 Refund
                         </button>
                       )}
                       {['confirmed', 'partially_refunded', 'refunded'].includes(st) && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'cancelled')} style={{ color: '#b91c1c', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === sr.id} onClick={() => changeStatus(sr, 'cancelled')} style={{ color: 'var(--red)', marginRight: 4 }}>
                           ✕ Cancel
                         </button>
                       )}

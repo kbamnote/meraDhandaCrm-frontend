@@ -165,18 +165,12 @@ export default function TdsPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border)', marginBottom: 16 }}>
+      <div className="ui-tabs">
         {[['vouchers', `🧾 ${t('vouchersTab')}`], ['report', `📊 ${t('reportTab')}`]].map(([k, label]) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            style={{
-              padding: '8px 16px', cursor: 'pointer', border: 'none', background: 'none',
-              fontWeight: tab === k ? 600 : 400, fontSize: 13,
-              color: tab === k ? 'var(--blue)' : 'var(--text2)',
-              borderBottom: tab === k ? '2px solid var(--blue)' : '2px solid transparent',
-              marginBottom: -2, transition: 'color .15s',
-            }}
+            className={`ui-pill${tab === k ? ' is-on' : ''}`}
           >
             {label}
           </button>
@@ -249,7 +243,7 @@ export default function TdsPage() {
               <div style={{ color: 'var(--text3)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noVouchers')}</div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <table className="crm-table">
                   <thead>
                     <tr style={{ borderBottom: '2px solid var(--border)' }}>
                       <th style={thStyle}>{t('date')}</th>
@@ -328,7 +322,7 @@ export default function TdsPage() {
                   <div style={{ color: 'var(--text3)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noReport')}</div>
                 ) : (
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <table className="crm-table">
                       <thead>
                         <tr style={{ borderBottom: '2px solid var(--border)' }}>
                           <th style={{ ...thStyle, textAlign: 'left' }}>{t('section')}</th>
@@ -363,7 +357,7 @@ export default function TdsPage() {
                   <div style={{ color: 'var(--text3)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noReport')}</div>
                 ) : (
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <table className="crm-table">
                       <thead>
                         <tr style={{ borderBottom: '2px solid var(--border)' }}>
                           <th style={{ ...thStyle, textAlign: 'left' }}>{t('party')}</th>
@@ -393,7 +387,7 @@ export default function TdsPage() {
                   <div style={{ color: 'var(--text3)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noReport')}</div>
                 ) : (
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <table className="crm-table">
                       <thead>
                         <tr style={{ borderBottom: '2px solid var(--border)' }}>
                           <th style={thStyle}>{t('date')}</th>

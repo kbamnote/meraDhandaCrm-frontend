@@ -104,10 +104,12 @@ export default function WorkCalendarPage() {
 
   return (
     <div data-legacy-id="page-work-calendar">
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><Icon name="CalendarDays" className="crm-icon-inline" /> Work Calendar</h2>
-      <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 18 }}>
-        Which days the shop is shut, which festivals it closes for, and how much paid leave each type carries.
-        These decide what counts as a payable day.
+      <div className="ui-head">
+        <h2 className="crm-page-title"><Icon name="CalendarDays" className="crm-icon-inline" /> Work Calendar</h2>
+        <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 18 }}>
+          Which days the shop is shut, which festivals it closes for, and how much paid leave each type carries.
+          These decide what counts as a payable day.
+        </div>
       </div>
 
       <div className="card" style={{ padding: 16, marginBottom: 14 }}>
@@ -209,7 +211,7 @@ export default function WorkCalendarPage() {
         {holidays.length === 0 ? (
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>No holidays set for {year}.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="crm-table">
             <tbody>
               {holidays.map((h) => (
                 <tr key={h.id} data-testid="holiday-row" style={{ borderBottom: '1px solid var(--border)' }}>

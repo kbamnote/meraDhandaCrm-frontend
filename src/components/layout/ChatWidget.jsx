@@ -371,7 +371,7 @@ export default function ChatWidget() {
     <>
       <div
         ref={drag.ref}
-        className="no-print"
+        className="no-print chat-ui"
         data-testid="chat-widget"
         style={{
           position: 'fixed',
@@ -405,7 +405,7 @@ export default function ChatWidget() {
           style={{
             touchAction: 'none',
             userSelect: 'none',
-            background: '#111827',
+            background: 'var(--sidebar-bg)',
             color: '#fff',
             padding: '10px 12px',
             display: 'flex',
@@ -451,7 +451,7 @@ export default function ChatWidget() {
               <span style={{ fontSize: 14, fontWeight: 600 }}>Messages</span>
               {unreadTotal > 0 && (
                 <span style={{
-                  background: '#ec4899', color: '#fff', fontSize: 10.5, fontWeight: 700,
+                  background: 'var(--blue)', color: '#fff', fontSize: 10.5, fontWeight: 700,
                   borderRadius: 10, padding: '1px 7px', lineHeight: 1.4,
                 }}>
                   {unreadTotal > 99 ? '99+' : unreadTotal}
@@ -466,17 +466,17 @@ export default function ChatWidget() {
             title="Open full screen chat"
             aria-label="Open full screen chat"
             data-testid="chat-widget-fullscreen"
-            style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
+            style={{ background: 'none', border: 'none', color: 'var(--sidebar-text)', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
           >
             <Icon name="Maximize2" size={14} />
           </button>
-          <button type="button" data-testid="chat-widget-close" aria-label="Remove floating chat panel" title="Remove panel. Use the top Chat button to restore it." onClick={event => { event.stopPropagation(); dismissWidget(me); setDismissed(true); setOpen(false); }} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><Icon name="X" size={16} /></button>
+          <button type="button" data-testid="chat-widget-close" aria-label="Remove floating chat panel" title="Remove panel. Use the top Chat button to restore it." onClick={event => { event.stopPropagation(); dismissWidget(me); setDismissed(true); setOpen(false); }} style={{ background: 'none', border: 'none', color: 'var(--sidebar-text)', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><Icon name="X" size={16} /></button>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
             title={open ? 'Minimize chat' : 'Open chat'}
             aria-label={open ? 'Minimize chat' : 'Open chat'}
-            style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
+            style={{ background: 'none', border: 'none', color: 'var(--sidebar-text)', cursor: 'pointer', padding: 4, display: 'inline-flex', alignItems: 'center' }}
           >
             <Icon name={open ? 'ChevronDown' : 'ChevronUp'} size={16} />
           </button>
@@ -513,7 +513,7 @@ export default function ChatWidget() {
                 >
                   <span>Chats</span>
                   {unreadTotal > 0 && (
-                    <span style={{ background: '#ec4899', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '0 5px' }}>
+                    <span style={{ background: 'var(--blue)', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '0 5px' }}>
                       {unreadTotal > 99 ? '99+' : unreadTotal}
                     </span>
                   )}
@@ -576,7 +576,7 @@ export default function ChatWidget() {
                           </span>
                           {c.unread > 0 && (
                             <span style={{
-                              background: '#ec4899', color: '#fff', fontSize: 10, fontWeight: 700,
+                              background: 'var(--blue)', color: '#fff', fontSize: 10, fontWeight: 700,
                               minWidth: 18, textAlign: 'center', borderRadius: 9, padding: '1px 5px', flexShrink: 0,
                             }}>
                               {c.unread > 99 ? '99+' : c.unread}

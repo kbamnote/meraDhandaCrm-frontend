@@ -29,7 +29,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="crm-stack">
-      <div>
+      <div className="ui-head">
         <h1 className="crm-page-title">{t('title')}</h1>
         <p className="analytics-choices" style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
       </div>

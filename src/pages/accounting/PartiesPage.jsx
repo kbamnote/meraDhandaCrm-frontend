@@ -30,6 +30,9 @@ import CreatePurchaseFlow from '../../components/common/CreatePurchaseFlow';
 // as every other report, instead of a second CSV/PDF implementation.
 import ExportButtons from '../../components/common/reportExport';
 import { PaymentForm } from './RecordPaymentPage';
+import { PartyFormModal, PARTY_FORM_TEXT } from './PartyFormModal';
+
+export { PartyFormModal };
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -42,7 +45,7 @@ export const S = {
   supplier: { en: 'Supplier', hi: 'आपूर्तिकर्ता', hinglish: 'Supplier', gu: 'સપ્લાયર', mr: 'पुरवठादार' },
   newCustomer: { en: '+ New customer', hi: '+ नया ग्राहक', hinglish: '+ Naya customer' },
   newSupplier: { en: '+ New supplier', hi: '+ नया आपूर्तिकर्ता', hinglish: '+ Naya supplier' },
-  importExcel: { en: '⬆️ Import from Excel', hi: 'Excel से इम्पोर्ट', hinglish: 'Excel se import' },
+  importExcel: { en: '⬆ Import from Excel', hi: 'Excel से इम्पोर्ट', hinglish: 'Excel se import' },
   searchParty: { en: 'Search Party', hi: 'पार्टी खोजें', hinglish: 'Search Party' },
   none:     { en: 'No parties yet.', hi: 'अभी कोई पार्टी नहीं।', hinglish: 'Abhi koi party nahi.' },
   pickOne:  { en: 'Select a party to see its details', hi: 'विवरण देखने के लिए पार्टी चुनें', hinglish: 'Details dekhne ke liye party chunein' },
@@ -282,14 +285,14 @@ const fmtDate = (d) => {
 
 // Status pill colours, keyed by the label the API returns.
 const STATUS_STYLE = {
-  'Paid':         { bg: 'rgba(16,185,129,.14)', fg: 'var(--green, #059669)' },
-  'Partial Paid': { bg: 'rgba(245,158,11,.16)', fg: 'var(--amber, #B45309)' },
-  'Unpaid':       { bg: 'rgba(239,68,68,.14)',  fg: 'var(--red, #DC2626)' },
+  'Paid':         { bg: 'var(--green-light)', fg: 'var(--green, #059669)' },
+  'Partial Paid': { bg: 'var(--amber-light)', fg: 'var(--amber, #B45309)' },
+  'Unpaid':       { bg: 'var(--red-light)',  fg: 'var(--red, #DC2626)' },
   'Cancelled':    { bg: 'var(--surface2)',      fg: 'var(--text3)' },
   // Offers. Blue, not red or green: nothing is owed and nothing is settled,
   // the document is simply an offer until it becomes a bill.
-  'Open':             { bg: 'rgba(37,99,235,.12)', fg: 'var(--blue, #2563EB)' },
-  'Invoiced':         { bg: 'rgba(16,185,129,.14)', fg: 'var(--green, #059669)' },
+  'Open':             { bg: 'var(--blue-light)', fg: 'var(--blue, #2563EB)' },
+  'Invoiced':         { bg: 'var(--green-light)', fg: 'var(--green, #059669)' },
 };
 
 /**
@@ -516,11 +519,14 @@ export default function PartiesPage() {
 
   // Creating a party drops you straight into its detail pane — the whole point
   // of the request: "after creating any party it should show its details".
-  const onPartyCreated = (created, type) => {
-    setPartyForm(null);
-    // The create response can arrive before the realtime list update.
+  // The create response can arrive before the realtime list update.
+  const addToList = (created, type) => {
     const updateList = type === 'client' ? setClients : setVendors;
     updateList((list) => ({ ...list, [created.id]: created }));
+  };
+  const onPartyCreated = (created, type) => {
+    setPartyForm(null);
+    addToList(created, type);
     selectParty(created.id);
     setTab(type === 'client' ? 'customers' : 'suppliers');
   };
@@ -579,16 +585,14 @@ export default function PartiesPage() {
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             {['all', 'customers', 'suppliers'].map((k) => (
-              <button key={k} className="btn btn-xs" onClick={() => setTab(k)} data-testid={`party-tab-${k}`}
-                style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+              <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)} data-testid={`party-tab-${k}`}>
                 {t(k)}
               </button>
             ))}
             {inactiveCount > 0 && (
-              <button className="btn btn-xs" data-testid="toggle-inactive"
+              <button className={`ui-pill${showInactive ? ' is-on' : ''}`} data-testid="toggle-inactive"
                 onClick={() => setShowInactive((v) => !v)}
-                title="Parties retired because they still have history"
-                style={{ background: showInactive ? 'var(--blue, #C05621)' : 'var(--surface2)', color: showInactive ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+                title="Parties retired because they still have history">
                 Inactive ({inactiveCount})
               </button>
             )}
@@ -654,18 +658,16 @@ export default function PartiesPage() {
             <input className="input" style={{ width: '100%' }} placeholder={'🔍  ' + t('searchParty')} value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="flex" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               {['all', 'customers', 'suppliers'].map((k) => (
-                <button key={k} className="btn btn-xs" onClick={() => setTab(k)}
-                  style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+                <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>
                   {t(k)}
                 </button>
               ))}
               {/* Only offered when there is something to show. A permanent
                   toggle for an empty set is noise. */}
               {inactiveCount > 0 && (
-                <button className="btn btn-xs" data-testid="toggle-inactive"
+                <button className={`ui-pill${showInactive ? ' is-on' : ''}`} data-testid="toggle-inactive"
                   onClick={() => setShowInactive((v) => !v)}
-                  title="Parties retired because they still have history"
-                  style={{ background: showInactive ? 'var(--blue, #C05621)' : 'var(--surface2)', color: showInactive ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+                  title="Parties retired because they still have history">
                   Inactive ({inactiveCount})
                 </button>
               )}
@@ -716,7 +718,7 @@ export default function PartiesPage() {
       </div>
       )}
 
-      {partyForm && <PartyFormModal type={partyForm.type} t={t} onClose={() => setPartyForm(null)} onCreated={onPartyCreated} />}
+      {partyForm && <PartyFormModal type={partyForm.type} t={t} onClose={() => setPartyForm(null)} onCreated={onPartyCreated} onSavedAndNew={addToList} />}
     </div>
   );
 }
@@ -865,12 +867,12 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
           <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
             {isClient && balance > 0 && (
               <button className="btn btn-sm" onClick={remind}
-                style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)' }}>
+                style={{ background: 'var(--green-light)', color: 'var(--green, #059669)', border: '1px solid var(--border)' }}>
                <Icon name="MessageSquare" />  {t('sendReminder')}
               </button>
             )}
             <button className="btn btn-sm" onClick={() => setPaying(true)}
-              style={{ background: 'rgba(37,99,235,.12)', color: 'var(--blue, #2563EB)', border: '1px solid rgba(37,99,235,.35)' }}>
+              style={{ background: 'var(--blue-light)', color: 'var(--blue, #2563EB)', border: '1px solid var(--border)' }}>
              <Icon name="Wallet" />  {isClient ? t('paymentIn') : t('paymentOut')}
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setEditingParty(p)}>
@@ -887,19 +889,16 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
             )}
             {isClient ? (
               <>
-                <button className="btn btn-sm" data-testid="party-sales-return"
-                  onClick={() => setInvoiceFor({ party: p, forceType: 'sales_return' })}
-                  style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
-                 ↩️ {t('salesReturn')}
+                <button className="btn btn-sm btn-ghost" data-testid="party-sales-return"
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'sales_return' })}>
+                 ↩ {t('salesReturn')}
                 </button>
-                <button className="btn btn-sm" data-testid="party-credit-note"
-                  onClick={() => setInvoiceFor({ party: p, forceType: 'credit_note' })}
-                  style={{ background: 'rgba(37,99,235,.08)', color: '#1d4ed8', border: '1px solid rgba(37,99,235,.28)' }}>
+                <button className="btn btn-sm btn-ghost" data-testid="party-credit-note"
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'credit_note' })}>
                  📝 {t('creditNote')}
                 </button>
-                <button className="btn btn-sm" data-testid="party-create-quotation"
-                  onClick={() => setInvoiceFor({ party: p, forceType: 'quotation' })}
-                  style={{ background: 'rgba(192,86,33,.12)', color: 'var(--blue, #C05621)', border: '1px solid rgba(192,86,33,.35)' }}>
+                <button className="btn btn-sm btn-ghost" data-testid="party-create-quotation"
+                  onClick={() => setInvoiceFor({ party: p, forceType: 'quotation' })}>
                  <Icon name="FileText" />  {t('createQuotation')}
                 </button>
                 <button className="btn btn-primary btn-sm" data-testid="party-create-invoice"
@@ -909,14 +908,12 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
               </>
             ) : (
               <>
-                <button className="btn btn-sm" data-testid="party-purchase-return"
-                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'purchase_return' })}
-                  style={{ background: 'rgba(220,38,38,.08)', color: '#b91c1c', border: '1px solid rgba(220,38,38,.28)' }}>
-                 ↩️ Purchase Return
+                <button className="btn btn-sm btn-ghost" data-testid="party-purchase-return"
+                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'purchase_return' })}>
+                 ↩ Purchase Return
                 </button>
-                <button className="btn btn-sm" data-testid="party-debit-note"
-                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'debit_note' })}
-                  style={{ background: 'rgba(37,99,235,.08)', color: '#1d4ed8', border: '1px solid rgba(37,99,235,.28)' }}>
+                <button className="btn btn-sm btn-ghost" data-testid="party-debit-note"
+                  onClick={() => setInvoiceFor({ party: { ...p, type: 'vendor' }, forceType: 'debit_note' })}>
                  📝 Debit Note
                 </button>
                 <button className="btn btn-ghost btn-sm" data-testid="party-create-purchase-order"
@@ -980,16 +977,10 @@ function PartyDetail({ party, t, onBack, balanceRevision, onAmountsChanged, part
       </div>
 
       {/* Tabs */}
-      <div className="flex" style={{ gap: 2, borderBottom: '1px solid var(--border)', padding: '0 8px', overflowX: 'auto' }}>
+      <div className="ui-tabs" style={{ margin: '0 14px', padding: 0, border: 0 }}>
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', padding: '11px 12px', fontSize: 13,
-              whiteSpace: 'nowrap',
-              fontWeight: tab === k ? 700 : 500,
-              color: tab === k ? 'var(--blue, #C05621)' : 'var(--text2)',
-              borderBottom: tab === k ? '2px solid var(--blue, #C05621)' : '2px solid transparent',
-            }}>
+            className={`ui-pill${tab === k ? ' is-on' : ''}`}>
             {label}
           </button>
         ))}
@@ -1511,7 +1502,7 @@ export function TransactionsTab({ rows, t, party, onChanged, partyListFilters })
                       onClick={(e) => { e.stopPropagation(); editNoteTxn(r); }}
                       onKeyDown={(e) => e.stopPropagation()}
                       style={{ padding: '2px 6px' }}>
-                      ✏️
+                      ✏
                     </button>
                   )}
                   {canDelete(r) && (
@@ -1687,7 +1678,11 @@ function TransferInvoiceModal({ invoice, fromParty, onClose, onDone }) {
 /* ─────────────────────────────── Profile ─────────────────────────────── */
 
 function ProfileTab({ p, t }) {
+  const f = useT(PARTY_FORM_TEXT);
   if (!p) return null;
+  // Shown only when filled in, so an older party's page is not a wall of blanks.
+  const filled = (rows) => rows.filter(([, val]) => val);
+  const contacts = Array.isArray(p.contactPersons) ? p.contactPersons : [];
   const openingBal = p.openingBalance
     ? `${inr(p.openingBalance)}${p.openingBalanceType ? ` · ${p.openingBalanceType === 'to_pay' ? t('toPay') : t('toCollect')}` : ''}`
     : null;
@@ -1704,6 +1699,13 @@ function ProfileTab({ p, t }) {
       [t('stateFromGst'), p.gstState],
       [t('panNumber'), p.pan],
       [t('openingBalance'), openingBal],
+      ...filled([
+        [f('asOn'), p.openingBalanceDate ? fmtDate(p.openingBalanceDate) : null],
+        [f('whatsapp'), p.whatsapp],
+        [f('website'), p.website],
+        [f('channel'), p.preferredChannel],
+        [f('vendorCode'), p.vendorCode],
+      ]),
       [t('createdOn'), p.createdAt ? fmtDate(p.createdAt) : null],
     ]],
     [t('addressSec'), [
@@ -1719,10 +1721,21 @@ function ProfileTab({ p, t }) {
         : p.shippingAddress],
       [t('creditPeriod'), p.creditPeriodDays != null ? `${p.creditPeriodDays} ${t('days')}` : null],
       [t('creditLimit'), p.creditLimit != null ? inr(p.creditLimit) : null],
+      ...filled([[f('terms'), p.paymentTerms], [f('creditNotes'), p.creditNotes]]),
     ]],
-    [t('contactSec'), [
-      [t('contactName'), p.contactPersonName],
-      [t('dob'), p.dateOfBirth ? fmtDate(p.dateOfBirth) : null],
+    [t('contactSec'), contacts.length
+      ? contacts.map((c, i) => [
+        `${f('contactN')} ${i + 1}${c.isPrimary ? ` · ${f('primary')}` : ''}`,
+        [c.name, [c.designation, c.department].filter(Boolean).join(' · '), c.phone, c.email,
+          c.whatsapp && `WhatsApp: ${c.whatsapp}`, c.dateOfBirth && `${t('dob')}: ${fmtDate(c.dateOfBirth)}`].filter(Boolean).join('\n'),
+      ])
+      : [[t('contactName'), p.contactPersonName]]],
+    [f('dates'), [
+      [f('ownerDob'), p.dateOfBirth ? fmtDate(p.dateOfBirth) : null],
+      ...filled([
+        [f('bizAnniv'), p.businessAnniversary ? fmtDate(p.businessAnniversary) : null],
+        [f('wedAnniv'), p.weddingAnniversary ? fmtDate(p.weddingAnniversary) : null],
+      ]),
     ]],
   ];
 
@@ -1754,6 +1767,8 @@ function ProfileTab({ p, t }) {
               <Field label={t('ifsc')} val={b.ifsc} />
               <Field label={t('bankName')} val={b.bankName} />
               <Field label={t('branch')} val={b.branch} />
+              {b.accountType && <Field label={f('accType')} val={b.accountType} />}
+              {b.upiId && <Field label="UPI ID" val={b.upiId} />}
             </div>
           ))}
         </div>
@@ -2187,44 +2202,6 @@ function ItemsTab({ party, t }) {
 
 /* ──────────────────────── Add customer / supplier ─────────────────────── */
 
-const BLANK_BANK = { holderName: '', accountNumber: '', ifsc: '', bankName: '', branch: '' };
-
-// One delivery address. `id` is only for React keys and for the server to keep
-// rows apart; the address itself is what matters.
-const blankShipAddr = () => ({
-  id: `sa${Math.random().toString(36).slice(2, 9)}`,
-  label: '', address: '', contactName: '', phone: '', isDefault: false,
-});
-
-const blankPartyForm = (type) => ({
-  name: '', phone: '', altPhone: '', email: '',
-  openingBalance: '', openingBalanceType: 'to_collect',
-  gstNo: '', pan: '',
-  partyType: type,
-  accountGroup: type === 'vendor' ? 'sundry_creditors' : 'sundry_debtors',
-  category: '',
-  billingAddress: '', shippingAddress: '', shippingSameAsBilling: true,
-  shippingAddresses: [],
-  creditPeriodDays: '', creditLimit: '',
-  contactPersonName: '', dateOfBirth: '',
-  bankAccounts: [],
-  customFields: [],
-});
-
-function Section({ title, children, right }) {
-  return (
-    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, marginTop: 16 }}>
-      <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-        <h4 style={{ fontSize: 13, fontWeight: 700, margin: 0, color: 'var(--text2)' }}>{title}</h4>
-        {right}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const gridCols = (min = 200) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`, gap: 12 });
-
 /* ───────────────────────── Record a payment ──────────────────────────── */
 
 // Money arriving against a PARTY rather than one invoice — which is how it
@@ -2271,480 +2248,6 @@ function PartyPaymentModal({ party, isClient, onClose, onDone }) {
   );
 }
 
-export function PartyFormModal({ type, t, onClose, onCreated, party: editing }) {
-  const isEdit = !!editing;
-  const [form, setForm] = useState(() => (editing
-    ? {
-      ...blankPartyForm(editing.type === 'vendor' ? 'vendor' : 'client'),
-      name: editing.name || '', phone: editing.phone || '', altPhone: editing.altPhone || '',
-      email: editing.email || '',
-      openingBalance: editing.openingBalance != null ? String(editing.openingBalance) : '',
-      openingBalanceType: editing.openingBalanceType || 'to_collect',
-      gstNo: editing.gstNo || '', pan: editing.pan || '',
-      partyType: editing.type === 'vendor' ? 'vendor' : 'client',
-      accountGroup: editing.accountGroup || (editing.type === 'vendor' ? 'sundry_creditors' : 'sundry_debtors'),
-      category: editing.category || '',
-      billingAddress: editing.billingAddress || editing.address || '',
-      shippingAddress: editing.shippingAddress || '',
-      // Only "same as billing" when they genuinely match — otherwise editing
-      // would tick the box and overwrite a real shipping address on save.
-      shippingSameAsBilling: !editing.shippingAddress
-        || editing.shippingAddress === (editing.billingAddress || editing.address),
-      // Parties saved before this existed have one address in `shippingAddress`
-      // and no list; it becomes the first row so nothing is lost on the next save.
-      shippingAddresses: Array.isArray(editing.shippingAddresses) && editing.shippingAddresses.length
-        ? editing.shippingAddresses.map((a, i) => ({ ...blankShipAddr(), ...a, isDefault: a.isDefault || (i === 0 && !editing.shippingAddresses.some((x) => x.isDefault)) }))
-        : (editing.shippingAddress && editing.shippingAddress !== (editing.billingAddress || editing.address)
-          ? [{ ...blankShipAddr(), address: editing.shippingAddress, isDefault: true }]
-          : []),
-      creditPeriodDays: editing.creditPeriodDays ?? '',
-      creditLimit: editing.creditLimit ?? '',
-      contactPersonName: editing.contactPersonName || '',
-      dateOfBirth: editing.dateOfBirth || '',
-      bankAccounts: Array.isArray(editing.bankAccounts) ? editing.bankAccounts : [],
-      customFields: Array.isArray(editing.customFields) ? editing.customFields : [],
-    }
-    : blankPartyForm(type)));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [gstBusy, setGstBusy] = useState(false);
-  const [gstNote, setGstNote] = useState(null);
-  const [states, setStates] = useState([]);
-  const [groups, setGroups] = useState([]);
-
-  // Reuse the invoice module's GST state list rather than duplicating it here.
-  // There is no GSTIN lookup service wired up, so instead of a "Get Details"
-  // button that can't fetch anything, the state encoded in the GSTIN's first two
-  // digits is shown as live confirmation that the number was typed correctly.
-  useEffect(() => {
-    accountingApi.invoiceDefaults('invoice')
-      .then((d) => setStates(d?.states || []))
-      .catch(() => setStates([]));
-    accountingApi.partyGroups()
-      .then((g) => setGroups(Array.isArray(g) ? g : []))
-      .catch(() => setGroups([]));
-  }, []);
-  const stateMap = useMemo(() => Object.fromEntries(states.map((s) => [s.code, s.name])), [states]);
-  const gstState = stateMap[String(form.gstNo || '').slice(0, 2)] || null;
-
-  const isClient = form.partyType === 'client';
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-
-  // Pull the party's details from their GSTIN. Only fills fields that are still
-  // EMPTY — a lookup must never overwrite something the user typed, and on an
-  // edit it must not quietly replace details they corrected by hand.
-  const fetchGstin = async () => {
-    setGstBusy(true); setGstNote(null);
-    try {
-      const r = await accountingApi.gstinLookup(form.gstNo.trim().toUpperCase());
-      const d = r.data || {};
-      if (r.ok && d._matched === false) {
-        // The provider answered, but nothing in its payload looked like a name
-        // or an address. Say so and name the fields it DID send — a silent
-        // "success" with an empty form is the most confusing outcome possible,
-        // and those key names are exactly what's needed to fix the mapping.
-        setGstNote({
-          ok: false,
-          text: `Provider replied but sent no recognisable name or address. Fields received: ${(d._keys || []).join(', ') || 'none'}`,
-        });
-      } else if (r.ok) {
-        setForm((f) => ({
-          ...f,
-          name: f.name.trim() || d.tradeName || d.legalName || '',
-          billingAddress: f.billingAddress.trim() || d.address || '',
-          pan: f.pan.trim() || (form.gstNo.slice(2, 12) || ''),
-        }));
-        setGstNote({
-          ok: true,
-          text: `${d.tradeName || d.legalName || 'Found'}`
-            + (d.status ? ` · ${d.status}` : '')
-            + (d.registrationType ? ` · ${d.registrationType}` : '')
-            + (d._unmapped && d._unmapped.length ? ` · unused fields: ${d._unmapped.join(', ')}` : ''),
-        });
-      } else if (!r.configured) {
-        // Not an error the user caused — say what's missing and move on.
-        setGstNote({ ok: false, text: 'Auto-fetch is not set up yet — enter the details below.' });
-      } else {
-        setGstNote({ ok: false, text: r.error || 'Could not fetch details.' });
-      }
-      // The PAN sits inside the GSTIN whether or not a provider answered.
-      if (r.valid) setForm((f) => ({ ...f, pan: f.pan.trim() || form.gstNo.slice(2, 12) }));
-    } catch (e) {
-      setGstNote({ ok: false, text: describeError(e, 'Could not fetch details.') });
-    } finally { setGstBusy(false); }
-  };
-
-  const setBank = (i, k, v) => setForm((f) => ({
-    ...f, bankAccounts: f.bankAccounts.map((b, idx) => (idx === i ? { ...b, [k]: v } : b)),
-  }));
-  const setCustom = (i, k, v) => setForm((f) => ({
-    ...f, customFields: f.customFields.map((c, idx) => (idx === i ? { ...c, [k]: v } : c)),
-  }));
-
-  const setShipAddr = (i, k, v) => setForm((f) => ({
-    ...f, shippingAddresses: f.shippingAddresses.map((a, idx) => (idx === i ? { ...a, [k]: v } : a)),
-  }));
-  const addShipAddr = () => setForm((f) => ({
-    ...f,
-    shippingSameAsBilling: false,
-    shippingAddresses: [...f.shippingAddresses, { ...blankShipAddr(), isDefault: !f.shippingAddresses.length }],
-  }));
-  const removeShipAddr = (i) => setForm((f) => {
-    const rest = f.shippingAddresses.filter((_, idx) => idx !== i);
-    // Removing the default promotes the first one left — a list with no default
-    // would leave new invoices with no address to prefill.
-    if (rest.length && !rest.some((a) => a.isDefault)) rest[0] = { ...rest[0], isDefault: true };
-    return { ...f, shippingAddresses: rest };
-  });
-  const makeDefaultShipAddr = (i) => setForm((f) => ({
-    ...f, shippingAddresses: f.shippingAddresses.map((a, idx) => ({ ...a, isDefault: idx === i })),
-  }));
-
-  const build = () => {
-    const billing = form.billingAddress.trim();
-    // Rows the user opened but never typed an address into are not addresses.
-    const addrs = form.shippingSameAsBilling
-      ? []
-      : form.shippingAddresses.filter((a) => a.address.trim());
-    const defaultAddr = (addrs.find((a) => a.isDefault) || addrs[0] || {}).address || '';
-    // `shippingAddress` keeps holding the DEFAULT one, because the invoice form,
-    // the printed document and every report read that single field.
-    const shipping = form.shippingSameAsBilling ? billing : defaultAddr.trim();
-    return {
-      partyType: form.partyType, // decides clients vs vendors, server-side
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      altPhone: form.altPhone.trim(),
-      email: form.email.trim(),
-      openingBalance: round2(Number(form.openingBalance) || 0),
-      openingBalanceType: form.openingBalanceType,
-      gstNo: form.gstNo.trim().toUpperCase(),
-      gstState: gstState || null,
-      pan: form.pan.trim().toUpperCase(),
-      accountGroup: form.accountGroup,
-      category: form.category.trim(),
-      // `address` stays the canonical single-line field the invoice form, the
-      // party list and every existing screen already read — billingAddress is
-      // the new explicit name, kept in sync so nothing downstream breaks.
-      address: billing,
-      billingAddress: billing,
-      shippingAddress: shipping,
-      shippingAddresses: addrs.map((a) => ({
-        id: a.id, label: a.label.trim(), address: a.address.trim(),
-        contactName: (a.contactName || '').trim(), phone: (a.phone || '').trim(),
-        isDefault: !!a.isDefault,
-      })),
-      shippingSameAsBilling: !!form.shippingSameAsBilling,
-      creditPeriodDays: form.creditPeriodDays === '' ? null : Number(form.creditPeriodDays),
-      creditLimit: form.creditLimit === '' ? null : round2(Number(form.creditLimit) || 0),
-      contactPersonName: form.contactPersonName.trim(),
-      dateOfBirth: form.dateOfBirth || null,
-      // Drop rows the user opened but never filled in.
-      bankAccounts: form.bankAccounts.filter((b) => b.accountNumber.trim() || b.bankName.trim()),
-      customFields: form.customFields.filter((c) => c.name.trim()),
-      // status / createdAt / createdBy are stamped server-side.
-    };
-  };
-
-  const save = async (andNew) => {
-    if (!form.name.trim()) { setError(t('nameReq')); return; }
-    setSaving(true);
-    setError('');
-    try {
-      const created = isEdit
-        ? await accountingApi.updateParty(editing.id, form.partyType, build())
-        : await accountingApi.createParty(build());
-      if (created && created.groupChangeBlocked) showToast(created.groupChangeBlocked, 'error');
-      if (andNew) {
-        showToast('✅ ' + t('savedNew'), 'success');
-        setForm(blankPartyForm(form.partyType));
-      } else {
-        showToast('✅ ' + (isEdit ? t('partySaved') : (isClient ? t('addCustomer') : t('addSupplier'))), 'success');
-        onCreated(created, form.partyType);
-      }
-    } catch (err) {
-      const msg = describeError(err, t('failed'));
-      setError(msg);
-      showToast(msg, 'error');
-    } finally { setSaving(false); }
-  };
-
-  const lbl = { fontSize: 11.5, color: 'var(--text3)', fontWeight: 600, display: 'block', marginBottom: 4 };
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', zIndex: 1000, padding: '40px 16px 24px', overflowY: 'auto' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="card" onSubmit={(e) => { e.preventDefault(); save(false); }}
-        onClick={(e) => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 1000, padding: 0, maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
-
-        {/* Sticky header with the actions, like the reference screen */}
-        <div className="flex items-center justify-between"
-          style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 2, flexWrap: 'wrap', gap: 8 }}>
-          <div className="flex items-center" style={{ gap: 10 }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} style={{ padding: '2px 8px' }}>←</button>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{isEdit ? t('editParty') : t('createParty')}</h3>
-          </div>
-          <div className="flex" style={{ gap: 8 }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{t('cancel')}</button>
-            {!isEdit && (
-              <button type="button" className="btn btn-sm" onClick={() => save(true)} disabled={saving}
-                style={{ border: '1px solid var(--border)' }}>{t('saveAndNew')}</button>
-            )}
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? t('adding') : t('save')}</button>
-          </div>
-        </div>
-
-        <div style={{ padding: 16 }}>
-          {error && (
-            <div style={{ color: 'var(--red)', background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, marginBottom: 12 }}>
-              {error}
-            </div>
-          )}
-          {/* ── General Details ── */}
-          <h4 style={{ fontSize: 13, fontWeight: 700, margin: '0 0 10px', color: 'var(--text2)' }}>{t('generalDetails')}</h4>
-          <div style={gridCols()}>
-            <div>
-              <label style={lbl}>{t('partyName')} *</label>
-              <input className="input" autoFocus value={form.name} onChange={(e) => set('name', e.target.value)}
-                placeholder={isClient ? 'e.g. Sharma Traders' : 'e.g. Jain Paper House'} />
-            </div>
-            <div>
-              <label style={lbl}>{t('mobile')}</label>
-              <input className="input" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="e.g. 98765 43210" />
-            </div>
-            <div>
-              <label style={lbl}>{t('altMobile')}</label>
-              <input className="input" value={form.altPhone} onChange={(e) => set('altPhone', e.target.value)}
-                placeholder="e.g. 98765 43211" />
-            </div>
-            <div>
-              <label style={lbl}>{t('email')}</label>
-              <input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="name@company.com" />
-            </div>
-            <div>
-              <label style={lbl}>{t('openingBalance')}</label>
-              <div className="flex" style={{ gap: 6 }}>
-                <input className="input" type="number" step="0.01" style={{ flex: 1, minWidth: 0 }} value={form.openingBalance}
-                  onChange={(e) => set('openingBalance', e.target.value)} placeholder="0" />
-                <select className="input" style={{ width: 120 }} value={form.openingBalanceType} onChange={(e) => set('openingBalanceType', e.target.value)}>
-                  <option value="to_collect">{t('toCollect')}</option>
-                  <option value="to_pay">{t('toPay')}</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label style={lbl}>{t('gstin')}</label>
-              <div className="flex" style={{ gap: 6 }}>
-                <input className="input" style={{ flex: 1, minWidth: 0 }} value={form.gstNo}
-                  onChange={(e) => set('gstNo', e.target.value.toUpperCase())} placeholder="ex. 29XXXXXXXXXXXZX" />
-                <button type="button" className="btn btn-sm" style={{ border: '1px solid var(--border)', whiteSpace: 'nowrap' }}
-                  onClick={fetchGstin} disabled={gstBusy || form.gstNo.length !== 15}>
-                  {gstBusy ? t('fetching') : t('getDetails')}
-                </button>
-              </div>
-              {gstState && <div style={{ fontSize: 11, color: 'var(--green, #059669)', marginTop: 3 }}>✓ {t('stateFromGst')}: {gstState}</div>}
-              {gstNote && (
-                <div style={{ fontSize: 11, marginTop: 3, color: gstNote.ok ? 'var(--green, #059669)' : 'var(--amber, #B45309)' }}>
-                  {gstNote.text}
-                </div>
-              )}
-            </div>
-            <div>
-              <label style={lbl}>{t('panNumber')}</label>
-              <input className="input" value={form.pan} onChange={(e) => set('pan', e.target.value.toUpperCase())} placeholder="e.g. AABCU9603R" />
-            </div>
-            <div>
-              <label style={lbl}>{t('partyType')} *</label>
-              <select className="input" value={form.partyType} onChange={(e) => {
-                const nextType = e.target.value;
-                setForm((f) => ({
-                  ...f,
-                  partyType: nextType,
-                  // Only re-default the group if it is still the other type's
-                  // default — never clobber a deliberate choice.
-                  accountGroup: (f.accountGroup === 'sundry_debtors' || f.accountGroup === 'sundry_creditors')
-                    ? (nextType === 'vendor' ? 'sundry_creditors' : 'sundry_debtors')
-                    : f.accountGroup,
-                }));
-              }}>
-                <option value="client">{t('customer')}</option>
-                <option value="vendor">{t('supplier')}</option>
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>{t('accountGroup')} *</label>
-              <select className="input" value={form.accountGroup} onChange={(e) => set('accountGroup', e.target.value)}>
-                {groups
-                  .filter((g) => g.for === 'both' || g.for === form.partyType)
-                  .map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-              </select>
-              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>{t('groupHint')}</div>
-            </div>
-            <div>
-              <label style={lbl}>{t('category')}</label>
-              <input className="input" value={form.category} onChange={(e) => set('category', e.target.value)} placeholder={t('categoryHint')} />
-            </div>
-          </div>
-
-          {/* ── Address ── */}
-          <Section title={t('addressSec')}>
-            <div style={gridCols(260)}>
-              <div>
-                <label style={lbl}>{t('billingAddress')}</label>
-                <textarea className="input" rows={3} value={form.billingAddress}
-                  onChange={(e) => set('billingAddress', e.target.value)} placeholder="Street, city, PIN" />
-              </div>
-              <div>
-                <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-                  <label style={{ ...lbl, marginBottom: 0 }}>{t('shippingAddresses')}</label>
-                  <label style={{ fontSize: 11.5, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={form.shippingSameAsBilling}
-                      onChange={(e) => {
-                        const same = e.target.checked;
-                        // Unticking with nothing in the list opens one row, so
-                        // there is somewhere to type instead of an empty panel.
-                        setForm((f) => ({
-                          ...f,
-                          shippingSameAsBilling: same,
-                          shippingAddresses: same || f.shippingAddresses.length
-                            ? f.shippingAddresses
-                            : [{ ...blankShipAddr(), isDefault: true }],
-                        }));
-                      }} />
-                    {t('sameAsBilling')}
-                  </label>
-                </div>
-                {form.shippingSameAsBilling ? (
-                  <textarea className="input" rows={3} value={form.billingAddress} disabled
-                    placeholder="Street, city, PIN" style={{ opacity: .6 }} />
-                ) : (
-                  <div data-testid="ship-addr-list">
-                    {form.shippingAddresses.map((a, i) => (
-                      <div key={a.id} data-testid="ship-addr" className="card"
-                        style={{ padding: 10, marginBottom: 8, background: 'var(--surface2)' }}>
-                        <div className="flex" style={{ gap: 6, alignItems: 'center', marginBottom: 6 }}>
-                          <input className="input" style={{ flex: 1, minWidth: 0 }} value={a.label}
-                            placeholder={t('addrLabelHint')}
-                            onChange={(e) => setShipAddr(i, 'label', e.target.value)} />
-                          <label style={{ fontSize: 11.5, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                            <input type="radio" name="defaultShipAddr" checked={!!a.isDefault}
-                              onChange={() => makeDefaultShipAddr(i)} />
-                            {t('setDefault')}
-                          </label>
-                          <button type="button" className="btn btn-ghost btn-xs" style={{ color: 'var(--red)' }}
-                            title="Remove this address" onClick={() => removeShipAddr(i)}>×</button>
-                        </div>
-                        <textarea className="input" rows={2} value={a.address} placeholder="Street, city, PIN"
-                          onChange={(e) => setShipAddr(i, 'address', e.target.value)} />
-                        <div className="flex" style={{ gap: 6, marginTop: 6 }}>
-                          <input className="input" style={{ flex: 1, minWidth: 0 }} value={a.contactName}
-                            placeholder={t('contactName')} onChange={(e) => setShipAddr(i, 'contactName', e.target.value)} />
-                          <input className="input" style={{ flex: 1, minWidth: 0 }} value={a.phone}
-                            placeholder={t('phone')} onChange={(e) => setShipAddr(i, 'phone', e.target.value)} />
-                        </div>
-                      </div>
-                    ))}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={addShipAddr}>{t('addAddress')}</button>
-                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{t('defaultAddrHint')}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div style={{ ...gridCols(), marginTop: 12 }}>
-              <div>
-                <label style={lbl}>{t('creditPeriod')}</label>
-                <div className="flex" style={{ gap: 6, alignItems: 'center' }}>
-                  <input className="input" type="number" min="0" style={{ flex: 1, minWidth: 0 }} value={form.creditPeriodDays}
-                    onChange={(e) => set('creditPeriodDays', e.target.value)} placeholder="30" />
-                  <span style={{ fontSize: 12, color: 'var(--text3)' }}>{t('days')}</span>
-                </div>
-              </div>
-              <div>
-                <label style={lbl}>{t('creditLimit')}</label>
-                <input className="input" type="number" step="0.01" min="0" value={form.creditLimit}
-                  onChange={(e) => set('creditLimit', e.target.value)} placeholder="₹ 0" />
-              </div>
-            </div>
-          </Section>
-
-          {/* ── Contact Person ── */}
-          <Section title={t('contactSec')}>
-            <div style={gridCols()}>
-              <div>
-                <label style={lbl}>{t('contactName')}</label>
-                <input className="input" value={form.contactPersonName}
-                  onChange={(e) => set('contactPersonName', e.target.value)} placeholder="e.g. Rahul Mehta" />
-              </div>
-              <div>
-                <label style={lbl}>{t('dob')}</label>
-                <input className="input" type="date" value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} />
-              </div>
-            </div>
-          </Section>
-
-          {/* ── Bank accounts ── */}
-          <Section title={t('bankSec')}
-            right={<button type="button" className="btn btn-xs btn-ghost"
-              onClick={() => setForm((f) => ({ ...f, bankAccounts: [...f.bankAccounts, { ...BLANK_BANK }] }))}>{t('addBank')}</button>}>
-            {!form.bankAccounts.length && (
-              <div style={{ textAlign: 'center', padding: '18px 10px', color: 'var(--text3)', fontSize: 12.5 }}>
-                🏦 {t('bankHint')}
-              </div>
-            )}
-            {form.bankAccounts.map((b, i) => (
-              <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 10 }}>
-                <div style={gridCols(170)}>
-                  <div><label style={lbl}>{t('holderName')}</label>
-                    <input className="input" value={b.holderName} onChange={(e) => setBank(i, 'holderName', e.target.value)} /></div>
-                  <div><label style={lbl}>{t('accountNumber')}</label>
-                    <input className="input" value={b.accountNumber} onChange={(e) => setBank(i, 'accountNumber', e.target.value)} /></div>
-                  <div><label style={lbl}>{t('ifsc')}</label>
-                    <input className="input" value={b.ifsc} onChange={(e) => setBank(i, 'ifsc', e.target.value.toUpperCase())} /></div>
-                  <div><label style={lbl}>{t('bankName')}</label>
-                    <input className="input" value={b.bankName} onChange={(e) => setBank(i, 'bankName', e.target.value)} /></div>
-                  <div><label style={lbl}>{t('branch')}</label>
-                    <input className="input" value={b.branch} onChange={(e) => setBank(i, 'branch', e.target.value)} /></div>
-                </div>
-                <button type="button" className="btn btn-xs btn-ghost" style={{ marginTop: 8, color: 'var(--red)' }}
-                  onClick={() => setForm((f) => ({ ...f, bankAccounts: f.bankAccounts.filter((_, idx) => idx !== i) }))}>
-                 <Icon name="Trash2" />  {t('remove')}
-                </button>
-              </div>
-            ))}
-          </Section>
-
-          {/* ── Custom fields ── */}
-          <Section title={t('customSec')}
-            right={<button type="button" className="btn btn-xs btn-ghost"
-              onClick={() => setForm((f) => ({ ...f, customFields: [...f.customFields, { name: '', value: '' }] }))}>{t('addCustom')}</button>}>
-            {!form.customFields.length && (
-              <div style={{ textAlign: 'center', padding: '18px 10px', color: 'var(--text3)', fontSize: 12.5 }}>
-                {t('customHint')}
-              </div>
-            )}
-            {form.customFields.map((c, i) => (
-              <div key={i} className="flex" style={{ gap: 8, marginBottom: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                <div style={{ flex: '1 1 180px' }}>
-                  <label style={lbl}>{t('fieldName')}</label>
-                  <input className="input" value={c.name} onChange={(e) => setCustom(i, 'name', e.target.value)} placeholder="e.g. Referred By" />
-                </div>
-                <div style={{ flex: '1 1 180px' }}>
-                  <label style={lbl}>{t('fieldValue')}</label>
-                  <input className="input" value={c.value} onChange={(e) => setCustom(i, 'value', e.target.value)} />
-                </div>
-                <button type="button" className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }}
-                  onClick={() => setForm((f) => ({ ...f, customFields: f.customFields.filter((_, idx) => idx !== i) }))}>🗑</button>
-              </div>
-            ))}
-          </Section>
-
-          {error && <div style={{ color: 'var(--red)', fontSize: 12.5, marginTop: 12 }}>{error}</div>}
-        </div>
-      </form>
-    </div>
-  );
-}
 
 function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved }) {
   const isReturn = mode === 'sales_return';
@@ -2907,7 +2410,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {isReturn ? '↩️ Sales Return' : '📝 Issue Credit Note'}
+              {isReturn ? '↩ Sales Return' : '📝 Issue Credit Note'}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{partyName}</div>
           </div>
@@ -2982,7 +2485,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
                     <div style={{ padding: '10px 14px', background: 'var(--bg)', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: 18, fontSize: 13 }}>
                       <span>Subtotal: <b>{inr(computed.sub)}</b></span>
                       <span>GST: <b>{inr(computed.tax)}</b></span>
-                      <span>Return Total: <b style={{ color: '#b91c1c' }}>{inr(computed.total)}</b></span>
+                      <span>Return Total: <b style={{ color: 'var(--red)' }}>{inr(computed.total)}</b></span>
                     </div>
                   </div>
                 )

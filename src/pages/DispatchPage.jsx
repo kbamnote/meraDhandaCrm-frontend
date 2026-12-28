@@ -83,8 +83,10 @@ export default function DispatchPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
-      <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
+      <div className="ui-head">
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+        <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
+      </div>
       {!pending.length && <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('none')}</div>}
       {pending.map((job) => <DispatchCard key={job.id} job={job} t={t} />)}
 
@@ -130,7 +132,7 @@ function DispatchCard({ job, t }) {
           {job.clientMobile && <div style={{ fontSize: 13, color: 'var(--text2)' }}>{job.clientMobile}</div>}
           {job.work && <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>{job.work}</div>}
         </div>
-        <span className="badge" style={{ background: '#D1FAE5', color: '#065F46' }}>{t('title').replace('🚚 ', '')}</span>
+        <span className="badge" style={{ background: 'var(--green-light)', color: 'var(--green)' }}>{t('title').replace('🚚 ', '')}</span>
       </div>
 
       <div style={{ marginTop: 12, border: '1px solid var(--border)', borderRadius: 10, padding: 12, background: 'var(--surface2)' }}>

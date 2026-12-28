@@ -209,7 +209,7 @@ export default function EntriesPage() {
                   {e.meta && e.meta.revisions && e.meta.revisions.length > 0 && (
                     <span className="badge" style={{ background: 'var(--surface2)', color: 'var(--amber, #B45309)' }}
                       title={`Last edited ${new Date(e.meta.revisions[e.meta.revisions.length - 1].at).toLocaleString('en-IN')}`}>
-                      ✏️ {t('edited')} ×{e.meta.revisions.length}
+                      ✏ {t('edited')} ×{e.meta.revisions.length}
                     </span>
                   )}
                 </div>
@@ -340,15 +340,14 @@ function VoucherModal({ t, accounts, entry, onClose, onSaved }) {
           <button className="btn btn-sm btn-ghost" onClick={onClose}>{t('close')}</button>
         </div>
         {isEdit && (
-          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
-            ⚠️ {t('editWarn')}
+          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+            ⚠ {t('editWarn')}
           </div>
         )}
 
         <div className="flex" style={{ gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
           {VOUCHER_TYPES.map((k) => (
-            <button key={k} type="button" className="btn btn-xs" onClick={() => pickType(k)}
-              style={{ background: type === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: type === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+            <button key={k} type="button" className={`ui-pill${type === k ? ' is-on' : ''}`} onClick={() => pickType(k)}>
               {t(k)}
             </button>
           ))}

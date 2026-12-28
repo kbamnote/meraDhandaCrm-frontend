@@ -19,11 +19,11 @@ const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
 
 const STATUS_META = {
-  draft:            { label: 'Draft',            bg: 'rgba(100,116,139,.14)', color: '#475569' },
-  pending_approval: { label: 'Pending Approval', bg: 'rgba(245,158,11,.14)',  color: '#b45309' },
-  approved:         { label: 'Approved',         bg: 'rgba(59,130,246,.14)',  color: '#1d4ed8' },
-  confirmed:        { label: 'Confirmed',        bg: 'rgba(22,163,74,.14)',   color: '#15803d' },
-  cancelled:        { label: 'Cancelled',        bg: 'rgba(220,38,38,.12)',   color: '#b91c1c' },
+  draft:            { label: 'Draft',            bg: 'var(--surface2)', color: 'var(--text3)' },
+  pending_approval: { label: 'Pending Approval', bg: 'var(--amber-light)',  color: 'var(--amber)' },
+  approved:         { label: 'Approved',         bg: 'var(--blue-light)',  color: 'var(--blue)' },
+  confirmed:        { label: 'Confirmed',        bg: 'var(--green-light)',   color: 'var(--green)' },
+  cancelled:        { label: 'Cancelled',        bg: 'var(--red-light)',   color: 'var(--red)' },
 };
 
 function StatusBadge({ status }) {
@@ -266,7 +266,7 @@ export default function PurchaseReturnPage() {
             <StatusBadge status={viewingDoc.status} />
             {viewingDoc.status !== 'cancelled' && (
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
-                ✏️ Edit
+                ✏ Edit
               </button>
             )}
             <button
@@ -306,7 +306,7 @@ export default function PurchaseReturnPage() {
     <div>
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 className="crm-page-title">↩️ Purchase Return Register</h2>
+          <h2 className="crm-page-title">↩ Purchase Return Register</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             Return purchased goods to suppliers, reverse Input GST &amp; deduct stock automatically
           </div>
@@ -319,7 +319,7 @@ export default function PurchaseReturnPage() {
       </div>
 
       <KpiGrid>
-        <Kpi label="Confirmed Returns" value={activeFiltered.length} icon="↩️" color="var(--blue)" />
+        <Kpi label="Confirmed Returns" value={activeFiltered.length} icon="↩" color="var(--blue)" />
         <Kpi label="Total Return Value" value={inr(totalReturned)} icon="₹" color="var(--amber)" />
         <Kpi label="Taxable Returned" value={inr(totalTaxable)} icon="📊" />
         <Kpi label="Input GST Reversed" value={inr(totalTax)} icon="🧮" color="var(--red)" />
@@ -359,7 +359,7 @@ export default function PurchaseReturnPage() {
         {filtered.length === 0 ? (
           <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }}>No purchase returns recorded yet.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="crm-table">
             <thead>
               <tr>
                 <th style={thStyle}>Return No</th>
@@ -405,16 +405,16 @@ export default function PurchaseReturnPage() {
                       </button>
                       {st !== 'cancelled' && (
                         <button type="button" className="btn btn-xs btn-ghost" onClick={() => openEditReturn(pr)} style={{ marginRight: 4 }}>
-                          ✏️ Edit
+                          ✏ Edit
                         </button>
                       )}
                       {['draft', 'pending_approval', 'approved'].includes(st) && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === pr.id} onClick={() => changeStatus(pr, 'confirmed')} style={{ color: '#15803d', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === pr.id} onClick={() => changeStatus(pr, 'confirmed')} style={{ color: 'var(--green)', marginRight: 4 }}>
                           ✔ Confirm
                         </button>
                       )}
                       {st === 'confirmed' && (
-                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === pr.id} onClick={() => changeStatus(pr, 'cancelled')} style={{ color: '#b91c1c', marginRight: 4 }}>
+                        <button type="button" className="btn btn-xs btn-ghost" disabled={busyId === pr.id} onClick={() => changeStatus(pr, 'cancelled')} style={{ color: 'var(--red)', marginRight: 4 }}>
                           ✕ Cancel
                         </button>
                       )}

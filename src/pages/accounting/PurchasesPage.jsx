@@ -267,8 +267,7 @@ export default function PurchasesPage() {
 
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {['all', 'unpaid', 'partial', 'paid', 'orders'].map((k) => (
-          <button key={k} className="btn btn-xs" onClick={() => setFilter(k)}
-            style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          <button key={k} className={`ui-pill${filter === k ? ' is-on' : ''}`} onClick={() => setFilter(k)}>
             {t(k)}
           </button>
         ))}
@@ -302,9 +301,8 @@ export default function PurchasesPage() {
         <input className="input" type="number" min="0" style={{ width: 120 }} placeholder="Max ₹"
           data-testid="purchase-max" value={maxAmt} onChange={(e) => setMaxAmt(e.target.value)} />
 
-        <button type="button" className="btn btn-xs" data-testid="purchase-overdue"
-          onClick={() => setOverdueOnly((v) => !v)}
-          style={{ background: overdueOnly ? 'var(--red, #DC2626)' : 'var(--surface2)', color: overdueOnly ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+        <button type="button" className={`ui-pill${overdueOnly ? ' is-on' : ''}`} data-testid="purchase-overdue"
+          onClick={() => setOverdueOnly((v) => !v)} style={{ background: overdueOnly ? 'var(--red, #DC2626)' : undefined, borderColor: overdueOnly ? 'var(--red, #DC2626)' : undefined }}>
          <Icon name="AlarmClock" />  {t('overdueOnly')}
         </button>
 

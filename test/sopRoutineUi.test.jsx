@@ -52,7 +52,7 @@ describe('daily SOP and deletion evidence', () => {
   it('shows who deleted a task and the recorded reason', async () => {
     mocks.deleted.mockResolvedValue({ tasks: [{ id: 'd', title: 'Duplicate task', assignedToName: 'Employee', deletedByName: 'Manager', deletedAt: Date.now(), deletionReason: 'Assigned twice by mistake' }] });
     renderScreen(DeletedTaskHistory);
-    fireEvent.click(screen.getByRole('button', { name: 'Deleted task history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deleted history' }));
     expect(await screen.findByText('Assigned twice by mistake')).toBeTruthy(); expect(screen.getByText((_, node) => node.tagName === 'TD' && node.textContent.startsWith('Manager'))).toBeTruthy();
   });
 });

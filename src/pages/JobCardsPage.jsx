@@ -90,7 +90,7 @@ const S = {
 function StageBadge({ stage }) {
   const m = STAGE_META[stage] || STAGE_META.enquiry;
   return (
-    <span style={{ background: m.color, color: '#fff', fontSize: 11, padding: '2px 9px', borderRadius: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
+    <span className="stage-badge" style={{ '--stage': m.color }}>
       {m.emoji} {m.label}
     </span>
   );
@@ -263,7 +263,7 @@ export default function JobCardsPage() {
         <Chip active={stageFilter === 'all'} onClick={() => setStageFilter('all')} label={`${t('all')} (${dated.length})`} />
         {ALL_STAGES.map((s) => (
           <Chip key={s} active={stageFilter === s} onClick={() => setStageFilter(s)}
-            label={`${STAGE_META[s].emoji} ${STAGE_META[s].label} (${counts[s] || 0})`} color={STAGE_META[s].color} />
+            label={`${STAGE_META[s].emoji} ${STAGE_META[s].label} (${counts[s] || 0})`} />
         ))}
       </div>
 
@@ -316,13 +316,9 @@ export default function JobCardsPage() {
   );
 }
 
-function Chip({ active, onClick, label, color }) {
+function Chip({ active, onClick, label }) {
   return (
-    <button onClick={onClick} className="btn btn-xs"
-      style={{
-        background: active ? (color || 'var(--blue, #C05621)') : 'var(--surface2)',
-        color: active ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14, fontWeight: 600,
-      }}>
+    <button onClick={onClick} className={`ui-pill${active ? ' is-on' : ''}`}>
       {label}
     </button>
   );

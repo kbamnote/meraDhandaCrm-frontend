@@ -318,21 +318,15 @@ export default function SalesInvoicesPage() {
       )}
 
       {/* Sub-tabs: Invoices | Credit Notes */}
-      <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border)', marginBottom: 16 }}>
+      <div className="ui-tabs">
         {[
           { key: 'invoices', label: `📄 ${t('title')}` },
-          { key: 'creditNotes', label: `↩️ ${t('creditNotes')}` },
+          { key: 'creditNotes', label: `↩ ${t('creditNotes')}` },
         ].map((tab) => (
           <button
             key={tab.key}
             onClick={() => setPageView(tab.key)}
-            style={{
-              padding: '8px 16px', cursor: 'pointer', border: 'none', background: 'none',
-              fontWeight: pageView === tab.key ? 600 : 400, fontSize: 13,
-              color: pageView === tab.key ? 'var(--blue)' : 'var(--text2)',
-              borderBottom: pageView === tab.key ? '2px solid var(--blue)' : '2px solid transparent',
-              marginBottom: -2, transition: 'color .15s',
-            }}
+            className={`ui-pill${pageView === tab.key ? ' is-on' : ''}`}
           >
             {tab.label}
           </button>
@@ -354,8 +348,7 @@ export default function SalesInvoicesPage() {
                 on i.type the same way 'proforma' always has, so a shop that
                 bills both ways can see one kind at a time. */}
             {['all', 'unpaid', 'partial', 'paid', 'invoice', 'cash', 'proforma', 'void'].map((k) => (
-              <button key={k} className="btn btn-xs" onClick={() => setFilter(k)}
-                style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+              <button key={k} className={`ui-pill${filter === k ? ' is-on' : ''}`} onClick={() => setFilter(k)}>
                 {t(k)}
               </button>
             ))}
@@ -389,9 +382,8 @@ export default function SalesInvoicesPage() {
             <input className="input" type="number" min="0" style={{ width: 120 }} placeholder="Max ₹"
               data-testid="invoice-max" value={maxAmt} onChange={(e) => setMaxAmt(e.target.value)} />
 
-            <button type="button" className="btn btn-xs" data-testid="invoice-overdue"
-              onClick={() => setOverdueOnly((v) => !v)}
-              style={{ background: overdueOnly ? 'var(--red, #DC2626)' : 'var(--surface2)', color: overdueOnly ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+            <button type="button" className={`ui-pill${overdueOnly ? ' is-on' : ''}`} data-testid="invoice-overdue"
+              onClick={() => setOverdueOnly((v) => !v)} style={{ background: overdueOnly ? 'var(--red, #DC2626)' : undefined, borderColor: overdueOnly ? 'var(--red, #DC2626)' : undefined }}>
              <Icon name="AlarmClock" />  Overdue only
             </button>
 
@@ -415,7 +407,7 @@ export default function SalesInvoicesPage() {
       {pageView === 'creditNotes' && (
         <>
           <KpiGrid>
-            <Kpi label={t('creditNotes')} value={creditNotes.length} icon="↩️" color="var(--blue)" />
+            <Kpi label={t('creditNotes')} value={creditNotes.length} icon="↩" color="var(--blue)" />
             <Kpi label={t('outstanding')} value={inr(totalCredits)} icon="💸" color="var(--amber)" />
           </KpiGrid>
 

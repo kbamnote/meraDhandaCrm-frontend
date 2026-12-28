@@ -1275,7 +1275,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           <h3 style={{ margin: 0 }}>
             {isEdit
               ? `${isSalesReturn ? 'Edit Sales Return' : isPurchaseReturn ? 'Edit Purchase Return' : isCreditNote ? 'Edit Credit Note' : isDebitNote ? 'Edit Debit Note' : 'Edit Invoice'} ${invoice.invoiceNo || ''}`
-              : (isSalesReturn ? '↩️ Create Sales Return' : isPurchaseReturn ? '↩️ Create Purchase Return' : isCreditNote ? '📝 Create Credit Note' : isDebitNote ? '📝 Create Debit Note' : 'Create Sales Invoice')}
+              : (isSalesReturn ? '↩ Create Sales Return' : isPurchaseReturn ? '↩ Create Purchase Return' : isCreditNote ? '📝 Create Credit Note' : isDebitNote ? '📝 Create Debit Note' : 'Create Sales Invoice')}
           </h3>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={onClose} disabled={busy}>{t('cancel')}</button>
@@ -1288,8 +1288,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         </div>
 
         {isEdit && (
-          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
-            ⚠️ Saving replaces this invoice's ledger entry and re-applies its stock
+          <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5 }}>
+            ⚠ Saving replaces this invoice's ledger entry and re-applies its stock
             deduction. The invoice number stays the same and the previous version is
             kept in its revision history.
             {Array.isArray(invoice.revisions) && invoice.revisions.length > 0
@@ -2278,7 +2278,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 automatically — silently consuming someone's advance is exactly
                 the kind of surprise that costs trust in the numbers. */}
             {advance && advance.available > 0 && (
-              <div style={{ padding: '9px 10px', margin: '6px 0', borderRadius: 8, background: 'rgba(37,99,235,.10)', fontSize: 12.5 }}>
+              <div style={{ padding: '9px 10px', margin: '6px 0', borderRadius: 8, background: 'var(--blue-light)', fontSize: 12.5 }}>
                 <label className="flex items-center" style={{ gap: 8, cursor: 'pointer' }}>
                   <input type="checkbox" checked={useAdvance} onChange={(e) => setUseAdvance(e.target.checked)} />
                   <span>
@@ -2349,7 +2349,7 @@ function CreditLimitDialog({ info, busy, onCancel, onProceed }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 1100, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px 24px', overflowY: 'auto' }}>
       <div className="card" style={{ maxWidth: 420, width: '100%', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', padding: 20, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.35)' }}>
-        <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px' }}>⚠️ Credit limit exceeded</h3>
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px' }}>⚠ Credit limit exceeded</h3>
         <p style={{ fontSize: 12.5, color: 'var(--text3)', margin: '0 0 12px' }}>
           Saving this invoice would take the customer past their approved credit limit.
         </p>

@@ -208,7 +208,7 @@ export default function AccountingDashboardPage() {
               <div key={r.id} style={{
                 display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0',
                 borderBottom: '1px solid var(--border)', fontSize: 12,
-                background: !r.read ? 'rgba(59,130,246,0.05)' : 'none',
+                background: !r.read ? 'var(--blue-light)' : 'none',
               }}>
                 <span style={{ fontSize: 14, opacity: r.read ? 0.35 : 1 }}>{r.kind === 'low_stock' ? '📦' : '⏰'}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>

@@ -11,6 +11,9 @@ export const TASK_EXTRA_TEXT = {
     mr: 'माझी टू-डू',
     mwr: 'म्हारी टू-डू',
   },
+  todoTitle: { en: 'Personal to-do list', hi: 'निजी टू-डू सूची', hinglish: 'Personal to-do list', gu: 'અંગત ટુ-ડૂ યાદી', mr: 'वैयक्तिक टू-डू यादी', mwr: 'निजी टू-डू सूची' },
+  todoMine: { en: 'My list', hi: 'मेरी सूची', hinglish: 'Meri list', gu: 'મારી યાદી', mr: 'माझी यादी', mwr: 'म्हारी सूची' },
+  reportingPeriod: { en: 'Reporting period', hi: 'रिपोर्ट की अवधि', hinglish: 'Reporting period', gu: 'રિપોર્ટનો સમયગાળો', mr: 'अहवाल कालावधी', mwr: 'रिपोर्ट री अवधि' },
   todoHint: {
     en: 'Only you can see this list.',
     hi: 'यह सूची सिर्फ़ आपको दिखती है।',

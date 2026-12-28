@@ -130,7 +130,7 @@ export default function VoiceRecorder({ onDone, onError, disabled }) {
   return (
     <span className="flex items-center" data-testid="voice-recording" style={{ gap: 6 }}>
       <span style={{
-        width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0,
+        width: 8, height: 8, borderRadius: '50%', background: 'var(--red)', flexShrink: 0,
       }} />
       <span style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{mmss(secs)}</span>
       <button aria-label="Cancel" type="button" className="btn btn-ghost btn-xs" data-testid="voice-cancel"

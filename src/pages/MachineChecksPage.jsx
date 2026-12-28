@@ -185,7 +185,7 @@ export default function MachineChecksPage() {
   const [kind, setKind] = useMaintenanceTab();
   return (
     <div className="crm-stack">
-      <div>
+      <div className="ui-head">
         <h1 className="crm-page-title">{t('title')}</h1>
         <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
       </div>

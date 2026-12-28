@@ -128,7 +128,7 @@ export default function YearEndPage() {
       </div>
 
       <div className="card" style={{ padding: '10px 14px', marginBottom: 12, fontSize: 12.5, color: 'var(--text2)' }}>
-        ℹ️ {t('whatHappens')}
+        ℹ {t('whatHappens')}
       </div>
 
       {err && <div className="card" style={{ padding: 16, color: 'var(--red)', marginBottom: 12 }}>{err}</div>}
@@ -143,7 +143,7 @@ export default function YearEndPage() {
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{preview.from} → {preview.to}</div>
               </div>
               <span className="badge" style={{
-                background: preview.closed ? 'rgba(16,185,129,.14)' : 'var(--surface2)',
+                background: preview.closed ? 'var(--green-light)' : 'var(--surface2)',
                 color: preview.closed ? 'var(--green, #059669)' : 'var(--text2)',
                 textTransform: 'uppercase', fontWeight: 700,
               }}>{preview.closed ? t('closed') : t('open')}</span>

@@ -147,8 +147,8 @@ export default function PartyBulkUpload({ onImported }) {
           </div>
 
           {openingTotal > 0 && (
-            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
-              ⚠️ ₹{openingTotal.toLocaleString('en-IN')} of opening balances will be posted to the ledger.
+            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
+              ⚠ ₹{openingTotal.toLocaleString('en-IN')} of opening balances will be posted to the ledger.
               Opening balances apply to NEW parties only — existing parties are updated without touching their balance.
             </div>
           )}

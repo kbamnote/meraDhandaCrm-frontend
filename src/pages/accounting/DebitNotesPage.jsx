@@ -204,7 +204,7 @@ export default function DebitNotesPage() {
           </button>
           <div className="flex" style={{ gap: 8 }}>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
-              ✏️ Edit
+              ✏ Edit
             </button>
             <button
               type="button"
@@ -290,7 +290,7 @@ export default function DebitNotesPage() {
                   <td>
                     {dn.vendorName || dn.clientName || '—'}
                     {dn.partyType === 'vendor' && (
-                      <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'rgba(37,99,235,.12)', color: '#1d4ed8', fontWeight: 600 }}>Supplier</span>
+                      <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--blue-light)', color: 'var(--blue)', fontWeight: 600 }}>Supplier</span>
                     )}
                   </td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--amber)' }}>{inr(dn.total)}</td>
@@ -300,7 +300,7 @@ export default function DebitNotesPage() {
                       👁 View / PDF
                     </button>
                     <button type="button" className="btn btn-ghost btn-xs" onClick={() => openEditDebit(dn)} style={{ marginRight: 6 }}>
-                      ✏️ Edit
+                      ✏ Edit
                     </button>
                     <button type="button" className="btn btn-ghost btn-xs" data-testid="dn-delete"
                       style={{ color: 'var(--red)' }} disabled={deleting === dn.id}

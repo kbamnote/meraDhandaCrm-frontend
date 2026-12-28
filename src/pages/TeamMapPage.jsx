@@ -132,7 +132,7 @@ export default function TeamMapPage() {
   return (
     <div>
       <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
+        <h2 className="crm-page-title" style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
         {liveAt && (
           <span style={{ fontSize: 12, color: 'var(--green, #10B981)' }}>
             ● {t('live')} · {ago(liveAt)}

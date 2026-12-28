@@ -18,7 +18,7 @@ const ADMIN_ROLES = ['owner', 'admin', 'superadmin'];
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const TONE_COLOR = {
-  friendly: '#059669', neutral: '#2563eb', firm: '#d97706', serious: '#dc2626',
+  friendly: 'var(--green)', neutral: 'var(--blue)', firm: 'var(--amber)', serious: 'var(--red)',
 };
 
 export default function ReminderCampaignPage() {
@@ -91,7 +91,7 @@ export default function ReminderCampaignPage() {
     <div style={{ padding: 16 }}>
       <div className="flex items-center justify-between mb-3" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h1 style={{ fontSize: 21, margin: 0 }}><Icon name="Bell" className="crm-icon-inline" /> Automatic Payment Reminders</h1>
+          <h1 className="crm-page-title" style={{ margin: 0 }}><Icon name="Bell" className="crm-icon-inline" /> Automatic Payment Reminders</h1>
           <p style={{ fontSize: 13, color: 'var(--text3)', margin: '2px 0 0' }}>
             What would go out today. Nothing is sent until you press send.
           </p>
@@ -101,7 +101,7 @@ export default function ReminderCampaignPage() {
 
       {!s.enabled && (
         <div data-testid="off-banner" style={{
-          background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10,
+          background: 'var(--amber-light)', border: '1px solid var(--border)', borderRadius: 10,
           padding: 12, marginBottom: 12, fontSize: 13,
         }}>
           <strong>Automatic reminders are switched off.</strong> This preview shows what WOULD go out.
@@ -113,7 +113,7 @@ export default function ReminderCampaignPage() {
 
       {!plan.providerReady && (
         <div data-testid="provider-banner" style={{
-          background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10,
+          background: 'var(--blue-light)', border: '1px solid var(--border)', borderRadius: 10,
           padding: 12, marginBottom: 12, fontSize: 13,
         }}>
           <strong>WhatsApp is not connected yet.</strong> Messages will be queued and will go out once

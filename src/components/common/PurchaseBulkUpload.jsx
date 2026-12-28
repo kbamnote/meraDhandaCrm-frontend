@@ -201,7 +201,7 @@ export default function PurchaseBulkUpload({ onImported }) {
           </div>
 
           {!!missing.length && (
-            <div style={{ marginTop: 8, padding: '8px 11px', borderRadius: 8, background: 'rgba(239,68,68,.10)', color: 'var(--red, #DC2626)', fontSize: 12.5 }}>
+            <div style={{ marginTop: 8, padding: '8px 11px', borderRadius: 8, background: 'var(--red-light)', color: 'var(--red, #DC2626)', fontSize: 12.5 }}>
               Still needed: <b>{missing.map((f) => f.label).join(', ')}</b>
             </div>
           )}
@@ -230,8 +230,8 @@ export default function PurchaseBulkUpload({ onImported }) {
             )}
           </div>
 
-          <div style={{ marginTop: 12, padding: '9px 12px', borderRadius: 8, background: 'rgba(59,130,246,.10)', color: 'var(--text2)', fontSize: 12.5 }}>
-            ℹ️ Imported bills <b>do not move stock</b> — those goods arrived long ago and today's
+          <div style={{ marginTop: 12, padding: '9px 12px', borderRadius: 8, background: 'var(--blue-light)', color: 'var(--text2)', fontSize: 12.5 }}>
+            ℹ Imported bills <b>do not move stock</b> — those goods arrived long ago and today's
             quantities already reflect them. A bill number that already exists is <b>skipped</b>,
             never overwritten, so you can fix a few rows and re-import safely.
           </div>
@@ -266,8 +266,8 @@ export default function PurchaseBulkUpload({ onImported }) {
           </div>
 
           {preview.unmatchedVendors > 0 && (
-            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
-              ⚠️ {preview.unmatchedVendors} bill(s) name a supplier that doesn't exist yet. They
+            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
+              ⚠ {preview.unmatchedVendors} bill(s) name a supplier that doesn't exist yet. They
               import with the name only and won't appear on that supplier's ledger. Add those
               suppliers first if you want them linked.
             </div>

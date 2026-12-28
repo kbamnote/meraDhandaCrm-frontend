@@ -125,7 +125,7 @@ export function BarList({ items, money }) {
 
 // data: [{ label, value, value2? }]. Pass `series` ([{ label, color }] × 2) to
 // stand two figures side by side in each column, named under the chart.
-export function ColumnChart({ data, color = '#C05621', money, height = 150, series }) {
+export function ColumnChart({ data, color = 'var(--blue)', money, height = 150, series }) {
   if (!data || !data.length) return <div style={{ color: 'var(--text3)', fontSize: 13 }}>No data yet.</div>;
   const num = (v) => Number(v) || 0;
   const parts = (d) => (series ? [[d.value, series[0]], [d.value2, series[1]]] : [[d.value, { color }]]);

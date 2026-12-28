@@ -106,7 +106,7 @@ export default function ReportShell({ reportKey, title, period, grid, busy, chil
 
   return (
     <div data-legacy-id={`page-report-${reportKey}`}>
-      <div className="flex items-center" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div className="ui-head flex items-center" style={{ gap: 10, flexWrap: 'wrap' }}>
         <button className="btn btn-ghost btn-sm" onClick={() => navigate('/reports')} aria-label="Back to Reports" title="Back to Reports"><Icon name="ArrowLeft" size={17} /></button>
         <h2 className="crm-page-title">{title}</h2>
         <button className="btn btn-ghost btn-xs" data-testid="report-fav"

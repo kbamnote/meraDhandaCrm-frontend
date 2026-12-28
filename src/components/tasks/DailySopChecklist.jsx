@@ -112,8 +112,8 @@ export default function DailySopChecklist({ staff = [] }) {
   const readOnly = busy || date !== today() || (!!who && who !== user?.uid);
 
   return (
-    <details className="card" style={{ padding: 14, marginBottom: 14 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Daily SOP checklist {data && `— ${completed}/${items.length} checked`}</summary>
+    <details>
+      <summary>Daily SOP checklist {data && `— ${completed}/${items.length} checked`}</summary>
       {items.length > 0 && (
         <div role="progressbar" aria-label="Routine completion" aria-valuenow={percent(completed, items.length)} aria-valuemin={0} aria-valuemax={100}
           style={{ height: 8, margin: '12px 0', borderRadius: 5, background: 'var(--surface2)', overflow: 'hidden' }}>

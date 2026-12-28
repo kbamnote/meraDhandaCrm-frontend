@@ -76,13 +76,15 @@ export default function LocationPrivacyPage() {
 
   return (
     <div style={{ padding: 16, maxWidth: 820, margin: '0 auto' }}>
-      <h1 className="crm-page-title" style={{ marginBottom: 2 }}><Icon name="MapPin" className="crm-icon-inline" /> Location & Privacy</h1>
-      <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
-        What is recorded about where you are, and who has looked at it.
-      </p>
+      <div className="ui-head">
+        <h1 className="crm-page-title"><Icon name="MapPin" className="crm-icon-inline" /> Location & Privacy</h1>
+        <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 0 }}>
+          What is recorded about where you are, and who has looked at it.
+        </p>
+      </div>
 
       {!notice.tracked && (
-        <div style={{ ...card, background: '#ecfdf5', borderColor: '#a7f3d0', fontSize: 13 }} data-testid="not-tracked">
+        <div style={{ ...card, background: 'var(--green-light)', borderColor: 'var(--border)', fontSize: 13 }} data-testid="not-tracked">
           <strong>Your location is not being recorded.</strong> This page is here so you can check that for yourself,
           and see straight away if it ever changes.
         </div>
@@ -98,7 +100,7 @@ export default function LocationPrivacyPage() {
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 14, paddingTop: 12 }}>
           {notice.consent.current ? (
             <div className="flex" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ fontSize: 13, color: '#065f46' }} data-testid="consent-given">
+              <span style={{ fontSize: 13, color: 'var(--green)' }} data-testid="consent-given">
                 ✓ You accepted this on {when(notice.consent.at)}
               </span>
               <button className="btn" data-testid="withdraw-consent" onClick={() => setConsent(false)} disabled={busy}>
@@ -107,7 +109,7 @@ export default function LocationPrivacyPage() {
             </div>
           ) : (
             <div className="flex" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ fontSize: 13, color: notice.settings.requireConsent ? '#92400e' : 'var(--text3)' }} data-testid="consent-pending">
+              <span style={{ fontSize: 13, color: notice.settings.requireConsent ? 'var(--amber)' : 'var(--text3)' }} data-testid="consent-pending">
                 {notice.consent.given && !notice.consent.current
                   ? 'The wording has changed since you last accepted it.'
                   : 'You have not accepted this notice yet.'}
@@ -161,7 +163,7 @@ export default function LocationPrivacyPage() {
               padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13,
             }}>
               <span>{r.name} <span style={{ color: 'var(--text3)' }}>{r.role}</span></span>
-              <span style={{ color: r.current ? '#065f46' : '#92400e' }}>
+              <span style={{ color: r.current ? 'var(--green)' : 'var(--amber)' }}>
                 {r.current ? `✓ accepted ${when(r.at)}` : (r.given ? 'accepted an older notice' : 'not accepted')}
               </span>
             </div>
@@ -193,7 +195,7 @@ export default function LocationPrivacyPage() {
                 </label>
               </div>
               {status.settings.requireConsent && status.rows.some((r) => !r.current) && (
-                <div style={{ fontSize: 12, color: '#92400e', marginTop: 10 }} data-testid="consent-warning">
+                <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 10 }} data-testid="consent-warning">
                   Consent is required, and {status.rows.filter((r) => !r.current).length} of {status.rows.length} have
                   not accepted — their locations are hidden from everyone until they do.
                 </div>

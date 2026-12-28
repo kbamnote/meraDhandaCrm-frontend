@@ -315,8 +315,7 @@ export default function ReportsPage() {
         {TABS.map((k) => (
           // Writing the tab into the URL keeps a shared or bookmarked link
           // pointing at the report the sender was looking at.
-          <button key={k} className="btn btn-xs" onClick={() => { setTab(k); setParams({ tab: k }, { replace: true }); run(k); }}
-            style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} onClick={() => { setTab(k); setParams({ tab: k }, { replace: true }); run(k); }}>
             {t(k)}
           </button>
         ))}

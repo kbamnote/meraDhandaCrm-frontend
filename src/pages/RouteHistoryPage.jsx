@@ -86,7 +86,9 @@ export default function RouteHistoryPage() {
 
   return (
     <div>
-      <h2 style={{ marginTop: 0 }}><IconLabel label={t('title')} /></h2>
+      <div className="ui-head">
+        <h2 className="crm-page-title" style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
+      </div>
 
       <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 12 }}>
         <div className="form-group" style={{ margin: 0, minWidth: 180 }}>

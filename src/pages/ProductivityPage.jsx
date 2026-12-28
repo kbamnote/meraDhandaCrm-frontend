@@ -142,9 +142,11 @@ export default function ProductivityPage() {
 
   return (
     <div data-legacy-id="page-productivity">
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}>{t('productivity')}</h2>
-      <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
-        {t('subtitle')}{profile?.name ? ` · ${profile.name}` : ''}
+      <div className="ui-head">
+        <h2 className="crm-page-title">{t('productivity')}</h2>
+        <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 20 }}>
+          {t('subtitle')}{profile?.name ? ` · ${profile.name}` : ''}
+        </div>
       </div>
 
       <KpiGrid min={180}>

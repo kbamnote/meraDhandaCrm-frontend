@@ -270,7 +270,7 @@ export default function CreditNotesPage() {
           <div className="flex" style={{ gap: 8 }}>
             {viewingDoc.status !== 'cancelled' && (
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditingDoc(viewingDoc)}>
-                ✏️ Edit
+                ✏ Edit
               </button>
             )}
             <button type="button" className="btn btn-sm" onClick={downloadCreditPdf} disabled={pdfBusy}>
@@ -348,7 +348,7 @@ export default function CreditNotesPage() {
                     </button>
                     {cn.status !== 'cancelled' && (
                       <button type="button" className="btn btn-ghost btn-xs" onClick={() => openEditCredit(cn)} style={{ marginRight: 6 }}>
-                        ✏️ Edit
+                        ✏ Edit
                       </button>
                     )}
                     <button type="button" className="btn btn-ghost btn-xs" data-testid="cn-delete"

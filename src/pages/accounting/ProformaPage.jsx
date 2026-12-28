@@ -204,8 +204,7 @@ export default function ProformaPage() {
 
       <div className="flex" style={{ gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
         {[['all', t('all')], ['live', t('live')], ['done', t('invoiced')], ['void', t('void')]].map(([k, label]) => (
-          <button key={k} className="btn btn-xs" data-testid={`pi-chip-${k}`} onClick={() => setFilter(k)}
-            style={{ background: filter === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: filter === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          <button key={k} className={`ui-pill${filter === k ? ' is-on' : ''}`} data-testid={`pi-chip-${k}`} onClick={() => setFilter(k)}>
             {label}
           </button>
         ))}
@@ -273,13 +272,13 @@ export default function ProformaPage() {
                     The cash bill charges no GST but is still a real sale —
                     it posts, it is owed, and it can be paid. */}
                 <button type="button" className="btn btn-xs" data-testid="pi-to-cash"
-                  disabled={busy === inv.id} style={{ marginRight: 6, background: 'var(--surface2)', border: 'none', borderRadius: 14 }}
+                  disabled={busy === inv.id} style={{ marginRight: 6, background: 'var(--surface2)', borderColor: 'var(--border)' }}
                   onClick={() => convert(inv, 'cash')}>
                   {busy === inv.id ? '…' : `💵 ${t('toCash')}`}
                 </button>
                 <button type="button" className="btn btn-xs" data-testid="pi-convert"
                   disabled={busy === inv.id}
-                  style={{ background: 'var(--green, #16A34A)', color: '#fff', border: 'none', borderRadius: 14 }}
+                  style={{ background: 'var(--green, #16A34A)', color: '#fff' }}
                   onClick={() => convert(inv)}>
                   {busy === inv.id ? '…' : `🧾 ${t('toInvoice')}`}
                 </button>

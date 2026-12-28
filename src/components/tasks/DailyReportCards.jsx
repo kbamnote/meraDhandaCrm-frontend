@@ -24,15 +24,35 @@ export function combineCards(cards) {
   const share = (done, all, isNew) => (all && !unknown(isNew) ? Math.round(done / all * 1000) / 10 : null);
   return { ...sum, newTaskCompletionPercentage: share(sum.completedNew, sum.newlyAssigned, true), backlogClearancePercentage: share(sum.completedCarry, sum.incomingCarry, false) };
 }
-function FactTiles({ card }) {
-  const more = moreFacts(card);
-  return <><div className="daily-report-facts">{mainFacts(card).map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>
-    {more.length > 0 && <p className="daily-report-more">{more.map(([label, value]) => <span key={label}>{label}: <b>{value}</b></span>)}</p>}</>;
+// What the screen shows, in the order and short words of the Figma boxes. The
+// PDF, Word and Excel reports keep their own full names from facts().
+const TILES = [["Yesterday's Carry Forward", 'Carry forward'], ["Today's Newly Assigned Tasks", 'New today'], ['Total Workload', 'Total workload'],
+  ['Completed Tasks', 'Completed'], ['Closing Balance', 'Balance'], ['Pending / Blocked', 'Pending'], ['To Do', 'To do'], ['In Progress', 'In progress'],
+  ['Overdue open tasks', 'Overdue'], ['Unfinished >3 days old', 'Unfinished >3 days'], ['New task completion', 'New completion'], ['Backlog clearance', 'Backlog clearance']];
+const TONE = { 'Carry forward': 'is-warn', Pending: 'is-warn', Overdue: 'is-warn', Completed: 'is-good' };
+function Tiles({ rows }) {
+  return <div className="daily-report-facts">{rows.map(([label, value]) => <div key={label}><span>{label}</span><b className={Number(value) ? TONE[label] : undefined}>{value}</b></div>)}</div>;
 }
-export function LedgerTotals({ ledger }) {
+function FactTiles({ card }) {
+  const all = new Map(facts(card));
+  const shown = new Set(TILES.map(([name]) => name));
+  const more = [...['On Hold', 'Cancelled'].map(name => [name, all.get(name) ?? 0]),
+    ...moreFacts(card).filter(([name]) => !shown.has(name))];
+  return <><Tiles rows={TILES.map(([name, short]) => [short, all.get(name) ?? 0])} />
+    <p className="daily-report-more">{more.map(([label, value]) => <span key={label}>{label}: <b>{value}</b></span>)}</p></>;
+}
+/** The day's totals. `compact` is the Daily Tasks list: six boxes, the rest one click away. */
+export function LedgerTotals({ ledger, compact = false }) {
   if (!ledger?.cards) return null;
   const summary = combineCards(ledger.cards);
-  return <section className="card"><h3>Daily workload · {ledger.date}</h3><FactTiles card={summary} /><button className="btn btn-outline" onClick={() => downloadDailyReportCards(ledger, 'pdf').catch(() => showToast('Report export failed', 'error'))}>Download matching daily PDF</button></section>;
+  const pdf = <button className="btn btn-sm dt-soft" onClick={() => downloadDailyReportCards(ledger, 'pdf').catch(() => showToast('Report export failed', 'error'))}>Download daily PDF</button>;
+  if (!compact) return <section className="card"><h3>Daily workload · {ledger.date}</h3><FactTiles card={summary} />{pdf}</section>;
+  const all = new Map(facts(summary));
+  const box = (name, label) => [label, all.get(name) ?? 0];
+  return <section aria-label={`Daily workload · ${ledger.date}`}>
+    <Tiles rows={[box('Total Workload', 'All Tasks'), box("Yesterday's Carry Forward", 'Carry forward'), box("Today's Newly Assigned Tasks", 'New Today'), box('Completed Tasks', 'Completed'), box('Closing Balance', 'Balance'), box('Pending / Blocked', 'Pending')]} />
+    <div className="card dt-stats"><details><summary>Detailed workload statistics · {all.get('Unfinished >3 days old') ?? 0} unfinished &gt;3 days · {all.get('Overdue open tasks') ?? 0} overdue</summary><FactTiles card={summary} /></details>{pdf}</div>
+  </section>;
 }
 
 const INK = '#172b3a', MUTED = '#64748b', LINE = '#dbe3ea', ACCENT = '#0f766e';
@@ -183,7 +203,7 @@ export default function DailyReportCards({ initialDate, people = [], ownId, mana
     try { await downloadDailyReportCards({ ...data, cards }, format, page); }
     catch { page?.close(); showToast('Report export failed. Try again.', 'error'); }
   };
-  return <section className="crm-stack"><div className="card"><h3>Daily staff report cards</h3>{department && <p>Department: {department}</p>}<div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'end' }}><label>Report date<input className="input" type="date" max={new Date(Date.now() + 19800000).toISOString().slice(0, 10)} value={date} onChange={event => setDate(event.target.value)} /></label><label>Employee<select className="input" value={who} onChange={event => setWho(event.target.value)}>{management && <option value="">All staff</option>}<option value={ownId}>My report card</option>{people.filter(person => person.id !== ownId).map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label><button className="btn btn-outline btn-sm" onClick={() => setRevision(value => value + 1)}>Refresh report cards</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('pdf')}>Download PDF</button><button className="btn btn-primary btn-sm" data-testid="daily-print" disabled={!data?.cards?.length} onClick={() => download('print')}>Print report</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('word')}>Download Word (.docx)</button><button className="btn btn-ghost btn-sm" disabled={!data?.cards?.length} onClick={() => download('detailed')}>Detailed PDF with history</button></div></div>
+  return <section className="crm-stack"><div className="card"><h3>Daily staff report cards</h3>{department && <p>Department: {department}</p>}<div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'end' }}><label>Report date<input className="input" type="date" max={new Date(Date.now() + 19800000).toISOString().slice(0, 10)} value={date} onChange={event => setDate(event.target.value)} /></label><label>Employee<select className="input" value={who} onChange={event => setWho(event.target.value)}>{management && <option value="">All staff</option>}<option value={ownId}>My report card</option>{people.filter(person => person.id !== ownId).map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label><button className="btn btn-outline btn-sm" onClick={() => setRevision(value => value + 1)}>Refresh</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('pdf')}>Download PDF</button><button className="btn btn-primary btn-sm" data-testid="daily-print" disabled={!data?.cards?.length} onClick={() => download('print')}>Print report</button><button className="btn btn-outline btn-sm" disabled={!data?.cards?.length} onClick={() => download('word')}>Word (.docx)</button><button className="btn btn-ghost btn-sm" disabled={!data?.cards?.length} onClick={() => download('detailed')}>Detailed PDF with history</button></div></div>
     {error ? <p role="alert">{error}</p> : !data ? <p>Loading report cards…</p> : <>{!data.cards.length && <p>No staff report cards found.</p>}{data.cards.map(card => <article className="card" key={card.userId}><div className="flex items-center justify-between" style={{ gap: 12, flexWrap: 'wrap' }}><h3>{card.name} · {card.date}</h3><strong>New tasks: {pct(card.newTaskCompletionPercentage)} · Backlog: {pct(card.backlogClearancePercentage)}</strong><button className="btn btn-ghost btn-sm" onClick={() => download('pdf', [card])}>Employee PDF</button><button className="btn btn-ghost btn-sm" onClick={() => download('print', [card])}>Print</button></div><FactTiles card={card} />{card.unknown > 0 && <p role="status">Some old changes were not recorded, so no percentage is shown for them.</p>}<div style={{ overflowX: 'auto' }}><table className="crm-table"><thead><tr><th>Task</th><th>Status</th><th>Original date</th><th>Age / carry-forward</th><th>Details / reason</th></tr></thead><tbody>{byStatus(card.tasks).map(task => <tr key={task.id}><td>{task.title}</td><td>{labels[task.status] || task.status}</td><td>{task.originDate}</td><td>{task.carriedDays} days{task.carriedDays > 3 && !['completed', 'cancelled'].includes(task.status) ? ' · >3 days' : ''}</td><td style={{ whiteSpace: 'pre-wrap' }}>{details(task)[4]}<details><summary>Full details</summary>{taskFields(task).map(([label, value]) => <p key={label}><b>{label}:</b> {value}</p>)}</details></td></tr>)}</tbody></table></div></article>)}</>}
   </section>;
 }

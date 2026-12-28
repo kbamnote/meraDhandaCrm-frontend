@@ -115,23 +115,17 @@ export default function InventoryPage() {
       <KpiGrid>
         <Kpi label={t('value')} value={inr(valuation.total)} icon="💰" color="var(--green)" />
         <Kpi label={t('items')} value={valuation.items?.length || 0} icon="📦" color="var(--blue)" />
-        <Kpi label={t('lowStock')} value={lowCount} icon="⚠️" color={lowCount > 0 ? 'var(--red)' : 'var(--green)'} />
+        <Kpi label={t('lowStock')} value={lowCount} icon="⚠" color={lowCount > 0 ? 'var(--red)' : 'var(--green)'} />
         <Kpi label={t('units')} value={totalUnits} icon="📊" color="var(--text)" />
       </KpiGrid>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border)', marginBottom: 16 }}>
+      <div className="ui-tabs">
         {TABS.map((k) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            style={{
-              padding: '8px 16px', cursor: 'pointer', border: 'none', background: 'none',
-              fontWeight: tab === k ? 600 : 400, fontSize: 13,
-              color: tab === k ? 'var(--blue)' : 'var(--text2)',
-              borderBottom: tab === k ? '2px solid var(--blue)' : '2px solid transparent',
-              marginBottom: -2, transition: 'color .15s',
-            }}
+            className={`ui-pill${tab === k ? ' is-on' : ''}`}
           >
             {k === 'valuation' ? `💰 ${t(k)}` : k === 'batches' ? `🧬 ${t(k)}` : `🔄 ${t(k)}`}
           </button>
@@ -160,7 +154,7 @@ export default function InventoryPage() {
             <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('none')}</div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <table className="crm-table">
                 <thead>
                   <tr style={{ borderBottom: '2px solid var(--border)' }}>
                     <th style={thL}>{t('nameH')}</th>
@@ -174,7 +168,7 @@ export default function InventoryPage() {
                   {items.map((item) => {
                     const isLow = lowStockMap.has(item.id);
                     return (
-                      <tr key={item.id} style={{ borderBottom: '1px solid var(--border)', background: isLow ? 'rgba(239,68,68,0.06)' : 'none' }}>
+                      <tr key={item.id} style={{ borderBottom: '1px solid var(--border)', background: isLow ? 'var(--red-light)' : 'none' }}>
                         <td style={{ ...tdL, fontWeight: 500 }}>
                           {item.name || '—'}
                           {isLow && (
@@ -222,7 +216,7 @@ export default function InventoryPage() {
             <div style={{ color: 'var(--text3)', fontSize: 13, padding: '24px 0', textAlign: 'center' }}>{t('noMovements')}</div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <table className="crm-table">
                 <thead>
                   <tr style={{ borderBottom: '2px solid var(--border)' }}>
                     <th style={thL}>{t('dateH')}</th>

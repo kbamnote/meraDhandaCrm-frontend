@@ -1,0 +1,69 @@
+/* Daily Tasks: the Figma look, for this page only. Every colour is a theme
+   variable, so the dashboard themes still apply. */
+.dt h3{font-size:16px;margin:0 0 10px;}
+.dt-head{background:var(--surface);border-radius:var(--radius);padding:12px 16px;margin-bottom:12px;}
+.dt-report-btn{background:var(--green-light);color:var(--green);border-color:var(--border);font-weight:600;}
+.dt-report-btn:hover{border-color:var(--green);}
+.dt-tabs{display:flex;flex-wrap:wrap;gap:8px;background:var(--surface);border-radius:var(--radius);padding:8px 10px;margin-bottom:12px;}
+.dt-tabs .crm-icon{display:none;}
+.dt-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;}
+.dt-pill:hover{border-color:var(--border2);background:var(--surface3);}
+.dt-pill.is-on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+.card.dt-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;margin-bottom:12px;}
+.dt-filters .input,.dt-filters .btn-ghost,.dt-filters .btn-outline{background:var(--surface2);border-color:var(--border);}
+.dt-soft{background:var(--surface2);color:var(--blue);border-color:var(--border);font-weight:600;}
+.dt-soft:hover{border-color:var(--blue);}
+.card.dt-stats{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:12px;}
+.dt-stats details{flex:1;min-width:0;}
+.dt-stats summary,.dt-tools summary{cursor:pointer;font-size:13px;font-weight:550;padding:6px 0;}
+.dt-stats:has(details[open]){align-items:flex-start;}
+/* The day's tools share one line; one that is opened takes the full width. */
+.card.dt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:8px 14px;margin-bottom:12px;}
+.dt-tools>*{min-width:0;}
+.dt-tools>details[open],.dt-tools>section:has(>[aria-expanded="true"]){flex:1 1 100%;}
+.dt .daily-report-facts{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0 0 12px;}
+.dt .daily-report-facts>div{background:var(--surface);border-radius:var(--radius);padding:12px 14px;}
+.dt .card .daily-report-facts>div{background:var(--surface2);}
+.dt .daily-report-facts b{font-family:var(--font-display);font-size:24px;line-height:1.2;}
+.daily-report-facts .is-warn{color:var(--blue);}
+.daily-report-facts .is-good{color:var(--green);}
+.dt-stats .daily-report-facts{margin-top:12px;}
+.card.dt-list{min-width:0;padding:12px;}
+.dt .task-cal-day{background:var(--surface2);}
+.dt .is-done.task-cal-day{background:var(--green-light);}
+.dt .is-left.task-cal-day{background:var(--amber-light);}
+.dt .task-cal-day.is-on{background:var(--blue);border-color:var(--blue);color:#fff;outline:0;}
+.dt .task-cal-day.is-on small{color:inherit;}
+.dt-group{width:100%;margin-bottom:8px;flex-wrap:wrap;gap:6px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;cursor:pointer;text-align:start;}
+.dt-group:hover{border-color:var(--border2);}
+.dt-link{background:none;border:0;padding:4px 2px;color:var(--blue);font:inherit;font-size:13px;font-weight:550;cursor:pointer;}
+.dt-link:hover{text-decoration:underline;}
+.card.dt-task{padding:14px;border-radius:var(--radius);box-shadow:none;}
+.dt-task-title{flex:1 1 100%;font-size:14.5px;overflow-wrap:anywhere;}
+.dt-task input[data-testid="task-pick"]+.dt-task-title{flex:1 1 0;min-width:calc(100% - 40px);}
+.dt .badge{border-radius:6px;padding:4px 10px;}
+.dt-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;font-size:12.5px;color:var(--text2);}
+.dt-meta>span+span::before{content:'•';margin:0 6px 0 2px;}
+.dt-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;}
+.dt-actions .btn{padding:7px 14px;font-size:12px;}
+.dt-actions .btn-ghost{background:var(--surface2);}
+.dt-person{background:var(--surface);}
+.dt-person.is-away{background:var(--red-light);}
+.dt .assignment-done{background:var(--green-light)!important;}
+.card.dt-submit{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 16px;}
+/* Report tables: a tinted heading and one softly boxed line per row. */
+.dt table{border-collapse:separate!important;border-spacing:0 6px;}
+.dt th{background:var(--surface3)!important;color:var(--text)!important;text-transform:none;letter-spacing:0;border-bottom:0!important;}
+.dt td{border-top:1px solid var(--border);border-bottom:1px solid var(--border)!important;}
+.dt tr>:first-child{border-start-start-radius:var(--radius);border-end-start-radius:var(--radius);}
+.dt tr>:last-child{border-start-end-radius:var(--radius);border-end-end-radius:var(--radius);}
+.dt td:first-child{border-left:1px solid var(--border);}
+.dt td:last-child{border-right:1px solid var(--border);}
+.dt tbody tr:nth-child(even) td{background:var(--surface2);}
+@media(max-width:768px){
+  .dt-tabs{flex-wrap:nowrap;overflow-x:auto;}
+  .dt-tabs .dt-pill{flex:none;}
+  .dt .daily-report-facts{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .card.dt-stats{flex-direction:column;align-items:stretch;}
+  .dt-stats .btn{align-self:flex-start;}
+}

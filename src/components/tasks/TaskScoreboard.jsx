@@ -5,6 +5,8 @@ import { useLang, useT } from '../../i18n/LanguageContext';
 import { shiftMonth } from '../../utils/taskViews';
 
 const L = {
+  breakdown: { en: 'Task breakdown', hi: 'काम का विवरण', hinglish: 'Task breakdown', gu: 'કામની વિગત', mr: 'कामांचा तपशील', mwr: 'काम रो ब्योरो' },
+  rules: { en: 'Scoring rules', hi: 'स्कोर के नियम', hinglish: 'Scoring rules', gu: 'સ્કોરના નિયમો', mr: 'गुणांचे नियम', mwr: 'स्कोर रा नियम' },
   help: { en: 'Each task is counted once, however many days it was carried. Cancelled work does not lower the score.', hi: 'हर काम एक ही बार गिना जाता है, चाहे कितने भी दिन आगे बढ़ा हो। रद्द काम से स्कोर कम नहीं होता।', hinglish: 'Har task ek hi baar gina jata hai, chahe kitne bhi din carry forward hua ho. Cancelled kaam se score kam nahi hota.', gu: 'દરેક કામ એક જ વાર ગણાય છે, ભલે કેટલા દિવસ આગળ ગયું હોય. રદ થયેલા કામથી સ્કોર ઘટતો નથી.', mr: 'प्रत्येक काम एकदाच मोजले जाते, कितीही दिवस पुढे गेले तरी. रद्द कामामुळे स्कोअर कमी होत नाही.', mwr: 'हरेक काम एक ही बार गिण्यो जावै, चाहे कित्ता ही दिन आगै गयो हो। रद्द काम सूं स्कोर कम कोनी हुवै।' },
   me: { en: 'Me', hi: 'मैं', hinglish: 'Main', gu: 'હું', mr: 'मी', mwr: 'म्हैं' },
   whose: { en: 'Whose scoreboard', hi: 'किसका स्कोरबोर्ड', hinglish: 'Kiska scoreboard', gu: 'કોનું સ્કોરબોર્ડ', mr: 'कोणाचा स्कोअरबोर्ड', mwr: 'किणरो स्कोरबोर्ड' },
@@ -64,12 +66,12 @@ export default function TaskScoreboard({ today, people = [] }) {
 
   return (
     <div data-testid="scoreboard">
-      <div className="card flex items-center" style={{ padding: 10, marginBottom: 14, gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label={t('prev')} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-        <strong style={{ minWidth: 130, textAlign: 'center' }}>{title}</strong>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label={t('next')} disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+      <div className="card flex items-center" style={{ marginBottom: 14, gap: 8, flexWrap: 'wrap' }}>
+        <h3 style={{ flexBasis: '100%', margin: 0 }}>{title}</h3>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMonth(shiftMonth(month, -1))}>{t('prev')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>{t('next')}</button>
         {people.length > 0 && (
-          <select className="input" aria-label={t('whose')} style={{ width: 'auto', marginLeft: 'auto' }} value={who} onChange={(e) => setWho(e.target.value)}>
+          <select className="input" aria-label={t('whose')} style={{ width: 'auto' }} value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">{t('me')}</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -88,7 +90,8 @@ export default function TaskScoreboard({ today, people = [] }) {
                     <Box testid="score-ontime" label={t('onTime')} value={pct(data.onTimePct)} color="var(--blue)"
                       note={data.timed ? fill(t('of'), { done: data.onTime, total: data.timed }) : ''} />
                   </div>
-                  <div className="crm-box-grid">
+                  <h3>{t('breakdown')}</h3>
+                  <div className="crm-box-grid" style={{ '--box-min': '200px' }}>
                     <Box testid="score-all" label={t('all')} value={data.all} />
                     <Box testid="score-balance" label={t('balance')} value={data.balance} />
                     <Box testid="score-pending" label={t('pending')} value={data.pending} />
@@ -101,7 +104,7 @@ export default function TaskScoreboard({ today, people = [] }) {
                 </>
               )}
               {data.passedToMe > 0 && <p style={{ fontSize: 13, marginTop: 12 }}>{fill(t('passed'), { total: data.passedToMe, done: data.passedToMeDone })}</p>}
-              <p style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 12 }}>{t('help')}</p>
+              <div className="card" style={{ marginTop: 14 }}><h3>{t('rules')}</h3><p style={{ fontSize: 12.5, color: 'var(--text2)', margin: 0 }}>{t('help')}</p></div>
             </>
           )}
     </div>

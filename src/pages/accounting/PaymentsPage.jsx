@@ -87,7 +87,7 @@ export default function PaymentsPage({ direction = 'in' }) {
   return (
     <div data-legacy-id={`page-payment-${direction}`}>
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <h2 style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>
+        <h2 className="crm-page-title" style={{ margin: 0 }}>
           {out ? 'Payment Out' : 'Payment In'}
         </h2>
         <button className="btn btn-primary btn-sm" data-testid="payment-create"

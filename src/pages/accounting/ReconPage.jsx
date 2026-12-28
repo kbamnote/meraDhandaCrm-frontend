@@ -229,7 +229,7 @@ export default function ReconPage() {
             <Kpi label={t('stmtCount')} value={String(summary.statementCount)} icon="🧾" color="var(--text)" />
             <Kpi label={t('matched')} value={`${summary.statementMatched}/${summary.statementCount}`} icon="✅" color="var(--green)" />
             <Kpi
-              label={t('difference')} value={inr(summary.difference)} icon="⚖️"
+              label={t('difference')} value={inr(summary.difference)} icon="⚖"
               color={reconciled ? 'var(--green)' : summary.difference === 0 ? 'var(--text3)' : 'var(--amber)'}
               sub={t('diffSub')}
             />
@@ -278,7 +278,7 @@ export default function ReconPage() {
               <div style={{ color: 'var(--text3)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noStmts')}</div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <table className="crm-table">
                   <thead>
                     <tr style={{ borderBottom: '2px solid var(--border)' }}>
                       <th style={thStyle}>{t('stDate')}</th>
@@ -340,7 +340,7 @@ export default function ReconPage() {
               <div style={{ color: 'var(--green)', fontSize: 13, textAlign: 'center', padding: 20 }}>{t('noBook')}</div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <table className="crm-table">
                   <thead>
                     <tr style={{ borderBottom: '2px solid var(--border)' }}>
                       <th style={thStyle}>{t('bookDate')}</th>

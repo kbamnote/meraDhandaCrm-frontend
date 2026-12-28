@@ -88,7 +88,9 @@ export default function ClientLedgerPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 16 }}>{t('title')}</h2>
+      <div className="ui-head">
+        <h2 className="crm-page-title">{t('title')}</h2>
+      </div>
 
       {/* Client selector */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -144,10 +146,10 @@ export default function ClientLedgerPage() {
           )}
 
           {/* Tabs */}
-          <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border)', marginBottom: 16 }}>
+          <div className="ui-tabs">
             {['invoices', 'payments', 'creditNotes', 'debitNotes', 'party'].map((k) => (
               <button key={k} onClick={() => setTab(k)}
-                style={{ padding: '8px 16px', cursor: 'pointer', border: 'none', background: 'none', fontWeight: tab === k ? 600 : 400, fontSize: 13, color: tab === k ? 'var(--blue)' : 'var(--text2)', borderBottom: tab === k ? '2px solid var(--blue)' : '2px solid transparent', marginBottom: -2 }}>
+                className={`ui-pill${tab === k ? ' is-on' : ''}`}>
                 {t(k)}
               </button>
             ))}

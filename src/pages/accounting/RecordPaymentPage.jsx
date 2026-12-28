@@ -377,7 +377,7 @@ export function PaymentForm({
         <div className="flex items-center justify-between page-head-sticky">
           <div className="flex items-center" style={{ gap: 10 }}>
             <button className="btn btn-ghost btn-sm" onClick={onCancel}>←</button>
-            <h2 style={{ fontSize: 19, fontWeight: 600, margin: 0 }}>
+            <h2 className="crm-page-title" style={{ margin: 0 }}>
               {editId ? 'Edit' : 'Record'} {out ? 'Payment Out' : 'Payment In'}
               {(editing || voucher) && (
                 <span style={{ color: 'var(--text3)', fontWeight: 400 }}>
@@ -390,7 +390,7 @@ export function PaymentForm({
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(300px, 1fr)', gap: 14, marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 14, marginBottom: 14 }}>
         {/* ── who, and how much ── */}
         <div className="card">
           <div className="form-group">

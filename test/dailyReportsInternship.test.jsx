@@ -69,18 +69,18 @@ it('colors only already-assigned staff and complete teams green and refreshes af
   api.bulkAssign.mockImplementation(async () => { counts.u2 = 1; return { createdCount: 1 }; });
   renderScreen(BulkAssignTab, { props: { staffList: [{ uid: 'u1', name: 'One', department: 'Design' }, { uid: 'u2', name: 'Two', department: 'Design' }, { uid: 'u3', name: 'Three', department: 'IT' }], departments: ['Design', 'IT'], onAssigned: () => {} } });
   await screen.findByText('✓ Already assigned: 2 task(s)');
-  expect(screen.getByTestId('assignment-person-u1').className).toBe('assignment-done');
-  expect(screen.getByTestId('assignment-person-u2').className).toBe('');
+  expect(screen.getByTestId('assignment-person-u1').className).toContain('assignment-done');
+  expect(screen.getByTestId('assignment-person-u2').className).not.toContain('assignment-done');
   expect(screen.getByRole('button', { name: 'Assign to IT team' }).className).toBe('assignment-done');
   expect(screen.getByRole('button', { name: 'Assign to Design team' }).className).toBe('');
   fireEvent.click(screen.getByTestId('assignment-person-u2').querySelector('input'));
   fireEvent.change(screen.getByPlaceholderText('Task 1 title *'), { target: { value: 'New task' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign Tasks & Notify' }));
-  await waitFor(() => expect(screen.getByTestId('assignment-person-u2').className).toBe('assignment-done'));
+  await waitFor(() => expect(screen.getByTestId('assignment-person-u2').className).toContain('assignment-done'));
   expect(screen.getByRole('button', { name: 'Assign to Design team' }).className).toBe('assignment-done');
   api.coverage.mockResolvedValue({ counts: {} });
   fireEvent.change(screen.getByTestId('assign-date'), { target: { value: '2026-12-01' } });
-  await waitFor(() => expect(screen.getByTestId('assignment-person-u1').className).toBe(''));
+  await waitFor(() => expect(screen.getByTestId('assignment-person-u1').className).not.toContain('assignment-done'));
 });
 
 it('renders real daily-report and certificate/performance PDFs', async () => {

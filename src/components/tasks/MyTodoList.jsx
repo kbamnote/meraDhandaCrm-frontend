@@ -93,8 +93,9 @@ export default function MyTodoList({ today }) {
   ));
 
   return (
-    <div data-testid="my-todo" style={{ maxWidth: 760 }}>
+    <div data-testid="my-todo">
       <form className="card" onSubmit={add} style={{ marginBottom: 14 }}>
+        <h3>{t('todoTitle')}</h3>
         <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 8 }}><Icon name="LockKeyhole" size={13} /> {t('todoHint')}</div>
         <textarea className="input" rows={3} value={raw} onChange={(e) => setRaw(e.target.value)}
           aria-label={t('todoWrite')} placeholder={t('todoWrite')} />
@@ -106,12 +107,13 @@ export default function MyTodoList({ today }) {
           <label className="flex items-center" style={{ gap: 6, margin: 0, fontSize: 13, cursor: 'pointer' }}>
             <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> {t('urgent')}
           </label>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !raw.trim()} style={{ marginLeft: 'auto' }}>{t('todoAdd')}</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !raw.trim()}>{t('todoAdd')}</button>
         </div>
       </form>
 
       {todos === null ? <div className="spinner" /> : (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card">
+          <h3>{t('todoMine')}</h3>
           {open.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{open.map(row)}</ul>
             : <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('todoEmpty')}</div>}
         </div>

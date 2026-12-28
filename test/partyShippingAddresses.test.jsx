@@ -64,7 +64,8 @@ const openForm = (editing) => renderScreen(PartyFormModal, {
 const rows = () => screen.queryAllByTestId('ship-addr');
 const addrBox = (i) => within(rows()[i]).getByPlaceholderText('Street, city, PIN');
 const labelBox = (i) => within(rows()[i]).getByPlaceholderText(/addrLabelHint/i);
-const save = () => fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+const sameAsBilling = () => screen.getByRole('checkbox', { name: 'sameAsBilling' });
+const save = () => fireEvent.click(screen.getByRole('button', { name: /^save party$/i }));
 
 beforeEach(() => { saved.length = 0; });
 
@@ -72,17 +73,17 @@ describe('the party form', () => {
   it('opens one row the moment shipping stops matching billing', async () => {
     openForm();
     expect(rows()).toHaveLength(0);
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(sameAsBilling());
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(within(rows()[0]).getByRole('radio').checked, 'the only address is the default').toBe(true);
   });
 
   it('adds and removes addresses, always keeping one default', async () => {
     openForm();
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(sameAsBilling());
     await waitFor(() => expect(rows()).toHaveLength(1));
     fireEvent.change(addrBox(0), { target: { value: 'Kamptee Road' } });
-    fireEvent.click(screen.getByText(/addAddress/i));
+    fireEvent.click(screen.getByText('+ Add Shipping Address'));
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.change(addrBox(1), { target: { value: 'MIDC Hingna' } });
 
@@ -99,12 +100,12 @@ describe('the party form', () => {
 
   it('saves the list and points shippingAddress at the default', async () => {
     openForm();
-    fireEvent.change(screen.getByPlaceholderText(/e.g. Sharma Traders/i), { target: { value: 'Sharma Traders' } });
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.change(screen.getByPlaceholderText('Enter company or individual name'), { target: { value: 'Sharma Traders' } });
+    fireEvent.click(sameAsBilling());
     await waitFor(() => expect(rows()).toHaveLength(1));
     fireEvent.change(labelBox(0), { target: { value: 'Warehouse' } });
     fireEvent.change(addrBox(0), { target: { value: 'Kamptee Road' } });
-    fireEvent.click(screen.getByText(/addAddress/i));
+    fireEvent.click(screen.getByText('+ Add Shipping Address'));
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.change(addrBox(1), { target: { value: 'MIDC Hingna' } });
     fireEvent.click(within(rows()[1]).getByRole('radio'));
@@ -118,11 +119,11 @@ describe('the party form', () => {
 
   it('a row with no address typed in is not saved as an address', async () => {
     openForm();
-    fireEvent.change(screen.getByPlaceholderText(/e.g. Sharma Traders/i), { target: { value: 'X' } });
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.change(screen.getByPlaceholderText('Enter company or individual name'), { target: { value: 'X' } });
+    fireEvent.click(sameAsBilling());
     await waitFor(() => expect(rows()).toHaveLength(1));
     fireEvent.change(addrBox(0), { target: { value: 'Real address' } });
-    fireEvent.click(screen.getByText(/addAddress/i));
+    fireEvent.click(screen.getByText('+ Add Shipping Address'));
     await waitFor(() => expect(rows()).toHaveLength(2));
     save();
     await waitFor(() => expect(saved).toHaveLength(1));
@@ -131,9 +132,9 @@ describe('the party form', () => {
 
   it('keeps an alternate number alongside the main one', async () => {
     openForm();
-    fireEvent.change(screen.getByPlaceholderText(/e.g. Sharma Traders/i), { target: { value: 'Sharma Traders' } });
-    fireEvent.change(screen.getByPlaceholderText('e.g. 98765 43210'), { target: { value: '9000000000' } });
-    fireEvent.change(screen.getByPlaceholderText('e.g. 98765 43211'), { target: { value: ' 9000000001 ' } });
+    fireEvent.change(screen.getByPlaceholderText('Enter company or individual name'), { target: { value: 'Sharma Traders' } });
+    fireEvent.change(screen.getByPlaceholderText('Enter contact number'), { target: { value: '9000000000' } });
+    fireEvent.change(screen.getByPlaceholderText('Enter alternate number'), { target: { value: ' 9000000001 ' } });
     save();
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].phone).toBe('9000000000');
@@ -142,7 +143,7 @@ describe('the party form', () => {
 
   it('opens an existing party with its alternate number', async () => {
     openForm({ id: 'p1', name: 'Old Co', type: 'client', phone: '9111111111', altPhone: '9222222222' });
-    expect(screen.getByPlaceholderText('e.g. 98765 43211').value).toBe('9222222222');
+    expect(screen.getByPlaceholderText('Enter alternate number').value).toBe('9222222222');
   });
 
   it('an older party with one shipping address opens with it in the list', async () => {
@@ -160,7 +161,7 @@ describe('the party form', () => {
       id: 'old', name: 'Old Co', type: 'client', billingAddress: 'Head office', shippingAddress: 'Godown lane',
     });
     await waitFor(() => expect(rows()).toHaveLength(1));
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(sameAsBilling());
     save();
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].shippingAddresses).toEqual([]);
@@ -185,5 +186,19 @@ describe('raising an invoice for that customer', () => {
     fireEvent.change(pick, { target: { value: '0' } });
     await waitFor(() => expect(shipAddress().value).toBe('Kamptee Road, Nagpur'));
     expect(screen.getByTestId('ship-to-name').value, 'the site contact comes with it').toBe('Raju');
+  });
+});
+
+describe('Save & New', () => {
+  it('hands the saved party to the list and leaves an empty form open', async () => {
+    const onSavedAndNew = vi.fn();
+    const onCreated = vi.fn();
+    renderScreen(PartyFormModal, { props: { type: 'client', t: (k) => k, onClose: () => {}, onCreated, onSavedAndNew } });
+    const name = () => screen.getByPlaceholderText('Enter company or individual name');
+    fireEvent.change(name(), { target: { value: 'Second Party' } });
+    fireEvent.click(screen.getByRole('button', { name: 'saveAndNew' }));
+    await waitFor(() => expect(onSavedAndNew).toHaveBeenCalledWith(expect.objectContaining({ id: 'new', name: 'Second Party' }), 'client'));
+    await waitFor(() => expect(name().value).toBe(''));
+    expect(onCreated).not.toHaveBeenCalled();
   });
 });

@@ -60,8 +60,7 @@ export default function AccountingPage() {
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
         {['invoices', 'ledger', 'pnl', 'gst'].map((k) => (
-          <button key={k} className="btn btn-xs" onClick={() => setTab(k)}
-            style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>
+          <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>
             {t(k)}
           </button>
         ))}

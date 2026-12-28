@@ -224,7 +224,7 @@ export default function DayBookPage() {
           </div>
 
           {data.hasMore && (
-            <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber, #B45309)' }}>⚠️ {t('truncated')}</div>
+            <div style={{ marginTop: 10, fontSize: 12, color: 'var(--amber, #B45309)' }}>⚠ {t('truncated')}</div>
           )}
         </>
       )}

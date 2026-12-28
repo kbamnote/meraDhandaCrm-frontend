@@ -89,8 +89,8 @@ describe('cancelling a task', () => {
 describe('work proof', () => {
   it('is sent with the list when the manager ticks it', async () => {
     renderScreen(DailyTasksPage, { auth: OWNER });
-    await waitFor(() => expect(screen.getByText(/Assign Tasks \(Bulk/)).toBeTruthy());
-    fireEvent.click(screen.getByText(/Assign Tasks \(Bulk/));
+    await waitFor(() => expect(screen.getByText(/^Assign Tasks$/)).toBeTruthy());
+    fireEvent.click(screen.getByText(/^Assign Tasks$/));
     await waitFor(() => expect(screen.getByTestId('assign-work-proof')).toBeTruthy());
     fireEvent.click(screen.getByTestId('assign-work-proof'));
     expect(screen.getByTestId('assign-work-proof').checked).toBe(true);
@@ -98,8 +98,8 @@ describe('work proof', () => {
 
   it('is off unless asked for', async () => {
     renderScreen(DailyTasksPage, { auth: OWNER });
-    await waitFor(() => expect(screen.getByText(/Assign Tasks \(Bulk/)).toBeTruthy());
-    fireEvent.click(screen.getByText(/Assign Tasks \(Bulk/));
+    await waitFor(() => expect(screen.getByText(/^Assign Tasks$/)).toBeTruthy());
+    fireEvent.click(screen.getByText(/^Assign Tasks$/));
     await waitFor(() => expect(screen.getByTestId('assign-work-proof')).toBeTruthy());
     expect(screen.getByTestId('assign-work-proof').checked).toBe(false);
   });

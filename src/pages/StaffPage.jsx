@@ -46,7 +46,7 @@ function StaffList({ onOpen }) {
     && (!find || [s.name, s.email, s.phone, s.employeeId, s.department, s.customRole, s.role].some((v) => String(v || '').toLowerCase().includes(find))));
   return (
     <div className="crm-stack staff-workspace">
-      <div>
+      <div className="ui-head">
         <h1 className="crm-page-title">{t('staff')}</h1>
         <p style={{ color: 'var(--text2)', marginTop: 4 }}>{t('staffIntro')}</p>
       </div>

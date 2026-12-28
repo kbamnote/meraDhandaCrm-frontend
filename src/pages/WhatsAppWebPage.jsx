@@ -72,8 +72,8 @@ export default function WhatsAppWebPage() {
 
   return (
     <div className="whatsapp-web-page">
-      <header>
-        <h2><Icon name="MessageSquare" className="crm-icon-inline" /> WhatsApp Web</h2>
+      <header className="ui-head">
+        <h2 className="crm-page-title"><Icon name="MessageSquare" className="crm-icon-inline" /> WhatsApp Web</h2>
       </header>
 
       <section className="card whatsapp-web-card">

@@ -45,12 +45,12 @@ const S = {
 // Labels and colours for what came of a visit. The server owns the list; this
 // only decides how each one reads.
 const OUTCOME = {
-  order_placed:   { label: 'Order placed',   color: '#10B981' },
-  interested:     { label: 'Interested',     color: '#2563EB' },
-  follow_up:      { label: 'Follow up',      color: '#D97706' },
-  not_interested: { label: 'Not interested', color: '#6B7280' },
-  shop_closed:    { label: 'Shop closed',    color: '#9CA3AF' },
-  other:          { label: 'Other',          color: '#6B7280' },
+  order_placed:   { label: 'Order placed',   color: 'var(--green)' },
+  interested:     { label: 'Interested',     color: 'var(--blue)' },
+  follow_up:      { label: 'Follow up',      color: 'var(--amber)' },
+  not_interested: { label: 'Not interested', color: 'var(--text3)' },
+  shop_closed:    { label: 'Shop closed',    color: 'var(--text3)' },
+  other:          { label: 'Other',          color: 'var(--text3)' },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -127,7 +127,7 @@ export default function ShopVisitsPage() {
   return (
     <div>
       <div className="flex items-center justify-between" style={{ marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
+        <h2 className="crm-page-title" style={{ margin: 0 }}><IconLabel label={t('title')} /></h2>
         <div className="flex items-center" style={{ gap: 8 }}>
           <label style={{ fontSize: 12.5, color: 'var(--text3)' }}>{t('date')}</label>
           <input className="input" type="date" value={date} max={today()} data-testid="visit-date"
@@ -192,7 +192,7 @@ export default function ShopVisitsPage() {
                   </span>
                 )}
                 {!v.checkOutAt && (
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#D97706' }} data-testid="visit-open">● {t('open')}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber)' }} data-testid="visit-open">● {t('open')}</span>
                 )}
                 {v.closedWithout === 'feedback' && (
                   <span style={{ fontSize: 11, color: 'var(--text3)' }}>{t('noFeedback')}</span>
@@ -207,7 +207,7 @@ export default function ShopVisitsPage() {
 
               <div style={{ fontSize: 12.5, marginTop: 4 }}>
                 {v.locationMissing
-                  ? <span style={{ color: '#B45309' }}>⚠ {t('noLoc')}</span>
+                  ? <span style={{ color: 'var(--amber)' }}>⚠ {t('noLoc')}</span>
                   : (
                     <>
                       <span style={{ color: 'var(--text2)' }}>{v.area || `${v.lat?.toFixed(5)}, ${v.lng?.toFixed(5)}`}</span>
@@ -224,7 +224,7 @@ export default function ShopVisitsPage() {
                 </div>
               )}
               {v.followUpDate && (
-                <div style={{ fontSize: 12, marginTop: 4, color: '#D97706' }}>{t('followUp')}: {v.followUpDate}</div>
+                <div style={{ fontSize: 12, marginTop: 4, color: 'var(--amber)' }}>{t('followUp')}: {v.followUpDate}</div>
               )}
 
               {/* An order that came out of this visit, or the offer to raise

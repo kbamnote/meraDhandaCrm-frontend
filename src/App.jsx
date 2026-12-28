@@ -291,6 +291,7 @@ const RESOURCE_ALIASES = { 'manage-depts': 'dept-mgmt' };
 
 import './components/common/toast';
 import './styles/global.css';
+import './styles/pages.css';
 
 /**
  * Route table — each entry corresponds to one legacy `<div id="page-*">`.

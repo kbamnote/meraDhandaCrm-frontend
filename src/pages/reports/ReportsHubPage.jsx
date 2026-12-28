@@ -194,14 +194,15 @@ export default function ReportsHubPage() {
 
   return (
     <div data-legacy-id="page-reports-hub">
-      <h2 className="crm-page-title" style={{ marginBottom: 12 }}>{t('title')}</h2>
+      <div className="ui-head">
+        <h2 className="crm-page-title">{t('title')}</h2>
+      </div>
 
       <div className="flex items-center" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <span style={{ fontSize: 13, color: 'var(--text2)' }}>{t('filterBy')}</span>
         {FILTERS.map((f) => (
           <button key={f.key} type="button" data-testid="report-filter"
             className={`btn btn-sm ${filters.includes(f.key) ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ borderRadius: 999 }}
             onClick={() => toggleChip(f.key)}>{f.label}</button>
         ))}
         <input className="input" style={{ maxWidth: 220, marginLeft: 'auto' }}

@@ -38,11 +38,12 @@ export default function BroadcastPage() {
   const [tab, setTab] = useState('send');
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 12 }}><IconLabel label={t('title')} /></h2>
+      <div className="ui-head">
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+      </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
         {[['send', t('send')], ['outbox', t('outbox')], ['templates', t('templates')]].map(([k, label]) => (
-          <button key={k} className="btn btn-xs" onClick={() => setTab(k)}
-            style={{ background: tab === k ? 'var(--blue, #C05621)' : 'var(--surface2)', color: tab === k ? '#fff' : 'var(--text2)', border: 'none', borderRadius: 14 }}>{label}</button>
+          <button key={k} className={`ui-pill${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
       {tab === 'send' && <Compose t={t} />}

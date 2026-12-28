@@ -132,7 +132,7 @@ export default function ResourcePage({ config }) {
     <div data-legacy-id={legacyId}>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 600 }}>{title}</h2>
+          <h2 className="crm-page-title" style={{ margin: 0 }}>{title}</h2>
           <div style={{ fontSize: 13, color: 'var(--text2)' }}>
             {filtered.length} {filtered.length === 1 ? (singular || t('recordSingular')) : (config.plural || `${singular || t('recordSingular')}s`)}
           </div>

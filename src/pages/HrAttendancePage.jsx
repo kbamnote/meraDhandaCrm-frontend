@@ -313,7 +313,7 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
           </div>
           <div>
             <div style={{ fontSize: 12, color: 'var(--text2)' }}>Late (after 10:30 AM)</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#d97706' }}>{lateDays}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--amber)' }}>{lateDays}</div>
           </div>
           <div>
             <div style={{ fontSize: 12, color: 'var(--text2)' }}>Absent (approx)</div>
@@ -357,9 +357,9 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
                            <div>
                              <b>{fmt(record.checkIn)}</b>
                              {late ? (
-                               <div style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>⚠️ {lateMins}m late</div>
+                               <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600 }}>⚠️ {lateMins}m late</div>
                              ) : record.checkIn ? (
-                               <div style={{ fontSize: 11, color: '#16a34a' }}>✓ On time</div>
+                               <div style={{ fontSize: 11, color: 'var(--green)' }}>✓ On time</div>
                              ) : null}
                            </div>
                          </td>
@@ -380,7 +380,7 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
                      );
                    }
                    return (
-                     <tr key={date} style={{ background: '#fef2f2' }}>
+                     <tr key={date} style={{ background: 'var(--red-light)' }}>
                        <td>{date}</td>
                        <td><span className="badge badge-red">absent</span></td>
                        <td>—</td><td>—</td>
@@ -534,13 +534,13 @@ export default function HrAttendancePage() {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
-            <span style={{ fontSize: 12, background: 'rgba(245,158,11,.15)', color: '#d97706', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
+            <span style={{ fontSize: 12, background: 'var(--amber-light)', color: 'var(--amber)', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
               ⏰ {t('timingNote')}
             </span>
           </div>
           {mode === 'day' && (
             <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>
-              <b>{presentCount}</b> {t('present')} ({onTimeCount} on-time, <b style={{ color: '#d97706' }}>{lateCount} late</b>) {t('of')} {rows.length}
+              <b>{presentCount}</b> {t('present')} ({onTimeCount} on-time, <b style={{ color: 'var(--amber)' }}>{lateCount} late</b>) {t('of')} {rows.length}
             </div>
           )}
         </div>
@@ -636,9 +636,9 @@ export default function HrAttendancePage() {
                       <div>
                         <b>{fmt(r.checkIn)}</b>
                         {late ? (
-                          <div style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>⚠️ {lateMins}m late</div>
+                          <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600 }}>⚠️ {lateMins}m late</div>
                         ) : r.checkIn ? (
-                          <div style={{ fontSize: 11, color: '#16a34a' }}>✓ On time</div>
+                          <div style={{ fontSize: 11, color: 'var(--green)' }}>✓ On time</div>
                         ) : null}
                         {r.inDistance != null ? <span style={{ color: 'var(--text3)', fontSize: 11 }}> · {r.inDistance}m</span> : null}
                       </div>

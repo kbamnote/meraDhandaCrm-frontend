@@ -59,7 +59,7 @@ const S = {
 };
 
 const THEMES = [
-  { key: 'default', name: 'Rust', color: '#C05621' }, { key: 'forest', name: 'Forest', color: '#0B7B3E' },
+  { key: 'default', name: 'Rust', color: '#A64429' }, { key: 'forest', name: 'Forest', color: '#0B7B3E' },
   { key: 'royal', name: 'Royal', color: '#2563EB' }, { key: 'sunset', name: 'Sunset', color: '#EA580C' },
   { key: 'purple', name: 'Purple', color: '#7C3AED' }, { key: 'crimson', name: 'Crimson', color: '#DC2626' },
   { key: 'ocean', name: 'Ocean', color: '#14B8A6' }, { key: 'midnight', name: 'Midnight', color: '#3B82F6' },

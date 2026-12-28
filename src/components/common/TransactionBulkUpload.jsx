@@ -135,8 +135,8 @@ export default function TransactionBulkUpload({ onImported }) {
         Required: invoiceNo, date, clientName. Dates may be dd/mm/yyyy or yyyy-mm-dd.
       </div>
 
-      <div style={{ marginTop: 10, padding: '9px 12px', borderRadius: 8, background: 'rgba(59,130,246,.10)', color: 'var(--text2)', fontSize: 12.5 }}>
-        ℹ️ Imported invoices <b>do not move stock</b> — those goods left long ago and today's
+      <div style={{ marginTop: 10, padding: '9px 12px', borderRadius: 8, background: 'var(--blue-light)', color: 'var(--text2)', fontSize: 12.5 }}>
+        ℹ Imported invoices <b>do not move stock</b> — those goods left long ago and today's
         quantities already reflect it. Invoice numbers that already exist are <b>skipped</b>,
         never overwritten, so you can fix a few rows and re-import safely.
       </div>
@@ -164,8 +164,8 @@ export default function TransactionBulkUpload({ onImported }) {
           </div>
 
           {preview.unmatchedClients > 0 && (
-            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'rgba(245,158,11,.12)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
-              ⚠️ {preview.unmatchedClients} invoice(s) name a party that doesn't exist yet. They
+            <div style={{ padding: '9px 12px', borderRadius: 8, background: 'var(--amber-light)', color: 'var(--amber, #B45309)', fontSize: 12.5, marginBottom: 10 }}>
+              ⚠ {preview.unmatchedClients} invoice(s) name a party that doesn't exist yet. They
               import with the name only and won't appear on that party's ledger. Import your
               parties first if you want them linked.
             </div>

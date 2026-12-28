@@ -30,8 +30,10 @@ export default function QCPage() {
 
   return (
     <div>
-      <h2 className="crm-page-title" style={{ marginBottom: 4 }}><IconLabel label={t('title')} /></h2>
-      <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
+      <div className="ui-head">
+        <h2 className="crm-page-title"><IconLabel label={t('title')} /></h2>
+        <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 14 }}>{pending.length} pending</div>
+      </div>
       {!pending.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
       {pending.map((job) => <QCCard key={job.id} job={job} t={t} />)}
     </div>

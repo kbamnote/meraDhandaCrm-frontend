@@ -38,6 +38,7 @@ import TaskDuplicateReview from '../components/tasks/TaskDuplicateReview';
 import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
+import '../components/tasks/dailyTasks.css';
 import { useTaskScope } from '../hooks/useTaskScope';
 import DailyReportCards, { LedgerTotals, facts as ledgerFacts, pct } from '../components/tasks/DailyReportCards';
 import '../components/tasks/reportCards.css';
@@ -56,7 +57,7 @@ import { VIEWS, inView, isCarried, isClosed, isRealTask } from '../utils/taskVie
  */
 const BASE_STRINGS = {
   title:           { en: '📌 Daily Tasks', hi: '📌 रोज़ के काम', hinglish: '📌 Daily Tasks' },
-  assignBulk:      { en: '➕ Assign Tasks (Bulk / Paste)', hi: '➕ काम सौंपें (एक साथ / पेस्ट)', hinglish: '➕ Assign Tasks (Bulk / Paste)' },
+  assignBulk:      { en: '➕ Assign Tasks', hi: '➕ काम सौंपें', hinglish: '➕ Assign Tasks' },
   weeklyReport:    { en: '📄 Weekly / Monthly Report', hi: '📄 साप्ताहिक / मासिक रिपोर्ट', hinglish: '📄 Weekly / Monthly Report' },
   mgmtDash:        { en: '📊 Management Dashboard', hi: '📊 मैनेजमेंट डैशबोर्ड', hinglish: '📊 Management Dashboard' },
   submitReport:    { en: '📝 Submit Daily Report', hi: '📝 दैनिक रिपोर्ट भेजें', hinglish: '📝 Submit Daily Report' },
@@ -203,7 +204,7 @@ const TASK_LABELS = {
   translating: { en: 'Translating task text…', hi: 'काम का अनुवाद हो रहा है…', gu: 'કામનો અનુવાદ થઈ રહ્યો છે…', mr: 'कामाचे भाषांतर होत आहे…', mwr: 'काम रो अनुवाद होवै है…' },
   retry: { en: 'Retry', hi: 'फिर कोशिश करें', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
   translateError: { en: 'Some task text could not be translated.', hi: 'कुछ कामों का अनुवाद नहीं हो सका।', gu: 'કેટલાક કામનો અનુવાદ થઈ શક્યો નથી.', mr: 'काही कामांचे भाषांतर होऊ शकले नाही.', mwr: 'कई कामां रो अनुवाद कोनी हुयो।' },
-  subtitle: { en: 'Bulk daily task allocation, 4-state progress tracking, work proof & EOD reporting', hi: 'रोज़ के काम सौंपें, प्रगति और सबूत देखें, और दिन के अंत की रिपोर्ट भेजें।', gu: 'રોજનાં કામ સોંપો, પ્રગતિ અને પુરાવા જુઓ, અને દિવસનો અહેવાલ મોકલો.', mr: 'रोजची कामे सोपवा, प्रगती व पुरावे पाहा आणि दिवसाचा अहवाल पाठवा.', mwr: 'रोज रा काम सौंपो, प्रगति अर सबूत देखो, अर दिन री रिपोर्ट भेजो।' },
+  subtitle: { en: 'Manage daily work, progress and reporting', hi: 'रोज़ के काम सौंपें, प्रगति और सबूत देखें, और दिन के अंत की रिपोर्ट भेजें।', gu: 'રોજનાં કામ સોંપો, પ્રગતિ અને પુરાવા જુઓ, અને દિવસનો અહેવાલ મોકલો.', mr: 'रोजची कामे सोपवा, प्रगती व पुरावे पाहा आणि दिवसाचा अहवाल पाठवा.', mwr: 'रोज रा काम सौंपो, प्रगति अर सबूत देखो, अर दिन री रिपोर्ट भेजो।' },
   show: { en: 'Show', hi: 'दिखाएँ', gu: 'બતાવો', mr: 'दाखवा', mwr: 'दिखाओ' },
   hide: { en: 'Hide', hi: 'छिपाएँ', gu: 'છુપાવો', mr: 'लपवा', mwr: 'छुपाओ' },
   doneOf: { en: '{done} of {total} done', hi: '{total} में से {done} पूरे', gu: '{total}માંથી {done} પૂરાં', mr: '{total} पैकी {done} पूर्ण', mwr: '{total} में सूं {done} पूरा' },
@@ -749,7 +750,7 @@ export default function DailyTasksPage() {
   };
 
   return (
-    <div>
+    <div className="dt">
       {/* Shown here because this is the screen the gate never holds —
           the person it is about can always reach this page. */}
       <ReportingGateBanner onGoToReport={() => setShowReportModal(true)} />
@@ -771,25 +772,23 @@ export default function DailyTasksPage() {
             onClick={deletePicked}><IconLabel label={t('deleteSel')} /></button>
         </div>
       )}
-      <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
+      <div className="dt-head flex items-center justify-between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 className="crm-page-title"><IconLabel label={plainIconLabel(t('title'))} /></h2>
+          <h2 className="crm-page-title">{plainIconLabel(t('title'))}</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 2 }}>
             {taskLabel('subtitle')}
           </div>
         </div>
         {!isTeamView && <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-sm" onClick={() => setShowReportModal(true)}
-            style={{ background: 'rgba(16,185,129,.12)', color: 'var(--green, #059669)', border: '1px solid rgba(16,185,129,.35)', fontWeight: 600 }}><IconLabel label={plainIconLabel(t('submitReport'))} /></button>
+          <button className="btn btn-sm dt-report-btn" onClick={() => setShowReportModal(true)}><IconLabel label={plainIconLabel(t('submitReport'))} /></button>
           {/* Not gated on isMgr: the whole point is that work which never
               came from a manager can still reach the day's list. */}
-          <button className="btn btn-sm" data-testid="add-my-task" onClick={() => setAddingMine(true)}
-            style={{ border: '1px solid var(--border)' }}><IconLabel label={plainIconLabel(t('addOwnTask'))} /></button>
+          <button className="btn btn-sm btn-primary" data-testid="add-my-task" onClick={() => setAddingMine(true)}>+ {t('addOwnPlain')}</button>
         </div>}
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', marginBottom: 16, flexWrap: 'wrap' }}>
+      <div className="dt-tabs">
         <TabBtn active={tab === 'my'} onClick={() => setTab('my')}><IconLabel label={t('title')} /></TabBtn>
         {isAdmin && <TabBtn active={tab === 'todo'} onClick={() => setTab('todo')}>{extra('todoTab')}</TabBtn>}
         <TabBtn active={tab === 'score'} onClick={() => setTab('score')}><IconLabel label={`🏆 ${taskLabel('scoreboard')}`} /></TabBtn>
@@ -802,7 +801,7 @@ export default function DailyTasksPage() {
 
       {/* Filters bar for My Tasks & Dashboard */}
       {tab !== 'assign' && tab !== 'score' && tab !== 'todo' && tab !== 'report-cards' && (
-        <div className="card" style={{ padding: 10, marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="card dt-filters">
           <input type="date" className="input" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
           {isTeamView && (
             <select aria-label={taskLabel('teamMember')} className="input" style={{ width: 'auto' }}
@@ -877,8 +876,13 @@ export default function DailyTasksPage() {
       )}
 
       {/* TAB 1: DAILY TASKS LIST */}
-      {isTaskList && <LedgerTotals ledger={dailyLedger} />}
-      {isTaskList && routineRows.length > 0 && <details className="card"><summary>Regular SOP / KRA / KPI responsibilities — excluded from task counts ({routineRows.length})</summary>{routineRows.map(task => <p key={task.id}>{task.title} · {task.status} {date === todayStr() && !isTeamView && (task.assignedTo === myId || isMgr) && <button className="btn btn-ghost btn-sm" onClick={() => setUpdatingTask(task)}>Update responsibility progress</button>} {isMgr && <button className="btn btn-ghost btn-sm" onClick={() => setEditingTask(task)}>Edit responsibility type</button>}</p>)}</details>}
+      {isTaskList && <LedgerTotals ledger={dailyLedger} compact />}
+      {isTaskList && <div className="card dt-tools">
+      {routineRows.length > 0 && <details title="Excluded from task counts"><summary>SOP / KRA / KPI responsibilities ({routineRows.length})</summary>{routineRows.map(task => <p key={task.id}>{task.title} · {task.status} {date === todayStr() && !isTeamView && (task.assignedTo === myId || isMgr) && <button className="btn btn-ghost btn-sm" onClick={() => setUpdatingTask(task)}>Update responsibility progress</button>} {isMgr && <button className="btn btn-ghost btn-sm" onClick={() => setEditingTask(task)}>Edit responsibility type</button>}</p>)}</details>}
+      <DailySopChecklist staff={isMgr ? staffList : []} />
+      {isMgr && <TaskDuplicateReview date={date} assignedTo={empFilter} onResolved={() => { loadTasks(); loadDashboard(); }} />}
+      {isMgr && <DeletedTaskHistory refresh={tasks} />}
+      </div>}
       {isTaskList && passedRows.length > 0 && (
         <section className="card" data-testid="passed-to-me">
           <h3>Passed on to {isMgr && empFilter && empFilter !== myId ? 'this employee' : 'you'} ({passedRows.length})</h3>
@@ -891,9 +895,6 @@ export default function DailyTasksPage() {
           </div>
         </section>
       )}
-      {isTaskList && <DailySopChecklist staff={isMgr ? staffList : []} />}
-      {isTaskList && isMgr && <TaskDuplicateReview date={date} assignedTo={empFilter} onResolved={() => { loadTasks(); loadDashboard(); }} />}
-      {isTaskList && isMgr && <DeletedTaskHistory refresh={tasks} />}
       {isTaskList && (
         <div className="task-day" style={calendarCollapsed ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
           <div style={calendarCollapsed ? { gridColumn: '1 / -1' } : undefined}>
@@ -905,7 +906,7 @@ export default function DailyTasksPage() {
           />
           </>}
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div className="card dt-list">
           {/* The counts are the point: how much is stuck or carried over is
               readable on the way in, without opening anything. */}
           <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 14 }} data-testid="bucket-tabs">
@@ -919,26 +920,13 @@ export default function DailyTasksPage() {
                   data-testid={`bucket-${b}`}
                   aria-pressed={on}
                   onClick={() => setBucket(b)}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 7,
-                    padding: '7px 13px', borderRadius: 999, cursor: 'pointer',
-                    fontSize: 13.5, fontWeight: on ? 700 : 500,
-                    background: on ? 'var(--primary, #2563eb)' : 'var(--surface)',
-                    color: on ? '#fff' : 'var(--text2)',
-                    border: `1px solid ${on ? 'var(--primary, #2563eb)' : 'var(--border)'}`,
-                  }}
+                  className={`dt-pill${on ? ' is-on' : ''}`}
                 >
                   <span>{taskLabel(`v_${b}`)}</span>
                   {/* Shown even at zero: "nothing is stuck" is information,
                       and a count that vanishes makes you wonder instead. */}
                   <span
                     data-testid={`count-${b}`}
-                    style={{
-                      minWidth: 20, padding: '1px 6px', borderRadius: 999,
-                      fontSize: 11.5, fontWeight: 700, textAlign: 'center',
-                      background: on ? 'rgba(255,255,255,.22)' : 'var(--bg2, rgba(0,0,0,.06))',
-                      color: on ? '#fff' : 'var(--text3)',
-                    }}
                   >{n}</span>
                 </button>
               );
@@ -1018,8 +1006,7 @@ export default function DailyTasksPage() {
                       data-testid="task-list-toggle"
                       aria-expanded={open}
                       onClick={() => setOpenOverride((m) => ({ ...m, [key]: !open }))}
-                      className="flex items-center justify-between"
-                      style={{ width: '100%', marginBottom: 8, flexWrap: 'wrap', gap: 6, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 12px', cursor: 'pointer', textAlign: 'left' }}
+                      className="dt-group flex items-center justify-between"
                     >
                       <span className="flex items-center" style={{ gap: 8, minWidth: 0 }}>
                         <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text3)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .12s', display: 'inline-block' }}>▶</span>
@@ -1043,10 +1030,9 @@ export default function DailyTasksPage() {
                         separate heading for the same day's work. */}
                     {isMgr && !isTeamView && grp.listId && open ? (
                       <div style={{ marginBottom: 8 }}>
-                        <button className="btn btn-xs btn-ghost" data-testid="task-list-add"
-                          style={{ border: '1px dashed var(--border)' }}
+                        <button className="dt-link" data-testid="task-list-add"
                           onClick={() => setAddingToList({ listId: grp.listId, listTitle: grp.listTitle })}>
-                          ＋ Add a task to this list
+                          + Add a task to this list
                         </button>
                       </div>
                     ) : null}
@@ -1235,20 +1221,7 @@ export default function DailyTasksPage() {
 
 function TabBtn({ active, onClick, children }) {
   return (
-    <button
-      onClick={onClick}
-      style={{
-        padding: '8px 14px',
-        background: 'transparent',
-        border: 'none',
-        borderBottom: active ? '2px solid var(--primary, #2563EB)' : '2px solid transparent',
-        color: active ? 'var(--primary, #2563EB)' : 'var(--text2)',
-        fontWeight: active ? 700 : 500,
-        cursor: 'pointer',
-        fontSize: 13.5,
-        marginBottom: -2,
-      }}
-    >
+    <button type="button" onClick={onClick} aria-current={active ? 'page' : undefined} className={`dt-pill${active ? ' is-on' : ''}`}>
       {children}
     </button>
   );
@@ -1372,9 +1345,9 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
   const subtasks = Array.isArray(tk.subtasks) ? tk.subtasks : [];
   const doneSubCount = subtasks.filter((s) => s.done).length;
   return (
-    <div className="card" style={{ padding: 14 }}>
-      <div className="flex items-start justify-between" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+    <div className="card dt-task">
+      <div>
+        <div style={{ minWidth: 0 }}>
           <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap' }}>
             {/* Managers only: selecting work to delete is not something
                 the person doing it should be offered. */}
@@ -1385,7 +1358,7 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
                 aria-label={`Select ${displayText(tk.title)}`}
                 style={{ marginRight: 2, cursor: 'pointer' }} />
             )}
-            <strong style={{ fontSize: 14.5 }}>{displayText(tk.title)}</strong>
+            <strong className="dt-task-title">{displayText(tk.title)}</strong>
             <span className={`badge ${st.badge}`}>{label(STATUS_META[tk.status] ? tk.status : 'todo')}</span>
             {subtasks.length > 0 && (
               <span className={`badge ${doneSubCount === subtasks.length ? 'badge-green' : 'badge-blue'}`}>
@@ -1443,9 +1416,9 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
               ))}
             </div>
           )}
-          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <span>👤 {tk.assignedToName}</span>
-            <span>📅 {tk.date} · {label('due')} {tk.deadlineTime || DEFAULT_EOD}</span>
+          <div className="dt-meta">
+            <span>{tk.assignedToName}</span>
+            <span>{tk.date} · {label('due')} {tk.deadlineTime || DEFAULT_EOD}</span>
             {tk.assignedAt && <span>{label('assignedAt')} {fmtTime(tk.assignedAt)}</span>}
             {tk.startedAt && <span>{label('startedAt')} {fmtTime(tk.startedAt)}</span>}
             {tk.completedAt && <span>{label('doneAt')} {fmtTime(tk.completedAt)}</span>}
@@ -1454,7 +1427,7 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
 
           {tk.reason && tk.status !== 'completed' && (
             <div data-testid="task-reason-note"
-              style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'rgba(245,158,11,.08)', padding: '5px 8px', borderRadius: 6 }}>
+              style={{ marginTop: 6, fontSize: 12, color: 'var(--amber, #b45309)', background: 'var(--amber-light)', padding: '5px 8px', borderRadius: 6 }}>
               <b>{label(carried > 0 && !NEEDS_REASON.includes(tk.status) ? 'heldUp' : 'reason')}:</b> {displayText(tk.reason)}
               {tk.expectedDate ? ` · ${label('expected')}: ${tk.expectedDate}` : ''}
             </div>
@@ -1478,14 +1451,14 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
           )}
 
           {(tk.qualityRating || tk.managementFeedback) && (
-            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue, #2563EB)', background: 'rgba(37,99,235,.06)', padding: '5px 8px', borderRadius: 6 }}>
+            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--blue, #2563EB)', background: 'var(--blue-light)', padding: '5px 8px', borderRadius: 6 }}>
               {tk.qualityRating ? <span>⭐ {tk.qualityRating}/5 </span> : null}
               {tk.managementFeedback ? <span>· <b>{t('feedbackLbl')}</b> {displayText(tk.managementFeedback)}</span> : null}
             </div>
           )}
         </div>
 
-        <div className="flex" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="dt-actions">
           {/* What the review decided, and whether the task has been moved
             about since it was assigned — both readable without opening
             anything. */}
@@ -1562,7 +1535,7 @@ function TaskRow({ task: tk, readOnly = false, displayText, now, isMgr, me, onSt
           )}
           {isMgr && onDelete && (
             <button className="btn btn-xs btn-ghost" onClick={onDelete}
-              style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }}>
+              style={{ border: '1px solid var(--border)', color: 'var(--red)' }}>
              <Icon name="Trash2" />  Delete
             </button>
           )}
@@ -1679,7 +1652,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
       {/* Step 1 — what day, and what the list is called. Both before a
           single task is typed, because they frame everything under them. */}
       <div className="card">
-        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>1️⃣ Which day, and what is the list called?</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>1. Task list details</h3>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ margin: 0 }}>
             <label>{t('dateReq')}</label>
@@ -1728,7 +1701,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
 
       {/* Step 2 — the tasks themselves, with the format spelled out. */}
       <div className="card">
-        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 6px' }}>2️⃣ Add the tasks — one per line</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 6px' }}>2. Add tasks — one per line</h3>
         {/* The format, shown rather than described: somebody pasting from
             WhatsApp wants to see that their numbering is fine as it is. */}
         <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>
@@ -1747,7 +1720,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
           onChange={(e) => setPasteText(e.target.value)}
         />
         <div style={{ marginTop: 8 }}>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={applyPaste} style={{ border: '1px solid var(--border)' }}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={applyPaste}>
            <Icon name="Zap" />  Parse Lines into Task List
           </button>
         </div>
@@ -1756,7 +1729,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
       {/* Multi-row Task Builder */}
       <div className="card">
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}><Icon name="CircleCheck" className="crm-icon-inline" /> Tasks ({validRows.length})</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>3. Tasks ({validRows.length})</h3>
           <div className="flex items-center" style={{ gap: 8 }}>
             <label style={{ fontSize: 12, color: 'var(--text2)' }}>Default EOD:</label>
             <input type="time" className="input" style={{ width: 'auto' }} value={defaultDeadlineTime} onChange={(e) => setDefaultDeadlineTime(e.target.value)} />
@@ -1883,7 +1856,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
       {/* Multi-Employee / Department Target */}
       <div className="card">
         <div className="flex items-center justify-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}><Icon name="Users" className="crm-icon-inline" /> Assign To Employees ({selectedUids.length} selected)</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>4. Assign to employees ({selectedUids.length} selected)</h3>
           <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
             <select className="input" style={{ width: 'auto' }} value={selectedDept} onChange={(e) => selectByDept(e.target.value)}>
               <option value="">{t('selByDept')}</option>
@@ -1911,12 +1884,12 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
             return (
               <label
                 key={u.uid}
-                className={Number(coverage[u.uid]) > 0 ? 'assignment-done' : ''}
+                className={`dt-person${Number(coverage[u.uid]) > 0 ? ' assignment-done' : ''}${onLeave[u.uid] ? ' is-away' : ''}`}
                 data-testid={`assignment-person-${u.uid}`}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
                   borderRadius: 8, border: checked ? '1px solid var(--primary, #2563EB)' : '1px solid var(--border)',
-                  background: checked ? 'rgba(37,99,235,.06)' : 'transparent', cursor: 'pointer', fontSize: 13,
+                  background: checked ? 'var(--blue-light)' : undefined, cursor: 'pointer', fontSize: 13,
                 }}
               >
                 <input type="checkbox" checked={checked} onChange={() => toggleUid(u.uid)} />
@@ -1932,7 +1905,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="card dt-submit">
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           Total assignments to create: <b>{validRows.length * selectedUids.length}</b> (notifications sent automatically)
         </div>
@@ -1958,6 +1931,7 @@ export function BulkAssignTab({ staffList, departments, onAssigned }) {
  */
 function PeriodReportsTab({ isMgr, tenantName, people = [] }) {
   const t = useT(S);
+  const extra = useT(TASK_EXTRA_TEXT);
   const [period, setPeriod] = useState('week');
   const [anchor, setAnchor] = useState(todayStr);
   const [draft, setDraft] = useState(null);
@@ -2065,6 +2039,7 @@ function PeriodReportsTab({ isMgr, tenantName, people = [] }) {
     <div>
       {isMgr && <EmployeeMonthReport people={people} />}
       <div className="card" style={{ marginBottom: 16 }}>
+        <h3>{extra('reportingPeriod')}</h3>
         <div className="flex" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ margin: 0, flex: '0 0 150px' }}>
             <label>{t('period')}</label>
@@ -2333,7 +2308,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
       {/* Department-wise Breakdown (placed above Employee-wise Performance) */}
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-          🏢 Department-wise Breakdown
+          Department-wise breakdown
         </div>
         <table style={{ width: '100%', minWidth: 620, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
@@ -2379,7 +2354,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
       {/* Employee Performance Comparison */}
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-          👥 Employee-wise Performance &amp; Daily Report Status ({s.period || 'daily'}: {s.from} → {s.to})
+          Employee-wise performance &amp; daily report status ({s.period || 'daily'}: {s.from} → {s.to})
           <div style={{ fontSize: 12, fontWeight: 400, marginTop: 4 }}>
             Daily Report status requires a report submitted for {reportDate}. Completing a report reminder task alone does not submit a report.
           </div>
@@ -2457,7 +2432,7 @@ function ManagementDashboardTab({ data, reportDate, filters, loading, tasks, pre
       {tasks.length > 0 && (
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
           <div style={{ padding: '12px 14px', fontWeight: 700, borderBottom: '1px solid var(--border)' }}>
-            📝 Task Details, Work Proof &amp; Quality Feedback
+            Task details, work proof &amp; quality feedback
           </div>
           <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>

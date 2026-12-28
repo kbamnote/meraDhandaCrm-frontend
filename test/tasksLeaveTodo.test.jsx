@@ -99,7 +99,7 @@ describe('photos', () => {
 
 describe('assigning', () => {
   const open = async () => {
-    fireEvent.click(await screen.findByText(/Assign Tasks \(Bulk/));
+    fireEvent.click(await screen.findByText(/^Assign Tasks$/));
     return screen.findByTestId('assign-date');
   };
 

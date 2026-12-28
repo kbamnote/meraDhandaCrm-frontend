@@ -182,8 +182,8 @@ describe('Daily Tasks Module QA', () => {
     renderScreen(DailyTasksPage);
     await goTo('balance');
     fireEvent.click(screen.getByText(/Management Dashboard/));
-    await screen.findByText(/Employee-wise Performance/);
-    const people = within(screen.getByText(/Employee-wise Performance/).closest('.card'));
+    await screen.findByText(/Employee-wise Performance/i);
+    const people = within(screen.getByText(/Employee-wise Performance/i).closest('.card'));
     await waitFor(() => expect(people.getByText('Neha').closest('tr').textContent).toContain('Pending'));
     const result = await dailyTasksApi.dashboard();
     dailyTasksApi.dashboard.mockResolvedValueOnce({
@@ -201,7 +201,7 @@ describe('Daily Tasks Module QA', () => {
     renderScreen(DailyTasksPage);
     await goTo('balance');
     fireEvent.click(screen.getByText(/Management Dashboard/));
-    await waitFor(() => expect(within(screen.getByText(/Employee-wise Performance/).closest('.card')).getByText('Ravi').closest('tr').textContent).toContain('New 66.7% · Backlog N/A'));
+    await waitFor(() => expect(within(screen.getByText(/Employee-wise Performance/i).closest('.card')).getByText('Ravi').closest('tr').textContent).toContain('New 66.7% · Backlog N/A'));
     expect(screen.queryByText('Completion %')).toBeNull();
   });
 
@@ -304,7 +304,7 @@ describe('Daily Tasks Module QA', () => {
     renderScreen(DailyTasksPage);
     await goTo('balance');
     await waitFor(() => expect(screen.getByText('Print flex banner')).toBeTruthy());
-    fireEvent.click(screen.getByText(/Assign Tasks \(Bulk/));
+    fireEvent.click(screen.getByText(/^Assign Tasks$/));
     // By test id, not placeholder: the placeholder is now a prompt rather
     // than a worked example, since the format is shown above the box.
     const ta = screen.getByTestId('assign-paste');
@@ -321,8 +321,8 @@ describe('Daily Tasks Module QA', () => {
     renderScreen(DailyTasksPage);
     await goTo('balance');
     fireEvent.click(screen.getByText(/Management Dashboard/));
-    const people = within((await screen.findByText(/Employee-wise Performance/)).closest('.card'));
-    const departments = within(screen.getByText(/Department-wise Breakdown/).closest('.card'));
+    const people = within((await screen.findByText(/Employee-wise Performance/i)).closest('.card'));
+    const departments = within(screen.getByText(/Department-wise Breakdown/i).closest('.card'));
     const cells = (el) => Array.from(el.closest('tr').cells, (cell) => cell.textContent);
     const expected = ['4', '2', '2', '1', '50%'];
     expect(cells(await people.findByText('Ravi')).slice(2, 7)).toEqual(expected);
@@ -352,7 +352,7 @@ describe('Daily Tasks Module QA', () => {
 
     // Management Dashboard + Feedback modal
     fireEvent.click(screen.getByText(/Management Dashboard/));
-    await waitFor(() => expect(screen.getByText(/Employee-wise Performance/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Employee-wise Performance/i)).toBeTruthy());
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText('Rate / Feedback'));

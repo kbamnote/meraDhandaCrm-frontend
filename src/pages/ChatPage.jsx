@@ -561,7 +561,7 @@ export default function ChatPage() {
   }, [active, activeGroup, usersMap, me]);
 
   return (
-    <div style={fullScreen ? {
+    <div className="chat-ui" style={fullScreen ? {
       position: 'fixed',
       inset: 0,
       zIndex: 950,
@@ -2202,7 +2202,7 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
                     ) : null}
                     {id !== owner ? (
                       <button type="button" className="btn btn-xs btn-ghost" data-testid="group-remove-member"
-                        style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }}
+                        style={{ border: '1px solid var(--border)', color: 'var(--red)' }}
                         onClick={() => toggleMember(id)}>Remove</button>
                     ) : null}
                   </span>
@@ -2228,7 +2228,7 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
 
         <div className="flex" style={{ gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-ghost" data-testid="group-leave" disabled={busy}
-            style={{ border: '1px solid rgba(239,68,68,.35)', color: '#dc2626' }} onClick={leave}>
+            style={{ border: '1px solid var(--border)', color: 'var(--red)' }} onClick={leave}>
             Leave group
           </button>
           <span className="flex" style={{ gap: 8 }}>

@@ -120,7 +120,7 @@ export default function PurchaseOrdersPage() {
   return (
     <div onClick={() => setMenu(null)}>
       <div className="flex items-center justify-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-        <h2 style={{ margin: 0 }}>{t('title')}</h2>
+        <h2 className="crm-page-title" style={{ margin: 0 }}>{t('title')}</h2>
         <button className="btn btn-primary" data-testid="po-new" onClick={() => setCreating(true)}>+ {t('addNew')}</button>
       </div>
 

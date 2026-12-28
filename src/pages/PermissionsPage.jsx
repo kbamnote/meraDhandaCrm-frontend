@@ -256,55 +256,25 @@ export default function PermissionsPage({ employeeId }) {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
-            className="btn btn-xs"
+            className={`ui-pill${statusFilter === 'all' ? ' is-on' : ''}`}
             data-testid="filter-all"
             onClick={() => setStatusFilter('all')}
-            style={{
-              background: statusFilter === 'all' ? 'var(--blue, #C05621)' : 'var(--surface2)',
-              color: statusFilter === 'all' ? '#fff' : 'var(--text2)',
-              border: 'none',
-              borderRadius: 14,
-              fontWeight: 600,
-              padding: '6px 14px',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
           >
             {t('allFilter')} ({counts.all})
           </button>
           <button
             type="button"
-            className="btn btn-xs"
+            className={`ui-pill${statusFilter === 'active' ? ' is-on' : ''}`}
             data-testid="filter-active"
-            onClick={() => setStatusFilter('active')}
-            style={{
-              background: statusFilter === 'active' ? '#10b981' : 'var(--surface2)',
-              color: statusFilter === 'active' ? '#fff' : 'var(--text2)',
-              border: 'none',
-              borderRadius: 14,
-              fontWeight: 600,
-              padding: '6px 14px',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
+            onClick={() => setStatusFilter('active')} style={{ background: statusFilter === 'active' ? 'var(--green)' : undefined, borderColor: statusFilter === 'active' ? 'var(--green)' : undefined }}
           >
             🟢 {t('activeFilter')} ({counts.active})
           </button>
           <button
             type="button"
-            className="btn btn-xs"
+            className={`ui-pill${statusFilter === 'inactive' ? ' is-on' : ''}`}
             data-testid="filter-inactive"
-            onClick={() => setStatusFilter('inactive')}
-            style={{
-              background: statusFilter === 'inactive' ? '#ef4444' : 'var(--surface2)',
-              color: statusFilter === 'inactive' ? '#fff' : 'var(--text2)',
-              border: 'none',
-              borderRadius: 14,
-              fontWeight: 600,
-              padding: '6px 14px',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
+            onClick={() => setStatusFilter('inactive')} style={{ background: statusFilter === 'inactive' ? 'var(--red)' : undefined, borderColor: statusFilter === 'inactive' ? 'var(--red)' : undefined }}
           >
             🔴 {t('inactiveFilter')} ({counts.inactive})
           </button>

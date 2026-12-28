@@ -382,7 +382,7 @@ export default function InvoiceViewPage() {
           </div>
         </div>
         {pdfError && (
-          <div className="text-sm no-print" style={{ color: '#b91c1c', marginBottom: 8 }} data-testid="inv-download-error">
+          <div className="text-sm no-print" style={{ color: 'var(--red)', marginBottom: 8 }} data-testid="inv-download-error">
             {t('downloadFailed')}
           </div>
         )}
