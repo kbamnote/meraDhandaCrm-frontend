@@ -495,6 +495,9 @@ export const sopApi = {
 
 export const kpiApi = {
   scores: (params) => api.get('/kpi/scores', { params }).then(r => r.data),
+  // The daily tick list in Daily Tasks: { date, userId } to read, { date, pointId, done } to tick.
+  checklist: (params) => api.get('/kpi/checklist', { params }).then(r => r.data),
+  tickChecklist: (body) => api.post('/kpi/checklist', body).then(r => r.data),
   metrics: () => api.get('/kpi/metrics').then(r => r.data),
   scorecards: () => api.get('/kpi/scorecards').then(r => r.data),
   saveScorecard: (designation, body) => api.put(`/kpi/scorecards/${encodeURIComponent(designation)}`, body).then(r => r.data),

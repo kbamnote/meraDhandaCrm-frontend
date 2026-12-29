@@ -34,6 +34,7 @@ import { copyReport, shareReport, printReport, downloadReport } from '../compone
 import ExportButtons from '../components/common/reportExport';
 import ReportingGateBanner from '../components/common/ReportingGateBanner';
 import DailySopChecklist from '../components/tasks/DailySopChecklist';
+import DailyKpiChecklist from '../components/tasks/DailyKpiChecklist';
 import TaskDuplicateReview from '../components/tasks/TaskDuplicateReview';
 import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
@@ -883,6 +884,7 @@ export default function DailyTasksPage() {
       {isTaskList && <div className="card dt-tools">
       {routineRows.length > 0 && <details title="Excluded from task counts"><summary>SOP / KRA / KPI responsibilities ({routineRows.length})</summary>{routineRows.map(task => <p key={task.id}>{task.title} · {task.status} {date === todayStr() && !isTeamView && (task.assignedTo === myId || isMgr) && <button className="btn btn-ghost btn-sm" onClick={() => setUpdatingTask(task)}>Update responsibility progress</button>} {isMgr && <button className="btn btn-ghost btn-sm" onClick={() => setEditingTask(task)}>Edit responsibility type</button>}</p>)}</details>}
       <DailySopChecklist staff={isMgr ? staffList : []} />
+      <DailyKpiChecklist />
       {isMgr && <TaskDuplicateReview date={date} assignedTo={empFilter} onResolved={() => { loadTasks(); loadDashboard(); }} />}
       {isMgr && <DeletedTaskHistory refresh={tasks} />}
       </div>}
