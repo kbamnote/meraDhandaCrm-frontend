@@ -177,20 +177,23 @@ function headerTable(v, images) {
 
 function partyTable(v) {
   const { inv, partyState, partyStateCode } = v;
-  const billTo = [{ text: inv.clientName || DASH, bold: true }];
+  // A quotation puts the mobile right under the name, on both sides, and
+  // leaves Place of Supply out.
+  const quoteMobile = v.isQuote && inv.clientPhone ? [{ text: [{ text: 'Mobile: ', bold: true }, { text: inv.clientPhone }] }] : [];
+  const billTo = [{ text: inv.clientName || DASH, bold: true }, ...quoteMobile];
   if (inv.clientAddress) billTo.push({ text: [{ text: 'Address: ', bold: true }, { text: inv.clientAddress }] });
   const ids = [];
   if (inv.clientGstNo) ids.push({ text: 'GSTIN: ', bold: true }, { text: `${inv.clientGstNo}   ` });
   if (partyState) ids.push({ text: 'State: ', bold: true }, { text: `${partyState}   ` });
   if (partyStateCode) ids.push({ text: 'Code: ', bold: true }, { text: String(partyStateCode) });
   if (ids.length) billTo.push({ text: ids });
-  if (inv.placeOfSupply) billTo.push({ text: [{ text: 'Place of Supply: ', bold: true }, { text: inv.placeOfSupply }] });
+  if (!v.isQuote && inv.placeOfSupply) billTo.push({ text: [{ text: 'Place of Supply: ', bold: true }, { text: inv.placeOfSupply }] });
   const contact = [];
-  if (inv.clientPhone) contact.push({ text: 'Mobile: ', bold: true }, { text: `${inv.clientPhone}   ` });
+  if (!v.isQuote && inv.clientPhone) contact.push({ text: 'Mobile: ', bold: true }, { text: `${inv.clientPhone}   ` });
   if (inv.clientPan) contact.push({ text: 'PAN Number: ', bold: true }, { text: inv.clientPan });
   if (contact.length) billTo.push({ text: contact });
 
-  const shipTo = [{ text: inv.shipToName || inv.clientName || DASH, bold: true }];
+  const shipTo = [{ text: inv.shipToName || inv.clientName || DASH, bold: true }, ...quoteMobile.map((m) => ({ ...m }))];
   if (inv.shipToAddress || inv.clientAddress) shipTo.push({ text: [...(v.isQuote ? [{ text: 'Address: ', bold: true }] : []), { text: inv.shipToAddress || inv.clientAddress }] });
   if (ids.length) shipTo.push({ text: ids });
 

@@ -12,7 +12,7 @@ import Icon from '../../components/common/Icon';
  * from the invoice it becomes. What this page owns is the answer — accepted,
  * rejected — and turning a yes into a real bill.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -30,6 +30,7 @@ const S = {
   amount:    { en: 'Amount', hi: 'राशि', hinglish: 'Amount', gu: 'રકમ', mr: 'रक्कम', mwr: 'रकम' },
   status:    { en: 'Status', hi: 'स्थिति', hinglish: 'Status', gu: 'સ્થિતિ', mr: 'स्थिती', mwr: 'स्थिति' },
   none:      { en: 'No quotations here yet.', hi: 'अभी कोई कोटेशन नहीं।', hinglish: 'Abhi koi quotation nahi.', gu: 'હજી કોઈ ક્વોટેશન નથી.', mr: 'अजून कोटेशन नाही.', mwr: 'अबै कोई कोटेशन कोनी।' },
+  noMatch:   { en: 'No quotation matches this search.', hi: 'इस खोज से कोई कोटेशन नहीं मिला।', hinglish: 'Is search se koi quotation nahi mila.', gu: 'આ શોધમાં કોઈ ક્વોટેશન મળ્યું નથી.', mr: 'या शोधात कोटेशन सापडले नाही.', mwr: 'इण खोज में कोई कोटेशन कोनी मिल्यो।' },
   overdueBy: { en: 'Overdue by', hi: 'देर', hinglish: 'Overdue by', gu: 'મોડું', mr: 'उशीर', mwr: 'देर' },
   days:      { en: 'days', hi: 'दिन', hinglish: 'days', gu: 'દિવસ', mr: 'दिवस', mwr: 'दिन' },
   today:     { en: 'Expires today', hi: 'आज खत्म', hinglish: 'Aaj khatam', gu: 'આજે પૂરું', mr: 'आज संपेल', mwr: 'आज खतम' },
@@ -67,6 +68,22 @@ const pretty = (iso) => {
   return `${d} ${MON[Number(m) - 1] || ''} ${y}`;
 };
 
+// Dots, dashes and gaps are typed differently from how a name was saved, so
+// "a.d" finds "A.D. Prints", "A D Prints" and "AD Prints" alike.
+const plainWords = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+export function matchesSearch(row, typed) {
+  const raw = String(typed || '').trim().toLowerCase();
+  const needle = plainWords(raw);
+  if (!needle) return !raw;
+  const text = `${row.clientName || ''} ${row.invoiceNo || ''}`;
+  if (text.toLowerCase().includes(raw)) return true;
+  const plain = plainWords(text);
+  if (` ${plain}`.includes(` ${needle}`)) return true;
+  const joined = needle.replace(/ /g, '');
+  const words = plain.split(' ');
+  return words.some((_, i) => words.slice(i).join('').startsWith(joined));
+}
+
 export default function QuotationsPage() {
   const t = useT(S);
   const navigate = useNavigate();
@@ -80,20 +97,35 @@ export default function QuotationsPage() {
   const [converting, setConverting] = useState(null);
   const [menu, setMenu] = useState(null);
 
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++asked.current;
     setBusy(true);
-    try { setData(await accountingApi.quotations({ status })); }
-    catch (e) { showToast(e.response?.data?.error || t('failed'), 'error'); }
-    finally { setBusy(false); }
+    try {
+      const got = await accountingApi.quotations({ status });
+      // A slower answer for the filter just left must not replace this one.
+      if (turn === asked.current) setData(got);
+    } catch (e) { if (turn === asked.current) showToast(e.response?.data?.error || t('failed'), 'error'); }
+    finally { if (turn === asked.current) setBusy(false); }
   }, [status, t]);
+
+  // A search looks through every quotation, not only the open ones: most have
+  // passed their validity by the time someone looks for them. The filter shows
+  // "All" meanwhile, can still be narrowed, and goes back when the box is cleared.
+  const before = useRef('open');
+  const search = (value) => {
+    const had = q.trim();
+    const has = value.trim();
+    if (!had && has) { before.current = status; setStatus('all'); }
+    if (had && !has) setStatus(before.current);
+    setQ(value);
+  };
 
   useEffect(() => { load(); }, [load]);
 
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     const list = (data && data.rows) || [];
-    if (!needle) return list;
-    return list.filter((r) => `${r.clientName || ''} ${r.invoiceNo || ''}`.toLowerCase().includes(needle));
+    return q.trim() ? list.filter((r) => matchesSearch(r, q)) : list;
   }, [data, q]);
 
   // A quotation is stored in `invoices`, so the invoice viewer already
@@ -154,7 +186,7 @@ export default function QuotationsPage() {
 
       <div className="flex items-center mb-4" style={{ gap: 8, flexWrap: 'wrap' }}>
         <input className="input" style={{ maxWidth: 240 }} placeholder={`🔍 ${t('search')}`}
-          value={q} onChange={(e) => setQ(e.target.value)} />
+          value={q} data-testid="quote-search" onChange={(e) => search(e.target.value)} />
         <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>📅 {t('last365')}</span>
         <select className="input" style={{ maxWidth: 220 }} value={status} data-testid="quote-status-filter"
           onChange={(e) => setStatus(e.target.value)}>
@@ -169,7 +201,7 @@ export default function QuotationsPage() {
 
       <div className="card" style={{ padding: 0, overflow: 'auto' }}>
         {!rows.length ? (
-          <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>
+          <div style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{busy ? '…' : t(q.trim() ? 'noMatch' : 'none')}</div>
         ) : (
           <table className="crm-table">
             <thead><tr>

@@ -56,3 +56,26 @@ it('leaves a cash bill and a tax invoice as they were', () => {
   expect(v.columns.map((c) => c.key)).toContain('category');
   expect(pdf({ ...QUOTE, type: 'invoice' })).toContain('Invoice No.');
 });
+
+it('puts the mobile under the name on both sides, and no Place of Supply', () => {
+  const q = { ...QUOTE, nonGst: false, placeOfSupply: 'Maharashtra', clientPan: 'AAAPA1234A' };
+  const { container } = render(<InvoiceDocument invoice={q} copies={1} />);
+  const text = container.textContent;
+  expect(text.match(/EzzyMobile: 9812345678Address: 12 MG Road/g)).toHaveLength(2);
+  expect(text).not.toContain('Place of Supply');
+  expect(text).toContain('State: Maharashtra');
+  expect(text).toContain('PAN Number: AAAPA1234A');
+  const file = pdf(q);
+  expect(file).not.toContain('Place of Supply');
+  expect(file.match(/"Ezzy","bold":true},{"text":\[{"text":"Mobile: ","bold":true},{"text":"9812345678"}\]},{"text":\[{"text":"Address: "/g)).toHaveLength(2);
+  expect(file.match(/Mobile: /g).length).toBe(2);
+});
+
+it('leaves Place of Supply and one mobile on a tax invoice', () => {
+  const q = { ...QUOTE, type: 'invoice', nonGst: false, placeOfSupply: 'Maharashtra' };
+  const { container } = render(<InvoiceDocument invoice={q} copies={1} />);
+  expect(container.textContent).toContain('Place of Supply: Maharashtra');
+  expect(container.textContent.match(/9812345678/g)).toHaveLength(1);
+  expect(pdf(q)).toContain('Place of Supply: ');
+  expect(pdf(q).match(/9812345678/g)).toHaveLength(1);
+});

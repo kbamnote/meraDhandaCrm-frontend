@@ -473,6 +473,9 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                 <tr>
                   <td>
                     <div style={{ fontWeight: 700 }}>{inv.clientName || '—'}</div>
+                    {/* A quotation puts the mobile right under the name, on
+                        both sides, and leaves Place of Supply out. */}
+                    {v.isQuote && inv.clientPhone && <div><b>Mobile:</b> {inv.clientPhone}</div>}
                     {inv.clientAddress && <div><b>Address:</b> {inv.clientAddress}</div>}
                     <div>
                       {inv.clientGstNo && <><b>GSTIN:</b> {inv.clientGstNo}&nbsp;&nbsp;</>}
@@ -483,15 +486,16 @@ export default function InvoiceDocument({ invoice, copies: copiesWanted }) {
                       {partyStateCode && <><b>Code:</b> {partyStateCode}</>}
                     </div>
                     <div>
-                      {inv.placeOfSupply && <><b>Place of Supply:</b> {inv.placeOfSupply}</>}
+                      {!v.isQuote && inv.placeOfSupply && <><b>Place of Supply:</b> {inv.placeOfSupply}</>}
                     </div>
                     <div>
-                      {inv.clientPhone && <><b>Mobile:</b> {inv.clientPhone}&nbsp;&nbsp;</>}
+                      {!v.isQuote && inv.clientPhone && <><b>Mobile:</b> {inv.clientPhone}&nbsp;&nbsp;</>}
                       {inv.clientPan && <><b>PAN Number:</b> {inv.clientPan}</>}
                     </div>
                   </td>
                   <td>
                     <div style={{ fontWeight: 700 }}>{inv.shipToName || inv.clientName || '—'}</div>
+                    {v.isQuote && inv.clientPhone && <div><b>Mobile:</b> {inv.clientPhone}</div>}
                     {(inv.shipToAddress || inv.clientAddress) && <div>{v.isQuote && <b>Address: </b>}{inv.shipToAddress || inv.clientAddress}</div>}
                     {/* Same identity details on the consignee side — a shipment
                         to a different state is what decides IGST, so the state
