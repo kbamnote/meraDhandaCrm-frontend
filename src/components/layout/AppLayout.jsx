@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
@@ -10,6 +10,8 @@ import LeaveReturnBanner from '../common/LeaveReturnBanner';
 import { useAuth } from '../../context/AuthContext';
 import { menuHidden } from '../../config/access';
 import AccessDenied from '../common/AccessDenied';
+import ErrorBoundary from '../common/ErrorBoundary';
+import { Loading } from '../common/Guards';
 import { prefetchCoreRoutes } from '../../utils/prefetch';
 
 // Apply the tenant's saved branding (theme class + accent colour + font size) to
@@ -29,7 +31,7 @@ function useBranding() {
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const { profile } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useBranding();
 
   // Idle-prefetch most-used pages in the background after initial render.
@@ -46,20 +48,25 @@ export default function AppLayout() {
       <div className="main-area">
         <Topbar onMenu={handleMenu} />
         <main className="page-content">
-          <LeaveReturnBanner />
+          <ErrorBoundary quiet><LeaveReturnBanner /></ErrorBoundary>
           {/* A page switched off for this person stays shut to a typed address too. */}
-          {menuHidden(pathname, profile) ? <AccessDenied /> : <Outlet />}
+          {/* Inside the layout, so the menu stays while a page loads or if it fails. */}
+          <ErrorBoundary resetKey={pathname + search}>
+            <Suspense fallback={<Loading label="" />}>
+              {menuHidden(pathname, profile) ? <AccessDenied /> : <Outlet />}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
       <div id="toast-container" />
       {/* Global so a designer sees a new pool job from any page, not just the
           designer panel. Renders nothing unless an alert actually arrives. */}
-      <JobAlertPopup />
+      <ErrorBoundary quiet><JobAlertPopup /></ErrorBoundary>
       {/* The accountant's chase list. Silent unless a manager has switched
           it on, there is something to chase, and they have not seen it today. */}
-      <PaymentReminderPopup />
-      <ChatWidget />
-      <PhotoViewer />
+      <ErrorBoundary quiet><PaymentReminderPopup /></ErrorBoundary>
+      <ErrorBoundary quiet><ChatWidget /></ErrorBoundary>
+      <ErrorBoundary quiet><PhotoViewer /></ErrorBoundary>
     </div>
   );
 }

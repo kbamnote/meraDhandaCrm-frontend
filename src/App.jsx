@@ -9,6 +9,7 @@ import ResourcePage from './components/common/ResourcePage';
 import { RESOURCES } from './config/resources';
 import { isSectionHidden } from './config/access';
 import AccessDenied from './components/common/AccessDenied';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 // ── Eagerly-loaded pages ───────────────────────────────────────────────────
 // These are either part of the initial render path (Login, Signup, the
@@ -446,6 +447,7 @@ function RecordPaymentRoute() {
 export default function App() {
   return (
     <LanguageProvider>
+      <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
           <Suspense fallback={<PageLoader />}>
@@ -508,6 +510,7 @@ export default function App() {
           </Suspense>
         </BrowserRouter>
       </AuthProvider>
+      </ErrorBoundary>
     </LanguageProvider>
   );
 }
