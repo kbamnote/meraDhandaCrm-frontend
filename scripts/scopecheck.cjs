@@ -39,7 +39,7 @@ const GLOBALS = new Set([
   'requestAnimationFrame', 'cancelAnimationFrame', 'structuredClone',
   'fetch', 'Headers', 'Request', 'Response', 'AbortController', 'WebSocket', 'EventSource',
   'localStorage', 'sessionStorage', 'indexedDB', 'crypto', 'atob', 'btoa',
-  'FormData', 'Blob', 'File', 'FileReader', 'Image', 'Audio', 'Notification',
+  'Int32Array', 'Uint8Array', 'FormData', 'Blob', 'File', 'FileReader', 'Image', 'Audio', 'Notification',
   'TextEncoder', 'TextDecoder', 'encodeURIComponent', 'decodeURIComponent',
   'encodeURI', 'decodeURI', 'alert', 'confirm', 'prompt',
   'React', 'require', 'module', 'exports', '__dirname', '__filename',

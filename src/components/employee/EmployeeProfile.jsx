@@ -16,6 +16,7 @@ import { downloadSlipPdf } from '../common/StaffSalarySlipModal';
 import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fill, money, thisMonth } from './text';
 import EmployeeExtras, { EmployeePhotoInput } from './EmployeeExtras';
 import EmployeePassport from './EmployeePassport';
+import IdCard from './IdCard';
 import InternshipJourney from './InternshipJourney';
 import './employeeWorkspace.css';
 const PermissionsPage = lazy(() => import('../../pages/PermissionsPage'));
@@ -354,6 +355,7 @@ export default function EmployeeProfile({ id }) {
         </div>
         <div><span className={`badge ${p.staffCategory === 'terminated' ? 'badge-red' : p.staffCategory === 'resigned' ? 'badge-amber' : p.active ? 'badge-green' : 'badge-gray'}`}>{({ working: 'Continue Working', resigned: 'Resigned', terminated: 'Terminated', inactive: 'Other inactive' })[p.staffCategory] || t(p.active ? 'active' : 'left')}</span><div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 5 }}>Login {p.active ? 'enabled' : 'disabled'}</div></div>
         <EmployeePassport data={data} />
+        <IdCard data={data} onSaved={load} />
         {data.internshipSummary?.isIntern && <span className="badge badge-blue">Intern</span>}
       </div>
       <div className="flex" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>

@@ -1,0 +1,10 @@
+.id-card-body{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.id-card-sides{display:flex;gap:12px;flex:2 1 380px;min-width:0}
+.id-card-sides canvas{width:calc(50% - 6px);height:auto;border-radius:8px;border:1px solid var(--border);background:var(--surface2)}
+.id-card-side{flex:1 1 230px;display:grid;gap:12px;justify-items:start;font-size:13px}
+.id-card-side h3{margin:0;font-size:15px}
+.id-card-side p{margin:0}
+.id-card-side label:not(.btn){display:grid;gap:5px;width:100%}
+.id-card-side input[type=range]{width:100%}
+.id-card-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.id-card-note{background:var(--surface2);border-left:3px solid #c98a12;border-radius:6px;padding:10px 12px}
