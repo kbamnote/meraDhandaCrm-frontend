@@ -3,8 +3,8 @@
  * the main one — a new design job is first-come-first-served, so a designer who
  * only notices it in the 🔔 bell later has already lost it).
  *
- * The server already targets these correctly (notify(..., { forRole: 'designer' })
- * writes a tenantNotifications row and emits `data:change`), and /me/notifications
+ * The server decides who each one is for (services/stageAlert, or the designer
+ * pool by role), writes a tenantNotifications row and emits `data:change`, and /me/notifications
  * only ever returns rows meant for this user — their id, their role, or a
  * tenant-wide broadcast. So this component just has to surface what arrives.
  *
@@ -24,6 +24,11 @@ import { socket } from '../../services/realtime';
 // Which notification types are urgent enough to interrupt. Add more here if
 // other events ever need the same treatment.
 const POPUP_TYPES = ['job'];
+
+// The picture says which work it is before a word is read.
+const ICONS = { '/designer': '🎨', '/jobsetter': '🛠', '/production': '🏭', '/qc': '🔍', '/dispatch': '🚚' };
+// Titles start with their own emoji for the bell; beside the picture it is a repeat.
+const plainTitle = (title) => String(title || 'New job').replace(/^[^\p{L}\p{N}]+/u, '');
 
 // The socket event the deadline sweep pushes on.
 const OVERDUE_EVENT = 'job:overdue';
@@ -222,11 +227,11 @@ export default function JobAlertPopup() {
           boxShadow: '0 18px 50px rgba(0,0,0,0.35)',
         }}
       >
-        <div style={{ fontSize: 40, lineHeight: 1 }}>{isLate ? (veryLate ? '🚨' : '⏰') : '🎨'}</div>
+        <div style={{ fontSize: 40, lineHeight: 1 }}>{isLate ? (veryLate ? '🚨' : '⏰') : (ICONS[row.link] || '📋')}</div>
         <h3 style={{ margin: '10px 0 4px', fontSize: 18, color: isLate ? 'var(--red)' : undefined }}>
           {isLate
             ? late.length > 1 ? `${late.length} jobs are late` : (veryLate ? 'Over an hour late' : 'Delivery time has passed')
-            : (row.title || 'New job')}
+            : plainTitle(row.title)}
         </h3>
         {isLate ? (
           <div style={{ color: 'var(--text2)', fontSize: 14, lineHeight: 1.5 }}>
