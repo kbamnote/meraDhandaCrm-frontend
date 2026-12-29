@@ -3,11 +3,12 @@
  * Figma screen: one white card per subject, four fields to a row, and the
  * Cancel / Save buttons always in reach along the bottom.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import { showToast } from '../../components/common/toast';
 import { accountingApi, uploadApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
+import { fillParty, GSTIN_RE, partyFromGstin } from './gstinDetails';
 import './partyForm.css';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -74,7 +75,13 @@ export const PARTY_FORM_TEXT = {
   gstinPh:      s('Enter 15-character GSTIN', '15 अक्षरों का GSTIN लिखें'),
   panPh:        s('Enter PAN number', 'पैन नंबर लिखें'),
   asOn:         s('Opening Balance As On', 'शुरुआती बैलेंस की तारीख'),
-  fetchGst:     s('Fetch party details from GSTIN', 'GSTIN से पार्टी विवरण लाएं'),
+  gstTop:       s('GST Number (GSTIN)', 'GST नंबर (GSTIN)'),
+  gstHint:      s('Enter the GST number and the name, address and PAN fill in by themselves.', 'GST नंबर लिखें, नाम, पता और PAN अपने आप भर जाएंगे।', 'GST number likhein, naam, pata aur PAN apne aap bhar jayenge.'),
+  gstFetching:  s('Fetching party details…', 'पार्टी विवरण लाया जा रहा है…', 'Party details aa rahi hain…'),
+  gstAgain:     s('Fetch again', 'फिर से लाएं', 'Phir se laayein'),
+  gstBad:       s('This GST number is not valid. Check it for a typo.', 'यह GST नंबर सही नहीं है। फिर से जांचें।', 'Yeh GST number sahi nahi hai. Phir se check karein.'),
+  gstPay:       s('The GST lookup service needs a recharge. Enter the details by hand for now.', 'GST सेवा को रिचार्ज करना होगा। अभी विवरण खुद लिखें।', 'GST service ko recharge karna hoga. Abhi details khud likhein.'),
+  gstInactive:  s('Check before billing: this GST number is', 'बिल बनाने से पहले जांचें: यह GST नंबर है', 'Bill se pehle check karein: yeh GST number hai'),
   credit:       s('Credit Settings', 'क्रेडिट सेटिंग'),
   terms:        s('Payment Terms', 'भुगतान शर्तें'),
   termsPh:      s('Select terms', 'शर्तें चुनें'),
@@ -280,48 +287,53 @@ export function PartyFormModal({ type, t, onClose, onCreated, onSavedAndNew, par
   const isClient = form.partyType === 'client';
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  // Pull the party's details from their GSTIN. Only fills fields that are still
-  // EMPTY — a lookup must never overwrite something the user typed, and on an
-  // edit it must not quietly replace details they corrected by hand.
-  const fetchGstin = async () => {
+  // The party's details come from the GSTIN as soon as all 15 characters are in.
+  // An answered number is not asked for twice, as every lookup may be charged for;
+  // "Fetch again" is there for one that failed.
+  const gstNow = useRef(form.gstNo);
+  const gstAnswers = useRef(new Map());
+  const gstFilled = useRef({});
+  const fetchGstin = async (gstin) => {
+    if (!GSTIN_RE.test(gstin)) { setGstNote({ ok: false, text: f('gstBad') }); return; }
     setGstBusy(true); setGstNote(null);
+    let note;
     try {
-      const r = await accountingApi.gstinLookup(form.gstNo.trim().toUpperCase());
+      const r = gstAnswers.current.get(gstin) || await accountingApi.gstinLookup(gstin);
+      if (r.ok) gstAnswers.current.set(gstin, r);
+      if (gstNow.current !== gstin) return; // another number was typed meanwhile
       const d = r.data || {};
-      if (r.ok && d._matched === false) {
-        // The provider answered, but nothing in its payload looked like a name
-        // or an address. Say so and name the fields it DID send — a silent
-        // "success" with an empty form is the most confusing outcome possible,
-        // and those key names are exactly what's needed to fix the mapping.
-        setGstNote({
-          ok: false,
-          text: `Provider replied but sent no recognisable name or address. Fields received: ${(d._keys || []).join(', ') || 'none'}`,
-        });
-      } else if (r.ok) {
-        setForm((f) => ({
-          ...f,
-          name: f.name.trim() || d.tradeName || d.legalName || '',
-          billingStreet: f.billingStreet.trim() || d.address || '',
-          pan: f.pan.trim() || (form.gstNo.slice(2, 12) || ''),
-        }));
-        setGstNote({
-          ok: true,
-          text: `${d.tradeName || d.legalName || 'Found'}`
-            + (d.status ? ` · ${d.status}` : '')
-            + (d.registrationType ? ` · ${d.registrationType}` : '')
-            + (d._unmapped && d._unmapped.length ? ` · unused fields: ${d._unmapped.join(', ')}` : ''),
-        });
-      } else if (!r.configured) {
-        // Not an error the user caused — say what's missing and move on.
-        setGstNote({ ok: false, text: 'Auto-fetch is not set up yet — enter the details below.' });
-      } else {
-        setGstNote({ ok: false, text: r.error || 'Could not fetch details.' });
+      if (r.valid) {
+        // Taken now: React may run the update below after the ref has moved on.
+        const before = gstFilled.current;
+        // The PAN sits inside the GSTIN whether or not a provider answered.
+        const found = partyFromGstin(gstin, r.ok ? d : {}, stateMap[gstin.slice(0, 2)]);
+        gstFilled.current = found;
+        setForm((prev) => fillParty(prev, found, before));
       }
-      // The PAN sits inside the GSTIN whether or not a provider answered.
-      if (r.valid) setForm((f) => ({ ...f, pan: f.pan.trim() || form.gstNo.slice(2, 12) }));
+      if (r.ok && d._matched === false) {
+        // The provider answered with nothing that looked like a name or an
+        // address. Name the fields it DID send: they are what fixes the mapping.
+        note = { ok: false, text: `Provider replied but sent no recognisable name or address. Fields received: ${(d._keys || []).join(', ') || 'none'}` };
+      } else if (r.ok && d.status && !/^active$/i.test(d.status.trim())) {
+        note = { ok: false, text: `${f('gstInactive')} ${d.status}` };
+      } else if (r.ok) {
+        note = { ok: true, text: ['✓ ' + (d.tradeName || d.legalName || 'Found'), d.status, d.registrationType].filter(Boolean).join(' · ') };
+      } else if (r.valid === false) note = { ok: false, text: f('gstBad') };
+      else if (!r.configured) note = { ok: false, text: 'Auto-fetch is not set up yet — enter the details below.' };
+      else note = { ok: false, text: /\b402\b/.test(r.error || '') ? f('gstPay') : (r.error || 'Could not fetch details.') };
     } catch (e) {
-      setGstNote({ ok: false, text: describeError(e, 'Could not fetch details.') });
-    } finally { setGstBusy(false); }
+      note = { ok: false, text: describeError(e, 'Could not fetch details.') };
+    } finally {
+      if (gstNow.current === gstin) { setGstBusy(false); setGstNote(note || null); }
+    }
+  };
+  const typeGstin = (raw) => {
+    const gstin = raw.toUpperCase().replace(/\s/g, '').slice(0, 15);
+    if (gstin === gstNow.current) return;
+    gstNow.current = gstin;
+    set('gstNo', gstin);
+    setGstBusy(false); setGstNote(null);
+    if (gstin.length === 15) fetchGstin(gstin);
   };
 
   const setRow = (list, i, patch) => setForm((prev) => ({
@@ -465,7 +477,8 @@ export function PartyFormModal({ type, t, onClose, onCreated, onSavedAndNew, par
         onSavedAndNew?.(created, form.partyType);
         showToast('✅ ' + t('savedNew'), 'success');
         setForm(blankPartyForm(form.partyType));
-        setGstNote(null);
+        gstNow.current = ''; gstFilled.current = {};
+        setGstBusy(false); setGstNote(null);
       } else {
         showToast('✅ ' + (isEdit ? t('partySaved') : (isClient ? t('addCustomer') : t('addSupplier'))), 'success');
         onCreated(created, form.partyType);
@@ -512,6 +525,16 @@ export function PartyFormModal({ type, t, onClose, onCreated, onSavedAndNew, par
 
         <Card title={f('company')}>
           <div className="pf-grid">
+            <Field label={f('gstTop')} wide>
+              <input className="input" value={form.gstNo} placeholder={f('gstinPh')} autoComplete="off" spellCheck={false} onChange={(e) => typeGstin(e.target.value)} />
+            </Field>
+            <div className="pf-field pf-wide pf-gst" role="status">
+              {gstBusy ? <span className="pf-note">{f('gstFetching')}</span> : <>
+                {gstNote ? <span className={gstNote.ok ? 'pf-ok' : 'pf-warn'}>{gstNote.text}</span> : !form.gstNo && <span className="pf-note">{f('gstHint')}</span>}
+                {!gstNote?.ok && gstState && <span className="pf-ok">✓ {t('stateFromGst')}: {gstState}</span>}
+                {!gstNote?.ok && form.gstNo.length === 15 && <button type="button" className="pf-link" onClick={() => fetchGstin(form.gstNo)}>{f('gstAgain')}</button>}
+              </>}
+            </div>
             <div className="pf-field">
               <span className="pf-label">{f('logo')}</span>
               <div className="pf-boxed">
@@ -658,9 +681,6 @@ export function PartyFormModal({ type, t, onClose, onCreated, onSavedAndNew, par
 
         <Card title={f('tax')}>
           <div className="pf-grid">
-            <Field label={t('gstin')}>
-              <input className="input" value={form.gstNo} maxLength={15} placeholder={f('gstinPh')} onChange={(e) => set('gstNo', e.target.value.toUpperCase())} />
-            </Field>
             <Field label={t('panNumber')}>
               <input className="input" value={form.pan} maxLength={10} placeholder={f('panPh')} onChange={(e) => set('pan', e.target.value.toUpperCase())} />
             </Field>
@@ -675,13 +695,6 @@ export function PartyFormModal({ type, t, onClose, onCreated, onSavedAndNew, par
               </div>
             </div>
             <Field label={f('asOn')}>{date('openingBalanceDate')}</Field>
-          </div>
-          <div className="pf-row pf-start">
-            <button type="button" className="pf-link" onClick={fetchGstin} disabled={gstBusy || form.gstNo.length !== 15}>
-              {gstBusy ? t('fetching') : f('fetchGst')}
-            </button>
-            {gstState && <span className="pf-ok">✓ {t('stateFromGst')}: {gstState}</span>}
-            {gstNote && <span className={gstNote.ok ? 'pf-ok' : 'pf-warn'}>{gstNote.text}</span>}
           </div>
         </Card>
 
