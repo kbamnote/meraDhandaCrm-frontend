@@ -12,6 +12,7 @@ import { ref, onValue, db } from '../../services/realtime';
 import { accountingApi, ledgerApi, stockApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, Section, BarList, ColumnChart, inr } from '../../components/common/DashboardCharts';
+import { Private, PrivateText } from '../../components/common/PrivateFigures';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const sum = (arr, f) => round2(arr.reduce((s, x) => s + (f ? Number(f(x)) || 0 : Number(x) || 0), 0));
@@ -165,22 +166,22 @@ export default function AccountingDashboardPage() {
       </KpiGrid>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-        <Section title={t('salesVsPurchases')}>
+        <Section title={t('salesVsPurchases')} figures={t('salesVsPurchases')}>
           <ColumnChart money height={160} series={[{ label: t('sales'), color: 'var(--green)' }, { label: t('purchases'), color: 'var(--amber)' }]}
             data={monthSeries.map((m) => ({ label: m.label, value: m.sales, value2: m.purchases }))} />
         </Section>
 
-        <Section title={t('topClients')}>
+        <Section title={t('topClients')} figures={t('topClients')}>
           <BarList items={topClients} money />
         </Section>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-        <Section title={t('cashFlow')}>
+        <Section title={t('cashFlow')} figures={t('cashFlow')}>
           <ColumnChart data={cashSeries} color="var(--blue)" money height={140} />
         </Section>
 
-        <Section title={t('recent')}>
+        <Section title={t('recent')} figures={t('recent')}>
           {entries.length === 0 && <div style={{ color: 'var(--text3)', fontSize: 13 }}>…</div>}
           {entries.map((e) => (
             <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
@@ -192,15 +193,15 @@ export default function AccountingDashboardPage() {
               </div>
               <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                 <div>{e.date}</div>
-                <div style={{ color: 'var(--text2)', fontWeight: 600 }}>{inr(sum(e.lines, (l) => l.dr))}</div>
+                <div style={{ color: 'var(--text2)', fontWeight: 600 }}><Private>{inr(sum(e.lines, (l) => l.dr))}</Private></div>
               </div>
             </div>
           ))}
         </Section>
       </div>
 
-      <Section title={t('reminders')} action={unreadReminders > 0 ? (
-        <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 700, background: 'var(--blue)', color: '#fff' }}>{unreadReminders} new</span>
+      <Section title={t('reminders')} figures={t('reminders')} action={unreadReminders > 0 ? (
+        <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 700, background: 'var(--blue)', color: '#fff' }}><Private>{unreadReminders}</Private> new</span>
       ) : null}>
         {reminders.length === 0
           ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>🔕 {t('noReminders')}</div>
@@ -212,7 +213,7 @@ export default function AccountingDashboardPage() {
               }}>
                 <span style={{ fontSize: 14, opacity: r.read ? 0.35 : 1 }}>{r.kind === 'low_stock' ? '📦' : '⏰'}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: !r.read ? 'var(--text)' : 'var(--text2)' }}>{r.message}</div>
+                  <div style={{ color: !r.read ? 'var(--text)' : 'var(--text2)' }}><PrivateText text={r.message} /></div>
                   <div style={{ color: 'var(--text3)', fontSize: 11 }}>
                     {new Date(r.createdAt).toLocaleDateString()} {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
@@ -226,26 +227,26 @@ export default function AccountingDashboardPage() {
             ))}
       </Section>
 
-      <Section title={t('alerts')}>
+      <Section title={t('alerts')} figures={t('alerts')}>
         {alerts.overdue.length === 0 && alerts.lowStock.length === 0
           ? <div style={{ color: 'var(--green)', fontSize: 13 }}>✅ {t('none')}</div>
           : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>⏰ {t('overdueInvoices')} ({alerts.overdue.length})</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>⏰ {t('overdueInvoices')} (<Private>{alerts.overdue.length}</Private>)</div>
                 {alerts.overdue.map((o) => (
                   <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.invoiceNo} · {o.clientName}</span>
-                    <span style={{ color: 'var(--red)', whiteSpace: 'nowrap' }}>{inr(o.outstanding)}</span>
+                    <span style={{ color: 'var(--red)', whiteSpace: 'nowrap' }}><Private>{inr(o.outstanding)}</Private></span>
                   </div>
                 ))}
               </div>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>📦 {t('lowStock')} ({alerts.lowStock.length})</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>📦 {t('lowStock')} (<Private>{alerts.lowStock.length}</Private>)</div>
                 {alerts.lowStock.map((p) => (
                   <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                    <span style={{ color: 'var(--amber)', whiteSpace: 'nowrap' }}>{p.stock} ≤ {p.lowStock}</span>
+                    <span style={{ color: 'var(--amber)', whiteSpace: 'nowrap' }}><Private>{p.stock} ≤ {p.lowStock}</Private></span>
                   </div>
                 ))}
               </div>

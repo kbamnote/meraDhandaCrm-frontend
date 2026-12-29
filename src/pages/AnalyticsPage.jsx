@@ -10,6 +10,7 @@ import { analyticsDepartments } from '../config/access';
 import DepartmentDashboard from '../components/analytics/DepartmentDashboard';
 import { Overview, Teams } from '../components/analytics/CompanyDashboards';
 import { ANALYTICS_TEXT } from '../components/analytics/text';
+import { EyeForAll, PrivateFigures } from '../components/common/PrivateFigures';
 
 const AccountingDashboard = lazy(() => import('./accounting/AccountingDashboardPage'));
 const SystemOverview = lazy(() => import('./SuperAdminPage'));
@@ -28,10 +29,15 @@ export default function AnalyticsPage() {
   const go = (next) => setParams({ department, period, ...next }, { replace: true });
 
   return (
+    <PrivateFigures>
     <div className="crm-stack">
-      <div className="ui-head">
-        <h1 className="crm-page-title">{t('title')}</h1>
-        <p className="analytics-choices" style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
+      <div className="ui-head private-title">
+        <div>
+          <h1 className="crm-page-title">{t('title')}</h1>
+          <p className="analytics-choices" style={{ color: 'var(--text2)', marginTop: 4 }}>{t('intro')}</p>
+        </div>
+        {/* Staff activity is a list of who did what: no figures to hide. */}
+        {department && department !== 'activity' ? <EyeForAll /> : null}
       </div>
       {/* On a phone: two dropdowns in place of the rows of buttons. */}
       {department ? (
@@ -65,5 +71,6 @@ export default function AnalyticsPage() {
               : department === 'system' ? <Suspense fallback={<div className="card">Loading…</div>}><SystemOverview /></Suspense>
                 : department === 'activity' ? <Suspense fallback={<div className="card">Loading…</div>}><StaffActivity /></Suspense> : <DepartmentDashboard department={department} period={period} />}
     </div>
+    </PrivateFigures>
   );
 }

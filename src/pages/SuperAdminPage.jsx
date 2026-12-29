@@ -12,6 +12,7 @@ import { dbApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { Dots, usePrivate } from '../components/common/PrivateFigures';
 
 const S = {
   superAdmin: { en: 'Super Admin', hi: 'सुपर एडमिन', hinglish: 'Super Admin', gu: 'સુપર એડમિન', mr: 'सुपर अॅडमिन', mwr: 'सुपर एडमिन' },
@@ -39,6 +40,18 @@ function fmtTime(ts) {
     if (isNaN(d.getTime())) return '—';
     return d.toLocaleString();
   } catch { return '—'; }
+}
+
+function Count({ icon, label, value }) {
+  const { hidden, eye } = usePrivate(label);
+  return (
+    <div className="card private-box">
+      <div style={{ fontSize: 24 }}>{icon}</div>
+      <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{label}</div>
+      <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{hidden ? <Dots /> : value}</div>
+      {eye}
+    </div>
+  );
 }
 
 export default function SuperAdminPage() {
@@ -102,6 +115,7 @@ export default function SuperAdminPage() {
   );
 
   const recent = logs.slice(0, 6);
+  const roles = usePrivate(t('usersByRole'));
 
   return (
     <div data-legacy-id="page-superadmin">
@@ -121,21 +135,9 @@ export default function SuperAdminPage() {
           marginBottom: 20,
         }}
       >
-        <div className="card">
-          <div style={{ fontSize: 24 }}>👥</div>
-          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{t('totalUsers')}</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{total}</div>
-        </div>
-        <div className="card">
-          <div style={{ fontSize: 24 }}>🧩</div>
-          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{t('distinctRoles')}</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{byRole.length}</div>
-        </div>
-        <div className="card">
-          <div style={{ fontSize: 24 }}>⏳</div>
-          <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{t('pendingUnassigned')}</div>
-          <div style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>{pending}</div>
-        </div>
+        <Count icon="👥" label={t('totalUsers')} value={total} />
+        <Count icon="🧩" label={t('distinctRoles')} value={byRole.length} />
+        <Count icon="⏳" label={t('pendingUnassigned')} value={pending} />
       </div>
 
       <div
@@ -146,7 +148,7 @@ export default function SuperAdminPage() {
         }}
       >
         <div className="card">
-          <div style={{ fontWeight: 600, marginBottom: 10 }}>{t('usersByRole')}</div>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}><div style={{ fontWeight: 600 }}>{t('usersByRole')}</div>{roles.eye}</div>
           {!byRole.length ? (
             <div style={{ fontSize: 13, color: 'var(--text3)' }}>{t('noUsers')}</div>
           ) : (
@@ -161,7 +163,7 @@ export default function SuperAdminPage() {
                 {byRole.map(([role, count]) => (
                   <tr key={role}>
                     <td><span className="badge badge-blue">{role}</span></td>
-                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{count}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{roles.hidden ? <Dots /> : count}</td>
                   </tr>
                 ))}
               </tbody>

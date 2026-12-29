@@ -8,6 +8,7 @@ import { useT } from '../../i18n/LanguageContext';
 import { ColumnChart } from '../common/DashboardCharts';
 import Icon from '../common/Icon';
 import PipelineTiles from '../common/PipelineTiles';
+import { Dots, Private, usePrivate } from '../common/PrivateFigures';
 import { Bars, DataTable, Figures, Panel } from './AnalyticsParts';
 import { ANALYTICS_TEXT, periodDates } from './text';
 
@@ -51,12 +52,12 @@ function CompanyFigures({ period }) {
           { key: 'newLeads', value: k.leads }, { key: 'conversion', value: k.conversion, unit: 'pct' },
         ]} />
       </Panel>
-      <Panel title={t('monthly')}>
+      <Panel title={t('monthly')} figures={t('monthly')}>
         <ColumnChart money data={monthlyRevenue.map((m) => ({ label: m.month.slice(5), value: m.revenue }))} color="var(--blue)" />
       </Panel>
       <div className="crm-box-grid" style={{ '--box-min': '380px' }}>
-        <Panel title={t('jobsByStage')}><Bars items={Object.entries(jobsByStage).filter(([, n]) => n > 0).map(([s, value]) => ({ key: `stage_${s}`, value }))} /></Panel>
-        <Panel title={t('funnel')}><Bars items={[{ key: 'newLeads', value: f.total }, { key: 'leadsWon', value: f.won }, { key: 'leadsLost', value: f.lost }, { key: 'waiting', value: f.pending }]} /></Panel>
+        <Panel title={t('jobsByStage')} figures={t('jobsByStage')}><Bars items={Object.entries(jobsByStage).filter(([, n]) => n > 0).map(([s, value]) => ({ key: `stage_${s}`, value }))} /></Panel>
+        <Panel title={t('funnel')} figures={t('funnel')}><Bars items={[{ key: 'newLeads', value: f.total }, { key: 'leadsWon', value: f.won }, { key: 'leadsLost', value: f.lost }, { key: 'waiting', value: f.pending }]} /></Panel>
       </div>
     </div>
   );
@@ -75,7 +76,7 @@ export function Teams({ period }) {
     return (
       <div className="crm-stack">
         <div><button className="btn btn-ghost btn-sm" onClick={() => setTeam('')}><Icon name="ArrowLeft" /> {t('backTeams')}</button></div>
-        <Panel title={`${nameOf(open.department)} (${open.staffCount})`} flush>
+        <Panel title={<>{nameOf(open.department)} (<Private>{open.staffCount}</Private>)</>} figures={nameOf(open.department)} flush>
           <DataTable empty={t('nobody')} rows={open.employees.map((e) => ({ ...e, id: e.userId }))} onRow={(e) => navigate(`/hr-staff?employee=${encodeURIComponent(e.id)}`)}
             cols={[
               [t('person'), (e) => <><b>{e.name}</b><div style={{ fontSize: 12, color: 'var(--text2)' }}>{String(e.role).replace(/_/g, ' ')}</div></>],
@@ -90,16 +91,28 @@ export function Teams({ period }) {
   return (
     <div className="crm-box-grid" style={{ '--box-min': '300px' }} data-testid="department-teams">
       {q.data.departments.map((d) => (
-        <button key={d.department} type="button" className="card machine-block" data-testid="team-block" onClick={() => setTeam(d.department)}>
-          <span style={{ fontSize: 16, fontWeight: 700 }}>{nameOf(d.department)}</span>
-          <span className="machine-facts">
-            {[['staff', d.staffCount], ['tasksDone', `${d.tasksCompleted} / ${d.tasksTotal}`], ['overdue', d.tasksOverdue], ['reports', d.dailyReportsSubmitted],
-              ['attendance', days(d)], ['rating', d.avgQualityRating ? `${d.avgQualityRating}/5` : '—']].map(([k, v]) => (
-                <span key={k}><span>{t(k)}</span><b style={k === 'overdue' && v ? { color: 'var(--red)' } : undefined}>{v}</b></span>
-            ))}
-          </span>
-        </button>
+        <TeamCard key={d.department} name={nameOf(d.department)} onOpen={() => setTeam(d.department)}
+          facts={[['staff', d.staffCount], ['tasksDone', `${d.tasksCompleted} / ${d.tasksTotal}`], ['overdue', d.tasksOverdue], ['reports', d.dailyReportsSubmitted],
+            ['attendance', days(d)], ['rating', d.avgQualityRating ? `${d.avgQualityRating}/5` : '—']]} />
       ))}
+    </div>
+  );
+}
+
+function TeamCard({ name, facts, onOpen }) {
+  const t = useT(ANALYTICS_TEXT);
+  const { hidden, eye } = usePrivate(name);
+  return (
+    <div className="private-box private-box-top">
+      <button type="button" className="card machine-block" data-testid="team-block" onClick={onOpen}>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>{name}</span>
+        <span className="machine-facts">
+          {facts.map(([k, v]) => (
+            <span key={k}><span>{t(k)}</span><b style={k === 'overdue' && v && !hidden ? { color: 'var(--red)' } : undefined}>{hidden ? <Dots /> : v}</b></span>
+          ))}
+        </span>
+      </button>
+      {eye}
     </div>
   );
 }

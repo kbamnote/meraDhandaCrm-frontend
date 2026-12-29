@@ -5,6 +5,7 @@
  */
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import { Dots, HiddenBox, Private, useHiddenBox, usePrivate } from './PrivateFigures';
 /**
  * Money, in full, with Indian grouping: ₹4,900 — never ₹4.9k.
  *
@@ -63,7 +64,8 @@ function kpiFontSize(value) {
 /** One figure in its own box: what it is, the figure, and a note under it. */
 export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
   const clickable = typeof onClick === 'function';
-  return (
+  const { hidden, eye } = usePrivate(label);
+  const card = (
     <div
       className={`card kpi${clickable ? ' kpi-link' : ''}`}
       data-testid={testId}
@@ -76,12 +78,14 @@ export function Kpi({ label, value, sub, color, icon, onClick, testId }) {
         <span className="crm-stat-label">{label}</span>
         {icon ? <Icon glyph={icon} /> : null}
       </div>
-      <div className="crm-stat-value kpi-figure" data-testid="kpi-value" title={String(value ?? '')} style={{ fontSize: kpiFontSize(value), color }}>
-        {value}
+      <div className="crm-stat-value kpi-figure" data-testid="kpi-value" title={hidden ? undefined : String(value ?? '')} style={hidden ? { fontSize: 21 } : { fontSize: kpiFontSize(value), color }}>
+        {hidden ? <Dots /> : value}
       </div>
-      {sub ? <div className="kpi-note">{sub}</div> : null}
+      {sub && !hidden ? <div className="kpi-note">{sub}</div> : null}
     </div>
   );
+  // Beside the card, not in it: the card is itself a button.
+  return eye ? <div className="private-box">{card}{eye}</div> : card;
 }
 
 export function KpiGrid({ children, min = 160 }) {
@@ -89,18 +93,23 @@ export function KpiGrid({ children, min = 160 }) {
 }
 
 /** A titled box: the heading in a ruled strip, the contents under it.
- *  `flush` leaves the padding out, for tables and grids that bring their own. */
-export function Section({ title, action, children, flush }) {
+ *  `flush` leaves the padding out, for tables and grids that bring their own.
+ *  `figures` names what one eye hides in here, on a page that hides figures. */
+export function Section({ title, action, children, flush, figures }) {
+  const { hidden, eye } = usePrivate(figures);
   return (
-    <section className="card emp-panel report-section">
-      <div className="crm-panel-heading emp-panel-head"><h3>{title}</h3>{action || null}</div>
-      <div className={flush ? '' : 'emp-panel-body'}>{children}</div>
-    </section>
+    <HiddenBox value={Boolean(figures) && hidden}>
+      <section className="card emp-panel report-section">
+        <div className="crm-panel-heading emp-panel-head"><h3>{title}</h3>{figures && eye ? <span className="private-head">{action}{eye}</span> : action || null}</div>
+        <div className={flush ? '' : 'emp-panel-body'}>{children}</div>
+      </section>
+    </HiddenBox>
   );
 }
 
 // items: [{ label, value, color? }]
 export function BarList({ items, money }) {
+  const hidden = useHiddenBox();
   if (!items || !items.length) return <div style={{ color: 'var(--text3)', fontSize: 13 }}>No data yet.</div>;
   const max = Math.max(1, ...items.map((i) => Number(i.value) || 0));
   return (
@@ -111,10 +120,10 @@ export function BarList({ items, money }) {
           <div key={it.label} style={{ marginBottom: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
               <span style={{ textTransform: 'capitalize', color: 'var(--text2)' }}>{it.label}</span>
-              <span style={{ fontWeight: 600 }}>{money ? inr(it.value) : (Number(it.value) || 0)}</span>
+              <span style={{ fontWeight: 600 }}><Private>{money ? inr(it.value) : (Number(it.value) || 0)}</Private></span>
             </div>
             <div style={{ height: 9, background: 'var(--surface2)', borderRadius: 5, overflow: 'hidden' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: it.color || 'var(--blue)', borderRadius: 5 }} />
+              <div style={{ width: hidden ? 0 : `${pct}%`, height: '100%', background: it.color || 'var(--blue)', borderRadius: 5 }} />
             </div>
           </div>
         );
@@ -126,6 +135,7 @@ export function BarList({ items, money }) {
 // data: [{ label, value, value2? }]. Pass `series` ([{ label, color }] × 2) to
 // stand two figures side by side in each column, named under the chart.
 export function ColumnChart({ data, color = 'var(--blue)', money, height = 150, series }) {
+  const hidden = useHiddenBox();
   if (!data || !data.length) return <div style={{ color: 'var(--text3)', fontSize: 13 }}>No data yet.</div>;
   const num = (v) => Number(v) || 0;
   const parts = (d) => (series ? [[d.value, series[0]], [d.value2, series[1]]] : [[d.value, { color }]]);
@@ -135,10 +145,10 @@ export function ColumnChart({ data, color = 'var(--blue)', money, height = 150, 
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 5, height }}>
         {data.map((d, i) => (
           <div key={i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
-            title={`${d.label}: ${parts(d).map(([v, p]) => `${p.label ? `${p.label} ` : ''}${money ? inr(v) : num(v)}`).join(', ')}`}>
+            title={hidden ? undefined : `${d.label}: ${parts(d).map(([v, p]) => `${p.label ? `${p.label} ` : ''}${money ? inr(v) : num(v)}`).join(', ')}`}>
             <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 2, borderBottom: '1px solid var(--border)' }}>
               {parts(d).map(([v, p], n) => (
-                <div key={n} style={{ width: series ? '38%' : '70%', height: `${Math.round((num(v) / max) * 100)}%`, minHeight: num(v) > 0 ? 3 : 0, background: p.color, borderRadius: '3px 3px 0 0' }} />
+                <div key={n} style={{ width: series ? '38%' : '70%', height: hidden ? '45%' : `${Math.round((num(v) / max) * 100)}%`, minHeight: num(v) > 0 && !hidden ? 3 : 0, background: hidden ? 'var(--border)' : p.color, borderRadius: '3px 3px 0 0' }} />
               ))}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{d.label}</div>

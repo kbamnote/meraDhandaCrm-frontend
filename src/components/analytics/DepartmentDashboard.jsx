@@ -46,7 +46,7 @@ export default function DepartmentDashboard({ department, period = 'month' }) {
       <Panel title={t('now')} flush><Figures rows={d.now} /></Panel>
       <Panel title={t('inPeriod')} action={<span style={{ fontSize: 13, color: 'var(--text2)' }}>{d.from} → {d.to}</span>} flush><Figures rows={d.period} /></Panel>
       <div className="crm-box-grid" style={{ '--box-min': '380px' }}>
-        {d.bars ? <Panel title={t(d.bars.key)}><Bars items={d.bars.items} /></Panel> : null}
+        {d.bars ? <Panel title={t(d.bars.key)} figures={t(d.bars.key)}><Bars items={d.bars.items} /></Panel> : null}
         {d.list ? (
           <Panel title={t(d.list.key)} action={<Link className="btn btn-outline btn-xs" to={LIST_LINK[d.list.key]}>{t('open')}</Link>}>
             {d.list.rows.length ? (
@@ -58,7 +58,7 @@ export default function DepartmentDashboard({ department, period = 'month' }) {
         ) : null}
       </div>
       {d.people ? (
-        <Panel title={t('team')} flush>
+        <Panel title={t('team')} figures={t('team')} flush>
           <DataTable empty={t('nobody')} rows={d.people.rows}
             cols={[[t('person'), (r) => <b>{r.name}</b>], ...d.people.columns.map((c) => [t(c.key), (r) => figure(r[c.key], c.unit), true])]} />
         </Panel>

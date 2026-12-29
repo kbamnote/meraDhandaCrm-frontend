@@ -37,7 +37,9 @@ describe('departments in Analytics', () => {
   it('opens the department in the address and shows its figures', async () => {
     const ask = vi.spyOn(analyticsApi, 'department').mockResolvedValue(REPLY);
     renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=production' });
-    await waitFor(() => expect(screen.getByTestId('figure-openJobs').textContent).toBe('7'));
+    await waitFor(() => expect(screen.getByTestId('figure-openJobs')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('eye-all'));
+    expect(screen.getByTestId('figure-openJobs').textContent).toBe('7');
     expect(screen.getByTestId('figure-onTime').textContent).toBe('—');
     expect(screen.getByText('J-1 · Sharma')).toBeTruthy();
     expect(ask.mock.calls[0][0]).toBe('production');

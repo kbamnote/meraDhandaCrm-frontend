@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { analyticsApi } from '../../services/api';
 import { socket } from '../../services/realtime';
 import Icon, { IconLabel } from './Icon';
+import { Dots, usePrivate } from './PrivateFigures';
 
 // Order matters — this is the shop-floor flow, left to right. `to` is the page
 // that backs the number, so a tile doubles as a shortcut into that queue.
@@ -71,33 +72,40 @@ export default function PipelineTiles({ title = 'All Time Overview' }) {
       {open && (
         <div className="pipeline-grid">
           {TILES.map((t) => (
-            <div
-              key={t.key}
-              role="button"
-              tabIndex={0}
-              onClick={() => navigate(t.to)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(t.to); } }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--blue)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; }}
-              style={{
-                border: '1px solid var(--border)', borderRadius: 8,
-                padding: '10px 12px', background: 'var(--surface)', minWidth: 0,
-                cursor: 'pointer', transition: 'transform .12s ease, border-color .12s ease',
-              }}
-            >
-              <div style={{
-                fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase',
-                color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-              }}>
-                {t.icon && <Icon name={t.icon} size={13} className="crm-icon-inline" />}{t.label}
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 700, color: t.color, lineHeight: 1.25 }}>
-                {data ? (data[t.key] ?? 0) : '—'}
-              </div>
-            </div>
+            <Tile key={t.key} t={t} value={data ? (data[t.key] ?? 0) : '—'} go={() => navigate(t.to)} />
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function Tile({ t, value, go }) {
+  const { hidden, eye } = usePrivate(t.label);
+  const tile = (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={go}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }}
+      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--blue)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; }}
+      style={{
+        border: '1px solid var(--border)', borderRadius: 8,
+        padding: '10px 12px', background: 'var(--surface)', minWidth: 0,
+        cursor: 'pointer', transition: 'transform .12s ease, border-color .12s ease',
+      }}
+    >
+      <div style={{
+        fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase',
+        color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      }}>
+        {t.icon && <Icon name={t.icon} size={13} className="crm-icon-inline" />}{t.label}
+      </div>
+      <div style={{ fontSize: 26, fontWeight: 700, color: hidden ? undefined : t.color, lineHeight: 1.25 }}>
+        {hidden ? <Dots /> : value}
+      </div>
+    </div>
+  );
+  return eye ? <div className="private-box">{tile}{eye}</div> : tile;
 }

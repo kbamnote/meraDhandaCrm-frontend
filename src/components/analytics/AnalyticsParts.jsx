@@ -1,5 +1,6 @@
 /** The pieces every department dashboard is drawn with. */
 import { Section } from '../common/DashboardCharts';
+import { Dots, Private, useHiddenBox, usePrivate } from '../common/PrivateFigures';
 import { useT } from '../../i18n/LanguageContext';
 import { ANALYTICS_TEXT, figure } from './text';
 
@@ -12,18 +13,24 @@ export function Figures({ rows }) {
   const t = useT(ANALYTICS_TEXT);
   return (
     <dl className="figure-grid">
-      {rows.map(({ key, value, unit, tone }) => (
-        <div key={key}>
-          <dt>{t(key)}</dt>
-          <dd style={tone && value ? { color: TONE[tone] } : undefined} data-testid={`figure-${key}`}>{figure(value, unit)}</dd>
-        </div>
-      ))}
+      {rows.map((r) => <Figure key={r.key} {...r} id={r.key} label={t(r.key)} />)}
     </dl>
+  );
+}
+
+function Figure({ id, label, value, unit, tone }) {
+  const { hidden, eye } = usePrivate(label);
+  return (
+    <div className={eye ? 'private-box' : undefined}>
+      <dt>{label}</dt>
+      <dd style={tone && value && !hidden ? { color: TONE[tone] } : undefined}><span data-testid={`figure-${id}`}>{hidden ? <Dots /> : figure(value, unit)}</span>{eye}</dd>
+    </div>
   );
 }
 
 export function Bars({ items }) {
   const t = useT(ANALYTICS_TEXT);
+  const hidden = useHiddenBox();
   if (!items.length) return <p style={{ color: 'var(--text2)' }}>{t('nothing')}</p>;
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
@@ -33,8 +40,8 @@ export function Bars({ items }) {
         return (
           <div key={label}>
             <span>{label}</span>
-            <span className="bar-track"><span style={{ width: `${(i.value / max) * 100}%` }} /></span>
-            <b>{figure(i.value)}</b>
+            <span className="bar-track"><span style={{ width: hidden ? 0 : `${(i.value / max) * 100}%` }} /></span>
+            <b><Private>{figure(i.value)}</Private></b>
           </div>
         );
       })}
@@ -42,7 +49,7 @@ export function Bars({ items }) {
   );
 }
 
-/** `cols`: [heading, cell(row), right-aligned] */
+/** `cols`: [heading, cell(row), right-aligned]. The right-aligned ones are figures. */
 export function DataTable({ cols, rows, empty, onRow }) {
   if (!rows.length) return <p style={{ color: 'var(--text2)', padding: 'var(--space-4)' }}>{empty}</p>;
   const side = (right) => (right ? { textAlign: 'right' } : undefined);
@@ -53,7 +60,7 @@ export function DataTable({ cols, rows, empty, onRow }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? { cursor: 'pointer' } : undefined}>
-              {cols.map(([h, cell, right]) => <td key={h} style={side(right)}>{cell(r)}</td>)}
+              {cols.map(([h, cell, right]) => <td key={h} style={side(right)}>{right ? <Private>{cell(r)}</Private> : cell(r)}</td>)}
             </tr>
           ))}
         </tbody>
