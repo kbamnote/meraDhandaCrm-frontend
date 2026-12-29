@@ -10,6 +10,7 @@ import { ordersApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
+import { isDesigner } from '../utils/designers';
 
 const S = {
   title:    { en: '🎨 Designers', hi: '🎨 डिज़ाइनर', hinglish: '🎨 Designers', gu: '🎨 ડિઝાઇનર', mr: '🎨 डिझाइनर', mwr: '🎨 डिज़ाइनर' },
@@ -39,7 +40,7 @@ export default function DesignersPage() {
 
   const designers = useMemo(
     () => Object.entries(users).map(([id, u]) => ({ ...u, id }))
-      .filter((u) => u.role === 'designer' || u.customRole === 'designer'),
+      .filter(isDesigner),
     [users]
   );
 
