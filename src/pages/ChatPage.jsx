@@ -24,6 +24,7 @@ import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import { ROUGH_M, currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
 import { pastedFiles } from '../utils/pastedFiles';
+import { ringForNewChats } from '../utils/sounds';
 import { forgetChat, lastChat, rememberChat, useChatScroll } from '../utils/lastChat';
 
 /**
@@ -328,7 +329,7 @@ export default function ChatPage() {
     }
   };
 
-  const loadConvs = () => chatApi.conversations().then((c) => setConvs(Array.isArray(c) ? c : [])).catch(() => {});
+  const loadConvs = () => chatApi.conversations().then((c) => { setConvs(Array.isArray(c) ? c : []); ringForNewChats(c, me); }).catch(() => {});
   const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
 
   useEffect(() => {
@@ -345,7 +346,7 @@ export default function ChatPage() {
       socket.off('data:change', onChange);
       socket.off('connect', refreshConversations);
     };
-  }, []);
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Messages for the open conversation, and marking them read the moment they
   // are on screen — that is what turns the other person's ticks.

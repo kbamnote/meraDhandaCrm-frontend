@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { meApi, ordersApi } from '../../services/api';
 import { socket } from '../../services/realtime';
+import { playSound, stopSound } from '../../utils/sounds';
 
 // Which notification types are urgent enough to interrupt. Add more here if
 // other events ever need the same treatment.
@@ -61,30 +62,6 @@ const lateText = (ms) => {
   return `${h}h ${m ? `${m}m ` : ''}late`;
 };
 
-// Short two-tone chime, synthesised so there's no audio asset to ship. Browsers
-// block audio until the user has interacted with the page, hence the try/catch —
-// a silent alert is fine, a crashed component is not.
-function chime() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    [880, 1180].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02 + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.30 + i * 0.14);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.14);
-      osc.stop(ctx.currentTime + 0.36 + i * 0.14);
-    });
-    setTimeout(() => ctx.close().catch(() => {}), 1200);
-  } catch (e) { /* audio blocked — the popup still shows */ }
-}
-
 export default function JobAlertPopup() {
   const navigate = useNavigate();
   const seen = useRef(null);          // ids already known; null until first load
@@ -105,7 +82,7 @@ export default function JobAlertPopup() {
     if (!fresh.length) return;
     saveDismissed(dismissed.current);
     setQueue((q) => [...q, ...fresh]);
-    chime();
+    playSound('popup', fresh[0].key);
   }, []);
 
   const check = useCallback(async () => {
@@ -130,7 +107,7 @@ export default function JobAlertPopup() {
     fresh.forEach((r) => seen.current.add(r.id));
     if (fresh.length) {
       setQueue((q) => [...q, ...fresh.map((r) => ({ kind: 'notification', key: r.id, row: r }))]);
-      chime();
+      playSound('popup', fresh[0].id);
     }
   }, []);
 
@@ -165,6 +142,10 @@ export default function JobAlertPopup() {
   }, [check, checkOverdue, pushOverdue]);
 
   const current = queue[0];
+  const showing = !!current;
+
+  // Answered: the ringtone has done its work.
+  useEffect(() => (showing ? stopSound : undefined), [showing]);
 
   // Proper modal behaviour while one is showing: the page behind must not
   // scroll, and Escape should dismiss. Both effects sit above the early return

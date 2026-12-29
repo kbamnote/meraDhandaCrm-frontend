@@ -4,6 +4,7 @@ import { meApi } from '../../services/api';
 import { socket } from '../../services/realtime';
 import NotificationPopups from '../common/NotificationPopups';
 import Icon from '../common/Icon';
+import SoundSettings from '../common/SoundSettings';
 
 // Notification types that surface as a live popup. 'job' = new job cards (the
 // design pool broadcast + the tenant-wide "new job card" alert), which is what
@@ -205,6 +206,8 @@ function NotificationBell() {
               </button>
             )}
           </div>
+
+          <SoundSettings />
 
           {items.length === 0 ? (
             <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--text3)' }}>

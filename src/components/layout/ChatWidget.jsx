@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { chatApi, uploadApi } from '../../services/api';
 import { pastedFiles } from '../../utils/pastedFiles';
+import { ringForNewChats } from '../../utils/sounds';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
 import { useT } from '../../i18n/LanguageContext';
@@ -59,7 +60,9 @@ export default function ChatWidget() {
   const [dismissed, setDismissed] = useState(() => widgetDismissed(me));
   useEffect(() => { setDismissed(widgetDismissed(me)); const restore = event => { if (!event.detail?.userId || event.detail.userId === me) setDismissed(false); }; window.addEventListener(CHAT_WIDGET_RESTORE, restore); return () => window.removeEventListener(CHAT_WIDGET_RESTORE, restore); }, [me]);
 
-  const hidden = dismissed || !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
+  // Closed by hand it still listens, so a new message is heard; /chat listens for itself.
+  const away = !profile || isSectionHidden('/chat', profile) || location.pathname === '/chat';
+  const hidden = dismissed || away;
 
   const [open, setOpen] = useState(false);
   const extra = useT(TASK_EXTRA_TEXT);
@@ -115,11 +118,11 @@ export default function ChatWidget() {
     return { ...usersMap, [me]: { ...(usersMap[me] || {}), ...profile, id: me } };
   }, [usersMap, me, profile]);
 
-  const loadConvs = () => chatApi.conversations().then((c) => setConvs(Array.isArray(c) ? c : [])).catch(() => {});
+  const loadConvs = () => chatApi.conversations().then((c) => { setConvs(Array.isArray(c) ? c : []); ringForNewChats(c, me); }).catch(() => {});
   const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
 
   useEffect(() => {
-    if (hidden) return undefined;
+    if (away) return undefined;
     const refresh = () => { loadConvs(); loadGroups(); };
     refresh();
     const onChange = (msg) => {
@@ -133,7 +136,7 @@ export default function ChatWidget() {
       socket.off('data:change', onChange);
       socket.off('connect', refresh);
     };
-  }, [hidden]);
+  }, [away, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMessages = async (convId) => {
     const token = openThreadRef.current;
