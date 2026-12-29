@@ -38,6 +38,7 @@ import DailyKpiChecklist from '../components/tasks/DailyKpiChecklist';
 import TaskDuplicateReview from '../components/tasks/TaskDuplicateReview';
 import DeletedTaskHistory from '../components/tasks/DeletedTaskHistory';
 import TaskCalendar from '../components/tasks/TaskCalendar';
+import TaskChart from '../components/tasks/TaskChart';
 import TaskScoreboard from '../components/tasks/TaskScoreboard';
 import '../components/tasks/dailyTasks.css';
 import { useTaskScope } from '../hooks/useTaskScope';
@@ -909,6 +910,7 @@ export default function DailyTasksPage() {
             date={date} today={todayStr()} view={bucket} viewLabel={taskLabel(`v_${bucket}`)}
             params={calendarParams} refresh={tasks} onPick={setDate}
           />
+          <TaskChart ledger={dailyLedger} />
           </>}
           </div>
           <div className="card dt-list">

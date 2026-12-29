@@ -29,6 +29,36 @@
 .daily-report-facts .is-good{color:var(--green);}
 .dt-stats .daily-report-facts{margin-top:12px;}
 .card.dt-list{min-width:0;padding:12px;}
+/* The day's chart, under the calendar. These colours were checked together for
+   colour-blind readers, on the light themes and on Midnight. */
+.task-chart{--c-completed:#168A64;--c-pending:#C05621;--c-open:#4A7FB5;--c-cancelled:#8C979B;--c-carried:#4F6478;--c-new:#93A8BA;padding:var(--space-3);margin-top:var(--space-3);font-size:13px;}
+.task-chart>strong{font-size:14px;}
+.task-chart svg{display:block;width:100%;max-width:190px;margin:10px auto;}
+.task-chart circle{fill:none;stroke-width:15;}
+.task-chart-track{stroke:var(--surface3);}
+.task-chart-slice{transition:opacity .15s;}
+.task-chart-slice.is-dim{opacity:.35;}
+.task-chart-slice.is-completed{stroke:var(--c-completed);}
+.task-chart-slice.is-pending{stroke:var(--c-pending);}
+.task-chart-slice.is-open{stroke:var(--c-open);}
+.task-chart-slice.is-cancelled{stroke:var(--c-cancelled);}
+.task-chart text{text-anchor:middle;pointer-events:none;}
+.task-chart-number{font-family:var(--font-display);font-size:24px;font-weight:700;fill:var(--text);}
+.task-chart-name{font-size:8.5px;fill:var(--text2);}
+.task-chart ul{list-style:none;margin:0;padding:0;}
+.task-chart li{display:flex;align-items:center;gap:8px;padding:3px 0;}
+.task-chart li span{flex:1;min-width:0;}
+.task-chart li small{width:36px;text-align:end;color:var(--text2);}
+.task-chart i{width:10px;height:10px;border-radius:3px;flex:none;}
+.task-chart i.is-completed{background:var(--c-completed);}
+.task-chart i.is-pending{background:var(--c-pending);}
+.task-chart i.is-open{background:var(--c-open);}
+.task-chart i.is-cancelled{background:var(--c-cancelled);}
+.task-chart .is-carried{background:var(--c-carried);}
+.task-chart .is-new{background:var(--c-new);}
+.task-chart p{margin:6px 0 12px;padding-top:6px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text2);}
+.task-chart-bar{display:flex;gap:2px;height:12px;margin-bottom:6px;}
+.task-chart-bar span{flex-basis:0;min-width:3px;border-radius:3px;}
 .dt .task-cal-day{background:var(--surface2);}
 .dt .is-done.task-cal-day{background:var(--green-light);}
 .dt .is-left.task-cal-day{background:var(--amber-light);}
