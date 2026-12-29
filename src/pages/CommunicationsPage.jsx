@@ -4,6 +4,8 @@ import Icon from '../components/common/Icon';
 import { isSectionHidden } from '../config/access';
 import { useAuth } from '../context/AuthContext';
 import { chatApi, companyEmailApi, officialWhatsAppApi } from '../services/api';
+import { db, onValue, ref } from '../services/realtime';
+import { chatsInUse } from '../utils/chatPeople';
 import './communications.css';
 
 const channels = [
@@ -19,9 +21,15 @@ const workLinks = [
   { path: '/accounting/sales', name: 'Sales Invoices', icon: 'ReceiptText' },
 ];
 
+/** The staff list, read once. */
+const staffOnce = () => new Promise((resolve) => {
+  const stop = onValue(ref(db, 'mpw/users'), (snap) => { resolve(snap.val() || {}); setTimeout(() => stop()); });
+});
+
 const loaders = {
   '/chat': async () => {
-    const conversations = await chatApi.conversations();
+    const [rows, staff] = await Promise.all([chatApi.conversations(), staffOnce()]);
+    const conversations = chatsInUse(rows, staff);
     return { unread: conversations.reduce((total, row) => total + (row.unread || 0), 0) };
   },
   '/official-whatsapp': async () => {

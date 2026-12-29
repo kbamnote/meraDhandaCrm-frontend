@@ -24,6 +24,7 @@ import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import { ROUGH_M, currentFix, stampLines, stampPhoto, takenJustNow } from '../utils/photoStamp';
 import { pastedFiles } from '../utils/pastedFiles';
+import { chatsInUse, isInactive, membersInUse } from '../utils/chatPeople';
 import { ringForNewChats } from '../utils/sounds';
 import { forgetChat, lastChat, rememberChat, useChatScroll } from '../utils/lastChat';
 
@@ -260,7 +261,7 @@ export function UserProfileModal({ user, isSelf, onClose, onMessage }) {
         </div>
 
         <div className="flex gap-2" style={{ marginTop: 16 }}>
-          {!isSelf && onMessage && (
+          {!isSelf && !isInactive(user) && onMessage && (
             <button type="button" className="btn btn-primary flex-1" onClick={() => onMessage(user)}>
               Message
             </button>
@@ -284,7 +285,7 @@ export default function ChatPage() {
     || profile.permissions?.tasks?.manage));
 
   const [usersMap, setUsersMap] = useState({});
-  const [convs, setConvs] = useState([]);          // server-computed rows
+  const [allConvs, setConvs] = useState([]);          // server-computed rows
   const [groups, setGroups] = useState([]);
   const [active, setActive] = useState(null);      // { type, id, convId, name }
   const [messages, setMessages] = useState([]);
@@ -311,6 +312,11 @@ export default function ChatPage() {
     const u = onValue(ref(db, 'mpw/users'), (snap) => setUsersMap(snap.val() || {}));
     return () => u();
   }, []);
+
+  const convs = useMemo(() => chatsInUse(allConvs, usersMap), [allConvs, usersMap]);
+  // Somebody made inactive while their chat is open, or who was the last one open.
+  const activeGone = active?.type === 'dm' && isInactive(usersMap[active.id]);
+  useEffect(() => { if (activeGone) { forgetChat(me); setActive(null); } }, [activeGone, me]);
 
   // Ensure the signed-in user's own updated avatar reflects immediately even
   // before the realtime users list refreshes.
@@ -429,7 +435,7 @@ export default function ChatPage() {
   const people = useMemo(
     () => Object.entries(usersMap)
       .map(([id, u]) => ({ ...u, id }))
-      .filter((u) => u.id !== me && u.role !== 'pending'),
+      .filter((u) => u.id !== me && u.role !== 'pending' && !isInactive(u)),
     [usersMap, me]
   );
 
@@ -542,6 +548,8 @@ export default function ChatPage() {
   const activeGroup = active && active.type === 'group'
     ? groups.find((g) => g.id === active.id)
     : null;
+  const groupMembers = activeGroup ? membersInUse(activeGroup.members, usersMap) : null;
+  const shownHits = hits.filter((m) => convs.some((c) => c.convId === m.convId));
   const canPin = !active ? false : (active.type !== 'group'
     ? true
     : !!(activeGroup && [activeGroup.admin, ...(activeGroup.admins || [])].includes(me)));
@@ -556,7 +564,7 @@ export default function ChatPage() {
    */
   const mentionables = useMemo(() => {
     if (!active || active.type !== 'group' || !activeGroup) return [];
-    return (activeGroup.members || [])
+    return membersInUse(activeGroup.members, usersMap)
       .filter((id) => id !== me)
       .map((id) => ({ ...(usersMap[id] || {}), id }));
   }, [active, activeGroup, usersMap, me]);
@@ -626,10 +634,10 @@ export default function ChatPage() {
               );
             })}
 
-            {hits.length > 0 && (
+            {shownHits.length > 0 && (
               <>
                 <div style={{ padding: '10px 12px 4px', fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase' }}>{t('results')}</div>
-                {hits.map((m) => (
+                {shownHits.map((m) => (
                   <button key={m.id} data-testid="chat-hit" onClick={() => openHit(m)}
                     style={{ width: '100%', textAlign: 'left', padding: '8px 12px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
                     <div style={{ fontSize: 12, color: 'var(--text2)' }}>{userLabel(mergedUsers[m.from])} · {hhmm(m.timestamp)}</div>
@@ -686,7 +694,7 @@ export default function ChatPage() {
                   <button type="button" data-testid="group-settings-btn"
                     onClick={() => setShowGroupSettings(true)}
                     style={{ fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
-                    {(activeGroup?.members || []).length} {t('members')}
+                    {(groupMembers || []).length} {t('members')}
                   </button>
                 )}
               </div>
@@ -752,7 +760,7 @@ export default function ChatPage() {
                       onMakeTask={() => setMakingTask(m)}
                       onAvatarClick={() => openProfile(m.from)}
                       // So the second tick can mean "everyone", not "somebody".
-                      members={activeGroup ? activeGroup.members : null}
+                      members={groupMembers}
                       canPin={canPin}
                     />
                   </div>
@@ -2048,6 +2056,8 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
   const iAmAdmin = admins.includes(me);
 
   const label = (id) => userLabel(usersMap[id] || { id });
+  // Inactive members are not shown, but saving must not quietly drop them.
+  const shownMembers = membersInUse(members, usersMap);
 
   const toggleMember = (id) => {
     if (id === owner) return;          // the owner is not removable here
@@ -2169,9 +2179,9 @@ function GroupSettingsModal({ group, people, usersMap, me, onClose, onSaved }) {
         </label>
 
         <div className="form-group">
-          <label>Members ({members.length})</label>
+          <label>Members ({shownMembers.length})</label>
           <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
-            {members.map((id) => (
+            {shownMembers.map((id) => (
               <div key={id} data-testid="group-member" className="flex items-center justify-between"
                 style={{ gap: 8, padding: '7px 10px', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ fontSize: 13, minWidth: 0 }}>

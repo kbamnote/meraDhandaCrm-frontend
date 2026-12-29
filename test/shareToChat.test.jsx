@@ -13,7 +13,7 @@ vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
   ref: (_db, path) => ({ path }),
   onValue: (_r, cb) => {
-    cb({ val: () => ({ u2: { name: 'Ravi' }, u3: { name: 'Sana' } }) });
+    cb({ val: () => ({ u2: { name: 'Ravi' }, u3: { name: 'Sana' }, u4: { name: 'Left Person', active: false } }) });
     return () => {};
   },
   authSocket: () => {},
@@ -28,6 +28,7 @@ vi.mock('../src/services/api.js', async () => {
       conversations: vi.fn(async () => ([
         { convId: 'd1', isGroup: false, otherId: 'u2' },
         { convId: 'd2', isGroup: false, otherId: 'u3' },
+        { convId: 'd4', isGroup: false, otherId: 'u4' },
       ])),
       groups: vi.fn(async () => ([{ id: 'g1', name: 'Production' }])),
       shareDoc: vi.fn(async (body) => {
@@ -57,6 +58,7 @@ describe('choosing where to send it', () => {
     expect(text).toMatch(/Production/);
     expect(text).toMatch(/Ravi/);
     expect(text).toMatch(/Sana/);
+    expect(text).not.toMatch(/Left Person/);
   });
 
   it('says what is being shared, so you cannot send the wrong bill', async () => {

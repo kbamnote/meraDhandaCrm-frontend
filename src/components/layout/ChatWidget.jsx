@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { chatApi, uploadApi } from '../../services/api';
 import { pastedFiles } from '../../utils/pastedFiles';
+import { chatsInUse, isInactive } from '../../utils/chatPeople';
 import { ringForNewChats } from '../../utils/sounds';
 import { useAuth } from '../../context/AuthContext';
 import { isSectionHidden } from '../../config/access';
@@ -70,7 +71,7 @@ export default function ChatWidget() {
   const [tab, setTab] = useState('chats'); // 'chats' | 'people'
   const [search, setSearch] = useState('');
   const [usersMap, setUsersMap] = useState({});
-  const [convs, setConvs] = useState([]);
+  const [allConvs, setConvs] = useState([]);
   const [groups, setGroups] = useState([]);
   const [active, setActive] = useState(null); // { type, id, convId, name }
   const [messages, setMessages] = useState([]);
@@ -117,6 +118,11 @@ export default function ChatWidget() {
     if (!me || !profile) return usersMap;
     return { ...usersMap, [me]: { ...(usersMap[me] || {}), ...profile, id: me } };
   }, [usersMap, me, profile]);
+
+  const convs = useMemo(() => chatsInUse(allConvs, usersMap), [allConvs, usersMap]);
+  // Somebody made inactive while their chat is open, or who was the last one open.
+  const activeGone = active?.type === 'dm' && isInactive(usersMap[active.id]);
+  useEffect(() => { if (activeGone) { forgetChat(me); setActive(null); } }, [activeGone, me]);
 
   const loadConvs = () => chatApi.conversations().then((c) => { setConvs(Array.isArray(c) ? c : []); ringForNewChats(c, me); }).catch(() => {});
   const loadGroups = () => chatApi.groups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => {});
@@ -182,7 +188,7 @@ export default function ChatWidget() {
   const people = useMemo(
     () => Object.entries(mergedUsers)
       .map(([id, u]) => ({ ...u, id }))
-      .filter((u) => u.id !== me && u.role !== 'pending'),
+      .filter((u) => u.id !== me && u.role !== 'pending' && !isInactive(u)),
     [mergedUsers, me],
   );
 

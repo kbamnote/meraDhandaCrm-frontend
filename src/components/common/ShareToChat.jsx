@@ -16,6 +16,7 @@ import { chatApi } from '../../services/api';
 // Names come off the realtime users tree, the same place the chat screen
 // reads them — there is no users REST endpoint.
 import { ref, onValue, db } from '../../services/realtime';
+import { chatsInUse } from '../../utils/chatPeople';
 import { showToast } from './toast';
 
 const label = (u) => (u && (u.name || u.email)) || 'Staff';
@@ -49,7 +50,7 @@ export function ShareToChatModal({ kind, id, title, onClose, onDone }) {
   const targets = useMemo(() => {
     const out = [];
     groups.forEach((g) => out.push({ key: `g:${g.id}`, to: g.id, isGroup: true, name: `👥 ${g.name || 'Group'}` }));
-    convs.filter((c) => !c.isGroup && c.otherId)
+    chatsInUse(convs, users).filter((c) => !c.isGroup && c.otherId)
       .forEach((c) => out.push({ key: `d:${c.otherId}`, to: c.otherId, isGroup: false, name: label(users[c.otherId]) }));
     return out;
   }, [convs, groups, users]);
