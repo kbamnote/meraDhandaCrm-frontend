@@ -175,6 +175,7 @@ const TASK_LABELS = {
   e_on_hold: { en: 'No tasks on hold.', hi: 'कोई काम स्थगित नहीं।', hinglish: 'Koi task hold par nahi.' },
   v_pending: { en: 'Pending', hi: 'रुके हुए', hinglish: 'Pending', gu: 'અટકેલાં', mr: 'अडलेली', mwr: 'अटक्योड़ा' },
   e_all: { en: 'No tasks for this day.', hi: 'इस दिन कोई काम नहीं।', hinglish: 'Is din koi task nahi.', gu: 'આ દિવસે કોઈ કામ નથી.', mr: 'या दिवशी काम नाही.', mwr: 'इण दिन कोई काम कोनी।' },
+  e_allDone: { en: 'Everything is done. See the Completed section.', hi: 'सब काम पूरे हो गए। पूरे हुए वाले भाग में देखें।', hinglish: 'Sab kaam poore ho gaye. Completed section mein dekhein.', gu: 'બધાં કામ પૂરાં થયાં. પૂર્ણ વિભાગમાં જુઓ.', mr: 'सर्व कामे पूर्ण झाली. पूर्ण विभागात पहा.', mwr: 'सगळा काम पूरा हुग्या। पूरा वाळा भाग में देखो।' },
   e_carried: { en: 'Nothing carried over from earlier days.', hi: 'पिछले दिनों का कुछ बाकी नहीं।', hinglish: 'Pichhle dino ka kuch carry forward nahi hai.', gu: 'આગલા દિવસોનું કંઈ બાકી નથી.', mr: 'मागील दिवसांचे काही बाकी नाही.', mwr: 'पाछला दिनां रो कीं बाकी कोनी।' },
   e_completed: { en: 'Nothing finished on this day yet.', hi: 'इस दिन अभी कुछ पूरा नहीं हुआ।', hinglish: 'Is din abhi kuch complete nahi hua.', gu: 'આ દિવસે હજી કંઈ પૂર્ણ થયું નથી.', mr: 'या दिवशी अजून काही पूर्ण नाही.', mwr: 'इण दिन अबार तांई कीं पूरो कोनी हुयो।' },
   e_balance: { en: 'Nothing left to do.', hi: 'कोई काम बाकी नहीं।', hinglish: 'Koi kaam baaki nahi.', gu: 'કોઈ કામ બાકી નથી.', mr: 'काहीही बाकी नाही.', mwr: 'कोई काम बाकी कोनी।' },
@@ -647,6 +648,8 @@ export default function DailyTasksPage() {
   const buckets = useMemo(() => Object.fromEntries(VIEWS.map((v) => [v, dayTasks.filter((x) => inView(x, v, date))])), [dayTasks, date]);
 
   const bucketTasks = buckets[bucket] || [];
+  // Finished work passed to me shows only under Completed, as my own does.
+  const passedShown = passedRows.filter((x) => (x.status === 'completed') === (bucket === 'completed'));
   const taskLabel = useT(TASK_LABELS);
   const translation = useTaskTranslation(tab === 'dashboard' ? tasks : bucketTasks, isTaskList || tab === 'dashboard');
 
@@ -883,12 +886,12 @@ export default function DailyTasksPage() {
       {isMgr && <TaskDuplicateReview date={date} assignedTo={empFilter} onResolved={() => { loadTasks(); loadDashboard(); }} />}
       {isMgr && <DeletedTaskHistory refresh={tasks} />}
       </div>}
-      {isTaskList && passedRows.length > 0 && (
+      {isTaskList && passedShown.length > 0 && (
         <section className="card" data-testid="passed-to-me">
-          <h3>Passed on to {isMgr && empFilter && empFilter !== myId ? 'this employee' : 'you'} ({passedRows.length})</h3>
+          <h3>Passed on to {isMgr && empFilter && empFilter !== myId ? 'this employee' : 'you'} ({passedShown.length})</h3>
           <p style={{ fontSize: 12.5, color: 'var(--text2)' }}>This work is counted for the person who passed it on, so it is not in the totals above.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {passedRows.map(task => (
+            {passedShown.map(task => (
               <TaskRow key={task.id} task={task} readOnly={!!dailyLedger && date < todayStr()} displayText={translation.display} now={now} isMgr={false} me={myId}
                 onStart={() => quickStart(task)} onUpdate={() => setUpdatingTask(task)} onToggleSubtask={(subId) => toggleSubtask(task, subId)} />
             ))}
@@ -969,7 +972,7 @@ export default function DailyTasksPage() {
             <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('loadingTasks')}</div>
           ) : !bucketTasks.length ? (
             <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }} data-testid="bucket-empty">
-              {taskLabel(`e_${bucket}`)}
+              {taskLabel(bucket === 'all' && buckets.completed.length ? 'e_allDone' : `e_${bucket}`)}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

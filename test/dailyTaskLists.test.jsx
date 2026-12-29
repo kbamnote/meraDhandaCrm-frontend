@@ -155,7 +155,10 @@ describe('compact task calendar', () => {
 it('shows a carried task completed today in Completed instead of losing it', async () => {
   completedPrevious = [{ id: 'old-finished', date: '2026-12-10', assignedTo: 'u1', title: 'Carried work just completed', status: 'completed' }];
   renderScreen(DailyTasksPage);
+  fireEvent.click(await screen.findByTestId('bucket-completed'));
   await screen.findByText('Carried work just completed');
+  fireEvent.click(screen.getByTestId('bucket-all'));
+  expect(screen.queryByText('Carried work just completed')).toBeNull();
   fireEvent.click(screen.getByTestId('bucket-completed'));
   expect(screen.getByText('Carried work just completed')).toBeTruthy();
   fireEvent.click(screen.getByTestId('bucket-carried'));

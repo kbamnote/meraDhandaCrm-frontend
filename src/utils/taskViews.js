@@ -3,7 +3,9 @@
  *
  * They overlap on purpose: Balance is everything still left, and a carried or
  * a stuck task is part of it. Keep in step with the server's
- * services/taskViews.js, which counts the same views for the calendar.
+ * services/taskViews.js, which counts the same views for the calendar. All is
+ * the one difference: finished work is listed only under Completed, while the
+ * calendar still counts it, to show how much of a day is done.
  */
 export const VIEWS = ['all', 'carried', 'in_progress', 'on_hold', 'not_completed', 'completed', 'balance', 'cancelled', 'pending'];
 
@@ -23,7 +25,7 @@ export const isCarried = (x, day) => Number(x.carryCount) > 0
 export const isRealTask = (x) => !x.cancelledAsDuplicateOf;
 
 export function inView(x, view, day) {
-  if (view === 'all') return true;
+  if (view === 'all') return x.status !== 'completed';
   if (view === 'on_hold') return x.status === 'on_hold';
   if (view === 'in_progress') return x.status === 'in_progress';
   if (view === 'completed' || view === 'cancelled') return x.status === view;

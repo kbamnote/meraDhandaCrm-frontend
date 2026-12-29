@@ -79,7 +79,8 @@ beforeEach(() => {
   listResult = { tasks: TASKS, previousPending: CARRIED };
 });
 
-const ready = (n = 10) => waitFor(() => expect(countOf('all')).toBe(n));
+// All lists everything but the finished ones.
+const ready = (n = 9) => waitFor(() => expect(countOf('all')).toBe(n));
 
 describe('the views', () => {
   it('counts each one without being asked to open it', async () => {
@@ -93,10 +94,11 @@ describe('the views', () => {
     expect(countOf('balance')).toBe(8);
   });
 
-  it('accounts for every task: completed, cancelled and balance make up All', async () => {
+  it('accounts for every task: cancelled and balance make up All, and completed stands alone', async () => {
     renderScreen(DailyTasksPage);
     await ready();
-    expect(countOf('completed') + countOf('cancelled') + countOf('balance')).toBe(countOf('all'));
+    expect(countOf('cancelled') + countOf('balance')).toBe(countOf('all'));
+    expect(countOf('completed')).toBe(1);
   });
 
   it('counts a task once, and not the copy the system closed for it', async () => {
@@ -128,6 +130,36 @@ describe('the views', () => {
     }
     expect(screen.queryByText('Deliver to ABC client')).toBeNull();
     expect(screen.queryByText('Scrap the misprint')).toBeNull();
+  });
+
+  it('lists finished work under Completed and nowhere else', async () => {
+    renderScreen(DailyTasksPage);
+    await ready();
+    for (const view of ['all', 'carried', 'in_progress', 'on_hold', 'not_completed', 'balance', 'cancelled', 'pending']) {
+      open(view);
+      expect(screen.queryByText('Deliver to ABC client')).toBeNull();
+    }
+    open('completed');
+    expect(screen.getByText('Deliver to ABC client')).toBeTruthy();
+    expect(screen.queryByText('Print the flex banner')).toBeNull();
+  });
+
+  it('says all is done, rather than that there was no work', async () => {
+    listResult = { tasks: [byId('t5')], previousPending: [] };
+    renderScreen(DailyTasksPage);
+    await waitFor(() => expect(countOf('completed')).toBe(1));
+    expect(screen.getByTestId('bucket-empty').textContent).toMatch(/Completed section/);
+  });
+
+  it('treats finished work passed to me the same way', async () => {
+    listResult = { tasks: [{ ...byId('t1'), passedToMe: true }, { ...byId('t5'), passedToMe: true }], previousPending: [] };
+    renderScreen(DailyTasksPage);
+    const box = () => screen.getByTestId('passed-to-me').textContent;
+    await waitFor(() => expect(box()).toContain('Print the flex banner'));
+    expect(box()).not.toContain('Deliver to ABC client');
+    open('completed');
+    expect(box()).toContain('Deliver to ABC client');
+    expect(box()).not.toContain('Print the flex banner');
   });
 
   it('keeps finished and called-off work apart', async () => {
@@ -165,7 +197,10 @@ describe('the views', () => {
       previousPending: [],
     };
     renderScreen(DailyTasksPage);
-    await ready(4);
+    await ready(3);
+    open('completed');
+    expect(screen.queryByText(/Overdue/)).toBeNull();
+    open('all');
     expect(within(cardFor('Print the flex banner')).getByText(/Overdue/)).toBeTruthy();
     expect(screen.getAllByText(/Overdue/)).toHaveLength(1);
   });
@@ -173,7 +208,7 @@ describe('the views', () => {
   it('says in its own words that a view is empty', async () => {
     listResult = { tasks: [byId('t1'), byId('t5')], previousPending: [] };
     renderScreen(DailyTasksPage);
-    await ready(2);
+    await ready(1);
     open('carried');
     expect(screen.getByTestId('bucket-empty').textContent).toMatch(/carr/i);
   });
@@ -210,7 +245,7 @@ describe('carrying work forward', () => {
   it('does not offer it when everything carried is already on today', async () => {
     listResult = { tasks: TASKS, previousPending: [] };
     renderScreen(DailyTasksPage);
-    await ready(9);
+    await ready(8);
     open('carried');
     expect(screen.queryByTestId('carry-all')).toBeNull();
   });

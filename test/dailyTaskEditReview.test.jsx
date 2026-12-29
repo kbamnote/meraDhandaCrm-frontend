@@ -43,16 +43,23 @@ const { default: DailyTasksPage } = await import('../src/pages/DailyTasksPage.js
 
 beforeEach(() => { calls.edit = []; calls.review = []; TASK = { ...BASE, status: 'todo' }; });
 
+// Finished work is listed only under Completed.
+const openCompleted = () => {
+  if (TASK.status === 'completed') screen.getAllByTestId('bucket-completed').forEach((b) => fireEvent.click(b));
+};
+
 // STAFF and OWNER share an id in the fixtures only by accident; be
 // explicit, because the page filters a non-manager to their own tasks.
 const showAsStaff = async () => {
   TASK = { ...TASK, assignedTo: STAFF.profile.id, assignedToName: "Test Owner" };
   renderScreen(DailyTasksPage, { auth: STAFF });
+  openCompleted();
   await waitFor(() => expect(screen.getAllByText(/Cut the acrylic/).length).toBeGreaterThan(0));
 };
 
 const show = async (auth) => {
   renderScreen(DailyTasksPage, { auth });
+  openCompleted();
   await waitFor(() => expect(screen.getAllByText(/Cut the acrylic/).length).toBeGreaterThan(0));
 };
 
@@ -141,6 +148,7 @@ describe('verifying finished work', () => {
     const teamTab = await screen.findByRole('button', { name: 'Team Tasks' });
     dailyTasksApi.list.mockResolvedValueOnce({ tasks: [{ ...BASE, status: 'completed' }], previousPending: [], teamMembers });
     fireEvent.click(teamTab);
+    fireEvent.click(screen.getByTestId('bucket-completed'));
     expect(await screen.findByText('Cut the acrylic')).toBeTruthy();
     expect(dailyTasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'team' }));
     expect(screen.queryByTestId('task-edit')).toBeNull();

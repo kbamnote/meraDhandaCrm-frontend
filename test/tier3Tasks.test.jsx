@@ -85,7 +85,9 @@ describe('passing a task down the line', () => {
 
   it('is not offered once the work is finished', async () => {
     state.tasks = [task({ status: 'completed' })];
-    await openTasks();
+    renderScreen(DailyTasksPage, { auth: OWNER });
+    fireEvent.click(await screen.findByTestId('bucket-completed'));
+    await screen.findByText(/Cut the acrylic/);
     expect(screen.queryByTestId('task-delegate')).toBeNull();
   });
 
