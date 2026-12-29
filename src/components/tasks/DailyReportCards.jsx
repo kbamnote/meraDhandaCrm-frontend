@@ -41,16 +41,18 @@ function FactTiles({ card }) {
   return <><Tiles rows={TILES.map(([name, short]) => [short, all.get(name) ?? 0])} />
     <p className="daily-report-more">{more.map(([label, value]) => <span key={label}>{label}: <b>{value}</b></span>)}</p></>;
 }
-/** The day's totals. `compact` is the Daily Tasks list: six boxes, the rest one click away. */
+/** The day's totals. `compact` is the Daily Tasks list, where TaskChart shows the main ones and the rest are one click away. */
 export function LedgerTotals({ ledger, compact = false }) {
   if (!ledger?.cards) return null;
   const summary = combineCards(ledger.cards);
   const pdf = <button className="btn btn-sm dt-soft" onClick={() => downloadDailyReportCards(ledger, 'pdf').catch(() => showToast('Report export failed', 'error'))}>Download daily PDF</button>;
   if (!compact) return <section className="card"><h3>Daily workload · {ledger.date}</h3><FactTiles card={summary} />{pdf}</section>;
   const all = new Map(facts(summary));
-  const box = (name, label) => [label, all.get(name) ?? 0];
+  // Needed again if the six boxes below are brought back.
+  // const box = (name, label) => [label, all.get(name) ?? 0];
   return <section aria-label={`Daily workload · ${ledger.date}`}>
-    <Tiles rows={[box('Total Workload', 'All Tasks'), box("Yesterday's Carry Forward", 'Carry forward'), box("Today's Newly Assigned Tasks", 'New Today'), box('Completed Tasks', 'Completed'), box('Closing Balance', 'Balance'), box('Pending / Blocked', 'Pending')]} />
+    {/* The six boxes, replaced by the pie chart under the calendar (TaskChart).
+    <Tiles rows={[box('Total Workload', 'All Tasks'), box("Yesterday's Carry Forward", 'Carry forward'), box("Today's Newly Assigned Tasks", 'New Today'), box('Completed Tasks', 'Completed'), box('Closing Balance', 'Balance'), box('Pending / Blocked', 'Pending')]} /> */}
     <div className="card dt-stats"><details><summary>Detailed workload statistics · {all.get('Unfinished >3 days old') ?? 0} unfinished &gt;3 days · {all.get('Overdue open tasks') ?? 0} overdue</summary><FactTiles card={summary} /></details>{pdf}</div>
   </section>;
 }

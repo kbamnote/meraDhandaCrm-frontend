@@ -43,7 +43,7 @@ vi.mock('../src/services/api.js', async () => {
     usersApi: { ...a.usersApi, list: vi.fn(async () => ({ users: [{ id: 'u1', name: 'Ravi', department: 'Production', active: true }] })) },
     dailyTasksApi: {
       ...a.dailyTasksApi,
-      list: vi.fn(async () => ({ tasks: TASKS, previousPending: [], completedPrevious })),
+      list: vi.fn(async () => ({ tasks: TASKS, previousPending: [], completedPrevious, ledger })),
       bulkAssign: vi.fn(async (body) => { bulkCalls.push(body); return { createdCount: body.tasks.length, tasks: [] }; }),
       dashboard: vi.fn(async () => ({ summary: {}, employees: [], departments: [] })),
     },
@@ -52,7 +52,8 @@ vi.mock('../src/services/api.js', async () => {
 
 const { default: DailyTasksPage, groupTasksByList } = await import('../src/pages/DailyTasksPage.jsx');
 
-beforeEach(() => { bulkCalls.length = 0; completedPrevious = []; });
+beforeEach(() => { bulkCalls.length = 0; completedPrevious = []; ledger = null; });
+let ledger = null;
 
 describe('grouping a day', () => {
   it('reads the tasks back in the order the manager typed them', () => {
@@ -150,6 +151,23 @@ describe('compact task calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show calendar' }));
     expect(screen.getByTestId('task-calendar')).toBeTruthy();
   });
+});
+
+it('hides the chart and the calendar separately, and no longer shows the six boxes', async () => {
+  ledger = { date: '2026-12-20', cards: [{ totalWorkload: 5, assigned: 5, incomingCarry: 0, newlyAssigned: 5, completed: 2, pending: 1, closingBalance: 3, cancelled: 0, tasks: [] }] };
+  const { container } = renderScreen(DailyTasksPage);
+  await screen.findByTestId('task-chart');
+  expect([...container.querySelectorAll('.daily-report-facts')].every((el) => el.closest('details'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Minimise calendar' }));
+  expect(screen.queryByTestId('task-calendar')).toBeNull();
+  expect(screen.getByTestId('task-chart')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Hide chart' }));
+  expect(screen.queryByTestId('task-chart')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show calendar' }));
+  expect(screen.getByTestId('task-calendar')).toBeTruthy();
+  expect(screen.queryByTestId('task-chart')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show chart' }));
+  expect(screen.getByTestId('task-chart')).toBeTruthy();
 });
 
 it('shows a carried task completed today in Completed instead of losing it', async () => {

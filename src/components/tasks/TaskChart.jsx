@@ -4,9 +4,9 @@ import { combineCards } from './DailyReportCards';
 const share = (n, total) => Math.round((n / total) * 100);
 
 /**
- * The six boxes above the list, as a picture.
+ * The day's six main numbers, as a picture.
  *
- * The boxes overlap: Pending is part of Balance, and Carry forward and New Today
+ * They overlap: Pending is part of Balance, and Carry forward and New Today
  * are the same tasks counted by where they came from. So the ring shows where
  * the work stands and the bar where it came from, each adding up to All Tasks.
  */

@@ -320,6 +320,7 @@ export default function DailyTasksPage() {
    */
   const [bucket, setBucket] = useState('all');
   const [calendarCollapsed, setCalendarCollapsed] = useState(false);
+  const [chartHidden, setChartHidden] = useState(false);
   /*
    * My completed work from earlier days.
    *
@@ -892,7 +893,7 @@ export default function DailyTasksPage() {
       {isTaskList && passedShown.length > 0 && (
         <section className="card" data-testid="passed-to-me">
           <h3>Passed on to {isMgr && empFilter && empFilter !== myId ? 'this employee' : 'you'} ({passedShown.length})</h3>
-          <p style={{ fontSize: 12.5, color: 'var(--text2)' }}>This work is counted for the person who passed it on, so it is not in the totals above.</p>
+          <p style={{ fontSize: 12.5, color: 'var(--text2)' }}>This work is counted for the person who passed it on, so it is not in the task totals.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {passedShown.map(task => (
               <TaskRow key={task.id} task={task} readOnly={!!dailyLedger && date < todayStr()} displayText={translation.display} now={now} isMgr={false} me={myId}
@@ -902,16 +903,19 @@ export default function DailyTasksPage() {
         </section>
       )}
       {isTaskList && (
-        <div className="task-day" style={calendarCollapsed ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
-          <div style={calendarCollapsed ? { gridColumn: '1 / -1' } : undefined}>
+        <div className="task-day" style={calendarCollapsed && chartHidden ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
+          <div style={calendarCollapsed && chartHidden ? { gridColumn: '1 / -1' } : undefined}>
+          <div className="dt-side-toggles">
           <button type="button" className="btn btn-outline btn-sm" aria-expanded={!calendarCollapsed} onClick={() => setCalendarCollapsed(v => !v)}>{calendarCollapsed ? 'Show calendar' : 'Minimise calendar'}</button>
+          <button type="button" className="btn btn-outline btn-sm" aria-expanded={!chartHidden} onClick={() => setChartHidden(v => !v)}>{chartHidden ? 'Show chart' : 'Hide chart'}</button>
+          </div>
           {!calendarCollapsed && <>
           <TaskCalendar
             date={date} today={todayStr()} view={bucket} viewLabel={taskLabel(`v_${bucket}`)}
             params={calendarParams} refresh={tasks} onPick={setDate}
           />
-          <TaskChart ledger={dailyLedger} />
           </>}
+          {!chartHidden && <TaskChart ledger={dailyLedger} />}
           </div>
           <div className="card dt-list">
           {/* The counts are the point: how much is stuck or carried over is

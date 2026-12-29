@@ -29,9 +29,11 @@
 .daily-report-facts .is-good{color:var(--green);}
 .dt-stats .daily-report-facts{margin-top:12px;}
 .card.dt-list{min-width:0;padding:12px;}
+.dt-side-toggles{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-2);}
 /* The day's chart, under the calendar. These colours were checked together for
    colour-blind readers, on the light themes and on Midnight. */
-.task-chart{--c-completed:#168A64;--c-pending:#C05621;--c-open:#4A7FB5;--c-cancelled:#8C979B;--c-carried:#4F6478;--c-new:#93A8BA;padding:var(--space-3);margin-top:var(--space-3);font-size:13px;}
+.task-chart{--c-completed:#168A64;--c-pending:#C05621;--c-open:#4A7FB5;--c-cancelled:#8C979B;--c-carried:#4F6478;--c-new:#93A8BA;padding:var(--space-3);font-size:13px;}
+.task-cal+.task-chart{margin-top:var(--space-3);}
 .task-chart>strong{font-size:14px;}
 .task-chart svg{display:block;width:100%;max-width:190px;margin:10px auto;}
 .task-chart circle{fill:none;stroke-width:15;}
