@@ -111,6 +111,7 @@ const blankItem = () => ({
 // price a line exactly as a sales invoice does. Re-exported because callers
 // and tests have been importing it from here.
 import { lineArea, lineGross } from '../../utils/lineSize';
+import { GSTIN_RE } from '../../pages/accounting/gstinDetails';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
 import UnitSelect from './UnitSelect';
 import JobCategorySelect from './JobCategorySelect';
@@ -1373,7 +1374,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                 </div>
                 {type !== 'quotation' && party.clientPhone && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📞 {party.clientPhone}</div>}
                 {type !== 'quotation' && party.clientAddress && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📍 {party.clientAddress}</div>}
-                {party.gstNo && <div style={{ fontSize: 12, color: 'var(--text3)' }}>GSTIN: {party.gstNo}</div>}
+                {isCash && party.gstNo && <div style={{ fontSize: 12, color: 'var(--text3)' }}>GSTIN: {party.gstNo}</div>}
               </div>
             ) : null}
             <div style={{ position: 'relative', marginBottom: 10 }}>
@@ -1408,6 +1409,24 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
               </div>
             )}
 
+            {/* Filled from the party when it is saved there, typed here when it
+                is not. A bill without GST has no use for it. */}
+            {!isCash && (
+              <div className="form-group">
+                <label htmlFor="bill-gstin">{isPurchaseSide ? 'Supplier GST No. (GSTIN)' : 'Party GST No. (GSTIN)'}</label>
+                <input
+                  id="bill-gstin"
+                  className="input"
+                  maxLength={15}
+                  placeholder="27AAACU8310N1Z5"
+                  value={party.gstNo}
+                  onChange={(e) => setP('gstNo', e.target.value.toUpperCase().replace(/\s/g, ''))}
+                />
+                {party.gstNo && !GSTIN_RE.test(party.gstNo) && (
+                  <div role="alert" style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>This GST number is not complete or not correct.</div>
+                )}
+              </div>
+            )}
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}>
                 <label>Client PAN</label>
