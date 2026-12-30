@@ -1,61 +1,29 @@
 /**
- * Route prefetching on idle and hover.
+ * Fetches a page's code before it is opened: when the pointer reaches its menu
+ * link, and for the most used pages once the screen has settled. The click
+ * then has nothing left to download but the data.
  *
- * When a user hovers over a navigation link or dashboard tile, or during browser
- * idle time after login, this loads the route's JS chunk into browser cache.
- * By the time the user clicks, the chunk is already cached, eliminating page-switch lag.
+ * App.jsx hands over its own table of pages, so every page is covered.
  */
+let loaders = {};
+const asked = new Set();
 
-const PREFETCH_LOADERS = {
-  '/admin': () => import('../pages/RoleDashboard'),
-  '/job-cards': () => import('../pages/JobCardsPage'),
-  '/chat': () => import('../pages/ChatPage'),
-  '/analytics': () => import('../pages/AnalyticsPage'),
-  '/accounting/sales': () => import('../pages/accounting/SalesInvoicesPage'),
-  '/accounting/parties': () => import('../pages/accounting/PartiesPage'),
-  '/accounting/items': () => import('../pages/accounting/ItemsPage'),
-  '/accounting/cash': () => import('../pages/accounting/CashBankPage'),
-  '/quotations': () => import('../pages/accounting/QuotationsPage'),
-  '/accounting/challans': () => import('../pages/accounting/DeliveryChallansPage'),
-  '/payments/in': () => import('../pages/accounting/PaymentsPage'),
-  '/payments/out': () => import('../pages/accounting/PaymentsPage'),
-  '/hr-attendance': () => import('../pages/HrAttendancePage'),
-  '/hr-payroll': () => import('../pages/HrPayrollPage'),
-  '/leads-crm': () => import('../pages/SalesPage'),
-  '/production': () => import('../pages/ProductionPage'),
-  '/qc': () => import('../pages/QCPage'),
-  '/dispatch': () => import('../pages/DispatchPage'),
-};
+export function setPageLoaders(table) { loaders = table; }
 
-const prefetched = new Set();
-
-export function prefetchRoute(routePath) {
-  if (!routePath || prefetched.has(routePath)) return;
-  const loader = PREFETCH_LOADERS[routePath];
-  if (loader) {
-    prefetched.add(routePath);
-    try {
-      loader();
-    } catch {
-      prefetched.delete(routePath);
-    }
-  }
+export function prefetchRoute(path) {
+  const page = String(path || '').split('?')[0].replace(/^\//, '');
+  const load = loaders[page];
+  if (!load || asked.has(page)) return;
+  asked.add(page);
+  load().catch(() => asked.delete(page)); // offline for a moment: try again next time
 }
 
-/**
- * Idle-prefetches top frequent routes 2 seconds after the app shell mounts.
- */
+const MOST_USED = ['/daily-tasks', '/job-cards', '/accounting/sales', '/accounting/parties'];
+// Long enough for the open page to have asked for its own data first.
+const SETTLED_MS = 4000;
+
 export function prefetchCoreRoutes() {
-  const core = ['/job-cards', '/admin', '/accounting/sales', '/daily-tasks'];
-  const run = () => {
-    core.forEach((p) => prefetchRoute(p));
-  };
-  if (typeof window !== 'undefined') {
-    if ('requestIdleCallback' in window) {
-      window.requestIdleCallback(run, { timeout: 3000 });
-    } else {
-      setTimeout(run, 2000);
-    }
-  }
+  const run = () => MOST_USED.forEach(prefetchRoute);
+  const timer = setTimeout(() => { if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 3000 }); else run(); }, SETTLED_MS);
+  return () => clearTimeout(timer);
 }
-

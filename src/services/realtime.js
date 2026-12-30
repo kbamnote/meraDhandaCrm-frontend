@@ -34,6 +34,54 @@ export const socket = io(SOCKET_URL, {
   transports: ['websocket', 'polling'],
 });
 
+/*
+ * A screen reloads on `connect`, for changes made while it was cut off. The
+ * very first connection comes a moment after the page opens, when the screen
+ * has only just asked: it is left alone then, or everything loads twice. The
+ * server sends the changes of the last seconds to whoever connects.
+ */
+const JUST_ASKED_MS = 5000;
+const connectListeners = new Map(); // fn → when it was added
+let connectedBefore = false;
+const addListener = socket.on.bind(socket);
+const dropListener = socket.off.bind(socket);
+socket.on = (event, fn) => {
+  if (event === 'connect') connectListeners.set(fn, Date.now()); else addListener(event, fn);
+  return socket;
+};
+socket.off = (event, fn) => {
+  if (event === 'connect') connectListeners.delete(fn); else dropListener(event, fn);
+  return socket;
+};
+addListener('connect', () => {
+  const first = !connectedBefore;
+  connectedBefore = true;
+  for (const [fn, added] of [...connectListeners]) if (!first || Date.now() - added > JUST_ASKED_MS) fn();
+});
+
+/*
+ * Lists seen a moment ago, shown at once on the next visit while the server is
+ * asked again. One is kept only while the live connection has reported every
+ * change to it, so nothing shown this way is known to be old.
+ */
+const KEEP_MOST = 8;
+const keptLists = new Map(); // url → data
+const changeCount = new Map(); // collection → changes heard so far
+let timesLost = 0;             // …and times the connection was lost
+const heardSoFar = (collection) => `${timesLost}/${changeCount.get(collection) || 0}`;
+const collectionOf = (path) => String(path || '').replace(/^mpw\//, '').split('/')[0];
+const forget = (collection) => { for (const url of keptLists.keys()) if (!collection || url.split(/[/?]/)[2] === collection) keptLists.delete(url); };
+function keepList(url, data) {
+  keptLists.delete(url); keptLists.set(url, data);
+  if (keptLists.size > KEEP_MOST) keptLists.delete(keptLists.keys().next().value);
+}
+addListener('data:change', (msg) => {
+  const collection = collectionOf(msg && msg.path);
+  changeCount.set(collection, (changeCount.get(collection) || 0) + 1);
+  forget(collection);
+});
+addListener('disconnect', () => { timesLost += 1; forget(); });
+
 // Marker object so existing `ref(db, path)` calls still read naturally.
 export const db = { __backend: 'mongo-rest' };
 
@@ -65,6 +113,8 @@ const MAX_PATCH = 15;
  *   fetch asks for the same fields, so a changed row comes back in the same
  *   shape as the rest and a list never ends up part slim, part fat.
  *   Anything that opens or edits a document must load it by id itself.
+ * @param {boolean} [opts.signal]  only say that something changed: nothing is
+ *   downloaded, and `cb` is not called until it does.
  */
 export function onValue(refObj, cb, opts = {}) {
   const path = refObj && refObj.path ? refObj.path : String(refObj);
@@ -72,6 +122,7 @@ export function onValue(refObj, cb, opts = {}) {
   const fieldsQ = Array.isArray(opts.fields) && opts.fields.length
     ? `?fields=${encodeURIComponent(opts.fields.join(','))}`
     : '';
+  const listUrl = `/db/${collection}` + fieldsQ;
   let current = null;
   let active = true;
   let seq = 0;          // guards against out-of-order responses
@@ -79,22 +130,33 @@ export function onValue(refObj, cb, opts = {}) {
 
   let fullInFlight = false;  // a full load has been sent and not yet applied
 
+  // Hand over what we hold, and keep it for the next visit if it is a list and
+  // nothing in it changed while it was on its way.
+  function deliver(changesBefore) {
+    if (!id && current && socket.connected && changesBefore === heardSoFar(collection)) keepList(listUrl, current);
+    cb({ val: () => current, exists: () => current != null });
+  }
+
   async function doLoad() {
+    if (opts.signal) { cb({ val: () => null, exists: () => false }); return; }
     const mySeq = ++seq;
+    const changesBefore = heardSoFar(collection);
     fullInFlight = true;
     let data = null;
     try {
       const url = (id ? `/db/${collection}/${id}` : `/db/${collection}`) + fieldsQ;
       const res = await api.get(url);
       data = res.data;
-    } catch {
-      data = null; // not found / unauthorized → null, like Firebase
+    } catch (e) {
+      // not found / unauthorized → null, like Firebase. No answer at all →
+      // what is already on screen stays there.
+      data = e && !e.response && current ? current : null;
     }
     // Ignore a stale response if a newer load was issued meanwhile.
     if (!active || mySeq !== seq) return;
     fullInFlight = false;
     current = data;
-    cb({ val: () => current, exists: () => current != null });
+    deliver(changesBefore);
   }
 
   // Coalesce bursts of change events into a single fetch. Changes that name a
@@ -125,6 +187,7 @@ export function onValue(refObj, cb, opts = {}) {
     // Not a new seq: a full load issued while this patch is in flight was sent
     // after the change, so it already has it and this patch is dropped.
     const mySeq = seq;
+    const changesBefore = heardSoFar(collection);
     const results = await Promise.all(ids.map(async (rid) => {
       try {
         const res = await api.get(`/db/${collection}/${encodeURIComponent(rid)}` + fieldsQ);
@@ -141,10 +204,15 @@ export function onValue(refObj, cb, opts = {}) {
       if (d == null) delete next[rid]; else next[rid] = d;
     }
     current = next;
-    cb({ val: () => current, exists: () => current != null });
+    deliver(changesBefore);
   }
 
-  doLoad(); // initial value, immediately
+  if (!opts.signal) {
+    const kept = !id && socket.connected ? keptLists.get(listUrl) : null;
+    // After this call returns, as an answer from the server would be.
+    if (kept) queueMicrotask(() => { if (active && !current) { current = kept; cb({ val: () => current, exists: () => true }); } });
+    doLoad(); // initial value, immediately
+  }
 
   const onChange = (msg) => {
     const cp = String((msg && msg.path) || '').replace(/^mpw\//, '');
@@ -178,6 +246,7 @@ export function onValue(refObj, cb, opts = {}) {
 // Socket.IO sends these credentials in the handshake on every connection,
 // including automatic reconnects after a network change.
 export function authSocket(token) {
+  if (socket.auth?.token !== token) forget();
   if (!token) {
     socket.disconnect();
     socket.auth = {};

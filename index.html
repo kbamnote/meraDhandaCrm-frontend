@@ -28,14 +28,10 @@
     <noscript>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Manrope:wght@500..800&family=Noto+Emoji:wght@400..700&display=swap" />
     </noscript>
-
-    <!-- Razorpay checkout — deferred so it never delays first contentful paint.
-         It is only needed when a user actually opens the payment modal, so the
-         extra ~200ms of lazy load is unnoticeable vs blocking every page load. -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Seen while the code arrives; React puts the page in its place. -->
+    <div id="root"><div class="center-screen"><div class="spinner"></div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

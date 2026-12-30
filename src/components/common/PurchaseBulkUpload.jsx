@@ -13,7 +13,6 @@
  * dry-run first, and show the exact impact before anything is written.
  */
 import { useMemo, useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
 import { accountingApi, describeError } from '../../services/api';
 import { showToast } from './toast';
 
@@ -89,6 +88,7 @@ export default function PurchaseBulkUpload({ onImported }) {
     setFileName(file.name);
     setPreview(null);
     try {
+      const XLSX = await import('xlsx'); // big, so only when a file is chosen
       const wb = XLSX.read(await file.arrayBuffer());
       const sheet = wb.Sheets[wb.SheetNames[0]];
       // raw:false so Excel date cells arrive as text rather than serial numbers.

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy as reactLazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -12,13 +12,15 @@ import AccessDenied from './components/common/AccessDenied';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
 // ── Eagerly-loaded pages ───────────────────────────────────────────────────
-// These are either part of the initial render path (Login, Signup, the
+// These are either part of the initial render path (Login, the
 // top-level shell components) or small enough that splitting them adds
 // more round-trips than it saves.
 import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
-import OnboardingPage from './pages/OnboardingPage';
 import PublicPayPage from './pages/PublicPayPage';
+import { setPageLoaders } from './utils/prefetch';
+
+// The loader stays on the component, so a page can be fetched before it is opened.
+const lazy = (load) => Object.assign(reactLazy(load), { load });
 
 // ── Lazily-loaded pages ────────────────────────────────────────────────────
 // Everything behind authentication is code-split.  The browser downloads
@@ -27,6 +29,8 @@ import PublicPayPage from './pages/PublicPayPage';
 //
 // Vite groups these by the manualChunks in vite.config.js; pages in the same
 // functional area end up in the same chunk and are prefetched on idle.
+const SignupPage             = lazy(() => import('./pages/SignupPage'));
+const OnboardingPage         = lazy(() => import('./pages/OnboardingPage'));
 const RoleDashboard          = lazy(() => import('./pages/RoleDashboard'));
 const AdminPage              = lazy(() => import('./pages/AdminPage'));
 const CompanyDetailPage      = lazy(() => import('./pages/CompanyDetailPage'));
@@ -287,6 +291,14 @@ function ConsolidatedRedirect({ target }) {
   for (const [key, value] of new URLSearchParams(query || '')) params.set(key, value);
   return <Navigate to={{ pathname, search: params.toString() }} replace />;
 }
+
+setPageLoaders(Object.fromEntries(Object.entries({
+  ...CUSTOM_PAGES,
+  admin: RoleDashboard, 'daily-tasks': DailyTasksPage, subscriptions: SubscriptionsPage, 'job-cards': JobCardsPage,
+  chat: ChatPage, communications: CommunicationsPage, projects: ProjectsPage, sop: SopPage, 'kpi-scores': KpiScoresPage,
+  'company-email': CompanyEmailPage, 'official-whatsapp': OfficialWhatsAppPage, billing: BillingPage,
+  machines: MachinesWorkspace, attendance: AttendanceWorkspace,
+}).filter(([, page]) => page.load).map(([path, page]) => [path, page.load])));
 
 const RESOURCE_ALIASES = { 'manage-depts': 'dept-mgmt' };
 

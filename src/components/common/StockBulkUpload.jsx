@@ -11,7 +11,6 @@ import Icon from './Icon';
  * Rows match an existing product by SKU first, then by exact name.
  */
 import { useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
 import { stockApi } from '../../services/api';
 import { showToast } from './toast';
 
@@ -45,7 +44,8 @@ export default function StockBulkUpload() {
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState('');
 
-  const downloadSample = () => {
+  const downloadSample = async () => {
+    const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(SAMPLE_ROWS, { header: COLUMNS });
     ws['!cols'] = COLUMNS.map((c) => ({ wch: Math.max(12, c.length + 4) }));
     const wb = XLSX.utils.book_new();
@@ -60,6 +60,7 @@ export default function StockBulkUpload() {
     setPreview(null);
     try {
       const buf = await file.arrayBuffer();
+      const XLSX = await import('xlsx'); // big, so only when a file is chosen
       const wb = XLSX.read(buf);
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' });

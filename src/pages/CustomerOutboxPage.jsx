@@ -88,7 +88,7 @@ export default function CustomerOutboxPage() {
   const load = () => messagingApi.outbox('all').then(setAll).catch(() => setAll([]));
   useEffect(() => {
     load();
-    const u = onValue(ref(db, 'mpw/tenantNotifications'), () => load());
+    const u = onValue(ref(db, 'mpw/tenantNotifications'), () => load(), { signal: true });
     return () => u();
   }, []);
 

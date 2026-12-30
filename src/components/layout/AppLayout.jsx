@@ -1,8 +1,7 @@
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
-import ChatWidget from './ChatWidget';
 import PhotoViewer from '../common/PhotoViewer';
 import JobAlertPopup from '../common/JobAlertPopup';
 import PaymentReminderPopup from '../common/PaymentReminderPopup';
@@ -13,6 +12,9 @@ import AccessDenied from '../common/AccessDenied';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { Loading } from '../common/Guards';
 import { prefetchCoreRoutes } from '../../utils/prefetch';
+
+// Fetched after the page itself, which should not wait for it.
+const ChatWidget = lazy(() => import('./ChatWidget'));
 
 // Apply the tenant's saved branding (theme class + accent colour + font size) to
 // the whole app. Lives here so it covers every authenticated page.
@@ -35,9 +37,7 @@ export default function AppLayout() {
   useBranding();
 
   // Idle-prefetch most-used pages in the background after initial render.
-  useEffect(() => {
-    prefetchCoreRoutes();
-  }, []);
+  useEffect(() => prefetchCoreRoutes(), []);
 
   // Stable callback so Sidebar doesn't re-render every time AppLayout renders.
   const handleClose = useCallback(() => setOpen(false), []);
@@ -65,7 +65,7 @@ export default function AppLayout() {
       {/* The accountant's chase list. Silent unless a manager has switched
           it on, there is something to chase, and they have not seen it today. */}
       <ErrorBoundary quiet><PaymentReminderPopup /></ErrorBoundary>
-      <ErrorBoundary quiet><ChatWidget /></ErrorBoundary>
+      <ErrorBoundary quiet><Suspense fallback={null}><ChatWidget /></Suspense></ErrorBoundary>
       <ErrorBoundary quiet><PhotoViewer /></ErrorBoundary>
     </div>
   );

@@ -544,7 +544,7 @@ export default function DailyTasksPage() {
 
   useEffect(() => {
     if (tab !== 'dashboard' || !isMgr) return;
-    return onValue(ref(db, 'mpw/dailyReports'), () => loadDashboard());
+    return onValue(ref(db, 'mpw/dailyReports'), () => loadDashboard(), { signal: true });
   }, [loadDashboard, tab, isMgr]);
 
   /*

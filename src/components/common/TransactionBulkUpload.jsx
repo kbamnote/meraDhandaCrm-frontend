@@ -15,7 +15,6 @@ import Icon from './Icon';
  *     carry the same receivable
  */
 import { useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
 import { accountingApi, describeError } from '../../services/api';
 import { showToast } from './toast';
 
@@ -60,7 +59,8 @@ export default function TransactionBulkUpload({ onImported }) {
   const [fileName, setFileName] = useState('');
   const [postToLedger, setPostToLedger] = useState(false);
 
-  const downloadSample = () => {
+  const downloadSample = async () => {
+    const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(SAMPLE_ROWS, { header: COLUMNS });
     ws['!cols'] = COLUMNS.map((c) => ({ wch: Math.max(13, c.length + 3) }));
     const wb = XLSX.utils.book_new();
@@ -88,6 +88,7 @@ export default function TransactionBulkUpload({ onImported }) {
     setFileName(file.name);
     setPreview(null);
     try {
+      const XLSX = await import('xlsx'); // big, so only when a file is chosen
       const wb = XLSX.read(await file.arrayBuffer());
       const sheet = wb.Sheets[wb.SheetNames[0]];
       // raw:false so Excel date cells arrive as text the server can parse rather

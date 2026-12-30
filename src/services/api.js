@@ -7,7 +7,21 @@ const TOKEN_KEY = 'mpw_token';
 
 export function getToken() { return localStorage.getItem(TOKEN_KEY); }
 export function setToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); }
-export function clearToken() { localStorage.removeItem(TOKEN_KEY); }
+export function clearToken() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(SESSION_KEY); }
+
+// Who was signed in last time, so the next visit opens on their screen while
+// the server is asked again. Only ever used with the login it was saved under.
+const SESSION_KEY = 'mpw_session';
+const mark = () => (getToken() || '').slice(-24);
+export function savedSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    return s && getToken() && s.mark === mark() && s.user && s.profile ? s : null;
+  } catch { return null; }
+}
+export function saveSession(user, profile, tenant) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ mark: mark(), user, profile, tenant })); } catch { /* full or blocked: the next visit just waits */ }
+}
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api',

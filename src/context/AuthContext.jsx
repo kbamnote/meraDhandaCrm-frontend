@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { authApi, tenantApi, getToken, setToken, clearToken } from '../services/api';
+import { authApi, tenantApi, getToken, setToken, clearToken, savedSession, saveSession } from '../services/api';
 import { authSocket } from '../services/realtime';
 
 // Exported so tests can mount a screen with a ready-made profile. AuthProvider
@@ -7,29 +7,45 @@ import { authSocket } from '../services/realtime';
 // would render its logged-out branch instead of the one users actually see.
 export const AuthContext = createContext(null);
 
+// Keep the old object when nothing in it changed, so screens do not reload.
+const unlessSame = (next) => (prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);       // { uid, email }
-  const [profile, setProfile] = useState(null); // users/{uid}
-  const [tenant, setTenant] = useState(null);   // the user's company (plan/trial)
-  const [loading, setLoading] = useState(true);
+  const [saved] = useState(savedSession);
+  const [user, setUser] = useState(saved?.user || null);       // { uid, email }
+  const [profile, setProfile] = useState(saved?.profile || null); // users/{uid}
+  const [tenant, setTenant] = useState(saved?.tenant || null);   // the user's company (plan/trial)
+  const [loading, setLoading] = useState(!saved);
 
   useEffect(() => {
     (async () => {
       const token = getToken();
       if (token) {
+        if (saved) authSocket(token);
+        const company = tenantApi.get().catch(() => null);
         try {
           const me = await authApi.me();
-          setUser(me.user);
-          setProfile(me.profile);
+          const t = await company;
+          if (getToken() !== token) return; // signed out, or in as somebody else, meanwhile
+          setUser(unlessSame(me.user));
+          setProfile(unlessSame(me.profile));
+          if (t) setTenant(unlessSame(t.tenant));
           authSocket(token);
-          try { const t = await tenantApi.get(); setTenant(t.tenant); } catch { /* ignore */ }
-        } catch {
+        } catch (err) {
+          // Already on their screen: only the server saying no signs them out,
+          // not a dropped connection.
+          if (saved && ![401, 403].includes(err?.response?.status)) return;
+          if (saved && getToken() && getToken() !== token) return;
           clearToken();
+          authSocket(null);
+          setUser(null); setProfile(null); setTenant(null);
         }
       }
       setLoading(false);
     })();
-  }, []);
+  }, [saved]);
+
+  useEffect(() => { if (user && profile && getToken()) saveSession(user, profile, tenant); }, [user, profile, tenant]);
 
   // Called by LoginPage / SignupPage after success.
   const login = useCallback((token, prof, tnt) => {
