@@ -12,6 +12,7 @@ const L = {
   allDone: { en: 'All done', hi: 'सब पूरा', hinglish: 'Sab poora', gu: 'બધું પૂરું', mr: 'सर्व पूर्ण', mwr: 'सगळो पूरो' },
   left: { en: 'Work left', hi: 'काम बाकी', hinglish: 'Kaam baaki', gu: 'કામ બાકી', mr: 'काम बाकी', mwr: 'काम बाकी' },
   failed: { en: 'Calendar could not load', hi: 'कैलेंडर लोड नहीं हुआ', hinglish: 'Calendar load nahi hua', gu: 'કૅલેન્ડર લોડ થયું નથી', mr: 'कॅलेंडर लोड झाले नाही', mwr: 'कैलेंडर लोड कोनी हुयो' },
+  retry: { en: 'Retry', hi: 'फिर कोशिश करें', hinglish: 'Phir try karein', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोशिश करो' },
   done: { en: 'done', hi: 'पूरे', hinglish: 'done', gu: 'પૂર્ણ', mr: 'पूर्ण', mwr: 'पूरा' },
 };
 const LOCALE = { hi: 'hi-IN', gu: 'gu-IN', mr: 'mr-IN', mwr: 'hi-IN' };
@@ -20,25 +21,28 @@ const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 
 
 /**
  * `refresh` is anything that changes when a task does, so a day's colour
- * follows the work being ticked off beside it.
+ * follows the work being ticked off beside it. Nothing is asked for until
+ * `ready`, so the day's own list is never kept waiting by a whole month.
  */
-export default function TaskCalendar({ date, today, view, viewLabel, params, refresh, onPick }) {
+export default function TaskCalendar({ date, today, view, viewLabel, params, ready = true, refresh, onPick }) {
   const t = useT(L);
   const { lang } = useLang();
   const locale = LOCALE[lang] || 'en-IN';
   const [month, setMonth] = useState(date.slice(0, 7));
   const [data, setData] = useState({ key: '', days: {} });
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => { setMonth(date.slice(0, 7)); }, [date]);
 
   const query = JSON.stringify({ ...params, month });
   useEffect(() => {
+    if (!ready) return undefined;
     let live = true;
     dailyTasksApi.calendar(JSON.parse(query))
       .then((r) => { if (live) { setData({ key: query, days: r?.days || {} }); setFailed(false); } })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [query, refresh]);
+  }, [query, refresh, ready, attempt]);
   // Never one person's or one month's numbers under another's heading.
   const days = data.key === query ? data.days : {};
 
@@ -79,7 +83,12 @@ export default function TaskCalendar({ date, today, view, viewLabel, params, ref
         })}
       </div>
       <div className="flex items-center justify-between" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)' }}>
-        {failed ? <span role="status">{t('failed')}</span> : (
+        {failed ? (
+          <span className="flex items-center" style={{ gap: 8 }}>
+            <span role="status">{t('failed')}</span>
+            <button type="button" className="btn btn-ghost btn-xs" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t('retry')}</button>
+          </span>
+        ) : (
           <span className="flex items-center" style={{ gap: 10 }}>
             <span className="flex items-center" style={{ gap: 5 }}><i className="task-cal-dot is-done" />{t('allDone')}</span>
             <span className="flex items-center" style={{ gap: 5 }}><i className="task-cal-dot is-left" />{t('left')}</span>

@@ -48,6 +48,7 @@ vi.mock('../src/services/realtime.js', () => ({
 }));
 
 let listResult = { tasks: TASKS, previousPending: CARRIED };
+let listFails = false, listWait = null, listCalls = 0;
 
 vi.mock('../src/services/api.js', async () => {
   const a = await vi.importActual('../src/services/api.js');
@@ -56,7 +57,7 @@ vi.mock('../src/services/api.js', async () => {
     usersApi: { ...a.usersApi, list: vi.fn(async () => ({ users: [{ id: 'u1', name: 'Ravi', department: 'Production', active: true }] })) },
     dailyTasksApi: {
       ...a.dailyTasksApi,
-      list: vi.fn(async () => listResult),
+      list: vi.fn(async () => { listCalls += 1; if (listFails) throw new Error('timeout'); if (listWait) await listWait; return listResult; }),
       calendar: vi.fn(async (p) => { calendarCalls.push(p); return { days: { [today]: { all: 9, carried: 2, completed: 1, balance: 7, cancelled: 1, pending: 3 } } }; }),
       scoreboard: vi.fn(async (p) => { scoreCalls.push(p); return { all: 12, completed: 8, balance: 2, pending: 1, cancelled: 2, everCarried: 3, longestDays: 6, onTime: 6, timed: 8, minutes: 135, completionPct: 80, onTimePct: 75, avgRating: 4.5, passedToMe: 0 }; }),
       dashboard: vi.fn(async () => ({ summary: {}, employees: [], departments: [] })),
@@ -77,10 +78,38 @@ const shown = () => document.body.textContent;
 beforeEach(() => {
   carryCalls.length = 0; calendarCalls.length = 0; scoreCalls.length = 0;
   listResult = { tasks: TASKS, previousPending: CARRIED };
+  listFails = false; listWait = null; listCalls = 0;
 });
 
 // All lists everything but the finished ones.
 const ready = (n = 9) => waitFor(() => expect(countOf('all')).toBe(n));
+
+describe('when the list does not arrive', () => {
+  it('says so, never "no tasks", and Retry brings the list', async () => {
+    listFails = true;
+    renderScreen(DailyTasksPage);
+    const box = await screen.findByTestId('tasks-failed');
+    expect(screen.queryByTestId('bucket-empty')).toBeNull();
+    expect(screen.getByTestId('count-all').textContent).toBe('–');
+    listFails = false;
+    fireEvent.click(within(box).getByRole('button'));
+    await ready();
+    expect(screen.queryByTestId('tasks-failed')).toBeNull();
+  });
+
+  it('asks for the calendar once, and only after the list is in', async () => {
+    let arrive;
+    listWait = new Promise((r) => { arrive = r; });
+    renderScreen(DailyTasksPage);
+    await waitFor(() => expect(listCalls).toBe(1));
+    expect(calendarCalls).toHaveLength(0);
+    arrive();
+    await ready();
+    await waitFor(() => expect(calendarCalls).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(calendarCalls).toHaveLength(1);
+  });
+});
 
 describe('the views', () => {
   it('counts each one without being asked to open it', async () => {

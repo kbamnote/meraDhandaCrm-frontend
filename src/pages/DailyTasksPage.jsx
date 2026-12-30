@@ -84,6 +84,8 @@ const BASE_STRINGS = {
   approved:        { en: '✓ Approved', hi: '✓ मंज़ूर', hinglish: '✓ Approved' },
   carriedOver:     { en: 'Uncompleted tasks from earlier dates', hi: 'पिछली तारीख़ों के अधूरे काम', hinglish: 'Uncompleted tasks from earlier dates' },
   loadingTasks:    { en: 'Loading daily tasks…', hi: 'रोज़ के काम आ रहे हैं…', hinglish: 'Loading daily tasks…' },
+  loadFailed:      { en: 'Tasks could not be loaded. Nothing is deleted — please try again.', hi: 'काम लोड नहीं हो पाए। कुछ भी डिलीट नहीं हुआ है — फिर कोशिश करें।', hinglish: 'Tasks load nahi ho paye. Kuch delete nahi hua hai — phir try karein.' },
+  retry:           { en: 'Retry', hi: 'फिर कोशिश करें', hinglish: 'Phir try karein' },
   loading:         { en: 'Loading…', hi: 'लोड हो रहा है…', hinglish: 'Loading…' },
   refreshing:      { en: 'Refreshing dashboard…', hi: 'डैशबोर्ड ताज़ा हो रहा है…', hinglish: 'Refreshing dashboard…' },
   showAll:         { en: 'Show all', hi: 'सब दिखाएँ', hinglish: 'Show all' },
@@ -390,6 +392,12 @@ export default function DailyTasksPage() {
   // Work a senior passed to me. They answer for it, so it is on their count.
   const [passedRows, setPassedRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  // The list on screen never arrived, which is not the same as an empty day.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const listShown = useRef(false);
+  // The calendar waits for the list, then follows changes made to the work.
+  const [calendarOn, setCalendarOn] = useState(false);
+  const [taskChanges, setTaskChanges] = useState(0);
   const [usersMap, setUsersMap] = useState({});
 
   // Modals
@@ -436,7 +444,7 @@ export default function DailyTasksPage() {
   const dashboardRequest = useRef(0);
   const loadTasks = useCallback(async (showLoading = false) => {
     const request = ++taskRequest.current;
-    if (showLoading) { setLoading(true); setDailyLedger(null); setTasks([]); setPreviousPending([]); setRoutineRows([]); setPassedRows([]); }
+    if (showLoading) { listShown.current = false; setLoadFailed(false); setLoading(true); setDailyLedger(null); setTasks([]); setPreviousPending([]); setRoutineRows([]); setPassedRows([]); }
     try {
       // No status here on purpose: the tabs split what comes back, and a
       // tab cannot show a count for work it never asked for.
@@ -456,6 +464,9 @@ export default function DailyTasksPage() {
       setRoutineRows((res?.routineTasks || []).filter(task => !task.passedToMe));
       setPreviousPending(res?.previousPending || []);
       setTeamMembers(res?.teamMembers || []);
+      listShown.current = true;
+      setLoadFailed(false);
+      if (!showLoading) setTaskChanges((n) => n + 1);
     } catch (e) {
       if (request !== taskRequest.current) return;
       if (isTeamView && e?.response?.status === 403) {
@@ -463,12 +474,14 @@ export default function DailyTasksPage() {
         setPreviousPending([]);
         setTeamFilter('');
         setTab('my');
+      } else if (!listShown.current) {
+        setLoadFailed(true);
       }
       if (showLoading) {
         showToast(e?.response?.data?.error || 'Failed to load daily tasks', 'error');
       }
     } finally {
-      if (request === taskRequest.current) setLoading(false);
+      if (request === taskRequest.current) { setLoading(false); setCalendarOn(true); }
     }
   }, [date, isMgr, empFilter, deptFilter, isTeamView, teamFilter]);
 
@@ -912,7 +925,7 @@ export default function DailyTasksPage() {
           {!calendarCollapsed && <>
           <TaskCalendar
             date={date} today={todayStr()} view={bucket} viewLabel={taskLabel(`v_${bucket}`)}
-            params={calendarParams} refresh={tasks} onPick={setDate}
+            params={calendarParams} ready={calendarOn} refresh={taskChanges} onPick={setDate}
           />
           </>}
           {!chartHidden && <TaskChart ledger={dailyLedger} />}
@@ -938,7 +951,7 @@ export default function DailyTasksPage() {
                       and a count that vanishes makes you wonder instead. */}
                   <span
                     data-testid={`count-${b}`}
-                  >{n}</span>
+                  >{loadFailed ? '–' : n}</span>
                 </button>
               );
             })}
@@ -978,6 +991,11 @@ export default function DailyTasksPage() {
 
           {loading ? (
             <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text3)' }}>{t('loadingTasks')}</div>
+          ) : loadFailed ? (
+            <div className="card" role="alert" style={{ padding: 24, textAlign: 'center' }} data-testid="tasks-failed">
+              <p style={{ margin: '0 0 12px' }}>{t('loadFailed')}</p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => loadTasks(true)}>{t('retry')}</button>
+            </div>
           ) : !bucketTasks.length ? (
             <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text3)' }} data-testid="bucket-empty">
               {taskLabel(bucket === 'all' && buckets.completed.length ? 'e_allDone' : `e_${bucket}`)}
