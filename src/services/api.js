@@ -234,7 +234,9 @@ export const dailyTasksApi = {
   saveProject: (body, id) => (id ? api.patch(`/daily-tasks/project-register/${encodeURIComponent(id)}`, body)
     : api.post('/daily-tasks/project-register', body)).then((r) => r.data),
   translate: (lang, texts, signal) => api.post('/daily-tasks/translate', { lang, texts }, { signal }).then(r => r.data),
-  list:         (params)   => api.get('/daily-tasks', { params }).then(r => r.data),
+  // The first look after the server restarts reads every task again and can
+  // take longer than the usual 30 seconds.
+  list:         (params)   => api.get('/daily-tasks', { params, timeout: 120000 }).then(r => r.data),
   bulkAssign:   (body)     => api.post('/daily-tasks/bulk', body).then(r => r.data),
   updateStatus: (id, body) => api.patch(`/daily-tasks/${id}/status`, body).then(r => r.data),
   feedback:     (id, body) => api.post(`/daily-tasks/${id}/feedback`, body).then(r => r.data),
@@ -249,7 +251,7 @@ export const dailyTasksApi = {
   // Who is on leave or just back on a day.
   availability: (date)     => api.get('/daily-tasks/availability', { params: { date } }).then(r => r.data),
   // How each day of a month stands, and one person's month.
-  calendar:     (params)   => api.get('/daily-tasks/calendar', { params }).then(r => r.data),
+  calendar:     (params)   => api.get('/daily-tasks/calendar', { params, timeout: 120000 }).then(r => r.data),
   scoreboard:   (params)   => api.get('/daily-tasks/scoreboard', { params }).then(r => r.data),
   // Editing a task that has already gone out. Management only; every
   // change lands in the task's own history.
