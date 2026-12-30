@@ -10,6 +10,8 @@ import { accountingApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid } from '../../components/common/DashboardCharts';
 import BranchSelect from '../../components/common/BranchSelect';
+import LineAmount from '../../components/common/LineAmount';
+import { withLineAmount } from '../../utils/lineSize';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const freqLabel = {
@@ -252,10 +254,12 @@ export default function RecurringInvoicesPage() {
 
             <div style={{ marginBottom: 12 }}>
               {form.items.map((it, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr auto', gap: 6, marginBottom: 6, alignItems: 'center' }}>
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr auto', gap: 6, marginBottom: 6, alignItems: 'center' }}>
                   <input className="input" placeholder={t('itemName')} value={it.name} onChange={(e) => updateItem(i, 'name', e.target.value)} />
                   <input className="input" type="number" min="0" placeholder={t('qty')} value={it.qty} onChange={(e) => updateItem(i, 'qty', e.target.value)} />
                   <input className="input" type="number" min="0" placeholder={t('rate')} value={it.rate} onChange={(e) => updateItem(i, 'rate', e.target.value)} />
+                  <LineAmount item={it} testId="recurring-line-amount"
+                    onAmount={(v) => setForm({ ...form, items: form.items.map((x, idx) => (idx === i ? withLineAmount(x, v) : x)) })} />
                   <input className="input" type="number" min="0" placeholder={t('gstRate')} value={it.taxRate} onChange={(e) => updateItem(i, 'taxRate', e.target.value)} />
                   {form.items.length > 1 && <button className="btn btn-xs btn-ghost" style={{ color: 'var(--red)' }} onClick={() => removeItem(i)}><IconLabel label={t('removeItem')} /></button>}
                 </div>

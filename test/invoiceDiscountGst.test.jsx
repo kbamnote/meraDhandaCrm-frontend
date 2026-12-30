@@ -98,7 +98,7 @@ describe('the invoice form', () => {
     const showQuantity = screen.getByRole('checkbox', { name: 'Show quantity on bill' });
     expect(showQuantity.checked).toBe(true);
     fireEvent.click(showQuantity);
-    expect(screen.getByTestId('line-amount').textContent).toContain('₹300');
+    expect(screen.getByTestId('line-amount-input').value).toBe('300');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].showQuantity).toBe(false);

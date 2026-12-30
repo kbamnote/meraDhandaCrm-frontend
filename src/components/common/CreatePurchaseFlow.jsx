@@ -61,7 +61,8 @@ const blankItem = () => ({
 });
 
 // One copy of the size rule, shared with the sales invoice and the job card.
-import { lineArea, lineGross } from '../../utils/lineSize';
+import { lineArea, lineGross, withLineAmount } from '../../utils/lineSize';
+import LineAmount from './LineAmount';
 
 export { lineArea, lineGross };
 
@@ -637,6 +638,9 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
                       <option value="qty">Rate × Qty</option>
                       <option value="area">Rate × Area</option>
                     </select>
+                    <span style={{ fontSize: 12, color: 'var(--text2)' }}>Amount before tax</span>
+                    <LineAmount item={it} testId="po-line-amount" style={{ width: 100, fontSize: 12 }}
+                      onAmount={(v) => setItems((arr) => arr.map((x, idx) => (idx === i ? withLineAmount(x, v) : x)))} />
                     <span style={{ width: 18 }} />
                   </div>
                 </div>

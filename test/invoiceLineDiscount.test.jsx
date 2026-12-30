@@ -94,7 +94,8 @@ describe('the invoice form', () => {
     await waitFor(() => expect(shown('Total Amount')).toContain('₹2,242'));
     const amounts = screen.getAllByTestId('line-amount').map((n) => n.textContent);
     expect(amounts[0]).toContain('₹900');
-    expect(amounts[1]).toContain('₹1,000');
+    expect(screen.getAllByTestId('line-amount-input').map((n) => n.value)).toEqual(['1000', '1000']);
+    expect(amounts[1]).toBe('');
     expect(screen.getByTestId('item-discount-total').textContent).toContain('₹100');
     expect(screen.getByTestId('taxable-note').textContent).toContain('₹1,900');
   });

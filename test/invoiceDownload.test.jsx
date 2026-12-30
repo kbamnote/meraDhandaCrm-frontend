@@ -48,7 +48,8 @@ vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} },
   ref: (_db, path) => ({ path }),
   onValue: (refObj, cb) => {
-    cb({ val: () => (refObj.path === 'mpw/invoices' ? INVOICES : {}) });
+    const [, , id] = refObj.path.split('/');
+    cb({ val: () => (id ? INVOICES[id] || null : INVOICES) });
     return () => {};
   },
   authSocket: () => {},

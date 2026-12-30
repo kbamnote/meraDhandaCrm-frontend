@@ -110,7 +110,8 @@ const blankItem = () => ({
 // The size rule lives in one place — the job card and the purchase bill
 // price a line exactly as a sales invoice does. Re-exported because callers
 // and tests have been importing it from here.
-import { lineArea, lineGross } from '../../utils/lineSize';
+import { lineArea, lineGross, withLineAmount } from '../../utils/lineSize';
+import LineAmount from './LineAmount';
 import { GSTIN_RE } from '../../pages/accounting/gstinDetails';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
 import UnitSelect from './UnitSelect';
@@ -850,6 +851,8 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
     }
     return next;
   }));
+
+  const setLineAmount = (i, v) => setItems((arr) => arr.map((it, idx) => (idx === i ? withLineAmount(it, v) : it)));
 
   // Extra fields on ONE line — Transport, Installation, a site or a
   // reference. They print under the item name, before the HSN column.
@@ -1832,16 +1835,16 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
                       <option value="area">× Area</option>
                     </select>
                   </td>
-                  <td className="lt-amt" style={{ paddingTop: 10 }} data-testid="line-amount">
-                    {inr(round2(amount + lineExtras))}
+                  {/* The goods alone, before this line's discount and
+                      charges; what those bring it to is written beneath. */}
+                  <td className="lt-amt" data-testid="line-amount">
+                    <LineAmount item={it} onAmount={(v) => setLineAmount(i, v)} />
+                    {(lineExtras > 0 || itemDisc > 0) && (
+                      <span style={{ display: 'block', paddingTop: 2 }}>{inr(round2(amount + lineExtras))}</span>
+                    )}
                     {lineExtras > 0 && (
                       <span className="lt-muted" style={{ display: 'block', fontWeight: 400 }}>
                         incl. {inr(lineExtras)} charges
-                      </span>
-                    )}
-                    {itemDisc > 0 && (
-                      <span className="lt-muted" style={{ display: 'block', fontWeight: 400 }}>
-                        <s>{inr(gross)}</s>
                       </span>
                     )}
                   </td>

@@ -36,6 +36,7 @@ const S = {
   copy2: { en: 'Double copy', hi: 'दो कॉपी', hinglish: 'Double copy', gu: 'બે નકલ', mr: 'दोन प्रती', mwr: 'दो कॉपी' },
   copy3: { en: 'Triple copy', hi: 'तीन कॉपी', hinglish: 'Triple copy', gu: 'ત્રણ નકલ', mr: 'तीन प्रती', mwr: 'तीन कॉपी' },
   payLink: { en: '🔗 Payment Link', hi: '🔗 भुगतान लिंक', hinglish: '🔗 Payment Link', gu: '🔗 ચુકવણી લિંક', mr: '🔗 देयक लिंक', mwr: '🔗 भुगतान लिंक' },
+  loading: { en: 'Loading…', hi: 'लोड हो रहा है…', hinglish: 'Load ho raha hai…', gu: 'લોડ થાય છે…', mr: 'लोड होत आहे…', mwr: 'लोड हुवै है…' },
   noInvoices: { en: 'No invoices yet.', hi: 'अभी तक कोई इनवॉइस नहीं।', hinglish: 'Abhi tak koi invoice nahi.', gu: 'હજુ સુધી કોઈ ઇન્વોઇસ નથી.', mr: 'अद्याप कोणतेही इनव्हॉइस नाहीत.', mwr: 'अजे तांई कोई इनवॉइस कोनी।' },
   selectInvoice: { en: 'Select an invoice.', hi: 'कोई इनवॉइस चुनें।', hinglish: 'Koi invoice chunein.', gu: 'કોઈ ઇન્વોઇસ પસંદ કરો.', mr: 'एखादे इनव्हॉइस निवडा.', mwr: 'कोई इनवॉइस चुणो।' },
   invoiceWord: { en: 'Invoice', hi: 'इनवॉइस', hinglish: 'Invoice', gu: 'ઇન્વોઇસ', mr: 'इनव्हॉइस', mwr: 'इनवॉइस' },
@@ -70,6 +71,8 @@ const KNOWN = new Set([
 
 // Internal bookkeeping shown via dedicated UI, never as a JSON blob.
 const HIDDEN = new Set(['paymentLink']);
+// What the list and its summary show. A bill is opened, printed or sent whole.
+const LIST_FIELDS = ['invoiceNo', 'type', 'clientName', 'client', 'clientId', 'clientPhone', 'date', 'dueDate', 'total', 'amount', 'paidAmount', 'status', 'voided', 'voidedAt', 'createdAt', 'quotationStatus', 'convertedToInvoiceId'];
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -109,7 +112,8 @@ export default function InvoiceViewPage() {
   const t = useT(S);
   const [params] = useSearchParams();
   const urlId = params.get('id');
-  const [invoices, setInvoices] = useState({}); // { id: invoice }
+  const [invoices, setInvoices] = useState({}); // { id: invoice }, without items
+  const [opened, setOpened] = useState(null);   // { id, doc }: the one shown, whole
   const [selectedId, setSelectedId] = useState(null);
   const [openId, setOpenId] = useState(null);   // non-null = full-page document view
   const [showPayLink, setShowPayLink] = useState(false);
@@ -144,11 +148,22 @@ export default function InvoiceViewPage() {
   // this page. It decides where Back goes.
   const [deepLinked, setDeepLinked] = useState(false);
 
+  // A link asks for one bill, so that one is fetched on its own. Waiting for
+  // every bill ever made in order to show one took longer with each sale.
+  const linkedId = urlId && appliedDeepLink.current !== urlId ? urlId : null;
+  const wantedId = linkedId || openId || selectedId;
   useEffect(() => {
-    const r = ref(db, 'mpw/invoices');
-    const u = onValue(r, (snap) => setInvoices(snap.val() || {}));
-    return u;
-  }, []);
+    if (!wantedId) return undefined;
+    return onValue(ref(db, `mpw/invoices/${wantedId}`), (snap) => setOpened({ id: wantedId, doc: snap.val() ? { ...snap.val(), id: wantedId } : null }));
+  }, [wantedId]);
+  const shown = opened?.id === wantedId ? opened.doc : null;
+
+  // The list is only read when it is the list that is on screen.
+  const listOnScreen = !openId && !linkedId;
+  useEffect(() => {
+    if (!listOnScreen) return undefined;
+    return onValue(ref(db, 'mpw/invoices'), (snap) => setInvoices(snap.val() || {}), { fields: LIST_FIELDS });
+  }, [listOnScreen]);
 
   const list = useMemo(
     () => Object.entries(invoices).map(([id, inv]) => ({ ...inv, id })),
@@ -158,37 +173,40 @@ export default function InvoiceViewPage() {
   // Default-select the first invoice once data arrives (or if the selected one
   // disappears).
   useEffect(() => {
+    if (!listOnScreen) return;
     if (!list.length) { setSelectedId(null); return; }
     if (!selectedId || !list.some((inv) => inv.id === selectedId)) {
       setSelectedId(list[0].id);
     }
-  }, [list, selectedId]);
+  }, [list, selectedId, listOnScreen]);
 
   // Deep-link: /invoice-view?id=<invoiceId> selects AND opens that invoice's
-  // document once it arrives in the realtime feed. Applied once per id so a
-  // user can still go "Back to list" and browse without it re-opening.
+  // document once it arrives. Applied once per id so a user can still go
+  // "Back to list" and browse without it re-opening. One that no longer
+  // exists leaves the list.
   useEffect(() => {
-    if (!urlId || appliedDeepLink.current === urlId) return;
-    if (!list.some((inv) => inv.id === urlId)) return; // not loaded yet
+    if (!urlId || appliedDeepLink.current === urlId || opened?.id !== urlId) return;
     appliedDeepLink.current = urlId;
     setSelectedId(urlId);
-    setOpenId(urlId);
-    setDeepLinked(true);
-  }, [list, urlId]);
+    setOpenId(opened.doc ? urlId : null);
+    setDeepLinked(!!opened.doc);
+  }, [opened, urlId]);
 
   useEffect(() => {
-    const doc = list.find((inv) => inv.id === openId);
+    const doc = openId && shown?.id === openId ? shown : null;
     if (!doc || !(wantsPreviousBalance(doc) || lacksPartyContact(doc))) { setWithBalance(null); return undefined; }
     let cancelled = false;
     withPreviousBalance(doc).then((withIt) => { if (!cancelled) setWithBalance(withIt); });
     return () => { cancelled = true; };
     // paidAmount so the rows follow a payment recorded while this is open.
-  }, [openId, list]);
+  }, [openId, shown]);
 
   const selected = useMemo(
-    () => list.find((inv) => inv.id === selectedId) || null,
-    [list, selectedId]
+    () => (shown?.id === selectedId ? shown : list.find((inv) => inv.id === selectedId)) || null,
+    [list, selectedId, shown]
   );
+  // The list carries no items, so a bill is printed only once it is here whole.
+  const selectedWhole = !!selected && selected === shown;
 
   const extraEntries = useMemo(() => {
     if (!selected) return [];
@@ -197,8 +215,11 @@ export default function InvoiceViewPage() {
 
   // Full-page document mode — the printable invoice on its own, with the app
   // chrome hidden by the document's own print CSS.
+  if ((linkedId || openId) && opened?.id !== wantedId) {
+    return <div className="card" data-testid="inv-loading" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('loading')}</div>;
+  }
   if (openId) {
-    const doc = list.find((inv) => inv.id === openId);
+    const doc = shown;
     if (!doc) { setOpenId(null); return null; }
     const copies = copyCount || defaultCopyCount(doc);
     const showQuantity = quantityPreview?.id === doc.id ? quantityPreview.show : doc.showQuantity !== false;
@@ -448,7 +469,7 @@ export default function InvoiceViewPage() {
         </div>
         {selected && (
           <div className="flex gap-2">
-            <button className="btn btn-sm" data-testid="inv-download-selected" disabled={pdfBusy}
+            <button className="btn btn-sm" data-testid="inv-download-selected" disabled={pdfBusy || !selectedWhole}
               onClick={async () => {
                 if (pdfBusy) return;
                 setPdfBusy(true);
@@ -464,7 +485,7 @@ export default function InvoiceViewPage() {
               }}>
               {pdfBusy ? t('preparing') : t('download')}
             </button>
-            <EmailInvoiceButton invoice={selected} />
+            {selectedWhole && <EmailInvoiceButton invoice={selected} />}
             <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
               <IconLabel label={t('print')} />
             </button>

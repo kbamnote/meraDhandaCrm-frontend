@@ -28,7 +28,8 @@ const BILL = { ...QUOTE, id: 'i1', type: 'invoice', invoiceNo: 'MW-26-27-50' };
 vi.mock('../src/services/realtime.js', () => ({
   db: {}, socket: { on() {}, off() {}, emit() {} }, ref: (_d, p) => ({ path: p }),
   onValue: (r, cb) => {
-    cb({ val: () => (r.path === 'mpw/invoices' ? { q1: QUOTE, q2: DONE, i1: BILL } : {}) });
+    const all = { q1: QUOTE, q2: DONE, i1: BILL }, id = r.path.split('/')[2];
+    cb({ val: () => (id ? all[id] || null : all) });
     return () => {};
   },
   authSocket: () => {},

@@ -18,7 +18,8 @@ import Icon from './Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ordersApi, uploadApi } from '../../services/api';
-import { lineArea, lineGross } from '../../utils/lineSize';
+import { lineArea, lineGross, withLineAmount } from '../../utils/lineSize';
+import LineAmount from './LineAmount';
 import JobCategorySelect from './JobCategorySelect';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
 import UnitSelect from './UnitSelect';
@@ -730,8 +731,9 @@ export default function NewJobModal({ onClose, onCreated, job, prefill, extra, c
                           <option value="area">× Area</option>
                         </select>
                       </td>
-                      <td className="lt-amt" style={{ paddingTop: 10 }} data-testid="job-line-amount">
-                        {inrPlain(amt)}
+                      <td className="lt-amt" data-testid="job-line-amount">
+                        <LineAmount item={it} testId="job-line-amount-input"
+                          onAmount={(v) => setItems((arr) => arr.map((x, idx) => (idx === i ? withLineAmount(x, v) : x)))} />
                       </td>
                       <td>
                         {/* The bill needs it and the catalog often knows it,

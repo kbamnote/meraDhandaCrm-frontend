@@ -92,7 +92,7 @@ describe('the job card', () => {
     fireEvent.change(screen.getByTestId('job-line-rate-on'), { target: { value: 'area' } });
     fireEvent.change(screen.getByTestId('job-line-tax'), { target: { value: '18' } });
     await waitFor(() => expect(screen.getByTestId('job-line-area').textContent).toContain('64'));
-    expect(screen.getByTestId('job-line-amount').textContent).toContain('448');
+    expect(screen.getByTestId('job-line-amount-input').value).toBe('448');
     expect(screen.getByTestId('job-line-tax-amt').textContent).toContain('80.64');
     expect(screen.getByTestId('job-line-gtotal').textContent).toContain('528.64');
   });

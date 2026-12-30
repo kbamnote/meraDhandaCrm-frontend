@@ -143,7 +143,7 @@ describe('the job card shows its lines the way the bill does', () => {
     expect(screen.getByTestId('job-line-name').value).toBe('Flex banner');
     expect(screen.getByTestId('job-line-length').value).toBe('4');
     // 64 sqft at ₹7.
-    expect(screen.getByTestId('job-line-amount').textContent).toContain('448');
+    expect(screen.getByTestId('job-line-amount-input').value).toBe('448');
     expect(screen.getByTestId('job-lines-total').textContent).toContain('448');
   });
 

@@ -41,9 +41,38 @@ export const lineArea = (it) => {
  * at zero.
  */
 export const lineGross = (it) => {
-  const area = lineArea(it);
-  const qty = Math.max(0, Number(it && it.qty) || 0);
   const rate = Math.max(0, Number(it && it.rate) || 0);
-  const basis = it && it.rateOn === 'area' && area > 0 ? area : qty;
-  return round2(basis * rate);
+  return round2(lineBasis(it) * rate);
+};
+
+/** What the rate multiplies on this line: its area or its quantity. */
+export const lineBasis = (it) => {
+  const area = lineArea(it);
+  return it && it.rateOn === 'area' && area > 0 ? area : Math.max(0, Number(it && it.qty) || 0);
+};
+
+/**
+ * The line with its Amount typed: the rate becomes amount / area, or amount /
+ * qty for work sold by the piece. A sized line with no rate yet is priced by
+ * its area.
+ *
+ * Only the rate is stored, with as many decimals as it takes to give the typed
+ * amount back exactly, so every document, return and report that multiplies
+ * the rate out again arrives at the same figure.
+ */
+export const withLineAmount = (it, typed) => {
+  const next = { ...it };
+  if (!(Number(it.rate) > 0) && lineArea(it) > 0) next.rateOn = 'area';
+  if (typed === '' || typed == null) { next.rate = ''; return next; }
+  const basis = lineBasis(next);
+  if (!(basis > 0)) return it;
+  const amount = round2(Math.max(0, Number(typed) || 0));
+  let rate = amount / basis;
+  for (let d = 2; d <= 10; d++) {
+    const short = Number((amount / basis).toFixed(d));
+    // Well inside the paisa, so that no way of rounding tips it over.
+    if (Math.abs(basis * short - amount) < 0.004) { rate = short; break; }
+  }
+  next.rate = String(rate);
+  return next;
 };
