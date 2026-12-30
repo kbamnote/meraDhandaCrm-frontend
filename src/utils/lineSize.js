@@ -52,6 +52,16 @@ export const lineBasis = (it) => {
 };
 
 /**
+ * The same line for another quantity, as when part of it is returned. An area
+ * made of length x width follows by itself; one typed whole is shared out.
+ */
+export const lineForQty = (it, qty) => {
+  const from = Number(it.qty) || 0;
+  const typedArea = !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0;
+  return { ...it, qty, ...(typedArea && from > 0 && Number(qty) > 0 && { area: round2((Number(it.area) * Number(qty)) / from) }) };
+};
+
+/**
  * The line with its Amount typed: the rate becomes amount / area, or amount /
  * qty for work sold by the piece. A sized line with no rate yet is priced by
  * its area.

@@ -19,6 +19,7 @@ import { showToast } from '../../components/common/toast';
 import { Kpi, KpiGrid, inr } from '../../components/common/DashboardCharts';
 import InvoiceDocument from '../../components/common/InvoiceDocument';
 import CreateInvoiceFlow from '../../components/common/CreateInvoiceFlow';
+import { lineForQty, lineGross } from '../../utils/lineSize';
 
 const round2 = (n) => Math.round(((Number(n) || 0) * 100) + 1e-8) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -206,6 +207,7 @@ export default function SalesReturnPage() {
           rate,
           taxRate,
           origDiscount,
+          size: { ...it, qty: origQty },
           condition: 'good',
         };
       }));
@@ -223,13 +225,13 @@ export default function SalesReturnPage() {
       if (!it.selected) return;
       const qVal = Math.max(0, Math.min(it.remainingQty, Number(it.qty) || 0));
       if (!(qVal > 0)) return;
-      const lineGross = round2(qVal * (Number(it.rate) || 0));
+      const soldFor = lineGross(lineForQty(it.size, qVal));
       const lineDisc = it.origQty > 0 && it.origDiscount > 0
         ? round2((it.origDiscount * qVal) / it.origQty)
         : 0;
-      const lineTaxable = round2(Math.max(0, lineGross - lineDisc));
+      const lineTaxable = round2(Math.max(0, soldFor - lineDisc));
       const lineTax = round2((lineTaxable * (Number(it.taxRate) || 0)) / 100);
-      gross += lineGross;
+      gross += soldFor;
       discount += lineDisc;
       taxable += lineTaxable;
       tax += lineTax;

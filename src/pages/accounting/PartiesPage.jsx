@@ -31,6 +31,7 @@ import CreatePurchaseFlow from '../../components/common/CreatePurchaseFlow';
 import ExportButtons from '../../components/common/reportExport';
 import { PaymentForm } from './RecordPaymentPage';
 import { PartyFormModal, PARTY_FORM_TEXT } from './PartyFormModal';
+import { lineForQty, lineGross } from '../../utils/lineSize';
 
 export { PartyFormModal };
 
@@ -2279,6 +2280,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
           billedQty: Number(it.qty || 1),
           returnQty: 0,
           rate: Number(it.rate ?? it.price ?? 0),
+          size: { ...it, qty: Number(it.qty || 1), rate: Number(it.rate ?? it.price ?? 0) },
           gstRate: Number(it.gstRate ?? it.taxRate ?? 0),
         })));
       })
@@ -2300,7 +2302,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
     for (const it of returnItems) {
       const q = Number(it.returnQty) || 0;
       if (q <= 0) continue;
-      const lineSub = q * (Number(it.rate) || 0);
+      const lineSub = lineGross(lineForQty(it.size, q));
       sub += lineSub;
       tax += lineSub * ((Number(it.gstRate) || 0) / 100);
     }
@@ -2323,7 +2325,7 @@ function PartyCreditOrReturnModal({ partyName, invoices, mode, onClose, onSaved 
         .filter((it) => Number(it.returnQty) > 0)
         .map((it) => {
           const q = Number(it.returnQty);
-          const lineSub = Math.round(q * it.rate * 100) / 100;
+          const lineSub = lineGross(lineForQty(it.size, q));
           const lineTax = Math.round(lineSub * (it.gstRate / 100) * 100) / 100;
           return {
             itemId: it.itemId || undefined,

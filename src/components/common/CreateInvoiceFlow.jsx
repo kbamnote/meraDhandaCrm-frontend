@@ -110,7 +110,7 @@ const blankItem = () => ({
 // The size rule lives in one place — the job card and the purchase bill
 // price a line exactly as a sales invoice does. Re-exported because callers
 // and tests have been importing it from here.
-import { lineArea, lineGross, withLineAmount } from '../../utils/lineSize';
+import { lineArea, lineForQty, lineGross, withLineAmount } from '../../utils/lineSize';
 import LineAmount from './LineAmount';
 import { GSTIN_RE } from '../../pages/accounting/gstinDetails';
 import { FORM_MODAL_WIDTH } from '../../utils/formModal';
@@ -604,6 +604,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
         area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0 ? String(it.area) : '',
         weight: it.weight != null ? String(it.weight) : '',
         rateOn: it.rateOn === 'area' ? 'area' : 'qty',
+        billed: { qty: it.qty, area: it.area },
         // Only a line that was saved with its OWN rate keeps one; on an invoice
         // taxed at a single rate the lines go on inheriting it, so changing the
         // invoice rate still moves every line.
@@ -703,6 +704,7 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           const remMeta = remList[idx];
           const qtyVal = remMeta ? Number(remMeta.remainingQty) : (Number(it.qty) || 1);
           const r = isNonGstOrig ? 0 : (it.taxRate ?? it.gstRate ?? full.gstRate ?? '');
+          const part = lineForQty(it, qtyVal);
           return {
             name: it.name || '',
             hsn: it.hsn || '',
@@ -718,9 +720,10 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
             jobCategory: it.jobCategory || '',
             length: it.length || '',
             width: it.width || '',
-            area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(it.area) > 0 ? String(it.area) : '',
+            area: !(Number(it.length) > 0 && Number(it.width) > 0) && Number(part.area) > 0 ? String(part.area) : '',
             weight: it.weight || '',
             rateOn: it.rateOn || 'qty',
+            billed: { qty: it.qty, area: it.area },
             condition: 'good',
           };
         }));
@@ -835,7 +838,12 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
   const setItem = (i, k, v) => setItems((arr) => arr.map((it, idx) => {
     if (idx !== i) return it;
     const next = { ...it, [k]: v, ...(k === 'name' ? { itemId: null } : {}) };
+    // Returning some of the pieces returns that share of an area typed whole.
+    if (k === 'qty' && isReturnOrCredit && it.billed && Number(it.area) > 0) {
+      next.area = String(lineForQty(it.billed, v).area);
+    }
     if (k === 'area') {
+      next.billed = null;
       // Typing Area directly overrides L × W so derived math won't overwrite it,
       // and switches the rate basis to Area automatically when positive.
       const areaVal = Number(v) || 0;
@@ -1192,6 +1200,13 @@ function NewInvoiceModal({ onClose, onCreated, t, initialType = 'invoice', initi
           taxRate: effectiveRate(it, billGst),
           itemId: it.itemId || null,
           condition: it.condition || 'good',
+          // Without its size, work sold by area would be credited by the piece.
+          jobCategory: (it.jobCategory || '').trim() || null,
+          length: Number(it.length) > 0 ? Number(it.length) : null,
+          width: Number(it.width) > 0 ? Number(it.width) : null,
+          area: lineArea(it) || null,
+          weight: Number(it.weight) > 0 ? Number(it.weight) : null,
+          rateOn: it.rateOn === 'area' && lineArea(it) > 0 ? 'area' : 'qty',
         }));
         const extraSum = round2(charges.reduce((s, ch) => s + (Number(ch.amount) || 0), 0));
         if (isPurchaseReturn) {
