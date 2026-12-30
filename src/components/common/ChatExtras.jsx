@@ -19,6 +19,7 @@ const TEXT = {
   retry: row('Try again', 'फिर कोशिश करें', 'Phir try karein', 'ફરી પ્રયાસ કરો', 'पुन्हा प्रयत्न करा', 'फेर कोशिश करो'),
   cancel: row('Cancel', 'रद्द करें', 'Cancel', 'રદ કરો', 'रद्द करा', 'रद्द करो'),
   cannotPlay: row('This video cannot play here. Download it to watch.', 'यह वीडियो यहां नहीं चलेगा। देखने के लिए डाउनलोड करें।', 'Yeh video yahan nahi chalega. Dekhne ke liye download karein.', 'આ વિડિયો અહીં ચાલશે નહીં. જોવા માટે ડાઉનલોડ કરો.', 'हा व्हिडिओ इथे चालणार नाही. पाहण्यासाठी डाउनलोड करा.', 'ओ वीडियो अठै कोनी चालै। देखण खातर डाउनलोड करो।'),
+  forward: row('Forward', 'आगे भेजें', 'Forward', 'આગળ મોકલો', 'पुढे पाठवा', 'आगै भेजो'),
   download: row('Download', 'डाउनलोड करें', 'Download', 'ડાઉનલોડ', 'डाउनलोड', 'डाउनलोड'),
 };
 const distance = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
@@ -41,8 +42,22 @@ export function LocationBubble({ location, mine }) {
   );
 }
 
+/** Download and Forward, always in sight under a photo or a video. */
+export function MediaActions({ media, onDownload, onForward, color = 'var(--text2)' }) {
+  const t = useT(TEXT);
+  const [busy, setBusy] = useState(false);
+  const look = { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 28, padding: '2px 4px', background: 'none', border: 'none', cursor: 'pointer', color, font: 'inherit', fontSize: 12, fontWeight: 600 };
+  const save = async () => { setBusy(true); try { await onDownload(media); } finally { setBusy(false); } };
+  return (
+    <span style={{ display: 'flex', gap: 10, marginTop: 2 }}>
+      <button type="button" data-testid="media-download" style={look} disabled={busy} onClick={save}><Icon name="Download" size={14} /> {t('download')}{busy ? '…' : ''}</button>
+      {onForward ? <button type="button" data-testid="media-forward" style={look} onClick={onForward}><Icon name="CornerUpRight" size={14} /> {t('forward')}</button> : null}
+    </span>
+  );
+}
+
 /** Plays in place. Some phones record in a format browsers cannot play: say so and offer the file. */
-export function VideoBubble({ media, onDownload }) {
+export function VideoBubble({ media, onDownload, onForward }) {
   const t = useT(TEXT);
   const [failed, setFailed] = useState(false);
   return (
@@ -51,9 +66,7 @@ export function VideoBubble({ media, onDownload }) {
         ? <span role="status" style={{ display: 'block', fontSize: 12.5, marginBottom: 4 }}>{t('cannotPlay')}</span>
         : <video data-testid="video-bubble" src={media.url} controls playsInline preload="metadata" onError={() => setFailed(true)}
             style={{ display: 'block', width: 240, maxWidth: '100%', maxHeight: 280, borderRadius: 10, background: '#000' }} />}
-      <a href={media.url} download={media.name || undefined} data-testid="video-download"
-        onClick={(e) => { e.preventDefault(); onDownload(media); }}
-        style={{ color: 'inherit', fontSize: 12, textDecoration: 'underline' }}>{t('download')}</a>
+      <MediaActions media={media} onDownload={onDownload} onForward={onForward} color="inherit" />
     </span>
   );
 }

@@ -18,7 +18,7 @@ import { chatApi, uploadApi, dailyTasksApi } from '../services/api';
 import { useTaskScope } from '../hooks/useTaskScope';
 import VoiceRecorder, { VoiceBubble } from '../components/common/VoiceRecorder';
 import LinkedText from '../components/common/LinkedText';
-import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../components/common/ChatExtras';
+import { LocationBubble, MediaActions, ShareLocation, VideoBubble, isVideoMedia } from '../components/common/ChatExtras';
 import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
@@ -46,7 +46,7 @@ import { forgetChat, lastChat, rememberChat, useChatScroll } from '../utils/last
 export async function downloadMedia(media) {
   const url = media && media.url;
   if (!url) return false;
-  const name = String((media && media.name) || '').trim() || 'attachment';
+  let name = String((media && media.name) || '').trim() || 'attachment';
   let objectUrl = null;
   try {
     // Cloudinary answers Access-Control-Allow-Origin: *, so the blob is
@@ -54,6 +54,9 @@ export async function downloadMedia(media) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
+    // A photo saved with no ending does not open.
+    const kind = /^(?:image|video)\/([a-z0-9]+)/.exec(blob.type);
+    if (kind && !/\.[a-z0-9]{2,5}$/i.test(name)) name += `.${{ jpeg: 'jpg', quicktime: 'mov' }[kind[1]] || kind[1]}`;
     objectUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = objectUrl;
@@ -1034,7 +1037,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
           <VoiceBubble media={m.media} mine={mine} />
         ) : isVideoMedia(m.media) ? (
           <>
-            <VideoBubble media={m.media} onDownload={downloadMedia} />
+            <VideoBubble media={m.media} onDownload={downloadMedia} onForward={onForward} />
             {m.text && <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 4 }}><LinkedText text={m.text} /></div>}
           </>
         ) : isImg ? (
@@ -1046,6 +1049,7 @@ function Bubble({ m, mine, isGroup, usersMap, me, t, members, onReply, onReact, 
                   objectFit: 'contain', borderRadius: 12, display: 'block',
                 }} />
             </a>
+            <MediaActions media={m.media} onDownload={downloadMedia} onForward={onForward} />
             {m.text && (
               <div style={{
                 marginTop: 4,
@@ -1766,7 +1770,7 @@ function Composer({ onSend, t, replyTo, onCancelReply, editing, onCancelEdit, us
  * artwork is that three people need it, and sending it three times over
  * is where somebody gets missed.
  */
-function ForwardModal({ message, convs, groups, usersMap, me, onClose, onDone }) {
+export function ForwardModal({ message, convs, groups, usersMap, me, onClose, onDone }) {
   const [picked, setPicked] = useState([]);
   const [busy, setBusy] = useState(false);
 

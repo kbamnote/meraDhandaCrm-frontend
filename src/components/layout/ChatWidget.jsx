@@ -24,8 +24,8 @@ import { TASK_EXTRA_TEXT } from '../tasks/extraText';
 import { showToast } from '../common/toast';
 import VoiceRecorder, { VoiceBubble } from '../common/VoiceRecorder';
 import LinkedText from '../common/LinkedText';
-import { LocationBubble, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
-import { CameraCaptureModal, ChatAvatar, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
+import { LocationBubble, MediaActions, ShareLocation, VideoBubble, isVideoMedia } from '../common/ChatExtras';
+import { CameraCaptureModal, ChatAvatar, ForwardModal, UserProfileModal, downloadMedia } from '../../pages/ChatPage';
 import { forgetChat, lastChat, rememberChat, useChatScroll } from '../../utils/lastChat';
 import { CHAT_WIDGET_RESTORE, dismissWidget, widgetDismissed } from '../../utils/chatWidgetVisibility';
 
@@ -82,6 +82,7 @@ export default function ChatWidget() {
   const [pendingFiles, setPendingFiles] = useState([]); // [{ id, file, url, isImg }]
   const [cameraOpen, setCameraOpen] = useState(false);
   const [profileUser, setProfileUser] = useState(null);
+  const [forwarding, setForwarding] = useState(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -670,6 +671,7 @@ export default function ChatWidget() {
                               }}
                             />
                           </a>
+                          <MediaActions media={m.media} onDownload={downloadMedia} onForward={() => setForwarding(m)} />
                           {m.text && (
                             <div style={{
                               marginTop: 4,
@@ -702,7 +704,7 @@ export default function ChatWidget() {
                           {m.deleted ? 'This message was deleted' : m.location ? <LocationBubble location={m.location} mine={mine} /> : (
                             <>
                               {m.media && (m.media.voice ? <VoiceBubble media={m.media} mine={mine} />
-                                : isVideoMedia(m.media) ? <VideoBubble media={m.media} onDownload={downloadMedia} />
+                                : isVideoMedia(m.media) ? <VideoBubble media={m.media} onDownload={downloadMedia} onForward={() => setForwarding(m)} />
                                   : (
                                     <a href={m.media.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
                                       📎 {m.media.name || 'Attachment'}
@@ -895,6 +897,11 @@ export default function ChatWidget() {
           onCapture={sendCameraFile}
           onClose={() => setCameraOpen(false)}
         />
+      )}
+
+      {forwarding && (
+        <ForwardModal message={forwarding} convs={convs} groups={groups} usersMap={mergedUsers} me={me}
+          onClose={() => setForwarding(null)} onDone={() => { setForwarding(null); loadConvs(); }} />
       )}
 
       {profileUser && (

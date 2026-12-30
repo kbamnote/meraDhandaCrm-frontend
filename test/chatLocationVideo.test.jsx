@@ -27,6 +27,7 @@ vi.mock('../src/services/api.js', async () => {
 });
 const { default: ChatPage } = await import('../src/pages/ChatPage.jsx');
 const { default: ChatWidget } = await import('../src/components/layout/ChatWidget.jsx');
+const { chatApi } = await import('../src/services/api.js');
 
 const message = (over) => ({ id: 'm1', convId: 'u1_u2', from: 'u1', text: null, timestamp: NOW, seenBy: {}, reactions: {}, ...over });
 const openPage = async () => {
@@ -78,7 +79,26 @@ describe.each([['full page', openPage], ['small window', openWidget]])('%s', (_n
     screen.getByText('New machine');
     fireEvent.error(video);
     expect(screen.queryByTestId('video-bubble')).toBeNull();
-    screen.getByTestId('video-download');
+    screen.getByTestId('media-download');
+  });
+
+  it.each([['photo', 'image/jpeg'], ['video', 'video/mp4']])('downloads and forwards a %s, whoever sent it', async (kind, type) => {
+    state.messages = [message({ from: 'u2', media: { url: `https://x/${kind}`, type, name: kind } })];
+    const forward = vi.spyOn(chatApi, 'forward').mockResolvedValue({ forwarded: 1, refused: [] });
+    let saved;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save() { saved = this.download; });
+    URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => ({ type }) })));
+    try {
+      await open();
+      fireEvent.click(await screen.findByTestId('media-download'));
+      await waitFor(() => expect(saved).toBe(kind === 'photo' ? 'photo.jpg' : 'video.mp4'));
+      fireEvent.click(screen.getByTestId('media-forward'));
+      fireEvent.click((await screen.findByTestId('forward-target')).querySelector('input'));
+      fireEvent.click(screen.getByTestId('forward-send'));
+      await waitFor(() => expect(forward).toHaveBeenCalledWith('m1', [{ to: 'u2', isGroup: false }]));
+      await waitFor(() => expect(screen.queryByTestId('forward-send')).toBeNull());
+    } finally { click.mockRestore(); forward.mockRestore(); vi.unstubAllGlobals(); }
   });
 
   it('will not let the words of a shared place be edited', async () => {
