@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { employeesApi, uploadApi } from '../../services/api';
 import { showToast } from '../common/toast';
 import { canPrint, cardDetails, downloadIdCard, drawCard, hasIdCard, loadImage, missingDetails } from './idCardArt';
+import MyIdCard from './MyIdCard';
 import './staffIdCard.css';
 
 const START = { size: 1, x: 0, y: 0 };
@@ -104,6 +105,8 @@ function IdCardWindow({ data, onSaved, onClose }) {
 export default function IdCard({ data, onSaved }) {
   const { tenant } = useAuth();
   const [open, setOpen] = useState(false);
-  if (!data.can?.sections?.includes('personal') || !hasIdCard(tenant?.name)) return null;
+  if (!hasIdCard(tenant?.name)) return null;
+  // Everybody may see their own card. Changing it belongs to whoever may edit the profile.
+  if (!data.can?.sections?.includes('personal')) return data.self ? <MyIdCard data={data} /> : null;
   return <><button className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>ID card</button>{open && createPortal(<IdCardWindow data={data} onSaved={onSaved} onClose={() => setOpen(false)} />, document.body)}</>;
 }

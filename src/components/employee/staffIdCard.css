@@ -8,3 +8,6 @@
 .id-card-side input[type=range]{width:100%}
 .id-card-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
 .id-card-note{background:var(--surface2);border-left:3px solid #c98a12;border-radius:6px;padding:10px 12px}
+
+.id-card-mine{max-width:560px;margin:14px auto}
+.id-card-hint{font-size:13px;color:var(--text2);text-align:center;margin:0}

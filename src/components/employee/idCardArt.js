@@ -109,8 +109,23 @@ export async function idCardPdf(details) {
   return pdf.save();
 }
 
+const pdfUrl = async (details) => URL.createObjectURL(new Blob([await idCardPdf(details)], { type: 'application/pdf' }));
+
+/** Opens the browser's print window with the card in it, at its true size. */
+export async function printIdCard(details) {
+  const url = await pdfUrl(details);
+  // A phone's browser cannot print a PDF inside a page, so there it opens on its own.
+  if (navigator.pdfViewerEnabled === false) { window.location.assign(url); return; }
+  document.getElementById('id-card-print')?.remove();
+  const frame = document.createElement('iframe');
+  frame.id = 'id-card-print'; frame.title = 'ID card'; frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  await new Promise((resolve, reject) => { frame.onload = resolve; frame.onerror = reject; frame.src = url; document.body.append(frame); });
+  frame.contentWindow.focus(); frame.contentWindow.print();
+}
+
 export async function downloadIdCard(details) {
-  const url = URL.createObjectURL(new Blob([await idCardPdf(details)], { type: 'application/pdf' }));
+  const url = await pdfUrl(details);
   const a = document.createElement('a');
   a.href = url; a.download = `ID card - ${details.name.replace(/[^\w .-]/g, '') || 'staff'}.pdf`;
   document.body.append(a); a.click(); a.remove();
