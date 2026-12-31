@@ -3,8 +3,9 @@
  * 'quarter' is the present quarter, 'quarter.2026-07' the one starting in July
  * 2026, 'custom.2026-10-03.2026-11-20' any two dates, 'all' no dates at all.
  */
-export const KINDS = ['month', 'quarter', 'year', 'fy', 'custom'];
-const LENGTH = { month: 1, quarter: 3, year: 12, fy: 12 };
+/** The kinds that are picked by name, and how many months each lasts. */
+export const KINDS = ['month', 'quarter', 'fy'];
+const LENGTH = { month: 1, quarter: 3, fy: 12 };
 const DAY = /^(19|20)\d\d-\d\d-\d\d$/;
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -15,7 +16,7 @@ const addMonths = (month, n) => {
   const [y, m] = month.split('-').map(Number);
   return iso(new Date(Date.UTC(y, m - 1 + n, 1))).slice(0, 7);
 };
-/** The first month of the month, quarter or year that this month is in. */
+/** The first month of the month, quarter or financial year that this month is in. */
 const startOf = (kind, month) => {
   const m = Number(month.slice(5)) - 1;
   if (kind === 'fy') return addMonths(month, -((m + 9) % 12));
@@ -49,26 +50,21 @@ export function periodDates(period, now = Date.now()) {
   return { from: `${p.start}-01`, to: end < today ? end : today };
 }
 
-/** The same kind of period, so many earlier (-1) or later (1); null if it has not begun. */
-export function stepPeriod(period, by, now = Date.now()) {
-  const { kind, start } = readPeriod(period, now);
-  const next = addMonths(start, by * LENGTH[kind]);
-  return next > shopToday(now).slice(0, 7) ? null : `${kind}.${next}`;
-}
-
 /** The ones to pick from, newest first, always with the one being looked at. */
-export function periodChoices(period, now = Date.now()) {
-  const { kind, start } = readPeriod(period, now);
+export function periodChoices(kind, period, now = Date.now()) {
+  const picked = readPeriod(period, now);
   const present = startOf(kind, shopToday(now).slice(0, 7));
-  const count = { month: 36, quarter: 16, year: 10, fy: 10 }[kind];
+  const count = { month: 12, quarter: 8, fy: 10 }[kind];
   const list = Array.from({ length: count }, (_, i) => addMonths(present, -i * LENGTH[kind]));
-  return list.includes(start) ? list : [...list, start];
+  return picked.kind !== kind || list.includes(picked.start) ? list : [...list, picked.start];
 }
 
-/** "November 2026", "Oct – Dec 2026", "2026", "2026-27". */
+/** How a choice is written in the address. The present one has no date, so a saved link moves on with it. */
+export const periodWord = (kind, start, now = Date.now()) => (start === startOf(kind, shopToday(now).slice(0, 7)) ? kind : `${kind}.${start}`);
+
+/** "November 2026", "Oct – Dec 2026", "2026-27". */
 export function periodName(kind, start, locale = 'en-IN') {
   const [y] = start.split('-').map(Number);
-  if (kind === 'year') return String(y);
   if (kind === 'fy') return `${y}-${String(y + 1).slice(2)}`;
   const name = (month, how) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { month: how, timeZone: 'UTC' });
   if (kind === 'month') return `${name(start, 'long')} ${y}`;

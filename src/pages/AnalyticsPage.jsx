@@ -24,10 +24,10 @@ export default function AnalyticsPage() {
   const departments = analyticsDepartments(profile, tenant?.settings?.modules);
   const asked = params.get('department');
   const department = departments.includes(asked) ? asked : departments[0];
-  const company = ['overview', 'teams'].includes(department);
+  const wide = ['overview', 'teams', 'accounts'].includes(department);
   const wanted = params.get('period') || 'month';
   // Only the company-wide views can read everything there is.
-  const period = wanted === 'all' && !company ? 'month' : wanted;
+  const period = wanted === 'all' && !wide ? 'month' : wanted;
   const go = (next) => setParams({ department, period, ...next }, { replace: true });
 
   return (
@@ -54,12 +54,12 @@ export default function AnalyticsPage() {
       <div className="flex analytics-choices" role="tablist" style={{ gap: 6, flexWrap: 'wrap' }}>
         {departments.map((d) => <button key={d} role="tab" aria-selected={d === department} data-testid={`tab-${d}`} className={`btn btn-sm ${d === department ? 'btn-primary' : 'btn-outline'}`} onClick={() => go({ department: d })}>{t(`d_${d}`)}</button>)}
       </div>
-      {department && !['accounts', 'system', 'activity'].includes(department)
-        ? <PeriodFilter period={period} withAll={company} onChange={(next) => go({ period: next })} /> : null}
+      {department && !['system', 'activity'].includes(department)
+        ? <PeriodFilter period={period} withAll={wide} onChange={(next) => go({ period: next })} /> : null}
       {!department ? <div className="card">{t('nothing')}</div>
         : department === 'overview' ? <Overview period={period} />
           : department === 'teams' ? <Teams period={period} />
-            : department === 'accounts' ? <AccountingDashboard />
+            : department === 'accounts' ? <AccountingDashboard period={period} />
               : department === 'system' ? <Suspense fallback={<div className="card">Loading…</div>}><SystemOverview /></Suspense>
                 : department === 'activity' ? <Suspense fallback={<div className="card">Loading…</div>}><StaffActivity /></Suspense> : <DepartmentDashboard department={department} period={period} />}
     </div>

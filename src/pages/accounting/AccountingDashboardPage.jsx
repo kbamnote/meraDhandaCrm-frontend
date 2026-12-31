@@ -12,6 +12,7 @@ import { ref, onValue, db } from '../../services/realtime';
 import { accountingApi, ledgerApi, stockApi } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
 import { Kpi, KpiGrid, Section, BarList, ColumnChart, inr } from '../../components/common/DashboardCharts';
+import { periodDates } from '../../components/analytics/period';
 import { Private, PrivateText } from '../../components/common/PrivateFigures';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -32,7 +33,8 @@ const S = {
   gstInput: { en: 'GST Input', hi: 'जीएसटी इनपुट', hinglish: 'GST Input' },
   overdue:  { en: 'Overdue', hi: 'अतिदेय', hinglish: 'Overdue' },
   invoices: { en: 'Invoices', hi: 'इनवॉइस', hinglish: 'Invoices' },
-  thisMonth:{ en: 'this month', hi: 'इस महीने', hinglish: 'is mahine' },
+  inPeriod: { en: 'In this period', hi: 'इस अवधि में', hinglish: 'Is period mein', gu: 'આ સમયગાળામાં', mr: 'या कालावधीत', mwr: 'इण टेम में' },
+  asOfNow:  { en: 'Right now', hi: 'अभी', hinglish: 'Abhi', gu: 'અત્યારે', mr: 'आत्ता', mwr: 'अबार' },
   salesVsPurchases: { en: 'Monthly Sales vs Purchases', hi: 'मासिक सेल्स बनाम खरीद', hinglish: 'Monthly Sales vs Purchases' },
   cashFlow: { en: 'Cash Flow (in/out)', hi: 'कैश फ्लो', hinglish: 'Cash Flow' },
   topClients: { en: 'Top Clients by Outstanding', hi: 'टॉप क्लाइंट', hinglish: 'Top Clients by Outstanding' },
@@ -51,7 +53,10 @@ const S = {
   left:     { en: 'left (min', hinglish: 'left (min' },
 };
 
-export default function AccountingDashboardPage() {
+/** Is this document dated within the period? No dates at all means everything. */
+const within = ({ from, to }) => (d) => !from || (String(d.date || '').slice(0, 10) >= from && String(d.date || '').slice(0, 10) <= to);
+
+export default function AccountingDashboardPage({ period = 'all' }) {
   const t = useT(S);
   const nav = useNavigate();
 
@@ -64,7 +69,7 @@ export default function AccountingDashboardPage() {
   const [valuation, setValuation] = useState({ total: 0 });
   const [clientLedger, setClientLedger] = useState([]);
   const [entries, setEntries] = useState([]);
-  const [pnlData, setPnlData] = useState({ profit: 0 });
+  const [pnlData, setPnlData] = useState({});
   const [reminders, setReminders] = useState([]);
 
   useEffect(() => {
@@ -81,9 +86,15 @@ export default function AccountingDashboardPage() {
     stockApi.valuation().then(setValuation).catch(() => setValuation({ total: 0 }));
     accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
     ledgerApi.entries().then((r) => setEntries((r.entries || []).slice(0, 8))).catch(() => setEntries([]));
-    ledgerApi.pnl().then(setPnlData).catch(() => setPnlData({ profit: 0 }));
     accountingApi.reminders().then(setReminders).catch(() => setReminders([]));
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    ledgerApi.pnl(periodDates(period)).then((d) => { if (live) setPnlData({ period, profit: d.profit || 0 }); })
+      .catch(() => { if (live) setPnlData({ period, profit: null }); });
+    return () => { live = false; };
+  }, [period]);
 
   const unreadReminders = reminders.filter((r) => !r.read).length;
   const markRead = (id) => {
@@ -97,9 +108,11 @@ export default function AccountingDashboardPage() {
   const poList = useMemo(() => docList(pos), [pos]);
   const expList = useMemo(() => docList(expenses), [expenses]);
 
-  const sales = sum(salesInvoices, (i) => i.total);
-  const purchases = sum(poList.filter((p) => String(p.status || '').toLowerCase() === 'received'), (p) => p.total);
-  const expensesSum = sum(expList, (e) => e.amount);
+  const inPeriod = within(periodDates(period));
+  const periodSales = salesInvoices.filter(inPeriod);
+  const sales = sum(periodSales, (i) => i.total);
+  const purchases = sum(poList.filter((p) => inPeriod(p) && String(p.status || '').toLowerCase() === 'received'), (p) => p.total);
+  const expensesSum = sum(expList.filter(inPeriod), (e) => e.amount);
   const outstanding = sum(salesInvoices, (i) => (i.total || 0) - (i.paidAmount || 0));
 
   const acct = (key) => accounts.find((a) => a.key === key)?.balance || 0;
@@ -108,7 +121,8 @@ export default function AccountingDashboardPage() {
   const gstPayable = round2(acct('cgst_payable') + acct('sgst_payable') + acct('igst_payable'));
   const gstInput = round2(acct('cgst_input') + acct('sgst_input') + acct('igst_input'));
 
-  const profit = pnlData.profit || 0;
+  // Not known until the books answer for these dates: a dash, never a zero.
+  const profit = pnlData.period === period ? pnlData.profit : null;
   const overdueSum = sum(alerts.overdue, (o) => o.outstanding);
 
   // Monthly sales vs purchases for the last 8 months (documents are the source).
@@ -146,6 +160,7 @@ export default function AccountingDashboardPage() {
         <button className="btn btn-primary btn-sm" onClick={() => nav('/accounting/sales')}>+ {t('invoices')}</button>
       </div>
 
+      <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 10px' }}>{t('inPeriod')}</h3>
       <KpiGrid>
         <Kpi label={t('sales')} value={inr(sales)} icon="📈" color="var(--green)" onClick={() => nav('/accounting/sales')} />
         <Kpi label={t('purchases')} value={inr(purchases)} icon="🛒" color="var(--blue)" onClick={() => nav('/purchase-orders')} />
@@ -153,7 +168,13 @@ export default function AccountingDashboardPage() {
         {/* Each of these three drills into the report that explains the number,
             not into a tab chooser: profit is the P&L, cash and bank are the
             Trial Balance rows they come from. */}
-        <Kpi label={t('profit')} value={inr(profit)} icon="💹" color={profit >= 0 ? 'var(--green)' : 'var(--red)'} onClick={() => nav('/accounting/reports?tab=pnl')} />
+        <Kpi label={t('profit')} value={profit == null ? '—' : inr(profit)} icon="💹" color={(profit || 0) >= 0 ? 'var(--green)' : 'var(--red)'} onClick={() => nav('/accounting/reports?tab=pnl')} />
+        <Kpi label={t('invoices')} value={periodSales.length} icon="🧾" color="var(--text)" onClick={() => nav('/accounting/sales')} />
+      </KpiGrid>
+
+      {/* What is owed and held stands as it is today, whatever dates are picked. */}
+      <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 10px' }}>{t('asOfNow')}</h3>
+      <KpiGrid>
         <Kpi label={t('receivables')} value={inr(outstanding)} icon="🤝" color="var(--amber)" onClick={() => nav('/accounting/parties')} />
         <Kpi label={t('payables')} value={inr(payables)} icon="🏢" color="var(--amber)" onClick={() => nav('/accounting/parties')} />
         <Kpi label={t('cash')} value={inr(cash)} icon="💵" color="var(--green)" onClick={() => nav('/accounting/reports?tab=trialBalance')} />
@@ -162,7 +183,6 @@ export default function AccountingDashboardPage() {
         <Kpi label={t('gstPayable')} value={inr(gstPayable)} icon="🧮" color="var(--red)" onClick={() => nav('/accounting/gst')} />
         <Kpi label={t('gstInput')} value={inr(gstInput)} icon="🧮" color="var(--green)" onClick={() => nav('/accounting/gst')} />
         <Kpi label={t('overdue')} value={inr(overdueSum)} icon="⏰" color="var(--red)" onClick={() => nav('/accounting/parties')} />
-        <Kpi label={t('invoices')} value={salesInvoices.length} icon="🧾" color="var(--text)" onClick={() => nav('/accounting/sales')} />
       </KpiGrid>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
