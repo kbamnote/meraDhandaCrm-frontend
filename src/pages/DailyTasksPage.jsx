@@ -1067,7 +1067,9 @@ export default function DailyTasksPage() {
                     ) : null}
 
                     <div data-testid="task-list-body" hidden={!open} style={{ display: open ? 'flex' : 'none', flexDirection: 'column', gap: 10, marginBottom: 4 }}>
-                      {grp.tasks.map((tk) => (
+                      {/* A shut list draws nothing: most lists are shut, and
+                          their tasks were half the page. */}
+                      {open && grp.tasks.map((tk) => (
                         <TaskRow
                           key={tk.id}
                           task={tk}

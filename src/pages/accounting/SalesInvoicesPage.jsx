@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PERIODS } from '../../components/common/ReportShell';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { documentReturnState } from '../../utils/documentNavigation';
+import useRowsOnScroll from '../../hooks/useRowsOnScroll';
 import { ref, onValue, db } from '../../services/realtime';
 import { accountingApi, dbApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -257,6 +258,10 @@ export default function SalesInvoicesPage() {
     filter === 'all' || i.type === filter || (i.status || 'unpaid') === filter
   )), [inScope, filter]);
 
+  const [shown, moreRows] = useRowsOnScroll(filtered, {
+    startOver: JSON.stringify([filter, q, period, custom, minAmt, maxAmt, overdueOnly]),
+  });
+
   const anyFilter = period !== 'all' || minAmt !== '' || maxAmt !== '' || overdueOnly || !!q;
   const clearFilters = () => {
     setPeriod('all'); setCustom({ from: '', to: '' });
@@ -399,7 +404,8 @@ export default function SalesInvoicesPage() {
           </div>
 
           {!filtered.length && <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text3)' }}>{t('none')}</div>}
-          {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
+          {shown.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
+          {moreRows}
         </>
       )}
 

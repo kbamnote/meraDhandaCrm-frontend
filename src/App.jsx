@@ -4,9 +4,6 @@ import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppLayout from './components/layout/AppLayout';
 import { ProtectedRoute, RequireOnboarded } from './components/common/Guards';
-import PageStub from './components/common/PageStub';
-import ResourcePage from './components/common/ResourcePage';
-import { RESOURCES } from './config/resources';
 import { isSectionHidden } from './config/access';
 import AccessDenied from './components/common/AccessDenied';
 import ErrorBoundary from './components/common/ErrorBoundary';
@@ -16,7 +13,6 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 // top-level shell components) or small enough that splitting them adds
 // more round-trips than it saves.
 import LoginPage from './pages/LoginPage';
-import PublicPayPage from './pages/PublicPayPage';
 import { setPageLoaders } from './utils/prefetch';
 
 // The loader stays on the component, so a page can be fetched before it is opened.
@@ -29,6 +25,8 @@ const lazy = (load) => Object.assign(reactLazy(load), { load });
 //
 // Vite groups these by the manualChunks in vite.config.js; pages in the same
 // functional area end up in the same chunk and are prefetched on idle.
+const PublicPayPage          = lazy(() => import('./pages/PublicPayPage'));
+const ResourceRoute          = lazy(() => import('./components/common/ResourceRoute'));
 const SignupPage             = lazy(() => import('./pages/SignupPage'));
 const OnboardingPage         = lazy(() => import('./pages/OnboardingPage'));
 const RoleDashboard          = lazy(() => import('./pages/RoleDashboard'));
@@ -293,14 +291,14 @@ function ConsolidatedRedirect({ target }) {
 }
 
 setPageLoaders(Object.fromEntries(Object.entries({
+  vendors: ResourceRoute, 'leads-crm': ResourceRoute, enquiry: ResourceRoute, 'sample-dm': ResourceRoute,
+  'bulk-orders': ResourceRoute, completed: ResourceRoute, hold: ResourceRoute,
   ...CUSTOM_PAGES,
   admin: RoleDashboard, 'daily-tasks': DailyTasksPage, subscriptions: SubscriptionsPage, 'job-cards': JobCardsPage,
   chat: ChatPage, communications: CommunicationsPage, projects: ProjectsPage, sop: SopPage, 'kpi-scores': KpiScoresPage,
   'company-email': CompanyEmailPage, 'official-whatsapp': OfficialWhatsAppPage, billing: BillingPage,
   machines: MachinesWorkspace, attendance: AttendanceWorkspace,
 }).filter(([, page]) => page.load).map(([path, page]) => [path, page.load])));
-
-const RESOURCE_ALIASES = { 'manage-depts': 'dept-mgmt' };
 
 import './components/common/toast';
 import './styles/global.css';
@@ -498,7 +496,6 @@ export default function App() {
 
                 {STUB_ROUTES.map(([path, title, legacyId, dbPath]) => {
                   const Comp = path === 'machines' ? MachinesWorkspace : path === 'attendance' ? AttendanceWorkspace : CUSTOM_PAGES[path];
-                  const cfg = RESOURCES[path] || RESOURCES[RESOURCE_ALIASES[path]];
                   return (
                     <Route
                       key={path}
@@ -507,9 +504,7 @@ export default function App() {
                         <SectionGuard path={`/${path}`}>
                           {CONSOLIDATED_ROUTES[path] ? <ConsolidatedRedirect target={CONSOLIDATED_ROUTES[path]} /> : Comp
                             ? <Comp />
-                            : cfg
-                              ? <ResourcePage config={cfg} />
-                              : <PageStub title={title} legacyId={legacyId} dbPath={dbPath} />}
+                            : <ResourceRoute path={path} title={title} legacyId={legacyId} dbPath={dbPath} />}
                         </SectionGuard>
                       )}
                     />

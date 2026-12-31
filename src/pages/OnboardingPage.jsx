@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import { showToast } from '../components/common/toast';
+import logo from '../assets/logo.webp';
 
 const INDUSTRIES = [
   'Fabrication & Metalwork', 'Plastic & Moulding', 'Textile & Garments',
@@ -96,7 +97,7 @@ export default function OnboardingPage() {
       <div style={{ position: 'absolute', top: 16, right: 16 }}><LanguageSwitcher /></div>
       <div className="card" style={{ maxWidth: 560, width: '100%', maxHeight: '92vh', overflow: 'auto' }}>
         <div style={{ marginBottom: 18 }}>
-          <img src="/logo.png" alt="MeraDhanda" style={{ height: 38, marginBottom: 10, display: 'block' }} />
+          <img src={logo} alt="MeraDhanda" style={{ height: 38, marginBottom: 10, display: 'block' }} />
           <h2 style={{ marginTop: 6 }}>{t('title')}</h2>
           <p style={{ color: 'var(--text2)', fontSize: 13, marginTop: 4 }}>{t('subtitle')}</p>
         </div>

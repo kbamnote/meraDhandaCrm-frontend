@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import { showToast } from '../components/common/toast';
+import logo from '../assets/logo.webp';
 
 const S = {
   subtitle: { en: 'Sign in to your account', hi: 'अपने अकाउंट में साइन इन करें', hinglish: 'Apne account mein sign in karein', gu: 'તમારા એકાઉન્ટમાં સાઇન ઇન કરો', mr: 'तुमच्या खात्यात साइन इन करा', mwr: 'थारे अकाउंट में साइन इन करो' },
@@ -51,7 +52,7 @@ export default function LoginPage() {
       <div style={{ position: 'absolute', top: 16, right: 16 }}><LanguageSwitcher /></div>
       <div className="card" style={{ maxWidth: 380, width: '92%' }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <img src="/logo.png" alt="MeraDhanda" style={{ height: 46, margin: '0 auto 10px', display: 'block' }} />
+          <img src={logo} fetchpriority="high" alt="MeraDhanda" style={{ height: 46, margin: '0 auto 10px', display: 'block' }} />
           <p style={{ color: 'var(--text2)', fontSize: 13 }}>{t('subtitle')}</p>
         </div>
 

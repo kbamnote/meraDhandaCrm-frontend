@@ -5,7 +5,6 @@ import Topbar from './Topbar';
 import PhotoViewer from '../common/PhotoViewer';
 import JobAlertPopup from '../common/JobAlertPopup';
 import PaymentReminderPopup from '../common/PaymentReminderPopup';
-import LeaveReturnBanner from '../common/LeaveReturnBanner';
 import { useAuth } from '../../context/AuthContext';
 import { menuHidden } from '../../config/access';
 import AccessDenied from '../common/AccessDenied';
@@ -15,6 +14,7 @@ import { prefetchCoreRoutes } from '../../utils/prefetch';
 
 // Fetched after the page itself, which should not wait for it.
 const ChatWidget = lazy(() => import('./ChatWidget'));
+const LeaveReturnBanner = lazy(() => import('../common/LeaveReturnBanner'));
 
 // Apply the tenant's saved branding (theme class + accent colour + font size) to
 // the whole app. Lives here so it covers every authenticated page.
@@ -48,7 +48,7 @@ export default function AppLayout() {
       <div className="main-area">
         <Topbar onMenu={handleMenu} />
         <main className="page-content">
-          <ErrorBoundary quiet><LeaveReturnBanner /></ErrorBoundary>
+          <ErrorBoundary quiet><Suspense fallback={null}><LeaveReturnBanner /></Suspense></ErrorBoundary>
           {/* A page switched off for this person stays shut to a typed address too. */}
           {/* Inside the layout, so the menu stays while a page loads or if it fails. */}
           <ErrorBoundary resetKey={pathname + search}>

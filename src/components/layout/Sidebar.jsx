@@ -7,6 +7,7 @@ import { MENU, MENU_TEXT } from '../../config/menu';
 import useStageCounts from '../../hooks/useStageCounts';
 import { prefetchRoute } from '../../utils/prefetch';
 import { smallImage } from '../../utils/smallImage';
+import logo from '../../assets/logo.webp';
 import Icon, { IconLabel, plainIconLabel } from '../common/Icon';
 
 // Which job stage each nav row reports, so someone can see that eleven jobs are
@@ -127,7 +128,7 @@ function Sidebar({ open, onClose }) {
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-logo" style={{ display: 'block' }}>
           <div className="company-identity">
-            <img className="company-identity-logo" src={smallImage(tenant?.settings?.branding?.logo, 160) || '/logo.png'} alt={`${tenant?.name || 'Company'} logo`} />
+            <img className="company-identity-logo" src={smallImage(tenant?.settings?.branding?.logo, 160) || logo} alt={`${tenant?.name || 'Company'} logo`} />
             <div className="company-identity-copy">
               <strong title={tenant?.name}>{tenant?.name || 'MeraDhanda CRM'}</strong>
               <span title={profile?.employeeId || profile?.id}>User ID: {profile?.employeeId || profile?.id || '—'}</span>

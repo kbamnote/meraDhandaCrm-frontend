@@ -51,8 +51,6 @@ export default defineConfig(({ mode }) => ({
           // Heavy doc-generation libs — only loaded when a user exports.
           'vendor-pdf': ['pdfmake'],
           'vendor-xlsx': ['xlsx'],
-          // Lightweight state management.
-          'vendor-zustand': ['zustand'],
         },
       },
     },
@@ -64,6 +62,6 @@ export default defineConfig(({ mode }) => ({
   // Vite already pre-bundles deps; list big ones explicitly so cold-start
   // HMR doesn't stall while they parse.
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-router-dom', 'axios', 'socket.io-client', 'zustand'],
+    include: ['react', 'react-dom', 'react-router-dom', 'axios', 'socket.io-client'],
   },
 }));

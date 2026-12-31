@@ -22,6 +22,7 @@ import Icon from '../../components/common/Icon';
  * so a fix to one is a fix to both.
  */
 import { useEffect, useMemo, useState } from 'react';
+import useRowsOnScroll from '../../hooks/useRowsOnScroll';
 import { useLocation } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
 // The same period presets Sales Invoices and the report screens use, so
@@ -123,6 +124,10 @@ export default function CashBillsPage() {
   const filtered = useMemo(() => inScope.filter((i) => (
     filter === 'all' || (i.status || 'unpaid') === filter
   )), [inScope, filter]);
+
+  const [shown, moreRows] = useRowsOnScroll(filtered, {
+    startOver: JSON.stringify([filter, q, period, custom, minAmt, maxAmt, overdueOnly]),
+  });
 
   const anyFilter = period !== 'all' || minAmt !== '' || maxAmt !== '' || overdueOnly || !!q;
   const clearFilters = () => {
@@ -232,7 +237,8 @@ export default function CashBillsPage() {
       )}
       {/* The row is Sales Invoices' own, so Record payment, Credit note,
           Debit note, Edit and Delete all behave exactly as they do there. */}
-      {filtered.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
+      {shown.map((inv) => <InvoiceRow key={inv.id} inv={inv} t={t} returnFilters={returnFilters} />)}
+      {moreRows}
 
       {/* The document kind is already decided by the screen you are on, so
           the type picker is skipped. */}

@@ -17,6 +17,7 @@ import Icon from '../../components/common/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { documentReturnState } from '../../utils/documentNavigation';
+import useRowsOnScroll from '../../hooks/useRowsOnScroll';
 import { ref, onValue, db, socket } from '../../services/realtime';
 import { accountingApi, dbApi, ordersApi, describeError } from '../../services/api';
 import { useT } from '../../i18n/LanguageContext';
@@ -466,6 +467,10 @@ export default function PartiesPage() {
     });
   }, [rows, q, cat]);
 
+  const [shown, moreRows] = useRowsOnScroll(filtered, {
+    startOver: JSON.stringify([q, cat, tab, showInactive, !!sel]),
+  });
+
   // Only the categories parties actually have — an empty dropdown entry is a
   // filter that returns nothing and tells you nothing.
   const categories = useMemo(() => (
@@ -612,7 +617,7 @@ export default function PartiesPage() {
                   <th>{t('colType')}</th><th style={{ textAlign: 'right' }}>{t('colBalance')}</th><th />
                 </tr></thead>
                 <tbody>
-                  {filtered.map((r) => {
+                  {shown.map((r) => {
                     const bv = balanceView(r.type, r.balance);
                     return (
                       <tr key={r.type + r.id} data-testid="party-row"
@@ -651,6 +656,7 @@ export default function PartiesPage() {
               </table>
             )}
           </div>
+          {moreRows}
         </div>
       )}
 
@@ -679,7 +685,7 @@ export default function PartiesPage() {
           </div>
           <div style={{ maxHeight: '64vh', overflowY: 'auto' }}>
             {!filtered.length && <div style={{ textAlign: 'center', padding: 30, color: 'var(--text3)', fontSize: 13 }}>{t('none')}</div>}
-            {filtered.map((r) => {
+            {shown.map((r) => {
               const active = sel && sel.id === r.id && sel.type === r.type;
               const bv = balanceView(r.type, r.balance);
               return (
@@ -710,6 +716,7 @@ export default function PartiesPage() {
                 </button>
               );
             })}
+            {moreRows}
           </div>
         </div>
 

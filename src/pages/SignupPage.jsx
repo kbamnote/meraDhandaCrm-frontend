@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT } from '../i18n/LanguageContext';
 import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import { showToast } from '../components/common/toast';
+import logo from '../assets/logo.webp';
 
 const S = {
   title: { en: 'Start your free trial', hi: 'अपना फ़्री ट्रायल शुरू करें', hinglish: 'Apna free trial shuru karein', gu: 'તમારું ફ્રી ટ્રાયલ શરૂ કરો', mr: 'तुमची मोफत चाचणी सुरू करा', mwr: 'थारो फ्री ट्रायल चालू करो' },
@@ -60,7 +61,7 @@ export default function SignupPage() {
       <div style={{ position: 'absolute', top: 16, right: 16 }}><LanguageSwitcher /></div>
       <div className="card" style={{ maxWidth: 420, width: '92%' }}>
         <div style={{ textAlign: 'center', marginBottom: 18 }}>
-          <img src="/logo.png" alt="MeraDhanda" style={{ height: 44, margin: '0 auto 10px', display: 'block' }} />
+          <img src={logo} alt="MeraDhanda" style={{ height: 44, margin: '0 auto 10px', display: 'block' }} />
           <h2 style={{ marginTop: 6 }}>{t('title')}</h2>
           <p style={{ color: 'var(--text2)', fontSize: 13, marginTop: 4 }}>{t('subtitle')}</p>
         </div>

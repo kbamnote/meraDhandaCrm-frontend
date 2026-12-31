@@ -21,6 +21,7 @@ import Icon from '../../components/common/Icon';
  * accept.
  */
 import { useEffect, useMemo, useState } from 'react';
+import useRowsOnScroll from '../../hooks/useRowsOnScroll';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { documentReturnState } from '../../utils/documentNavigation';
 import { ref, onValue, db } from '../../services/realtime';
@@ -155,6 +156,10 @@ export default function ProformaPage() {
     } finally { setBusy(null); }
   };
 
+  const [shown, moreRows] = useRowsOnScroll(filtered, {
+    startOver: JSON.stringify([filter, q, period, custom, minAmt, maxAmt]),
+  });
+
   const anyFilter = period !== 'all' || minAmt !== '' || maxAmt !== '' || !!q;
   const clearFilters = () => {
     setPeriod('all'); setCustom({ from: '', to: '' });
@@ -256,7 +261,7 @@ export default function ProformaPage() {
       {list.length > 0 && !filtered.length && (
         <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('noMatch')}</div>
       )}
-      {filtered.map((inv) => (
+      {shown.map((inv) => (
         <div key={inv.id}>
           <InvoiceRow inv={inv} t={t} returnFilters={returnFilters} />
           {/* The one action a proforma has that a bill does not: become one.
@@ -287,6 +292,7 @@ export default function ProformaPage() {
           </div>
         </div>
       ))}
+      {moreRows}
 
       {/* The document kind is already decided by the screen you are on, so
           the type picker is skipped. */}

@@ -14,6 +14,7 @@ import Icon from '../../components/common/Icon';
  * bills.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import useRowsOnScroll from '../../hooks/useRowsOnScroll';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ref, onValue, db } from '../../services/realtime';
 // The same period presets Sales Invoices and the report screens use, so
@@ -213,6 +214,12 @@ export default function PurchasesPage() {
     return true;
   }), [inScope, filter]);
 
+  const [shown, moreRows] = useRowsOnScroll(filtered, {
+    startOver: JSON.stringify([filter, q, period, custom, minAmt, maxAmt, overdueOnly]),
+    // A link to one bill needs the list drawn as far as that bill.
+    atLeast: urlOpen ? filtered.findIndex((p) => p.id === urlOpen) + 1 : 0,
+  });
+
   const openEditor = async (p) => {
     try { setEditing(await accountingApi.getPurchaseInvoice(p.id)); }
     catch (e) { showToast(describeError(e, t('failed')), 'error'); }
@@ -322,7 +329,7 @@ export default function PurchasesPage() {
         <div className="card" style={{ textAlign: 'center', padding: 30, color: 'var(--text3)' }}>{t('noMatch')}</div>
       )}
 
-      {filtered.map((p) => (
+      {shown.map((p) => (
         <PurchaseRow
           key={p.id}
           p={p}
@@ -335,6 +342,7 @@ export default function PurchasesPage() {
           onDelete={() => remove(p.id)}
         />
       ))}
+      {moreRows}
 
       {showNew && <CreatePurchaseFlow onClose={() => setShowNew(false)} />}
       {editing && (

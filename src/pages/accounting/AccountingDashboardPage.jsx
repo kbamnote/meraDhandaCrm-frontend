@@ -85,7 +85,7 @@ export default function AccountingDashboardPage({ period = 'all' }) {
     accountingApi.alerts().then(setAlerts).catch(() => setAlerts({ overdue: [], lowStock: [], outstandingTotal: 0 }));
     stockApi.valuation().then(setValuation).catch(() => setValuation({ total: 0 }));
     accountingApi.ledger().then(setClientLedger).catch(() => setClientLedger([]));
-    ledgerApi.entries().then((r) => setEntries((r.entries || []).slice(0, 8))).catch(() => setEntries([]));
+    ledgerApi.entries({ limit: 8 }).then((r) => setEntries((r.entries || []).slice(0, 8))).catch(() => setEntries([]));
     accountingApi.reminders().then(setReminders).catch(() => setReminders([]));
   }, []);
 
