@@ -129,6 +129,8 @@ export const MACHINE_TEXT = {
   fDept: { en: "Department", hi: "विभाग", hinglish: "Department", gu: "વિભાગ", mr: "विभाग", mwr: "विभाग" },
   fLocation: { en: "Where it is kept", hi: "कहाँ रखी है", hinglish: "Kahan rakhi hai", gu: "ક્યાં રાખેલું છે", mr: "कुठे ठेवली आहे", mwr: "कठै राखी है" },
   fResponsible: { en: "Who is responsible", hi: "कौन ज़िम्मेदार है", hinglish: "Kaun zimmedar hai", gu: "કોણ જવાબદાર છે", mr: "कोण जबाबदार आहे", mwr: "कुण जिम्मेदार है" },
+  pickStaff: { en: "Choose staff", hi: "स्टाफ चुनें", hinglish: "Staff chunein", gu: "સ્ટાફ પસંદ કરો", mr: "स्टाफ निवडा", mwr: "स्टाफ चुणो" },
+  notStaff: { en: "not in staff list", hi: "स्टाफ सूची में नहीं", hinglish: "staff list mein nahi", gu: "સ્ટાફ યાદીમાં નથી", mr: "स्टाफ यादीत नाही", mwr: "स्टाफ सूची में कोनी" },
   fBackup: { en: "Who else can run it", hi: "और कौन चला सकता है", hinglish: "Aur kaun chala sakta hai", gu: "બીજું કોણ ચલાવી શકે", mr: "दुसरे कोण चालवू शकते", mwr: "अर कुण चला सकै" },
   fPurchaseDate: { en: "Bought on", hi: "कब खरीदी", hinglish: "Kab kharidi", gu: "ક્યારે ખરીદી", mr: "कधी घेतली", mwr: "कद खरीदी" },
   fInstalled: { en: "Installed on", hi: "कब लगी", hinglish: "Kab lagi", gu: "ક્યારે લગાવી", mr: "कधी बसवली", mwr: "कद लागी" },

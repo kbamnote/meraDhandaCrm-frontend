@@ -18,8 +18,10 @@
  * makes the audit line — which names the fields touched — actually mean
  * something.
  */
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { machineAdminApi } from '../../services/api';
+import { ref, onValue, db } from '../../services/realtime';
+import { isInactive } from '../../utils/chatPeople';
 import { useT } from '../../i18n/LanguageContext';
 import { MACHINE_TEXT } from './text';
 import { CategoryPick } from './Category';
@@ -39,8 +41,8 @@ const GROUPS = [
   ['gPlace', [
     ['dept', 'fDept', 'text', { maxLength: 80 }],
     ['location', 'fLocation', 'text', { maxLength: 120 }],
-    ['responsibleStaff', 'fResponsible', 'text', { maxLength: 80, newRequired: true }],
-    ['backupStaff', 'fBackup', 'text', { maxLength: 80 }],
+    ['responsibleStaff', 'fResponsible', 'staff', { newRequired: true }],
+    ['backupStaff', 'fBackup', 'staff'],
   ]],
   ['gPurchase', [
     ['purchaseDate', 'fPurchaseDate', 'date'],
@@ -75,10 +77,34 @@ function initial(machine, category = 'machine') {
   return f;
 }
 
+/** The names of everybody working here now, or null until they have arrived. */
+function useStaffNames() {
+  const [users, setUsers] = useState(null);
+  useEffect(() => onValue(ref(db, 'mpw/users'), (snap) => setUsers(snap.val())), []);
+  return useMemo(() => users && [...new Set(Object.values(users)
+    .filter((u) => u.role !== 'pending' && !isInactive(u))
+    // The record keeps the name, at most 80 letters of it.
+    .map((u) => String(u.name || '').trim().slice(0, 80)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [users]);
+}
+
+/** Pick one of the staff. A name saved before this was a list stays until somebody changes it. */
+function StaffPick({ id, names, saved, value, required, onChange }) {
+  const t = useT(MACHINE_TEXT);
+  const known = !names || names.some((n) => n.toLowerCase() === saved.trim().toLowerCase());
+  return (
+    <select id={id} data-testid={id} className="input" value={value} required={required} onChange={onChange}>
+      <option value="">{t('pickStaff')}</option>
+      {saved && !names?.includes(saved) ? <option value={saved}>{known ? saved : `${saved} (${t('notStaff')})`}</option> : null}
+      {(names || []).map((n) => <option key={n} value={n}>{n}</option>)}
+    </select>
+  );
+}
+
 export default function MachineAssetForm({ machine = null, category, categories = [], onSaved, onCancel }) {
   const t = useT(MACHINE_TEXT);
   const creating = !machine;
   const [f, setF] = useState(() => initial(machine, category));
+  const staff = useStaffNames();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -120,6 +146,14 @@ export default function MachineAssetForm({ machine = null, category, categories 
         <div className="form-group" key={key}>
           {label}
           <CategoryPick id={id} value={f.category} known={categories} onChange={(category) => setF((x) => ({ ...x, category }))} />
+        </div>
+      );
+    }
+    if (type === 'staff') {
+      return (
+        <div className="form-group" key={key}>
+          {label}
+          <StaffPick id={id} names={staff} saved={initial(machine)[key]} value={f[key]} required={required} onChange={set(key)} />
         </div>
       );
     }

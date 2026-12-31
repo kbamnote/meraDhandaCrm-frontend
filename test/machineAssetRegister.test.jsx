@@ -15,6 +15,15 @@ import MachineHistoryPage from '../src/pages/MachineHistoryPage';
 import { machineAdminApi } from '../src/services/api';
 
 vi.mock('qrcode', () => ({ default: { toString: () => Promise.resolve('<svg data-qr="1"></svg>') } }));
+const { people } = vi.hoisted(() => ({ people: { all: null } }));
+vi.mock('../src/services/realtime', () => ({
+  db: {}, socket: { on() {}, off() {}, emit() {} }, authSocket: () => {}, ref: (_d, path) => ({ path }),
+  onValue: (r, cb) => { cb({ val: () => (r.path.endsWith('users') ? people.all : {}) }); return () => {}; },
+}));
+const PEOPLE = {
+  a: { name: 'Shruti', role: 'designer', active: true }, b: { name: ' Asha Kale ', role: 'staff' },
+  c: { name: 'Left Person', role: 'staff', active: false }, d: { name: 'Not Approved', role: 'pending' },
+};
 
 const FULL = {
   id: 'm1', name: 'Flex Printing Machine', number: 'FX-1', category: 'machine',
@@ -38,7 +47,7 @@ const openDetail = async (machine = FULL, auth = OWNER) => {
   await waitFor(() => expect(screen.getByTestId('asset-details')).toBeTruthy());
 };
 
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => { vi.restoreAllMocks(); people.all = PEOPLE; });
 
 describe('adding a machine', () => {
   it('offers the button to someone who may manage machines', async () => {
@@ -104,6 +113,30 @@ describe('editing a machine', () => {
     fireEvent.submit(screen.getByTestId('machine-asset-form'));
     await waitFor(() => expect(screen.queryByTestId('machine-asset-form')).toBe(null));
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('offers the staff who work here now, and keeps a name saved before', async () => {
+    await openDetail({ ...FULL, backupStaff: 'shruti' });
+    const update = vi.spyOn(machineAdminApi, 'update').mockResolvedValue({ ok: true });
+    fireEvent.click(screen.getByTestId('edit-asset'));
+    const who = screen.getByTestId('asset-responsibleStaff');
+    const other = screen.getByTestId('asset-backupStaff');
+    expect([...who.options].map((o) => o.value)).toEqual(['', 'Akshay', 'Asha Kale', 'Shruti']);
+    expect(who.value).toBe('Akshay');
+    expect(who.selectedOptions[0].text).toMatch(/^Akshay \(/); // says it is not one of the staff
+    expect(other.selectedOptions[0].text).toBe('shruti'); // is one of them, only written differently
+
+    fireEvent.change(who, { target: { value: 'Asha Kale' } });
+    expect([...who.options].map((o) => o.value)).toContain('Akshay');
+    fireEvent.submit(screen.getByTestId('machine-asset-form'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', { responsibleStaff: 'Asha Kale' }));
+  });
+
+  it('says nothing about a saved name while the staff list has not loaded', async () => {
+    people.all = null;
+    await openDetail();
+    fireEvent.click(screen.getByTestId('edit-asset'));
+    expect(screen.getByTestId('asset-responsibleStaff').selectedOptions[0].text).toBe('Akshay');
   });
 
   it('hides the network fields on a press and shows them on a computer', async () => {

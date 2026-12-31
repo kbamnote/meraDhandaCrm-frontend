@@ -6,6 +6,12 @@ import { checklistApi, machineAdminApi, ticketApi } from '../src/services/api';
 import MachineHistoryPage from '../src/pages/MachineHistoryPage.jsx';
 import MachineChecksPage from '../src/pages/MachineChecksPage.jsx';
 
+const { people } = vi.hoisted(() => ({ people: { all: { r: { name: 'Ravi', role: 'staff' } } } }));
+vi.mock('../src/services/realtime', () => ({
+  db: {}, socket: { on() {}, off() {}, emit() {} }, authSocket: () => {}, ref: (_d, path) => ({ path }),
+  onValue: (r, cb) => { cb({ val: () => (r.path.endsWith('users') ? people.all : {}) }); return () => {}; },
+}));
+
 afterEach(() => vi.restoreAllMocks());
 const machine = (id, name, category) => ({ id, name, category, status: 'ok', breakdowns: 0, entries: 0 });
 const list = {
