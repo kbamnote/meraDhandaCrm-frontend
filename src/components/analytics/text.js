@@ -14,10 +14,19 @@ export const ANALYTICS_TEXT = {
   d_accounts: { en: "Accounts", hi: "अकाउंट्स", hinglish: "Accounts", gu: "એકાઉન્ટ્સ", mr: "अकाउंट्स", mwr: "अकाउंट्स" },
   d_hr: { en: "HR", hi: "HR", hinglish: "HR", gu: "HR", mr: "HR", mwr: "HR" },
   d_teams: { en: "Teams", hi: "टीमें", hinglish: "Teams", gu: "ટીમો", mr: "टीम्स", mwr: "टीमां" },
-  thisMonth: { en: "This month", hi: "इस महीने", hinglish: "Is mahine", gu: "આ મહિને", mr: "या महिन्यात", mwr: "इण महीनै" },
-  lastMonth: { en: "Last month", hi: "पिछले महीने", hinglish: "Pichhle mahine", gu: "ગયા મહિને", mr: "मागील महिन्यात", mwr: "पाछलै महीनै" },
-  fy: { en: "This financial year", hi: "इस वित्त वर्ष", hinglish: "Is financial year", gu: "આ નાણાકીય વર્ષ", mr: "या आर्थिक वर्षात", mwr: "इण वित्त साल" },
-  all: { en: "All time", hi: "अब तक", hinglish: "Ab tak", gu: "અત્યાર સુધી", mr: "आतापर्यंत", mwr: "अब तांई" },
+  p_month: { en: "Monthly", hi: "मासिक", hinglish: "Monthly", gu: "માસિક", mr: "मासिक", mwr: "महीनावार" },
+  p_quarter: { en: "Quarterly", hi: "तिमाही", hinglish: "Quarterly", gu: "ત્રિમાસિક", mr: "तिमाही", mwr: "तिमाही" },
+  p_year: { en: "Yearly", hi: "सालाना", hinglish: "Yearly", gu: "વાર્ષિક", mr: "वार्षिक", mwr: "सालाना" },
+  p_fy: { en: "Financial year", hi: "वित्त वर्ष", hinglish: "Financial year", gu: "નાણાકીય વર્ષ", mr: "आर्थिक वर्ष", mwr: "वित्त साल" },
+  p_custom: { en: "Custom dates", hi: "अपनी तारीखें", hinglish: "Custom dates", gu: "તમારી તારીખો", mr: "हव्या त्या तारखा", mwr: "थारी तारीखां" },
+  p_all: { en: "All time", hi: "अब तक", hinglish: "Ab tak", gu: "અત્યાર સુધી", mr: "आतापर्यंत", mwr: "अब तांई" },
+  earlier: { en: "Earlier", hi: "पिछला", hinglish: "Pichhla", gu: "પાછલું", mr: "मागील", mwr: "पाछलो" },
+  later: { en: "Later", hi: "अगला", hinglish: "Agla", gu: "આગલું", mr: "पुढील", mwr: "आगलो" },
+  fromDate: { en: "From", hi: "से", hinglish: "Kab se", gu: "થી", mr: "पासून", mwr: "सूं" },
+  toDate: { en: "To", hi: "तक", hinglish: "Kab tak", gu: "સુધી", mr: "पर्यंत", mwr: "तांई" },
+  showDates: { en: "Show", hi: "दिखाएँ", hinglish: "Dikhayein", gu: "બતાવો", mr: "दाखवा", mwr: "दिखाओ" },
+  datesWrong: { en: "The From date is after the To date.", hi: "शुरू की तारीख आखिरी तारीख के बाद है।", hinglish: "From date, To date ke baad hai.", gu: "શરૂની તારીખ છેલ્લી તારીખ પછી છે.", mr: "सुरुवातीची तारीख शेवटच्या तारखेनंतर आहे.", mwr: "सरू री तारीख आखरी तारीख रै पछै है।" },
+  datesLong: { en: "Choose up to two years.", hi: "दो साल तक चुनें।", hinglish: "2 saal tak chunein.", gu: "બે વર્ષ સુધી પસંદ કરો.", mr: "दोन वर्षांपर्यंत निवडा.", mwr: "दो साल तांई चुणो।" },
   now: { en: "Right now", hi: "अभी", hinglish: "Abhi", gu: "અત્યારે", mr: "आत्ता", mwr: "अबार" },
   inPeriod: { en: "In this period", hi: "इस अवधि में", hinglish: "Is period mein", gu: "આ સમયગાળામાં", mr: "या कालावधीत", mwr: "इण टेम में" },
   person: { en: "Name", hi: "नाम", hinglish: "Naam", gu: "નામ", mr: "नाव", mwr: "नाम" },
@@ -107,16 +116,6 @@ export const ANALYTICS_TEXT = {
   backTeams: { en: "All teams", hi: "सभी टीमें", hinglish: "Sabhi teams", gu: "બધી ટીમો", mr: "सर्व टीम्स", mwr: "सगळी टीमां" },
 };
 
-const iso = (d) => d.toISOString().slice(0, 10);
-/** The dates behind each choice of period, by the shop's own calendar. */
-export function periodDates(period, now = Date.now()) {
-  const today = new Date(now + 330 * 60000);
-  const y = today.getUTCFullYear();
-  const m = today.getUTCMonth();
-  if (period === 'lastMonth') return { from: iso(new Date(Date.UTC(y, m - 1, 1))), to: iso(new Date(Date.UTC(y, m, 0))) };
-  if (period === 'fy') return { from: `${m >= 3 ? y : y - 1}-04-01`, to: iso(today) };
-  return { from: iso(new Date(Date.UTC(y, m, 1))), to: iso(today) };
-}
 /** A figure as it is read out: ₹, %, hours, days, or a plain number. */
 export function figure(value, unit) {
   if (value == null) return '—';

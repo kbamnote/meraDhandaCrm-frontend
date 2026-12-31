@@ -10,14 +10,15 @@ import Icon from '../common/Icon';
 import PipelineTiles from '../common/PipelineTiles';
 import { Dots, Private, usePrivate } from '../common/PrivateFigures';
 import { Bars, DataTable, Figures, Panel } from './AnalyticsParts';
-import { ANALYTICS_TEXT, periodDates } from './text';
+import { periodDates } from './period';
+import { ANALYTICS_TEXT } from './text';
 
 function useOverview(period) {
   const [state, setState] = useState({});
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    analyticsApi.overview(period === 'all' ? {} : periodDates(period))
+    analyticsApi.overview(periodDates(period))
       .then((data) => { if (live) setState({ period, data }); })
       .catch(() => { if (live) setState({ period, failed: true }); });
     return () => { live = false; };

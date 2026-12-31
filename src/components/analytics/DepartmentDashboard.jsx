@@ -9,7 +9,8 @@ import { analyticsApi } from '../../services/api';
 import { socket } from '../../services/realtime';
 import { useT } from '../../i18n/LanguageContext';
 import { Bars, DataTable, Figures, Panel } from './AnalyticsParts';
-import { ANALYTICS_TEXT, figure, periodDates } from './text';
+import { periodDates } from './period';
+import { ANALYTICS_TEXT, figure } from './text';
 
 const LIVE = { design: ['jobs'], production: ['jobs', 'machines'], sales: ['jobs', 'leads'], hr: ['attendance', 'leaves', 'users'] };
 const LIST_LINK = { lateJobs: '/job-cards', leavesPending: '/hr-leaves' };

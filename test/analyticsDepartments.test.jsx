@@ -7,7 +7,8 @@ import Sidebar from '../src/components/layout/Sidebar';
 import { useLocation } from 'react-router-dom';
 import { analyticsDepartments, isSectionHidden } from '../src/config/access';
 import { analyticsApi } from '../src/services/api';
-import { periodDates, figure } from '../src/components/analytics/text';
+import { figure } from '../src/components/analytics/text';
+import { periodChoices, periodDates, periodName, stepPeriod } from '../src/components/analytics/period';
 
 const REPLY = {
   department: 'production', from: '2026-12-01', to: '2026-12-24',
@@ -43,7 +44,7 @@ describe('departments in Analytics', () => {
     expect(screen.getByTestId('figure-onTime').textContent).toBe('—');
     expect(screen.getByText('J-1 · Sharma')).toBeTruthy();
     expect(ask.mock.calls[0][0]).toBe('production');
-    fireEvent.click(screen.getByTestId('period-lastMonth'));
+    fireEvent.click(screen.getByTestId('period-earlier'));
     await waitFor(() => expect(ask.mock.calls.at(-1)[1]).toEqual(periodDates('lastMonth')));
   });
 
@@ -87,6 +88,60 @@ describe('departments in Analytics', () => {
     expect(periodDates('month', at)).toEqual({ from: '2027-01-01', to: '2027-01-01' });
     expect(periodDates('lastMonth', at)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     expect(periodDates('fy', at)).toEqual({ from: '2026-04-01', to: '2027-01-01' });
+    expect(periodDates('quarter', at)).toEqual({ from: '2027-01-01', to: '2027-01-01' });
+    expect(periodDates('quarter.2026-10', at)).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+    expect(periodDates('year.2024-01', at)).toEqual({ from: '2024-01-01', to: '2024-12-31' });
+    expect(periodDates('fy.2023-04', at)).toEqual({ from: '2023-04-01', to: '2024-03-31' });
+    expect(periodDates('month.2024-02', at)).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+    expect(periodDates('custom.2026-10-03.2026-11-20', at)).toEqual({ from: '2026-10-03', to: '2026-11-20' });
+    expect(periodDates('all', at)).toEqual({});
+    // Anything unreadable, back to front or not begun yet falls back to the present.
+    for (const bad of ['', 'nonsense', 'month.2026-13', 'month.2030-05', 'custom.2026-11-20.2026-10-03', 'custom.2026-02-31.2026-03-01']) {
+      expect(periodDates(bad, at)).toEqual({ from: '2027-01-01', to: '2027-01-01' });
+    }
     expect(figure(123456, 'money')).toBe('₹1,23,456');
+  });
+
+  it('steps back and forward, but never into a period that has not begun', () => {
+    const at = Date.parse('2026-12-31T12:00:00+05:30');
+    expect(stepPeriod('month', -1, at)).toBe('month.2026-11');
+    expect(stepPeriod('quarter', -1, at)).toBe('quarter.2026-07');
+    expect(stepPeriod('fy', -1, at)).toBe('fy.2025-04');
+    expect(stepPeriod('year.2025-01', 1, at)).toBe('year.2026-01');
+    for (const kind of ['month', 'quarter', 'year', 'fy']) {
+      expect(stepPeriod(kind, 1, at)).toBeNull();
+      // Every choice follows on from the next with no day missed or counted twice.
+      const spans = periodChoices(kind, at).map((start) => periodDates(`${kind}.${start}`, at));
+      spans.slice(1).forEach((s, i) => expect(Date.parse(spans[i].from) - Date.parse(s.to)).toBe(86400000));
+    }
+    expect(periodChoices('month.2016-05', at).at(-1)).toBe('2016-05');
+    expect([periodName('month', '2026-11'), periodName('quarter', '2026-10'), periodName('year', '2026-01'), periodName('fy', '2026-04')])
+      .toEqual(['November 2026', 'Oct – Dec 2026', '2026', '2026-27']);
+  });
+
+  it('reads the figures again for a chosen quarter and for custom dates', async () => {
+    const ask = vi.spyOn(analyticsApi, 'department').mockResolvedValue(REPLY);
+    renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=production' });
+    fireEvent.click(screen.getByTestId('period-quarter'));
+    fireEvent.change(screen.getByTestId('period-which'), { target: { value: periodChoices('quarter')[3] } });
+    await waitFor(() => expect(ask.mock.calls.at(-1)[1]).toEqual(periodDates(`quarter.${periodChoices('quarter')[3]}`)));
+    fireEvent.click(screen.getByTestId('period-custom'));
+    const before = ask.mock.calls.length;
+    fireEvent.change(screen.getByTestId('period-from'), { target: { value: '2026-05-10' } });
+    fireEvent.change(screen.getByTestId('period-to'), { target: { value: '2026-05-01' } });
+    expect(screen.getByTestId('period-show').disabled).toBe(true);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('period-to'), { target: { value: '2026-06-15' } });
+    expect(ask.mock.calls.length).toBe(before); // nothing is read until Show
+    fireEvent.click(screen.getByTestId('period-show'));
+    await waitFor(() => expect(ask.mock.calls.at(-1)).toEqual(['production', { from: '2026-05-10', to: '2026-06-15' }]));
+    // Another department keeps the dates.
+    fireEvent.click(screen.getByTestId('tab-design'));
+    await waitFor(() => expect(ask.mock.calls.at(-1)).toEqual(['design', { from: '2026-05-10', to: '2026-06-15' }]));
+  });
+
+  it('has no dates to pick where the figures do not follow them', () => {
+    renderScreen(AnalyticsPage, { auth: OWNER, route: '/analytics?department=activity' });
+    expect(screen.queryByTestId('period-filter')).toBeNull();
   });
 });
