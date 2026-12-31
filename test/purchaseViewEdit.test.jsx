@@ -42,7 +42,9 @@ vi.mock('../src/services/realtime.js', () => ({
   onValue: (refObj, cb) => {
     if (refObj.path === 'mpw/products') {
       cb({ val: () => ({ prod1: { name: 'Art Paper 300gsm', stock: 150 }, prod2: { name: 'Lamination Film', stock: 30 } }) });
-    } else cb({ val: () => ({}) });
+    } else if (refObj.path === 'mpw/clients') cb({ val: () => ({ c1: { name: 'Customer Buyer', phone: '98765', gstNo: '27CUSTOMER', address: 'Customer address' } }) });
+    else if (refObj.path === 'mpw/vendors') cb({ val: () => ({ v1: { name: 'Supplier Paper' } }) });
+    else cb({ val: () => ({}) });
     return () => {};
   },
   authSocket: () => {},
@@ -213,4 +215,21 @@ describe('the purchase view page', () => {
     expect(btn.disabled).toBe(true);
     expect(screen.getByText(/Raise a debit note/i)).toBeTruthy();
   });
+});
+
+
+it('selects a customer by phone and preserves the customer link when saving the purchase', async () => {
+  calls.update.length = 0;
+  const { default: CreatePurchaseFlow } = await import('../src/components/common/CreatePurchaseFlow.jsx');
+  renderScreen(CreatePurchaseFlow, { props: { purchase: BILL, onClose: () => {}, onCreated: () => {} } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change Party' }));
+  const search = screen.getByPlaceholderText('Search customer or supplier by name or number');
+  fireEvent.change(search, { target: { value: '98765' } });
+  fireEvent.click(await screen.findByText('Customer Buyer'));
+  expect(screen.getByText(/also linked as a supplier/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Save$/i }));
+  await waitFor(() => expect(calls.update.length).toBe(1));
+  expect(calls.update[0].body.sourceCustomerId).toBe('c1');
+  expect(calls.update[0].body.vendorId).toBeUndefined();
+  expect(calls.update[0].body.vendorName).toBe('Customer Buyer');
 });

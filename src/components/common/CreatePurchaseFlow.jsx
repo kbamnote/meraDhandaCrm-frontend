@@ -149,9 +149,11 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
 
   // ── Bill From ──────────────────────────────────────────────────────────────
   const [vendors, setVendors] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [vendorQ, setVendorQ] = useState('');
   const [party, setParty] = useState(seed ? {
     vendorId: purchase.vendorId || null,
+    sourceCustomerId: purchase.sourceCustomerId || null,
     vendorName: str(purchase.vendorName),
     vendorPhone: str(purchase.vendorPhone),
     vendorAddress: str(purchase.vendorAddress),
@@ -231,15 +233,18 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
     const offV = onValue(ref(db, 'mpw/vendors'), (s) => {
       const raw = s.val() || {};
       setVendors(Object.entries(raw)
-        .map(([id, v]) => ({ ...v, id, name: partyName(v), phone: partyPhone(v) }))
+        .map(([id, v]) => ({ ...v, id, partyKind: 'supplier', name: partyName(v), phone: partyPhone(v) }))
         .filter((v) => v.name));
     });
+    const offC = !isOrder ? onValue(ref(db, 'mpw/clients'), (snapshot) => {
+      setCustomers(Object.entries(snapshot.val() || {}).map(([id, v]) => ({ ...v, id, partyKind: 'customer', name: partyName(v), phone: partyPhone(v) })).filter(v => v.name));
+    }) : () => {};
     const offP = onValue(ref(db, 'mpw/products'), (s) => {
       const raw = s.val() || {};
       setCatalog(Object.entries(raw).map(([id, rec]) => ({ ...rec, id })));
     });
-    return () => { offV(); offP(); };
-  }, []);
+    return () => { offV(); offC(); offP(); };
+  }, [isOrder]);
 
   // Company GSTIN/state and the round-off preference come from the same
   // settings the sales side uses, so both documents round the same way.
@@ -250,17 +255,18 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
   const vendorMatches = useMemo(() => {
     const q = vendorQ.trim().toLowerCase();
     if (q.length < 1) return [];
-    return vendors
+    return [...vendors, ...customers]
       .filter((v) => v.name.toLowerCase().includes(q) || String(v.phone).toLowerCase().includes(q))
       .slice(0, 8);
-  }, [vendors, vendorQ]);
+  }, [vendors, customers, vendorQ]);
 
   const pickVendor = (v) => {
     // Merge rather than replace, so fields the record doesn't carry keep their
     // values instead of vanishing (the bug that made the sales form throw).
     setParty((p) => ({
       ...p,
-      vendorId: v.id,
+      vendorId: v.partyKind === 'customer' ? null : v.id,
+      sourceCustomerId: v.partyKind === 'customer' ? v.id : v.sourceCustomerId || null,
       vendorName: v.name || '',
       vendorPhone: v.phone || '',
       vendorAddress: v.address || v.billingAddress || '',
@@ -361,6 +367,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
     try {
       const body = {
         vendorId: party.vendorId || undefined,
+        sourceCustomerId: party.sourceCustomerId || undefined,
         vendorName: trim(party.vendorName),
         vendorPhone: trim(party.vendorPhone),
         vendorAddress: trim(party.vendorAddress),
@@ -487,7 +494,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
                 <div className="flex items-center justify-between">
                   <b>{party.vendorName}</b>
                   <button className="btn btn-ghost btn-xs" onClick={() => setParty((p) => ({
-                    ...p, vendorId: null, vendorName: '', vendorPhone: '', vendorAddress: '', vendorGstNo: '',
+                    ...p, vendorId: null, sourceCustomerId: null, vendorName: '', vendorPhone: '', vendorAddress: '', vendorGstNo: '',
                   }))}>Change Party</button>
                 </div>
                 {party.vendorPhone && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>📞 {party.vendorPhone}</div>}
@@ -496,12 +503,12 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
               </div>
             ) : null}
             <div style={{ position: 'relative', marginBottom: 10 }}>
-              <input className="input" placeholder="Search supplier by name or number" value={vendorQ} onChange={(e) => setVendorQ(e.target.value)} />
+              <input className="input" placeholder={isOrder ? "Search supplier by name or number" : "Search customer or supplier by name or number"} value={vendorQ} onChange={(e) => setVendorQ(e.target.value)} />
               {vendorMatches.length > 0 && (
                 <div className="card" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: '100%', marginTop: 2, padding: 0, maxHeight: 180, overflow: 'auto' }}>
                   {vendorMatches.map((v) => (
-                    <div key={v.id} onClick={() => pickVendor(v)} style={{ padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: 13 }}><b>{v.name}</b> <span style={{ color: 'var(--text3)' }}>{v.phone || ''}</span></div>
+                    <div key={`${v.partyKind}:${v.id}`} onClick={() => pickVendor(v)} style={{ padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
+                      <div style={{ fontSize: 13 }}><b>{v.name}</b> <small>{v.partyKind === 'customer' ? 'Customer' : 'Supplier'}</small> <span style={{ color: 'var(--text3)' }}>{v.phone || ''}</span></div>
                       {(v.gstNo || v.gstin) && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{v.gstNo || v.gstin}</div>}
                     </div>
                   ))}
@@ -516,6 +523,7 @@ export default function CreatePurchaseFlow({ vendor, purchase, asOrder, onClose,
               </div>
             )}
 
+            {party.sourceCustomerId && <p style={{ fontSize: 12 }}>This customer is also linked as a supplier for this purchase. Their customer record is retained.</p>}
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginBottom: 6 }}>
               <input type="checkbox" checked={party.shipDifferent} onChange={(e) => setP('shipDifferent', e.target.checked)} />
               Ship From a different address
