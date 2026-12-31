@@ -61,15 +61,15 @@ export default function AdvanceApply() {
   const [limit, setLimit] = useState(null);
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const load = useCallback(async () => {
-    try {
-      const [l, list] = await Promise.all([meApi.advanceLimit(), meApi.advances()]);
-      setLimit(l);
-      setRows(Array.isArray(list) ? list : []);
-    } catch (e) { /* the page still shows the slips */ }
+    const [l, list] = await Promise.allSettled([meApi.advanceLimit(), meApi.advances()]);
+    setLimit(l.status === 'fulfilled' ? l.value : null);
+    if (list.status === 'fulfilled') setRows(Array.isArray(list.value) ? list.value : []);
+    setLoadError(l.status === 'rejected' || list.status === 'rejected' ? 'Unable to load advance details. Please retry.' : '');
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -118,8 +118,8 @@ export default function AdvanceApply() {
     <div className="card" style={{ marginBottom: 14 }} data-testid="advance-card">
       <div className="flex items-center justify-between" style={{ gap: 10, flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0, fontSize: 15 }}><Icon name="Wallet" className="crm-icon-inline" /> {t('title')}</h3>
-        {!open && canApply && (
-          <button className="btn btn-sm btn-primary" data-testid="advance-apply" onClick={() => {
+        {!open && (
+          <button className="btn btn-sm btn-primary" disabled={!canApply} data-testid="advance-apply" onClick={() => {
             if (limit.cap <= 0 && limit.longTerm?.cap > 0) setForm((f) => ({ ...f, advanceType: 'long_term', repayMode: 'emi' }));
             setOpen(true);
           }}>
@@ -127,6 +127,8 @@ export default function AdvanceApply() {
           </button>
         )}
       </div>
+      {loadError && <p role="alert">{loadError} <button className="btn btn-ghost" onClick={load}>Retry</button></p>}
+      {limit?.salary > 0 && !canApply && <p>No further advance is available at the current outstanding balance.</p>}
 
       {limit && !limit.salary ? (
         <p style={{ fontSize: 12.5, color: 'var(--text3)', marginTop: 6 }} data-testid="advance-nosalary">

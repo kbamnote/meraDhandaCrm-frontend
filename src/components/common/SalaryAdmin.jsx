@@ -5,13 +5,13 @@ import Icon, { IconLabel } from './Icon';
  *
  * Salaries live on one screen rather than inside each teammate's profile —
  * hunting them one by one is how two people end up on the wrong figure, and the
- * per-day rate (salary ÷ 26) is shown beside each one because that is what a
+ * per-day rate (salary ÷ scheduled working days) is shown beside each one because that is what a
  * day's absence actually costs.
  *
  * An application is approved or refused here. Admins can also directly grant/record
  * staff advances with custom repayment terms (next salary or instalments).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { hrApi } from '../../services/api';
 import { showToast } from './toast';
 import { useT } from '../../i18n/LanguageContext';
@@ -75,6 +75,8 @@ export default function SalaryAdmin() {
   const [filter, setFilter] = useState('pending');
   const [draft, setDraft] = useState({});       // userId -> typed salary
   const [busy, setBusy] = useState(null);
+  const repaymentLock = useRef(false);
+  const repaymentRequest = useRef(null);
 
   // Form state for giving staff advance
   const [recOpen, setRecOpen] = useState(false);
@@ -161,14 +163,19 @@ export default function SalaryAdmin() {
   };
 
   const recordRepayment = async (a) => {
+    if (repaymentLock.current) return;
     const raw = window.prompt(`${t('repaid')} — ${a.userName} (${inr(a.outstanding)} ${t('owing')})`, String(a.outstanding || ''));
     if (raw === null) return;
     const amount = Number(raw);
-    if (!(amount > 0)) return;
+    if (!Number.isFinite(amount) || !(amount > 0) || amount > Number(a.outstanding)) return showToast('Enter a repayment up to the outstanding balance.', 'error');
+    if (repaymentRequest.current?.id !== a.id || repaymentRequest.current?.amount !== amount) repaymentRequest.current = { id: a.id, amount, requestId: crypto.randomUUID() };
+    repaymentLock.current = true;
     try {
-      await hrApi.repayAdvance(a.id, { amount });
+      await hrApi.repayAdvance(a.id, { amount, requestId: repaymentRequest.current.requestId });
+      repaymentRequest.current = null;
       load(filter);
     } catch (e) { showToast(e?.response?.data?.error || t('failed'), 'error'); }
+    finally { repaymentLock.current = false; }
   };
 
   const selectedStaffMember = staff.find((s) => s.userId === rec.userId);

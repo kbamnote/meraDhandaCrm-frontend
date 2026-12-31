@@ -23,6 +23,26 @@ beforeEach(() => {
   api.pdf.mockReturnValue({ download: api.download, print: api.print });
 });
 
+it('blocks review of stale drafts and refreshes using the saved version', async () => {
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...DATA.rows[0], stale: true }] });
+  api.workflowAction.mockResolvedValue({ ...SLIP, version: 2 });
+  renderScreen(PayrollWorkspace);
+  fireEvent.click(await screen.findByRole('button', { name: 'View slip' }));
+  expect(screen.getByRole('button', { name: 'Mark reviewed' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh attendance and repayments' }));
+  await waitFor(() => expect(api.workflowAction).toHaveBeenCalledWith(SLIP.id, 'refresh', expect.objectContaining({ version: 1, reason: expect.any(String) })));
+});
+
+it('can reconcile an unpaid approval after a partial repayment', async () => {
+  const approved = { ...SLIP, status: 'approved', version: 4 };
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...approved, persisted: approved }] });
+  api.workflowAction.mockResolvedValue({ ...approved, status: 'draft', version: 5, advanceDeduction: 1900 });
+  renderScreen(PayrollWorkspace);
+  fireEvent.click(await screen.findByRole('button', { name: 'View slip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reconcile advance repayments' }));
+  await waitFor(() => expect(api.workflowAction).toHaveBeenCalledWith(SLIP.id, 'reconcile', expect.objectContaining({ version: 4 })));
+});
+
 it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', async () => {
   renderScreen(PayrollWorkspace);
   await screen.findByText('Sample Employee');
