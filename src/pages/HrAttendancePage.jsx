@@ -8,9 +8,12 @@ import Icon, { IconLabel } from '../components/common/Icon';
  * (hrApi.attendanceSummary), and clicking a name lists their days in it.
  * Read-only (the punch itself happens on the app).
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { hrApi, describeError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { mayChangeAttendance } from '../config/access';
+import { db, onValue, ref } from '../services/realtime';
+import OfficeDevices from '../components/employee/OfficeDevices';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import { openPhoto } from '../components/common/PhotoViewer';
@@ -31,6 +34,8 @@ const S = {
   thOutSelfie: { en: 'Out selfie', hi: 'आउट सेल्फी', hinglish: 'Out selfie', gu: 'આઉટ સેલ્ફી', mr: 'आउट सेल्फी', mwr: 'आउट सेल्फी' },
   today: { en: 'Today', hi: 'आज', hinglish: 'Today', gu: 'આજે', mr: 'आज', mwr: 'आज' },
   noTeam: { en: 'No teammates found.', hi: 'कोई टीममेट नहीं।', hinglish: 'Koi teammate nahi.', gu: 'કોઈ ટીમમેટ નથી.', mr: 'टीममेट नाहीत.', mwr: 'कोई टीममेट कोनी।' },
+  markedBy: { en: 'Marked by', hi: 'हाजिरी लगाई:', hinglish: 'Marked by', gu: 'હાજરી લીધી:', mr: 'हजेरी घेतली:', mwr: 'हाजरी लगाई:' },
+  office: { en: 'Office device', hi: 'ऑफिस डिवाइस', hinglish: 'Office device', gu: 'ઓફિસ ડિવાઇસ', mr: 'ऑफिस डिव्हाइस', mwr: 'ऑफिस डिवाइस' },
   failed: { en: 'Failed to load', hi: 'लोड नहीं हुआ', hinglish: 'Load nahi hua', gu: 'લોડ નિષ્ફળ', mr: 'लोड झाले नाही', mwr: 'लोड कोनी हुयो' },
   day: { en: 'Day', hi: 'दिन', hinglish: 'Day', gu: 'દિવસ', mr: 'दिवस', mwr: 'दिन' },
   range: { en: 'Date range', hi: 'तारीख सीमा', hinglish: 'Date range', gu: 'તારીખ શ્રેણી', mr: 'तारीખ શ્રેણી', mwr: 'तारीख सीमा' },
@@ -400,13 +405,7 @@ function UserAttendanceModal({ user, range, onClose, companyName }) {
 export default function HrAttendancePage() {
   const t = useT(S);
   const { tenant, profile } = useAuth();
-  // Who may correct a day. Mirrors hrAccess('attendance', 'write') on the
-  // server: admins, HR, or an explicit grant — and an explicit revoke wins.
-  const attRole = profile && profile.role;
-  const attPerms = (profile && profile.permissions) || {};
-  const canWrite = ['superadmin', 'admin', 'owner'].includes(attRole)
-    || (attPerms['attendance.write'] === true
-      || (attPerms['attendance.write'] !== false && attRole === 'hr'));
+  const canWrite = mayChangeAttendance(profile);
   const companyName = tenant?.name || 'MeraDhanda CRM';
   const today = isoDay(new Date());
   const [date, setDate] = useState(today);
@@ -418,21 +417,28 @@ export default function HrAttendancePage() {
   const [mode, setMode] = useState('day');
   const [range, setRange] = useState(() => rangePreset('thisMonth', isoDay(new Date())));
 
-  const load = useCallback(async (d) => {
-    setLoading(true);
+  // `quiet`: the rows on screen stay there until the new ones come.
+  const wanted = useRef(date);
+  const load = useCallback(async (d, quiet = false) => {
+    wanted.current = d;
+    if (!quiet) setLoading(true);
     try {
       const res = await hrApi.attendance(d);
+      if (wanted.current !== d) return;
       setRows(Array.isArray(res?.rows) ? res.rows : []);
     } catch (err) {
+      if (quiet || wanted.current !== d) return;
       showToast(err.response?.data?.error || t('failed'), 'error');
       setRows([]);
     } finally {
-      setLoading(false);
+      if (wanted.current === d) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { if (mode === 'day') load(date); }, [date, load, mode]);
+  // Punches appear as they are made, without a refresh.
+  useEffect(() => (mode === 'day' ? onValue(ref(db, 'mpw/attendance'), () => load(date, true), { signal: true }) : undefined), [date, load, mode]);
 
   const presentCount = rows.filter((r) => r.status !== 'absent').length;
   const lateCount = rows.filter((r) => r.isLate).length;
@@ -545,6 +551,7 @@ export default function HrAttendancePage() {
           )}
         </div>
         <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
+          {canWrite && <OfficeDevices />}
           <div className="flex" style={{ gap: 4 }} role="tablist">
             <button type="button" className={`btn btn-sm ${mode === 'day' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setMode('day')}>{t('day')}</button>
             <button type="button" className={`btn btn-sm ${mode === 'range' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setMode('range')}>{t('range')}</button>
@@ -641,11 +648,15 @@ export default function HrAttendancePage() {
                           <div style={{ fontSize: 11, color: 'var(--green)' }}>✓ On time</div>
                         ) : null}
                         {r.inDistance != null ? <span style={{ color: 'var(--text3)', fontSize: 11 }}> · {r.inDistance}m</span> : null}
+                        {r.inDevice ? <div style={{ color: 'var(--text3)', fontSize: 11 }}>{t('office')}: {r.inDevice}</div> : null}
+                        {r.inMarkedBy ? <div style={{ color: 'var(--text3)', fontSize: 11 }}>{t('markedBy')} {r.inMarkedBy}</div> : null}
                       </div>
                     </td>
                     <td>
                       {fmt(r.checkOut)}
                       {r.outDistance != null ? <span style={{ color: 'var(--text3)', fontSize: 11 }}> · {r.outDistance}m</span> : null}
+                      {r.outDevice ? <div style={{ color: 'var(--text3)', fontSize: 11 }}>{t('office')}: {r.outDevice}</div> : null}
+                        {r.outMarkedBy ? <div style={{ color: 'var(--text3)', fontSize: 11 }}>{t('markedBy')} {r.outMarkedBy}</div> : null}
                     </td>
                     <td>{r.hours ? `${r.hours}h` : '—'}</td>
                     <td className="selfie-col"><Thumb uri={r.inSelfie} onOpen={setZoom} /></td>

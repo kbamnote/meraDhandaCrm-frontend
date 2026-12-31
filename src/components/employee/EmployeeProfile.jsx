@@ -17,6 +17,8 @@ import { DATE_FIELDS, EMPLOYEE_TEXT, LONG_FIELDS, SECTION_FIELDS, clock, day, fi
 import EmployeeExtras, { EmployeePhotoInput } from './EmployeeExtras';
 import EmployeePassport from './EmployeePassport';
 import IdCard from './IdCard';
+import FaceForPunch from './FaceForPunch';
+import { mayChangeAttendance } from '../../config/access';
 import InternshipJourney from './InternshipJourney';
 import './employeeWorkspace.css';
 const PermissionsPage = lazy(() => import('../../pages/PermissionsPage'));
@@ -366,7 +368,7 @@ export default function EmployeeProfile({ id }) {
         extra={[[t('employeeId'), p.employeeId], [t('department'), p.department], [t('designation'), p.designation || said(p.role)], [t('reportsTo'), p.reportsTo], [t('workTiming'), time]]} /> : null}
       {['family', 'career'].includes(tab) ? <EmployeeExtras key={tab} data={data} section={tab} onSaved={load} /> : null}
       {tab === 'internship' ? <><Details data={data} section="internship" title="Internship setup" values={data.internship || {}} onSaved={load} /><InternshipJourney data={data} onSaved={load} /></> : null}
-      {tab === 'attendance' ? <Attendance id={p.id} /> : null}
+      {tab === 'attendance' ? <>{mayChangeAttendance(profile) && <FaceForPunch id={p.id} name={p.name} active={p.active} />}<Attendance id={p.id} /></> : null}
       {tab === 'leaves' ? <Leaves leaves={data.leaves} /> : null}
       {tab === 'pay' ? <Pay data={data} onSaved={load} /> : null}
       {tab === 'documents' ? <Documents data={data} onSaved={load} /> : null}

@@ -464,6 +464,15 @@ export const hrApi = {
   reviewDailyReport: (id, body)   => api.post(`/hr/daily-reports/${id}/review`, body).then(r => r.data),
 };
 
+// The shared office device staff without a phone punch on.
+export const officeDeviceApi = {
+  faces:       ()         => api.get('/office-device/faces').then(r => r.data),
+  saveFace:    (id, body) => api.put(`/office-device/faces/${id}`, body).then(r => r.data),
+  deleteFace:  (id)       => api.delete(`/office-device/faces/${id}`).then(r => r.data),
+  devices:     ()         => api.get('/office-device/devices').then(r => r.data),
+  blockDevice: (id)       => api.delete(`/office-device/devices/${id}`).then(r => r.data),
+};
+
 // One person's profile. `id` is a user id, or 'me'.
 export const employeesApi = {
   internshipPerformance: id => api.get(`/employees/${encodeURIComponent(id)}/internship-performance`).then(r => r.data),

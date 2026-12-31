@@ -13,7 +13,7 @@ const calls = { summary: [], userRange: [], user: [] };
 
 vi.mock('../src/services/realtime.js', () => ({
   db: { __backend: 'test' }, socket: { on() {}, off() {}, emit() {} },
-  ref: (_db, path) => ({ path }), onValue: (_r, cb) => { cb({ val: () => ({}) }); return () => {}; },
+  ref: (_db, path) => ({ path }), onValue: (_r, cb, opts) => { if (!opts?.signal) cb({ val: () => ({}) }); return () => {}; },
   authSocket: () => {},
 }));
 vi.mock('../src/services/api.js', async () => {

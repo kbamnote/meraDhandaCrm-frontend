@@ -178,7 +178,7 @@ export const CORE_MODULES = [
   'clients', 'leads', 'salesAdmin',
   'invoices', 'expenses', 'stock', 'products', 'vendors', 'machines', 'attendance'];
 const ACCOUNTING_MODULES = ['parties', 'purchases', 'inventory', 'cashbank', 'gst', 'reports', 'entries', 'tds'];
-export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'companyEmail', 'officialWhatsApp', ...ACCOUNTING_MODULES];
+export const GATED_MODULES = [...CORE_MODULES, 'leaves', 'payroll', 'productivity', 'review', 'tracking', 'fieldTrack', 'visits', 'markOthers', 'companyEmail', 'officialWhatsApp', ...ACCOUNTING_MODULES];
 
 // What each built-in job role can see out of the box. Plain staff/pending start
 // with only the basics (non-gated routes); admins bypass entirely.
@@ -197,7 +197,7 @@ export const ROLE_READ_DEFAULTS = {
   // allow-list is for. Leads and the Sales Panel are out too: the rep's work
   // now starts from a shop visit.
   sales: ['clients', 'review', 'fieldTrack', 'visits'],
-  hr: ['attendance', 'leaves', 'payroll', 'productivity'],
+  hr: ['attendance', 'markOthers', 'leaves', 'payroll', 'productivity'],
   accountant: [...CORE_MODULES, ...ACCOUNTING_MODULES, 'leaves', 'payroll', 'productivity'],
   cashier: ['clients', 'invoices', 'payments', 'parties', 'cashbank'], // no reports/gst — payments + cash only
   inventory: ['products', 'stock', 'vendors', 'purchases', 'inventory', 'parties'],
@@ -246,7 +246,10 @@ export const PERMISSION_CATALOG = [
   // reject the whole save. Make it grantable only by removing payroll from that
   // backend set (a deliberate decision).
   { group: 'hr', features: [
-    { key: 'attendance', manage: true }, { key: 'leaves', manage: true },
+    { key: 'attendance', manage: true },
+    // Punching others by face from one's own phone (the app). Kept apart from
+    // managing attendance, which can change what a day pays.
+    { key: 'markOthers', manage: false }, { key: 'leaves', manage: true },
     { key: 'productivity', manage: false }] },
   { group: 'workspace', features: [
     { key: 'analytics', manage: false }] },
@@ -304,6 +307,13 @@ export function analyticsDepartments(profile, modules = null) {
 
 // Owners and admins start on Analytics; everyone else has a dashboard of their own.
 export const homeIsAnalytics = (profile) => ADMIN_ROLES.includes(profile?.role);
+
+// Who may correct a day, and set up punching by face. Mirrors
+// hrAccess('attendance', 'write') on the server: an explicit revoke wins.
+export function mayChangeAttendance(profile) {
+  const grant = profile?.permissions?.['attendance.write'];
+  return ADMIN_ROLES.includes(profile?.role) || grant === true || (grant !== false && profile?.role === 'hr');
+}
 
 // True if this route should be hidden/blocked for the given profile (allow-list).
 export function isSectionHidden(path, profile) {
