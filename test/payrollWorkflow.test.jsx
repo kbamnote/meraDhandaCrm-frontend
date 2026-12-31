@@ -74,6 +74,36 @@ it('submits corrections with reason and version and resets for fresh review', as
   await waitFor(() => expect(api.workflowCorrect).toHaveBeenCalledWith('salary1', expect.objectContaining({ version: 1, extraPaidDays: '2', reason: 'Verified additional work day' })));
 });
 
+it('changes the slip while a correction is typed, and saves nothing until told to', async () => {
+  const saved = { ...SLIP, settingsSnapshot: { ...SETTINGS, deductLateMinutes: true } };
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...saved, persisted: saved }] });
+  renderScreen(PayrollWorkspace); await screen.findByText('Sample Employee');
+  fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
+  const dialog = within(screen.getByRole('dialog'));
+  const net = () => screen.getByRole('dialog').querySelector('.payroll-net strong').textContent;
+  const type = (label, value) => fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+  const locked = () => ['Print', 'Download PDF', 'Mark reviewed'].map(name => dialog.getByRole('button', { name }).disabled);
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit salary' }));
+  expect(net()).toBe('₹17,692.31'); expect(locked()).toEqual([false, false, false]);
+
+  type('Unpaid days (half day = 0.5)', '4');
+  await waitFor(() => expect(net()).toBe('₹16,153.85'));
+  expect(dialog.getByText('₹3,076.92')).toBeTruthy(); // absence, on its own line
+  expect(dialog.getByText('PREVIEW · NOT SAVED YET')).toBeTruthy();
+  expect(locked()).toEqual([true, true, true]);
+
+  type('Unpaid days (half day = 0.5)', '');
+  expect(dialog.getByRole('alert').textContent).toBe('Enter Unpaid days.');
+  expect(net()).toBe('₹16,153.85');
+  type('Unpaid days (half day = 0.5)', '27');
+  expect(dialog.getByRole('alert').textContent).toBe('Unpaid days must be between 0 and 26.');
+
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel correction' }));
+  await waitFor(() => expect(net()).toBe('₹17,692.31'));
+  expect(locked()).toEqual([false, false, false]);
+  expect(api.workflowCorrect).not.toHaveBeenCalled();
+});
+
 it('locks approved salary and records payment before release', async () => {
   const approved = { ...SLIP, status: 'approved', version: 3 };
   api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...approved, persisted: approved }] });
