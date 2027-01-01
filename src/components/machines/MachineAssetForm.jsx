@@ -42,7 +42,7 @@ const GROUPS = [
     ['dept', 'fDept', 'text', { maxLength: 80 }],
     ['location', 'fLocation', 'text', { maxLength: 120 }],
     ['responsibleStaff', 'fResponsible', 'staff', { newRequired: true }],
-    ['backupStaff', 'fBackup', 'staff'],
+    ['backupStaff', 'fBackup', 'staff', { any: true }],
   ]],
   ['gPurchase', [
     ['purchaseDate', 'fPurchaseDate', 'date'],
@@ -87,14 +87,18 @@ function useStaffNames() {
     .map((u) => String(u.name || '').trim().slice(0, 80)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [users]);
 }
 
+/** Saved in place of a name when anybody may run the machine. */
+export const ANYONE = 'Any';
+
 /** Pick one of the staff. A name saved before this was a list stays until somebody changes it. */
-function StaffPick({ id, names, saved, value, required, onChange }) {
+function StaffPick({ id, names, saved, value, required, any, onChange }) {
   const t = useT(MACHINE_TEXT);
   const known = !names || names.some((n) => n.toLowerCase() === saved.trim().toLowerCase());
   return (
     <select id={id} data-testid={id} className="input" value={value} required={required} onChange={onChange}>
       <option value="">{t('pickStaff')}</option>
-      {saved && !names?.includes(saved) ? <option value={saved}>{known ? saved : `${saved} (${t('notStaff')})`}</option> : null}
+      {any ? <option value={ANYONE}>{t('any')}</option> : null}
+      {saved && !names?.includes(saved) && !(any && saved === ANYONE) ? <option value={saved}>{known ? saved : `${saved} (${t('notStaff')})`}</option> : null}
       {(names || []).map((n) => <option key={n} value={n}>{n}</option>)}
     </select>
   );
@@ -153,7 +157,7 @@ export default function MachineAssetForm({ machine = null, category, categories 
       return (
         <div className="form-group" key={key}>
           {label}
-          <StaffPick id={id} names={staff} saved={initial(machine)[key]} value={f[key]} required={required} onChange={set(key)} />
+          <StaffPick id={id} names={staff} saved={initial(machine)[key]} value={f[key]} required={required} any={extra.any} onChange={set(key)} />
         </div>
       );
     }

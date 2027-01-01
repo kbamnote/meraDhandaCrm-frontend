@@ -379,6 +379,7 @@ export const machineAdminApi = {
   list:     ()     => api.get('/ops/machines').then(r => r.data),
   create:   (body) => api.post('/ops/machines', body).then(r => r.data),
   update:   (id, body) => api.patch(`/ops/machines/${id}`, body).then(r => r.data),
+  remove:   (id)   => api.delete(`/ops/machines/${id}`).then(r => r.data),
   scan:     (token) => api.get(`/ops/machine-scan/${encodeURIComponent(token)}`).then(r => r.data),
   addRecord: (id, body) => api.post(`/ops/machines/${id}/records`, body).then(r => r.data),
   getQr:    (id)   => api.get(`/ops/machines/${id}/qr`).then(r => r.data),

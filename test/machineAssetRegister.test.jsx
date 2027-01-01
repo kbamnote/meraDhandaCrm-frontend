@@ -132,6 +132,24 @@ describe('editing a machine', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith('m1', { responsibleStaff: 'Asha Kale' }));
   });
 
+  it('lets anybody else run it, and only there', async () => {
+    await openDetail();
+    const update = vi.spyOn(machineAdminApi, 'update').mockResolvedValue({ ok: true });
+    fireEvent.click(screen.getByTestId('edit-asset'));
+    expect([...screen.getByTestId('asset-responsibleStaff').options].map((o) => o.value)).not.toContain('Any');
+    fireEvent.change(screen.getByTestId('asset-backupStaff'), { target: { value: 'Any' } });
+    fireEvent.submit(screen.getByTestId('machine-asset-form'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', { backupStaff: 'Any' }));
+  });
+
+  it('opens a saved Any as Any, once', async () => {
+    await openDetail({ ...FULL, backupStaff: 'Any' });
+    fireEvent.click(screen.getByTestId('edit-asset'));
+    const pick = screen.getByTestId('asset-backupStaff');
+    expect(pick.value).toBe('Any');
+    expect([...pick.options].filter((o) => o.value === 'Any').length).toBe(1);
+  });
+
   it('says nothing about a saved name while the staff list has not loaded', async () => {
     people.all = null;
     await openDetail();
@@ -152,6 +170,31 @@ describe('editing a machine', () => {
     renderScreen(MachineHistoryPage, { auth: STAFF, route: '/machine-history?machine=m1' });
     await waitFor(() => expect(screen.getByTestId('asset-details')).toBeTruthy());
     expect(screen.queryByTestId('edit-asset')).toBe(null);
+  });
+});
+
+describe('deleting a machine', () => {
+  const openAs = async (canDelete) => {
+    mock();
+    vi.spyOn(machineAdminApi, 'history').mockResolvedValue({ canManageQr: true, canDelete, machine: FULL, records: [] });
+    renderScreen(MachineHistoryPage, { auth: OWNER, route: '/machine-history?machine=m1' });
+    await waitFor(() => expect(screen.getByTestId('edit-asset')).toBeTruthy());
+  };
+  it('is not offered to a manager, who may still edit', async () => {
+    await openAs(false);
+    expect(screen.queryByTestId('delete-asset')).toBe(null);
+  });
+  it('asks first, then goes back to the list', async () => {
+    await openAs(true);
+    const remove = vi.spyOn(machineAdminApi, 'remove').mockResolvedValue({ ok: true });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByTestId('delete-asset'));
+    expect(ask.mock.calls[0][0]).toContain('Flex Printing Machine');
+    expect(remove).not.toHaveBeenCalled();
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('delete-asset'));
+    await waitFor(() => expect(screen.getByTestId('add-machine')).toBeTruthy());
+    expect(remove).toHaveBeenCalledWith('m1');
   });
 });
 

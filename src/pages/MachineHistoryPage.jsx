@@ -15,8 +15,8 @@ import { showToast } from '../components/common/toast';
 import Icon from '../components/common/Icon';
 import MachineEntryForm from '../components/machines/MachineEntryForm';
 import MachineRecord from '../components/machines/MachineRecord';
-import { KINDS, MACHINE_TEXT, statusKey } from '../components/machines/text';
-import MachineAssetForm from '../components/machines/MachineAssetForm';
+import { KINDS, MACHINE_TEXT, fill, statusKey } from '../components/machines/text';
+import MachineAssetForm, { ANYONE } from '../components/machines/MachineAssetForm';
 import { CategoryFilter, MaintenanceTabs, inCategory, maintenanceOf, useCategoryName, useMaintenanceTab } from '../components/machines/Category';
 
 const STATUS_TONE = { down: 'badge-red', maintenance: 'badge-amber', idle: 'badge-gray' };
@@ -231,13 +231,13 @@ function AssetDialog({ title, machine, category, categories, onClose, onSaved })
  * reason for recording an AMC date is to be told before it runs out, and a
  * date sitting quietly in a list of twenty fields does not do that.
  */
-function AssetDetails({ m, t, onEdit }) {
+function AssetDetails({ m, t, onEdit, onDelete }) {
   const categoryName = useCategoryName();
   const rows = [
     ['fCategory', m.category ? categoryName(m.category) : null],
     ['fBrand', m.brand], ['fModel', m.model], ['fSerial', m.serial], ['fManufacturer', m.manufacturer],
     ['fNumber', m.number], ['fDept', m.dept], ['fLocation', m.location],
-    ['fResponsible', m.responsibleStaff], ['fBackup', m.backupStaff],
+    ['fResponsible', m.responsibleStaff], ['fBackup', m.backupStaff === ANYONE ? t('any') : m.backupStaff],
     ['fPurchaseDate', m.purchaseDate], ['fInstalled', m.installedDate],
     ['fSupplier', m.supplier], ['fInvoice', m.invoiceNumber],
     ['fAmount', m.amount == null ? null : `₹${Number(m.amount).toLocaleString('en-IN')}`],
@@ -250,7 +250,10 @@ function AssetDetails({ m, t, onEdit }) {
     <div className="card" data-testid="asset-details">
       <div className="flex" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 10 }}>
         <h3 style={{ margin: 0, fontSize: 14 }}>{t('assetDetails')}</h3>
-        {onEdit ? <button className="btn btn-outline btn-sm" data-testid="edit-asset" onClick={onEdit}><Icon name="Pencil" /> {t('editDetails')}</button> : null}
+        <div className="flex" style={{ gap: 8 }}>
+          {onEdit ? <button className="btn btn-outline btn-sm" data-testid="edit-asset" onClick={onEdit}><Icon name="Pencil" /> {t('editDetails')}</button> : null}
+          {onDelete ? <button className="btn btn-danger btn-sm" data-testid="delete-asset" onClick={onDelete}><Icon name="Trash2" /> {t('del')}</button> : null}
+        </div>
       </div>
       {(m.cover || []).map((c) => (
         <div key={c.kind} role="status" data-testid="cover-warning"
@@ -288,6 +291,13 @@ function OneMachine({ id, onBack }) {
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
+  const remove = async () => {
+    if (!window.confirm(fill(t('delAsk'), { name: data.machine.name }))) return;
+    try { await machineAdminApi.remove(id); showToast(t('deleted'), 'success'); onBack(); } catch (e) {
+      showToast(e.response?.data?.error || t('saveFailed'), 'error');
+    }
+  };
+
   const back = <button className="btn btn-ghost btn-sm" data-testid="back" onClick={onBack}><Icon name="ArrowLeft" /> {t('back')}</button>;
   if (failed) return <div className="crm-stack">{back}<Failed onRetry={load} /></div>;
   if (!data) return <div className="crm-stack">{back}<div>{t('loading')}</div></div>;
@@ -314,7 +324,7 @@ function OneMachine({ id, onBack }) {
         <Box label={t('next')} value={m.nextDate || '—'} note={m.overdue ? t('overdue') : ''} color={m.overdue ? 'var(--red)' : undefined} />
         <Box label={t('breakdowns')} value={count('breakdown')} />
       </div>
-      <AssetDetails m={m} t={t} onEdit={data.canManageQr ? () => setEditing(true) : null} />
+      <AssetDetails m={m} t={t} onEdit={data.canManageQr ? () => setEditing(true) : null} onDelete={data.canDelete ? remove : null} />
       {data.canManageQr ? <MachineQr machine={m} onChanged={load} /> : null}
       <div className="card">
         <div className="flex" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
