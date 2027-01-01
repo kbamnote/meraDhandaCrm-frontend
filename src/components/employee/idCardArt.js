@@ -82,9 +82,10 @@ export async function drawCard(front, back, details, photo) {
 }
 
 // ---- For print --------------------------------------------------------------
-export async function idCardPdf(details) {
-  const [{ PDFDocument, cmyk }, { default: fontkit }, template, photo, ...fonts] = await Promise.all([
-    import('pdf-lib'), import('@pdf-lib/fontkit'), bytes(`${FILES}template.pdf`), details.photo ? bytes(details.photo) : null,
+/** An empty document with the artwork and fonts in it, and a way to add one card. */
+async function cardSheet() {
+  const [{ PDFDocument, cmyk }, { default: fontkit }, template, ...fonts] = await Promise.all([
+    import('pdf-lib'), import('@pdf-lib/fontkit'), bytes(`${FILES}template.pdf`),
     ...Object.values(FONTS).map((f) => bytes(FILES + f)),
   ]);
   const pdf = await PDFDocument.create();
@@ -95,21 +96,50 @@ export async function idCardPdf(details) {
   const layers = (await PDFDocument.load(template)).getPages();
   const [under, over, back] = await pdf.embedPages(layers, layers.map((page) => { const b = page.getMediaBox(); return { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height }; }));
   const whole = { x: 0, y: 0, width: CARD.w, height: CARD.h };
-  const text = cardText(details, (f, t, s) => font[f].widthOfTextAtSize(t, s));
   const write = (page, rows) => rows.forEach((r) => page.drawText(r.text, { x: r.x, y: r.y, size: r.size, font: font[r.font], color: r.ink === WHITE ? cmyk(0, 0, 0, 0) : cmyk(0.06, 0.05, 0.05, 0) }));
-  const one = pdf.addPage([CARD.w, CARD.h]);
-  one.drawPage(under, whole);
-  if (photo) one.drawImage(await pdf.embedPng(photo), { x: PHOTO_BOX.x, y: PHOTO_BOX.y, width: PHOTO_BOX.w, height: PHOTO_BOX.h });
-  one.drawPage(over, whole);
-  write(one, text.front);
-  const two = pdf.addPage([CARD.w, CARD.h]);
-  two.drawPage(back, whole);
-  write(two, text.back);
+  const add = async (details, photo) => {
+    const picture = photo ? await pdf.embedPng(photo) : null;
+    const text = cardText(details, (f, t, s) => font[f].widthOfTextAtSize(t, s));
+    const one = pdf.addPage([CARD.w, CARD.h]);
+    one.drawPage(under, whole);
+    if (picture) one.drawImage(picture, { x: PHOTO_BOX.x, y: PHOTO_BOX.y, width: PHOTO_BOX.w, height: PHOTO_BOX.h });
+    one.drawPage(over, whole);
+    write(one, text.front);
+    const two = pdf.addPage([CARD.w, CARD.h]);
+    two.drawPage(back, whole);
+    write(two, text.back);
+  };
+  return { pdf, add };
+}
+
+export async function idCardPdf(details) {
+  const [{ pdf, add }, photo] = await Promise.all([cardSheet(), details.photo ? bytes(details.photo) : null]);
+  await add(details, photo);
   pdf.setTitle(`ID card - ${details.name}`);
   return pdf.save();
 }
 
-const pdfUrl = async (details) => URL.createObjectURL(new Blob([await idCardPdf(details)], { type: 'application/pdf' }));
+/** Many people's cards in one file, in the order given. Somebody whose photo
+ *  will not load is left out and named, so one bad photo never stops the rest. */
+export async function idCardsPdf(people, onEach = () => {}) {
+  const { pdf, add } = await cardSheet();
+  const failed = [];
+  for (let i = 0; i < people.length; i += 4) {
+    const some = people.slice(i, i + 4);
+    const photos = await Promise.all(some.map((d) => bytes(d.photo).catch(() => null)));
+    for (const [n, d] of some.entries()) {
+      try { if (!photos[n]) throw new Error('no photo'); await add(d, photos[n]); } catch { failed.push(d.name); }
+      onEach(i + n + 1);
+      await new Promise((r) => { setTimeout(r, 0); }); // lets the count on screen move
+    }
+  }
+  if (failed.length === people.length) throw new Error('No card could be made');
+  pdf.setTitle('ID cards');
+  return { file: await pdf.save(), failed };
+}
+
+const fileUrl = (file) => URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+const pdfUrl = async (details) => fileUrl(await idCardPdf(details));
 
 /** Opens the browser's print window with the card in it, at its true size. */
 export async function printIdCard(details) {
@@ -124,10 +154,21 @@ export async function printIdCard(details) {
   frame.contentWindow.focus(); frame.contentWindow.print();
 }
 
-export async function downloadIdCard(details) {
-  const url = await pdfUrl(details);
+function save(url, name) {
   const a = document.createElement('a');
-  a.href = url; a.download = `ID card - ${details.name.replace(/[^\w .-]/g, '') || 'staff'}.pdf`;
+  a.href = url; a.download = name;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export async function downloadIdCard(details) {
+  save(await pdfUrl(details), `ID card - ${details.name.replace(/[^\w .-]/g, '') || 'staff'}.pdf`);
+}
+
+/** Saves one file for everybody given; answers with the names left out. */
+export async function downloadIdCards(people, onEach) {
+  const { file, failed } = await idCardsPdf(people, onEach);
+  const made = people.length - failed.length;
+  save(fileUrl(file), `ID cards - ${made} ${made === 1 ? 'person' : 'people'}.pdf`);
+  return failed;
 }

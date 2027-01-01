@@ -7,6 +7,8 @@ import Icon from '../components/common/Icon';
 import { PersonPhoto } from '../components/common/PhotoViewer';
 import { shopDate } from '../utils/attendanceShift';
 import EmployeeProfile from '../components/employee/EmployeeProfile';
+import BulkIdCards from '../components/employee/BulkIdCards';
+import { hasIdCard } from '../components/employee/idCardArt';
 import { EMPLOYEE_TEXT } from '../components/employee/text';
 import { useAuth } from '../context/AuthContext';
 import { ModuleTabs } from './ConsolidatedPages';
@@ -17,6 +19,7 @@ const PermissionsPage = lazy(() => import('./PermissionsPage'));
 
 function StaffList({ onOpen }) {
   const t = useT(EMPLOYEE_TEXT);
+  const { tenant } = useAuth();
   const [staff, setStaff] = useState(null);
   const [failed, setFailed] = useState('');
   const [q, setQ] = useState('');
@@ -44,6 +47,8 @@ function StaffList({ onOpen }) {
   const categories = [['working', 'Continue Working Staff'], ['intern', 'Interns'], ['resigned', 'Resigned Staff'], ['terminated', 'Terminated Staff'], ...(count('inactive') ? [['inactive', 'Other inactive / Needs classification']] : [])];
   const shown = (staff || []).filter((s) => kind(s) === category && (!dept || s.department === dept)
     && (!find || [s.name, s.email, s.phone, s.employeeId, s.department, s.customRole, s.role].some((v) => String(v || '').toLowerCase().includes(find))));
+  // Cards are for people who work here now, and need a server that sends their details.
+  const carded = hasIdCard(tenant?.name) ? (staff || []).filter((s) => s.idCard && ['working', 'intern'].includes(kind(s))) : [];
   return (
     <div className="crm-stack staff-workspace">
       <div className="ui-head">
@@ -55,6 +60,7 @@ function StaffList({ onOpen }) {
         <select className="input" style={{ width: 200 }} aria-label={t('department')} value={dept} onChange={(e) => setDept(e.target.value)}>
           <option value="">{t('allDepts')}</option>{depts.map((d) => <option key={d}>{d}</option>)}
         </select>
+        {carded.length > 0 && <BulkIdCards staff={carded} />}
       </div>
       <div className="staff-category-grid" aria-label="Staff categories">{categories.map(([key, label]) => <button key={key} className={`staff-category ${category === key ? 'selected' : ''}`} aria-pressed={category === key} onClick={() => setCategory(key)}><span>{label}</span><strong>{count(key)}</strong></button>)}</div>
       {failed ? <div className="card" role="alert"><p style={{ marginBottom: 12 }}>{failed === 'x' ? t('failed') : failed}</p><button className="btn btn-outline btn-sm" onClick={load}>{t('retry')}</button></div>
