@@ -23,7 +23,7 @@ export async function downloadSlipPdf(record, period, companyName) {
   catch { showToast('PDF could not be created. Please retry.', 'error'); }
 }
 
-function SlipWithHistory({ open, onClose, record, period, company, canEdit = false, onSaved }) {
+function SlipWithHistory({ open, onClose, record, period, company, canEdit = false, onSaved, counted }) {
   const t = useT(S);
   const { tenant } = useAuth();
   const [historySlips, setHistorySlips] = useState([]);
@@ -74,6 +74,14 @@ function SlipWithHistory({ open, onClose, record, period, company, canEdit = fal
     return next;
   });
 
+  // What attendance says today, for a slip saved before it was put right.
+  // The advance stays: that money was already recovered.
+  const countAgain = () => setDraft((d) => ({
+    ...d, present: counted.present, absent: counted.unpaidDays, deduction: String(counted.deduction),
+    net: String(Math.max(0, Math.round(((Number(d.gross) || 0) - counted.deduction - (Number(d.advanceDeduction) || 0)) * 100) / 100)),
+    note: d.note || 'Worked out again from attendance',
+  }));
+
   const saveEdit = async () => {
     if (!activeRecord.id && !activeRecord._id) {
       showToast('This slip has not been generated yet — run payroll for the month first', 'error');
@@ -86,6 +94,7 @@ function SlipWithHistory({ open, onClose, record, period, company, canEdit = fal
         deduction: Number(draft.deduction) || 0,
         advanceDeduction: Number(draft.advanceDeduction) || 0,
         net: Number(draft.net) || 0,
+        ...(draft.absent === undefined ? {} : { present: draft.present, absent: draft.absent }),
         note: draft.note || undefined,
       };
       const saved = await hrApi.editSlip(activeRecord.id || activeRecord._id, body);
@@ -116,8 +125,15 @@ function SlipWithHistory({ open, onClose, record, period, company, canEdit = fal
   const pick = (slip, when) => { setEditing(false); setActiveRecord(slip); setActivePeriod(when); };
   const correctable = canEdit && activeRecord.workflowVersion !== 2;
 
+  // The slip below follows what is typed; it is saved only on Save.
+  const typed = editing && draft ? slipView({
+    ...activeRecord,
+    ...Object.fromEntries(['gross', 'deduction', 'advanceDeduction', 'net'].map((k) => [k, Number(draft[k]) || 0])),
+    ...(draft.absent === undefined ? {} : { present: draft.present, absent: draft.absent }),
+  }, activePeriod) : null;
+
   return (
-    <PayrollSlipModal record={slipView(activeRecord, activePeriod)} companyName={company || tenant?.name} onClose={onClose}>
+    <PayrollSlipModal record={slipView(activeRecord, activePeriod)} preview={typed} companyName={company || tenant?.name} onClose={onClose}>
       {historySlips.length > 0 && (
         <div className="flex items-center gap-2" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)' }}>{t('historyTitle')}:</span>
@@ -151,6 +167,12 @@ function SlipWithHistory({ open, onClose, record, period, company, canEdit = fal
       {editing && (
         <div data-testid="slip-edit" style={{ marginTop: 14, padding: 12, borderRadius: 8, border: '1px solid var(--border)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Correct this slip</div>
+          {counted && activeRecord === record && (
+            <div style={{ fontSize: 12, marginBottom: 8 }}>
+              Attendance now says {counted.present} days present, {counted.unpaidDays} unpaid.{' '}
+              <button type="button" className="btn btn-outline btn-xs" onClick={countAgain}>Use attendance</button>
+            </div>
+          )}
           <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
             {[['gross', 'Gross ₹'], ['deduction', 'Absence ₹'], ['advanceDeduction', 'Advance ₹'], ['net', 'Net ₹']].map(([k, label]) => (
               <div className="form-group" key={k} style={{ flex: 1, minWidth: 120, margin: 0 }}>

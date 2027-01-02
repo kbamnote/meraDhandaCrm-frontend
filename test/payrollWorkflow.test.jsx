@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderScreen } from './renderScreen';
 
-const api = vi.hoisted(() => ({ workflowSettings: vi.fn(), workflowPreview: vi.fn(), workflowGenerate: vi.fn(), saveWorkflowSettings: vi.fn(), workflowCorrect: vi.fn(), workflowAction: vi.fn(), mePayroll: vi.fn(), pdf: vi.fn(), download: vi.fn(), print: vi.fn() }));
+const api = vi.hoisted(() => ({ workflowSettings: vi.fn(), workflowPreview: vi.fn(), workflowGenerate: vi.fn(), saveWorkflowSettings: vi.fn(), workflowCorrect: vi.fn(), workflowAction: vi.fn(), payrollSlips: vi.fn(), editSlip: vi.fn(), mePayroll: vi.fn(), pdf: vi.fn(), download: vi.fn(), print: vi.fn() }));
 vi.mock('../src/services/api', async load => ({ ...(await load()), hrApi: { ...(await load()).hrApi, ...api }, meApi: { ...(await load()).meApi, payroll: api.mePayroll } }));
 vi.mock('../src/components/common/SalaryAdmin', () => ({ default: () => <div>Salary / Advance administration</div> }));
 vi.mock('../src/components/common/AdvanceApply', () => ({ default: () => null }));
@@ -24,11 +24,12 @@ beforeEach(() => {
 });
 
 it('blocks review of stale drafts and refreshes using the saved version', async () => {
-  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...DATA.rows[0], stale: true }] });
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...DATA.rows[0], stale: true, staleWhy: 'Working days 26 → 25' }] });
   api.workflowAction.mockResolvedValue({ ...SLIP, version: 2 });
   renderScreen(PayrollWorkspace);
   fireEvent.click(await screen.findByRole('button', { name: 'View slip' }));
   expect(screen.getByRole('button', { name: 'Mark reviewed' }).disabled).toBe(true);
+  expect(screen.getByText(/draft was made: Working days 26 → 25/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh attendance and repayments' }));
   await waitFor(() => expect(api.workflowAction).toHaveBeenCalledWith(SLIP.id, 'refresh', expect.objectContaining({ version: 1, reason: expect.any(String) })));
 });
@@ -49,6 +50,8 @@ it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', 
   expect(screen.getByText(/2026-11-15 → 2026-12-14/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Payroll settings' }));
   expect(screen.getByRole('checkbox', { name: /Deduct late minutes/ }).checked).toBe(false);
+  expect(screen.getByText(/Calculation basis: 26 days/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Salary calculation days'), { target: { value: '30' } });
   const toggle = screen.getByRole('checkbox', { name: 'Enable Provident Fund (EPF)' });
   expect(toggle.checked).toBe(false);
   expect(screen.getByLabelText('Provident Fund (EPF) value').disabled).toBe(true);
@@ -56,6 +59,7 @@ it('shows the 15–14 cycle, OFF settings, and retains existing salary drafts', 
   fireEvent.change(screen.getByLabelText('Provident Fund (EPF) value'), { target: { value: '1200' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save payroll settings' }));
   await waitFor(() => expect(api.saveWorkflowSettings).toHaveBeenCalled());
+  expect(api.saveWorkflowSettings.mock.calls[0][0].calculationDays).toBe('30');
   expect(api.saveWorkflowSettings.mock.calls[0][0].components[0]).toMatchObject({ enabled: true, value: '1200' });
   fireEvent.click(screen.getByRole('button', { name: 'Generate salary drafts' }));
   await waitFor(() => expect(api.workflowGenerate).toHaveBeenCalledTimes(1));
@@ -122,6 +126,38 @@ it('changes the slip while a correction is typed, and saves nothing until told t
   await waitFor(() => expect(net()).toBe('₹17,692.31'));
   expect(locked()).toEqual([false, false, false]);
   expect(api.workflowCorrect).not.toHaveBeenCalled();
+});
+
+it('says so when overtime hours add nothing', async () => {
+  const open = async components => {
+    const saved = { ...SLIP, settingsSnapshot: { ...SETTINGS, components } };
+    api.workflowPreview.mockResolvedValue({ ...DATA, rows: [{ ...saved, persisted: saved }] });
+    const { unmount } = renderScreen(PayrollWorkspace);
+    fireEvent.click(await screen.findByRole('button', { name: 'View slip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit salary' }));
+    expect(screen.queryByText(/hours add nothing/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Overtime hours'), { target: { value: '5' } });
+    const warned = !!screen.queryByText(/hours add nothing/); unmount(); return warned;
+  };
+  expect(await open(SETTINGS.components)).toBe(true);
+  expect(await open([{ id: 'overtime', label: 'Overtime', kind: 'earning', enabled: true, mode: 'hourly', value: 50 }])).toBe(false);
+});
+
+it('corrects a slip from before the workflow from today’s attendance, keeping its advance', async () => {
+  const old = { id: 'old1', userId: 'u1', name: 'Sample Employee', month: '2026-10', base: 20000, gross: 20000, present: 6, absent: 20, workingDays: 26, deduction: 15384.6, advanceDeduction: 500, net: 4115.4 };
+  const row = { ...SLIP, persisted: old, unpaidDays: 5, present: 21, deduction: 3846.15, advanceDeduction: 0 };
+  api.workflowPreview.mockResolvedValue({ ...DATA, rows: [row] });
+  api.payrollSlips.mockResolvedValue([]);
+  api.editSlip.mockImplementation(async (_id, body) => ({ ...old, ...body, edited: true }));
+  renderScreen(PayrollWorkspace);
+  expect(await screen.findByText(/Attendance now says 5 unpaid days/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'View slip' }));
+  fireEvent.click(screen.getByTestId('slip-edit-btn'));
+  fireEvent.click(screen.getByRole('button', { name: 'Use attendance' }));
+  expect(screen.getByRole('dialog').querySelector('.payroll-net strong').textContent).toBe('₹15,653.85'); // the slip follows
+  expect(api.editSlip).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('slip-save'));
+  await waitFor(() => expect(api.editSlip).toHaveBeenCalledWith('old1', expect.objectContaining({ gross: 20000, present: 21, absent: 5, deduction: 3846.15, advanceDeduction: 500, net: 15653.85 })));
 });
 
 it('locks approved salary and records payment before release', async () => {

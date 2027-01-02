@@ -45,8 +45,6 @@ const S = {
   payrollNote: { en: 'Payroll for that month onwards uses the new figure. Earlier months keep what they were.', hi: 'उस महीने से पेरोल नई राशि लेगा। पुराने महीने वैसे ही रहेंगे।', hinglish: 'Us mahine se payroll nayi rashi lega. Purane mahine waise hi rahenge.', gu: 'તે મહિનાથી પેરોલ નવી રકમ લેશે. અગાઉના મહિના એમ જ રહેશે.', mr: 'त्या महिन्यापासून पेरोल नवी रक्कम घेईल. आधीचे महिने तसेच राहतील.', mwr: 'उण महीना सूं पेरोल नई रकम लेसी। पुराना महीना वैड़ा ई रैसी।' },
 };
 
-const WORKING_DAYS = 26;
-
 export default function SalaryHikeModal({ user, onClose, onSaved }) {
   const t = useT(S);
   const [mode, setMode] = useState('amount');     // 'amount' | 'percent'
@@ -57,6 +55,7 @@ export default function SalaryHikeModal({ user, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState([]);
   const [current, setCurrent] = useState(Number(user.salary || 0));
+  const [days, setDays] = useState(0); // the days one month's salary is divided by
 
   useEffect(() => {
     let alive = true;
@@ -71,7 +70,12 @@ export default function SalaryHikeModal({ user, onClose, onSaved }) {
         if (!alive) return;
         setHistory(Array.isArray(rows) ? rows : []);
         const mine = (salaries || []).find((r) => String(r.userId) === String(user.id));
-        if (mine) setCurrent(Number(mine.salary || 0));
+        if (mine) {
+          setCurrent(Number(mine.salary || 0));
+          setDays(Number(mine.dayBasis) || 0);
+          // The cycle running today, unless a month was already chosen.
+          if (mine.payMonth) setEffectiveMonth((chosen) => (chosen === thisMonth() ? mine.payMonth : chosen));
+        }
       } catch (e) { /* the form still works; history is a nicety */ }
     })();
     return () => { alive = false; };
@@ -195,7 +199,7 @@ export default function SalaryHikeModal({ user, onClose, onSaved }) {
             <div style={{ fontSize: 12, color: hike >= 0 ? 'var(--green)' : 'var(--red)' }}>
               {hike >= 0 ? '+' : '−'}{inr(Math.abs(hike))}
               {current ? ` (${hike >= 0 ? '+' : '−'}${Math.abs(Math.round((hike / current) * 1000) / 10)}%)` : ''}
-              {' · '}{inr(next / WORKING_DAYS)} {t('perDay')}
+              {days ? <>{' · '}{inr(next / days)} {t('perDay')}</> : null}
             </div>
           </div>
         ) : null}

@@ -13,6 +13,7 @@ import Icon, { IconLabel } from './Icon';
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hrApi } from '../../services/api';
+import { socket } from '../../services/realtime';
 import { showToast } from './toast';
 import { useT } from '../../i18n/LanguageContext';
 
@@ -51,6 +52,13 @@ const S = {
   pending:   { en: 'Awaiting decision', hi: 'फैसला बाकी', hinglish: 'Faisla baki', gu: 'નિર્ણય બાકી', mr: 'निर्णय बाकी', mwr: 'फैसलो बाकी' },
   running:   { en: 'Running / Active', hi: 'चल रहे (सक्रिय)', hinglish: 'Running (Active)', gu: 'ચાલુ (સક્રિય)', mr: 'सुरू (सक्रिय)', mwr: 'चालू' },
   failed:    { en: 'Something went wrong', hi: 'कुछ गलत हो गया', hinglish: 'Kuch galat ho gaya', gu: 'કંઈક ખોટું થયું', mr: 'काहीतरी चुकले', mwr: 'कीं गलत हो ग्यो' },
+  askedOn:   { en: 'Requested', hi: 'माँगा', hinglish: 'Request', gu: 'વિનંતી', mr: 'विनंती', mwr: 'अरजी' },
+  givenOn:   { en: 'Given', hi: 'दिया', hinglish: 'Diya', gu: 'આપ્યો', mr: 'दिला', mwr: 'दियो' },
+  approvedOn:{ en: 'Approved', hi: 'मंज़ूर', hinglish: 'Approved', gu: 'મંજૂર', mr: 'मंजूर', mwr: 'मंजूर' },
+  rejectedOn:{ en: 'Rejected', hi: 'अस्वीकार', hinglish: 'Rejected', gu: 'નામંજૂર', mr: 'नाकारला', mwr: 'नामंजूर' },
+  withdrawnOn:{ en: 'Withdrawn', hi: 'वापस लिया', hinglish: 'Wapas liya', gu: 'પાછી ખેંચી', mr: 'मागे घेतला', mwr: 'पाछी ली' },
+  loadFailed:{ en: 'Could not load the advances.', hi: 'एडवांस लोड नहीं हुए।', hinglish: 'Advance load nahi hue.', gu: 'એડવાન્સ લોડ થયા નહીં.', mr: 'अ‍ॅडव्हान्स लोड झाले नाहीत.', mwr: 'एडवांस लोड कोनी हुया।' },
+  retry:     { en: 'Retry', hi: 'फिर कोशिश करें', hinglish: 'Phir try karein', gu: 'ફરી પ્રયાસ કરો', mr: 'पुन्हा प्रयत्न करा', mwr: 'फेर कोसिस करो' },
   addAdvance: { en: '+ Give Staff Advance', hi: '+ स्टाफ एडवांस दें', hinglish: '+ Staff advance dein', gu: '+ સ્ટાફ એડવાન્સ આપો', mr: '+ कर्मचाऱ्याला अ‍ॅडव्हान्स द्या', mwr: '+ स्टाफ एडवांस देवो' },
   advanceBtn: { en: '+ Advance', hi: '+ एडवांस', hinglish: '+ Advance', gu: '+ એડવાન્સ', mr: '+ अ‍ॅडव्हान्स', mwr: '+ एडवांस' },
   giveAdvanceStaff: { en: 'Give advance to this staff', hi: 'इस स्टाफ को एडवांस दें', hinglish: 'Is staff ko advance dein', gu: 'આ સ્ટાફને એડવાન્સ આપો', mr: 'या कर्मचाऱ्याला अ‍ॅडव्हान्स द्या', mwr: 'इण स्टाफ नै एडवांस देवो' },
@@ -59,6 +67,14 @@ const S = {
 };
 
 const inr = (v) => '₹' + Number(v || 0).toLocaleString('en-IN');
+const day = (v) => new Date(Number(v)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+/** When it was asked for and when it was decided: the decision date is what says which salary it is cut from. */
+const datesOf = (a, t) => {
+  if (a.recordedByAdmin) return a.approvedAt || a.appliedAt ? `${t('givenOn')} ${day(a.approvedAt || a.appliedAt)}` : '';
+  const decided = a.approvedAt || a.decidedAt;
+  const how = a.status === 'rejected' ? 'rejectedOn' : a.status === 'cancelled' ? 'withdrawnOn' : 'approvedOn';
+  return [a.appliedAt ? `${t('askedOn')} ${day(a.appliedAt)}` : '', a.status !== 'pending' && decided ? `${t(how)} ${day(decided)}` : ''].filter(Boolean).join(' · ');
+};
 const MODE = { next_salary: 'From next salary', emi: 'Instalments', other: 'Other arrangement' };
 const STATUS = {
   pending: { label: 'Awaiting', color: 'var(--amber)' },
@@ -75,6 +91,8 @@ export default function SalaryAdmin() {
   const [filter, setFilter] = useState('pending');
   const [draft, setDraft] = useState({});       // userId -> typed salary
   const [busy, setBusy] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
   const repaymentLock = useRef(false);
   const repaymentRequest = useRef(null);
 
@@ -126,17 +144,29 @@ export default function SalaryAdmin() {
     && (rec.repayMode !== 'other' || rec.otherTerms.trim().length > 0);
 
   const load = useCallback(async (status) => {
+    const mine = ++latest.current; // an older answer never replaces a newer one
     try {
       const [sal, adv] = await Promise.all([
         hrApi.salaries(),
         hrApi.advances(status && status !== 'all' ? { status } : {}),
       ]);
+      if (mine !== latest.current) return;
       setStaff(Array.isArray(sal) ? sal : []);
       setAdvances(Array.isArray(adv) ? adv : []);
-    } catch (e) { /* the payroll table above still works */ }
+      setFailed(false);
+    } catch (e) { if (mine === latest.current) setFailed(true); /* the payroll table still works */ }
   }, []);
 
   useEffect(() => { load(filter); }, [filter, load]);
+
+  // A request made, withdrawn or decided anywhere shows here by itself.
+  useEffect(() => {
+    let timer = null;
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => load(filter), 150); };
+    const onChange = (event) => { if (String(event?.path || '').startsWith('mpw/salaryAdvances')) refresh(); };
+    socket.on('data:change', onChange); socket.on('connect', refresh);
+    return () => { clearTimeout(timer); socket.off('data:change', onChange); socket.off('connect', refresh); };
+  }, [filter, load]);
 
   const saveSalary = async (row) => {
     const value = Number(draft[row.userId]);
@@ -424,7 +454,13 @@ export default function SalaryAdmin() {
           </div>
         </div>
 
-        {!advances.length ? (
+        {failed && (
+          <div role="alert" style={{ padding: '8px 0', fontSize: 12.5, color: 'var(--red)' }}>
+            {t('loadFailed')}{' '}
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => load(filter)}>{t('retry')}</button>
+          </div>
+        )}
+        {!advances.length ? failed ? null : (
           <div style={{ padding: '16px 0', textAlign: 'center', color: 'var(--text3)', fontSize: 12.5 }} data-testid="advance-empty">
             <div>{filter === 'pending' ? t('noPendingReq') : t('noReq')}</div>
             <button
@@ -457,6 +493,7 @@ export default function SalaryAdmin() {
                   <span style={{ fontSize: 11.5 }}>{inr(a.outstanding)} {t('owing')}</span>
                 )}
               </div>
+              <div data-testid="advance-dates" style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 2 }}>{datesOf(a, t)}</div>
               {/* What they said, and what they committed to */}
               {(a.reason || a.otherTerms) && (
                 <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
