@@ -21,20 +21,41 @@
     button { font: inherit; border: 0; border-radius: 14px; cursor: pointer; }
     #go { width: 100%; max-width: 560px; min-height: 84px; background: #f97316; color: #111827; font-size: 30px; font-weight: 800; }
     #go:disabled { opacity: .45; }
-    #undo { margin-top: 14px; min-height: 52px; padding: 12px 22px; background: #fff; color: #111827; font-weight: 600; }
+    #undo, #ok { margin-top: 14px; min-height: 52px; padding: 12px 22px; background: #fff; color: #111827; font-weight: 600; }
+    /* Marking by name: the list covers the camera until somebody is picked. */
+    #ok, #top, #list, .staff #say[hidden] { display: none; }
+    .staff #cam { transform: none; }
+    .staff #ok:not([hidden]) { display: block; background: #052e16; color: #fff; }
+    .staff #top { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; }
+    #back { min-height: 48px; padding: 8px 16px; background: #374151; color: #fff; }
+    #chosen { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+    .staff #list:not([hidden]) { display: flex; flex-direction: column; gap: 10px; position: absolute; inset: 0; z-index: 2; padding: 12px; background: #111827; }
+    #find { font: inherit; width: 100%; padding: 12px 14px; border: 1px solid #4b5563; border-radius: 12px; background: #1f2937; color: #fff; }
+    #names { flex: 1; min-height: 0; overflow-y: auto; }
+    .person { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; margin-bottom: 8px; padding: 10px 14px; background: #1f2937; color: #fff; text-align: left; }
+    .face { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: #f97316; color: #111827; font-size: 24px; font-weight: 700; }
+    .face img { width: 100%; height: 100%; object-fit: cover; background: #e5e7eb; }
+    .who { display: grid; min-width: 0; overflow-wrap: anywhere; }
+    .who span { font-size: 15px; color: #cbd5e1; }
+    .who .done { color: #86efac; }
+    .note { padding: 40px 16px; }
+    .plain { margin-top: 18px; min-height: 52px; padding: 12px 22px; background: #f97316; color: #111827; font-weight: 700; }
   </style>
 </head>
 <body>
+  <div id="top"><button id="back" type="button"></button><span id="chosen"></span></div>
   <div id="stage">
     <video id="cam" playsinline muted></video>
     <div id="say" role="status"></div>
     <div id="card" hidden>
       <div id="name"></div><div id="did"></div>
-      <button id="undo" type="button"></button>
+      <button id="undo" type="button"></button><button id="ok" type="button" hidden></button>
     </div>
   </div>
+  <div id="list" hidden><input id="find" type="search" autocomplete="off" hidden><div id="names"></div></div>
   <div id="foot"><button id="go" type="button" disabled></button></div>
   <script src="reader.js"></script>
+  <script src="staff.js"></script>
   <script src="office.js"></script>
 </body>
 </html>

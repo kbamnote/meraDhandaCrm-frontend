@@ -1,7 +1,8 @@
 /*
- * The punch screen. The MeraDhanda app opens it and calls start({ api, auth,
- * lang, staff }): with the shared office device's own key, where nobody signs
- * in, or (`staff`) for somebody allowed to mark others from their own phone.
+ * The punch screen of the shared office device, where nobody signs in. The
+ * MeraDhanda app opens it and calls start({ api, auth, lang, staff }) with the
+ * device's own key. With `staff`, somebody is marking others from their own
+ * phone: that is staff.js.
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -14,15 +15,6 @@
     mr: { punch: 'पंच करा', ready: 'पंच दाबा आणि कॅमेऱ्याकडे पहा', wait: 'तयार होत आहे…', look: 'कॅमेऱ्याकडे पहा', closer: 'थोडे जवळ या', one: 'एका वेळी एकच व्यक्ती', again: 'पुन्हा पंच दाबा', unknown: 'चेहरा ओळखला नाही. पुन्हा दाबा.', unsure: 'कोण आहे ते नक्की नाही. पुन्हा दाबा.', nobody: 'अजून कोणताही चेहरा जोडलेला नाही. HR ला सांगा.', in: 'IN', out: 'OUT', already: 'आधीच पंच झाले आहे', notMe: 'हा मी नाही', undone: 'काढले. पुन्हा पंच दाबा.', late: 'आता इथे बदलता येणार नाही. HR ला सांगा.', net: 'इंटरनेटकडून उत्तर आले नाही. पुन्हा दाबा.', camera: 'कॅमेरा चालत नाही. परवानगी देऊन ॲप पुन्हा उघडा.', files: 'लोड झाले नाही. इंटरनेट तपासा; पुन्हा प्रयत्न होत आहे…', blocked: 'हे डिव्हाइस हजेरीसाठी मंजूर नाही. ॲडमिनला सांगा.' },
     mwr: { punch: 'पंच करो', ready: 'पंच दबाओ अर कैमरे कानी देखो', wait: 'त्यार हुय रह्यो है…', look: 'कैमरे कानी देखो', closer: 'थोड़ा नेड़ै आओ', one: 'एक बार में एक ही जणो', again: 'फेर पंच दबाओ', unknown: 'चेहरो कोनी पिछाण्यो। फेर दबाओ।', unsure: 'पक्को कोनी कुण है। फेर दबाओ।', nobody: 'अजे कोई चेहरो कोनी जोड़्यो। HR नै बताओ।', in: 'IN', out: 'OUT', already: 'पैला ही पंच हुयग्यो', notMe: 'ओ म्हैं कोनी', undone: 'हटा दियो। फेर पंच दबाओ।', late: 'अब अठै कोनी बदल सकै। HR नै बताओ।', net: 'इंटरनेट सूं जवाब कोनी आयो। फेर दबाओ।', camera: 'कैमरो कोनी चालै। इजाजत देयर ऐप फेर खोलो।', files: 'लोड कोनी हुयो। इंटरनेट देखो; फेर कोशिश हुय रही है…', blocked: 'ओ डिवाइस हाजरी सारू मंजूर कोनी। एडमिन नै बताओ।' },
   };
-  // Where it differs for somebody holding the phone up to another person.
-  const STAFF = {
-    en: { ready: 'Point the camera at the person and tap Punch', look: 'Keep the face in view', closer: 'Go a little closer', notMe: 'Wrong person', self: 'That is you. Punch yourself in My Attendance.', noAccess: 'You do not have access to mark others’ attendance. Please ask your admin.' },
-    hi: { ready: 'कैमरा व्यक्ति की ओर करें और पंच दबाएं', look: 'चेहरा कैमरे में रखें', closer: 'थोड़ा पास जाएं', notMe: 'गलत व्यक्ति', self: 'यह आप हैं। अपनी हाजिरी My Attendance में लगाएं।', noAccess: 'आपको दूसरों की हाजिरी लगाने का एक्सेस नहीं है। एडमिन से कहें।' },
-    hinglish: { ready: 'Camera vyakti ki taraf karein aur Punch dabayein', look: 'Chehra camera mein rakhein', closer: 'Thoda paas jayein', notMe: 'Galat vyakti', self: 'Yeh aap hain. Apni attendance My Attendance mein lagayein.', noAccess: 'Aapko doosron ki attendance lagane ka access nahi hai. Admin se kahein.' },
-    gu: { ready: 'કેમેરો વ્યક્તિ સામે રાખો અને પંચ દબાવો', look: 'ચહેરો કેમેરામાં રાખો', closer: 'થોડા નજીક જાઓ', notMe: 'ખોટી વ્યક્તિ', self: 'આ તમે છો. તમારી હાજરી My Attendance માં ભરો.', noAccess: 'તમને બીજાની હાજરી ભરવાનો એક્સેસ નથી. એડમિનને કહો.' },
-    mr: { ready: 'कॅमेरा व्यक्तीकडे धरा आणि पंच दाबा', look: 'चेहरा कॅमेऱ्यात ठेवा', closer: 'थोडे जवळ जा', notMe: 'चुकीची व्यक्ती', self: 'हे तुम्ही आहात. स्वतःची हजेरी My Attendance मध्ये लावा.', noAccess: 'तुम्हाला इतरांची हजेरी लावण्याचा ॲक्सेस नाही. ॲडमिनला सांगा.' },
-    mwr: { ready: 'कैमरो जणै कानी करो अर पंच दबाओ', look: 'चेहरो कैमरे में राखो', closer: 'थोड़ा नेड़ै जाओ', notMe: 'गलत जणो', self: 'ओ थे हो। आपरी हाजरी My Attendance में लगाओ।', noAccess: 'थानै दूजां री हाजरी लगावण रो एक्सेस कोनी। एडमिन नै कैवो।' },
-  };
   let conf = null; let t = T.en; let busy = false; let blocked = false; let closing = null; let stopCam = null;
   const say = (text) => { $('say').textContent = text; };
   const tell = (type) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type }));
@@ -32,7 +24,7 @@
     try {
       const r = await fetch(`${conf.api}/office-device${path}`, { method: body ? 'POST' : 'GET', signal: stop.signal, headers: { 'Content-Type': 'application/json', Authorization: conf.auth }, ...(body ? { body: JSON.stringify(body) } : {}) });
       const data = await r.json().catch(() => ({}));
-      if (r.status === 401 || (conf.staff && r.status === 403)) { blocked = true; $('go').disabled = true; $('card').hidden = true; say(conf.staff ? t.noAccess : t.blocked); tell('blocked'); }
+      if (r.status === 401) { blocked = true; $('go').disabled = true; $('card').hidden = true; say(t.blocked); tell('blocked'); }
       return { ok: r.ok, status: r.status, data };
     } finally { clearTimeout(timer); }
   }
@@ -70,7 +62,7 @@
         if (!r.ok) { end = r.data.error || t.net; break; }
         if (r.data.ok) { end = t.ready; show(r.data); break; }
         end = t[r.data.why] || t.unknown; looks = [];
-        if (r.data.why === 'nobody' || r.data.why === 'self') break;
+        if (r.data.why === 'nobody') break;
         // A slow phone may need longer than that for the second look.
       } while (Date.now() - began < (looks.length ? 20000 : 6000));
       say(end || `${t.look}, ${t.again}`);
@@ -80,7 +72,7 @@
 
   async function camera() {
     if (stopCam) stopCam();
-    stopCam = await R.openCamera(cam, conf.staff ? 'environment' : 'user');
+    stopCam = await R.openCamera(cam, 'user');
   }
   // Android takes the camera away while the app is behind another one.
   document.addEventListener('visibilitychange', () => {
@@ -92,7 +84,9 @@
 
   window.start = async (c) => {
     if (conf) return;
-    conf = c; t = { ...(T[c.lang] || T.en), ...((c.staff && STAFF[c.lang]) || {}) }; if (c.staff) cam.style.transform = 'none'; $('go').textContent = t.punch; say(t.wait);
+    conf = c;
+    if (c.staff) { window.StaffPunch.start(c); return; }
+    t = T[c.lang] || T.en; $('go').textContent = t.punch; say(t.wait);
     ask('/here').catch(() => {});
     for (;;) {
       try { await R.load(); break; } catch (e) { say(t.files); await new Promise((r) => { setTimeout(r, 5000); }); }

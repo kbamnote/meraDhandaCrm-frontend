@@ -473,6 +473,8 @@ export const officeDeviceApi = {
   faces:       ()         => api.get('/office-device/faces').then(r => r.data),
   saveFace:    (id, body) => api.put(`/office-device/faces/${id}`, body).then(r => r.data),
   deleteFace:  (id)       => api.delete(`/office-device/faces/${id}`).then(r => r.data),
+  staff:       ()         => api.get('/office-device/staff').then(r => r.data),
+  saveStaff:   (userIds)  => api.put('/office-device/staff', { userIds }).then(r => r.data),
   devices:     ()         => api.get('/office-device/devices').then(r => r.data),
   blockDevice: (id)       => api.delete(`/office-device/devices/${id}`).then(r => r.data),
 };

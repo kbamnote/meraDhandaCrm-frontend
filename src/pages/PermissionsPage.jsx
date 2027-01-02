@@ -159,7 +159,7 @@ const MODULE_LABELS = {
   // they do: one is watching the team, the other is this person being tracked.
   tracking: { en: 'See team map & routes', hi: 'टीम मैप और रूट देखें', hinglish: 'Team map aur routes dekhein' },
   fieldTrack: { en: 'Share own location (field staff)', hi: 'अपनी लोकेशन शेयर करें (फील्ड स्टाफ)', hinglish: 'Apni location share karein (field staff)' },
-  markOthers: { en: 'Mark others’ attendance (by face, in the app)', hi: 'दूसरों की हाजिरी लगाएं (चेहरे से, ऐप में)', hinglish: 'Doosron ki attendance lagayein (chehre se, app mein)' },
+  markOthers: { en: 'Mark others’ attendance (name and photo, in the app)', hi: 'दूसरों की हाजिरी लगाएं (नाम और फोटो से, ऐप में)', hinglish: 'Doosron ki attendance lagayein (naam aur photo se, app mein)' },
   visits: { en: 'Shop visits', hi: 'शॉप विज़िट', hinglish: 'Shop visits' },
 };
 // Flat list of every feature in the catalog (used to build/save the perms object).

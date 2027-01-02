@@ -14,6 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { mayChangeAttendance } from '../config/access';
 import { db, onValue, ref } from '../services/realtime';
 import OfficeDevices from '../components/employee/OfficeDevices';
+import PhonelessStaff from '../components/employee/PhonelessStaff';
 import { useT } from '../i18n/LanguageContext';
 import { showToast } from '../components/common/toast';
 import { openPhoto } from '../components/common/PhotoViewer';
@@ -551,7 +552,7 @@ export default function HrAttendancePage() {
           )}
         </div>
         <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
-          {canWrite && <OfficeDevices />}
+          {canWrite && <><PhonelessStaff /><OfficeDevices /></>}
           <div className="flex" style={{ gap: 4 }} role="tablist">
             <button type="button" className={`btn btn-sm ${mode === 'day' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setMode('day')}>{t('day')}</button>
             <button type="button" className={`btn btn-sm ${mode === 'range' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setMode('range')}>{t('range')}</button>

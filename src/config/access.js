@@ -247,7 +247,7 @@ export const PERMISSION_CATALOG = [
   // backend set (a deliberate decision).
   { group: 'hr', features: [
     { key: 'attendance', manage: true },
-    // Punching others by face from one's own phone (the app). Kept apart from
+    // Marking staff without a phone, by name and photo (the app). Kept apart from
     // managing attendance, which can change what a day pays.
     { key: 'markOthers', manage: false }, { key: 'leaves', manage: true },
     { key: 'productivity', manage: false }] },
