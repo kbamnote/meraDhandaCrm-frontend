@@ -183,6 +183,9 @@ export const authApi = {
   setRole:    (uid, b)          => api.patch(`/auth/users/${uid}/role`, b).then(r => r.data),
   updateUser: (uid, b)          => api.patch(`/auth/users/${uid}`, b).then(r => r.data),
   deleteUser: (uid)             => api.delete(`/auth/users/${uid}`).then(r => r.data),
+  // Running staff numbers: what is next, and which stay reserved.
+  employeeNumbers:     ()       => api.get('/auth/employee-numbers').then(r => r.data),
+  saveEmployeeNumbers: (body)   => api.put('/auth/employee-numbers', body).then(r => r.data),
   // Designations — the job-title list a teammate's designation is picked from.
   designations:      ()         => api.get('/auth/designations').then(r => r.data),
   createDesignation: (name)     => api.post('/auth/designations', { name }).then(r => r.data),

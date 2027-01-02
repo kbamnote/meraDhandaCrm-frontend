@@ -27,3 +27,8 @@
 .id-bulk-state{text-align:right;max-width:38%}
 @media(max-width:700px){.id-bulk-tools{grid-template-columns:1fr 1fr}.id-bulk-tools>.input{grid-column:1/-1}}
 .id-bulk .id-card-note{margin:0 0 12px}
+
+.id-photo-row{cursor:default}
+.id-photo-row img{width:58px;height:58px;object-fit:contain;object-position:center}
+.id-photo-row select{width:230px;flex:none}
+@media(max-width:700px){.id-photo-row{flex-wrap:wrap}.id-photo-row select{width:100%}}

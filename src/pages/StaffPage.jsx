@@ -8,6 +8,7 @@ import { PersonPhoto } from '../components/common/PhotoViewer';
 import { shopDate } from '../utils/attendanceShift';
 import EmployeeProfile from '../components/employee/EmployeeProfile';
 import BulkIdCards from '../components/employee/BulkIdCards';
+import IdCardPhotos from '../components/employee/IdCardPhotos';
 import { hasIdCard } from '../components/employee/idCardArt';
 import { EMPLOYEE_TEXT } from '../components/employee/text';
 import { useAuth } from '../context/AuthContext';
@@ -61,6 +62,8 @@ function StaffList({ onOpen }) {
           <option value="">{t('allDepts')}</option>{depts.map((d) => <option key={d}>{d}</option>)}
         </select>
         {carded.length > 0 && <BulkIdCards staff={carded} />}
+        {/* Everybody, so a card made before somebody left keeps its photo too. */}
+        {carded.length > 0 && <IdCardPhotos staff={staff.filter((s) => s.idCard)} onSaved={load} />}
       </div>
       <div className="staff-category-grid" aria-label="Staff categories">{categories.map(([key, label]) => <button key={key} className={`staff-category ${category === key ? 'selected' : ''}`} aria-pressed={category === key} onClick={() => setCategory(key)}><span>{label}</span><strong>{count(key)}</strong></button>)}</div>
       {failed ? <div className="card" role="alert"><p style={{ marginBottom: 12 }}>{failed === 'x' ? t('failed') : failed}</p><button className="btn btn-outline btn-sm" onClick={load}>{t('retry')}</button></div>

@@ -20,6 +20,8 @@ import { PersonPhoto } from '../components/common/PhotoViewer';
 import SalaryHikeModal from '../components/common/SalaryHikeModal';
 import Icon, { IconLabel, plainIconLabel } from '../components/common/Icon';
 import { canViewModule, PERMISSION_CATALOG } from '../config/access';
+import EmployeeNumbers from '../components/employee/EmployeeNumbers';
+import { EMPLOYEE_NUMBERS_TEXT } from '../components/employee/employeeNumbersText';
 import SideMenuSwitches, { menuChoices } from '../components/common/SideMenuSwitches';
 
 const S = {
@@ -188,6 +190,9 @@ export default function PermissionsPage({ employeeId }) {
   const [designations, setDesignations] = useState([]);
 
   const canEdit = hasRole('admin', 'superadmin', 'owner');
+  // The running staff numbers; stays null on a server without them.
+  const [running, setRunning] = useState(null);
+  useEffect(() => { if (canEdit) authApi.employeeNumbers().then(setRunning).catch(() => {}); }, [canEdit, users]);
 
   useEffect(() => {
     employeesApi.list().then((rows) => setPhotos(Object.fromEntries((rows || []).map((r) => [r.id, r.avatar])))).catch(() => {});
@@ -245,9 +250,12 @@ export default function PermissionsPage({ employeeId }) {
           </div>
         </div>
         {canEdit && (
-          <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>
-            {t('addTeammate')}
-          </button>
+          <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+            {!employeeId && <EmployeeNumbers staff={rows} state={running} onSaved={setRunning} />}
+            <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>
+              {t('addTeammate')}
+            </button>
+          </div>
         )}
       </div>
 
@@ -328,7 +336,7 @@ export default function PermissionsPage({ employeeId }) {
         )}
       </div>
 
-      {showAdd && <AddTeammateModal onClose={() => setShowAdd(false)} t={t} designations={designations} />}
+      {showAdd && <AddTeammateModal onClose={() => setShowAdd(false)} t={t} designations={designations} nextNumber={running?.next || ''} />}
     </div>
   );
 }
@@ -1399,8 +1407,9 @@ function DocumentsModal({ u, t, onClose }) {
   );
 }
 
-function AddTeammateModal({ onClose, t, designations = [] }) {
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'staff', employeeId: '', department: '', customRole: '' });
+function AddTeammateModal({ onClose, t, designations = [], nextNumber = '' }) {
+  const words = useT(EMPLOYEE_NUMBERS_TEXT);
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'staff', employeeId: nextNumber, department: '', customRole: '' });
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -1498,7 +1507,7 @@ function AddTeammateModal({ onClose, t, designations = [] }) {
         <div className="form-group">
           <label>{t('employeeId')}</label>
           <input className="input" value={form.employeeId} onChange={(e) => set('employeeId', e.target.value)} placeholder="EMP-014" />
-          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{t('employeeIdHint')}</div>
+          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>{nextNumber && form.employeeId === nextNumber ? words('auto') : t('employeeIdHint')}</div>
         </div>
 
         <div className="flex gap-2 mt-2">
